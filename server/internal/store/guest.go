@@ -36,6 +36,7 @@ type GuestView struct {
 	ID        string       `json:"id"`
 	GuestID   string       `json:"guestId"`
 	Lesson    string       `json:"lesson"`
+	Lang      string       `json:"lang"`
 	WatchedMs int          `json:"watchedMs"`
 	Device    string       `json:"device"`
 	Source    string       `json:"source"`
@@ -77,6 +78,8 @@ const (
 type GuestMeta struct {
 	Device string
 	Source string
+	// Lang 是打開的語言版(zh-Hant、en);空的記成中文
+	Lang string
 }
 
 // GuestReport 是播放時回報的資料:WatchedMs、VisibleMs 只會變多;ReadyMs、LoadError 只記第一次(0／空字串表示這次沒有)。
@@ -93,6 +96,7 @@ type guestViewRow struct {
 	ID        string `gorm:"primaryKey;size:32"`
 	GuestID   string `gorm:"index;size:32;not null"`
 	Lesson    string `gorm:"size:200;not null"`
+	Lang      string `gorm:"size:16;not null;default:'zh-Hant'"`
 	WatchedMs int    `gorm:"not null"`
 	Device    string `gorm:"size:16;not null;default:''"`
 	Source    string `gorm:"size:100;not null;default:''"`
@@ -110,7 +114,7 @@ func (guestViewRow) TableName() string { return "guest_views" }
 
 func (r guestViewRow) toView() GuestView {
 	return GuestView{
-		ID: r.ID, GuestID: r.GuestID, Lesson: r.Lesson, WatchedMs: r.WatchedMs,
+		ID: r.ID, GuestID: r.GuestID, Lesson: r.Lesson, Lang: r.Lang, WatchedMs: r.WatchedMs,
 		Device: r.Device, Source: r.Source, ReadyMs: r.ReadyMs, LoadError: r.LoadError, VisibleMs: r.VisibleMs,
 		Events: parseEvents(r.Events), OpenedAt: r.OpenedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -130,7 +134,9 @@ func NewGuestID() string { return newID() + newID()[:8] }
 // OpenGuestView 記一筆「訪客打開了這一課」,回傳這筆紀錄的編號(之後用它累計播放時間)。
 func (s *Store) OpenGuestView(ctx context.Context, guestID, lesson string, meta GuestMeta) (string, error) {
 	t := now()
-	row := guestViewRow{ID: NewGuestID(), GuestID: guestID, Lesson: lesson, Device: meta.Device, Source: meta.Source, OpenedAt: t, UpdatedAt: t}
+	lesson = s.TrackKey(ctx, lesson)
+	lang, _ := TrackLang(meta.Lang)
+	row := guestViewRow{ID: NewGuestID(), GuestID: guestID, Lesson: lesson, Lang: lang, Device: meta.Device, Source: meta.Source, OpenedAt: t, UpdatedAt: t}
 	if err := s.db.WithContext(ctx).Create(&row).Error; err != nil {
 		return "", err
 	}

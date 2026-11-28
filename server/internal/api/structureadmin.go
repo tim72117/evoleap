@@ -81,6 +81,16 @@ func (s *Server) handleAdminLessonCreate(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// handleAdminLessonRename 改一課的課號(POST /api/admin/courses/{id}/lessons/{lesson}/rename,body {"to": "新課號"})。
+func (s *Server) handleAdminLessonRename(w http.ResponseWriter, r *http.Request, user store.User) {
+	var in struct {
+		To string `json:"to"`
+	}
+	if decodeAdmin(w, r, &in) {
+		writeAdminResult(w, s.cfg.Store.RenameLesson(r.Context(), user.Email, r.PathValue("id"), r.PathValue("lesson"), in.To))
+	}
+}
+
 func (s *Server) handleAdminLessonDelete(w http.ResponseWriter, r *http.Request, user store.User) {
 	writeAdminResult(w, s.cfg.Store.DeleteLesson(r.Context(), user.Email, r.PathValue("id"), r.PathValue("lesson")))
 }

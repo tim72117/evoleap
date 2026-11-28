@@ -83,7 +83,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
     let cancelled = false
     const stageEl = document.createElement('div')
     const stage = createStage(stageEl, { aspect })
-    const vp = mountShell(box, { stage: stageEl, title, progress: memberId ? memberProgress(`live:${script}`) : undefined, globalKeys: false, aspect })
+    const vp = mountShell(box, { stage: stageEl, title, progress: memberId ? memberProgress(`live:${script}`, locale) : undefined, globalKeys: false, aspect })
     shellRef.current = vp
     setError(null)
     setPractice(null)

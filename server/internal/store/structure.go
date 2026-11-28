@@ -309,13 +309,77 @@ func (s *Store) CreateLesson(ctx context.Context, user, courseID string, l NewLe
 		if err := tx.Model(&lessonRow{}).Where("course_id = ?", courseID).Select("COALESCE(MAX(position), -1)").Scan(&last).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&lessonRow{CourseID: courseID, ID: l.ID, UnitID: l.UnitID, Title: l.Title, Summary: l.Summary, Position: last + 1, Access: l.Access, Status: l.Status, Minutes: l.Minutes}).Error; err != nil {
+		if err := tx.Create(&lessonRow{CourseID: courseID, ID: l.ID, UnitID: l.UnitID, Title: l.Title, Summary: l.Summary, Position: last + 1, Access: l.Access, Status: l.Status, Minutes: l.Minutes, Key: newLessonKey()}).Error; err != nil {
 			return err
 		}
 		if err := renumberLessons(tx, courseID); err != nil {
 			return err
 		}
 		return s.recordChange(tx, user, "lesson.create", courseID+" "+l.ID, l)
+	})
+}
+
+// RenameLesson 改一課的課號(也就是網址裡的那一段):課本身、掛在這一課的腳本與草稿、英文譯文(含原文與修改歷史)一起換成新課號,
+// 順序與單元不變。學習進度用腳本路徑記,不受影響。開放中的課改了舊網址就失效,呼叫的人要自己確定。
+func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID string) error {
+	if !itemIDPattern.MatchString(newID) {
+		return invalid("課號只能用小寫英數、. 和 -(最多 32 字)")
+	}
+	if oldID == newID {
+		return invalid("新課號和舊的一樣")
+	}
+	return s.structureTx(ctx, func(tx *gorm.DB) error {
+		if err := requireCourse(tx, courseID); err != nil {
+			return err
+		}
+		if ok, err := exists(tx, &lessonRow{}, "course_id = ? AND id = ?", courseID, oldID); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotFound
+		}
+		var ids []string
+		if err := tx.Model(&lessonRow{}).Where("course_id = ?", courseID).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		staged := courseID == stagedCourseID
+		for _, id := range ids {
+			if id == newID {
+				return invalid("課號 %s 已經存在", newID)
+			}
+			if id != oldID && LessonSlug(staged, id) == LessonSlug(staged, newID) {
+				return invalid("課號 %s 和 %s 的網址相同(%s),換一個課號", newID, id, LessonSlug(staged, newID))
+			}
+		}
+		oldRef, newRef := courseID+"/"+oldID, courseID+"/"+newID
+		if ok, err := exists(tx, &i18nTranslationRow{}, "kind = ? AND ref = ?", I18nLesson, newRef); err != nil {
+			return err
+		} else if ok {
+			return invalid("新課號 %s 已經有譯文(之前刪掉的課留下的),請先處理", newID)
+		}
+		if err := tx.Where("kind = ? AND ref = ?", I18nLesson, newRef).Delete(&i18nSourceRow{}).Error; err != nil {
+			return err
+		}
+		updates := []struct {
+			model any
+			where string
+			args  []any
+			col   string
+			val   string
+		}{
+			{&lessonRow{}, "course_id = ? AND id = ?", []any{courseID, oldID}, "id", newID},
+			{&lessonFileRow{}, "course_id = ? AND lesson_id = ?", []any{courseID, oldID}, "lesson_id", newID},
+			{&scriptDraftRow{}, "course_id = ? AND lesson_id = ?", []any{courseID, oldID}, "lesson_id", newID},
+			{&i18nTranslationRow{}, "kind = ? AND ref = ?", []any{I18nLesson, oldRef}, "ref", newRef},
+			{&i18nHistoryRow{}, "kind = ? AND ref = ?", []any{I18nLesson, oldRef}, "ref", newRef},
+			// 原文也搬過去,譯文才不會被當成過時(新課號上之前刪掉的課留下的軟刪除原文,上面已經清掉)
+			{&i18nSourceRow{}, "kind = ? AND ref = ?", []any{I18nLesson, oldRef}, "ref", newRef},
+		}
+		for _, u := range updates {
+			if err := tx.Model(u.model).Where(u.where, u.args...).Update(u.col, u.val).Error; err != nil {
+				return err
+			}
+		}
+		return s.recordChange(tx, user, "lesson.rename", courseID+" "+oldID, map[string]string{"from": oldID, "to": newID})
 	})
 }
 

@@ -10,6 +10,7 @@
 // 捲動到頁面的幾成、切到別的分頁又回來、開始／暫停播放、最後離開到哪一頁或關掉頁面。後台用來看「打開了卻沒有播放的人做了什麼」。
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { currentLocale } from '../i18n/current'
 import { useAuth } from '../auth/AuthContext'
 
 /** 展示影片的紀錄名稱前綴(以前在首頁,現在在展示頁 /showcase;名稱沿用 home:):和打開課程頁的紀錄分開算(後台標成「展示影片」) */
@@ -73,7 +74,7 @@ export const guestApi = {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lesson, from: document.referrer }),
+      body: JSON.stringify({ lesson, lang: currentLocale(), from: document.referrer }),
     })
     if (res.status !== 200) return null // 204:其實已登入;503:伺服器沒開放
     return ((await res.json()) as { id: string }).id

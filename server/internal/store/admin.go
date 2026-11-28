@@ -352,6 +352,34 @@ func topCounts(m map[string]int, limit int) []Count {
 	return out
 }
 
+// collapseLangs 把同一人同一課的各語言版進度合成一筆(統計的「學習人數」「完成」不重複算):
+// 留下看得最完整的那一版(比例高的;一樣時留最近更新的)
+func collapseLangs(rows []progressRow) []progressRow {
+	ratio := func(p progressRow) float64 {
+		if p.DurationMs <= 0 {
+			return 0
+		}
+		return float64(p.PositionMs) / float64(p.DurationMs)
+	}
+	best := map[[2]string]progressRow{}
+	order := [][2]string{}
+	for _, p := range rows {
+		k := [2]string{p.UserID, p.Lesson}
+		cur, ok := best[k]
+		if !ok {
+			order = append(order, k)
+		}
+		if !ok || ratio(p) > ratio(cur) || (ratio(p) == ratio(cur) && p.UpdatedAt.After(cur.UpdatedAt)) {
+			best[k] = p
+		}
+	}
+	out := make([]progressRow, 0, len(order))
+	for _, k := range order {
+		out = append(out, best[k])
+	}
+	return out
+}
+
 func isCompleted(p progressRow) bool {
 	return p.DurationMs > 0 && float64(p.PositionMs) >= float64(p.DurationMs)*completedRatio
 }
@@ -367,6 +395,7 @@ func (s *Store) AdminUsers(ctx context.Context, since time.Time) ([]AdminUser, e
 	if err := sinceScope(s.db.WithContext(ctx), "updated_at", since).Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	rows = collapseLangs(rows)
 	byUser := make(map[string]*AdminUser, len(users))
 	out := make([]AdminUser, len(users))
 	for i, u := range users {
@@ -420,6 +449,7 @@ func (s *Store) AdminOverview(ctx context.Context, since time.Time) (AdminOvervi
 	if err := sinceScope(s.db.WithContext(ctx), "updated_at", since).Find(&rows).Error; err != nil {
 		return AdminOverview{}, err
 	}
+	rows = collapseLangs(rows)
 	var views []guestViewRow
 	if err := sinceScope(s.db.WithContext(ctx), "opened_at", since).Find(&views).Error; err != nil {
 		return AdminOverview{}, err

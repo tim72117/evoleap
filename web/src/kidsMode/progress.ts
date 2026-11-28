@@ -24,9 +24,13 @@ export const kidsProgressOf = (finished: Set<string>, released: string[]): KidsP
 export const releasedOf = (map: CourseMap): string[] =>
   map.units.flatMap((u) => u.lessons).filter((l) => l.status === 'open' && l.script).map((l) => l.id)
 
-/** 上課紀錄的 kids:<腳本> → 課號(腳本照課程地圖) */
+/** 上課紀錄的課 → 課號:lesson:<key>(伺服器換過的),以及舊格式 kids:<腳本>(腳本照課程地圖) */
 export const lessonByKeyOf = (map: CourseMap): Map<string, string> =>
-  new Map(map.units.flatMap((u) => u.lessons).flatMap((l) => (l.script ? [[`kids:${l.script}`, l.id] as const] : [])))
+  new Map(
+    map.units
+      .flatMap((u) => u.lessons)
+      .flatMap((l) => [...(l.key ? [[`lesson:${l.key}`, l.id] as const] : []), ...(l.script ? [[`kids:${l.script}`, l.id] as const] : [])]),
+  )
 
 // 同一次瀏覽只讀一次;讀不到時丟出錯誤(下次再試)
 let mapReq: Promise<CourseMap> | null = null
@@ -78,8 +82,8 @@ export function useKidsProgress(enabled = true): KidsProgress | null {
         if (cancelled) return
         const done = new Set<string>()
         for (const [key, id] of lessonByKeyOf(map)) {
-          const p = records.find((x) => x.lesson === key)
-          if (p && isFinished(p)) done.add(id)
+          // 同一課各語言版的進度分開記,任何一個語言看完都算
+          if (records.some((x) => x.lesson === key && isFinished(x))) done.add(id)
         }
         setProgress(kidsProgressOf(done, releasedOf(map)))
       },

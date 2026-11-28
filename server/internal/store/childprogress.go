@@ -23,6 +23,7 @@ func finished(positionMs, durationMs int) bool {
 type childProgressRow struct {
 	ChildID    string `gorm:"primaryKey;size:32"`
 	Lesson     string `gorm:"primaryKey;size:200"`
+	Lang       string `gorm:"primaryKey;size:16;not null;default:'zh-Hant'"`
 	PositionMs int    `gorm:"not null"`
 	DurationMs int    `gorm:"not null"`
 	UpdatedAt  time.Time
@@ -31,13 +32,14 @@ type childProgressRow struct {
 func (childProgressRow) TableName() string { return "child_progress" }
 
 func (r childProgressRow) toProgress() Progress {
-	return Progress{Lesson: r.Lesson, PositionMs: r.PositionMs, DurationMs: r.DurationMs, UpdatedAt: r.UpdatedAt}
+	return Progress{Lesson: r.Lesson, Lang: r.Lang, PositionMs: r.PositionMs, DurationMs: r.DurationMs, UpdatedAt: r.UpdatedAt}
 }
 
 type childLessonRow struct {
 	ID         string    `gorm:"primaryKey;size:32"`
 	ChildID    string    `gorm:"size:32;not null;index"`
 	Lesson     string    `gorm:"size:200;not null"`
+	Lang       string    `gorm:"size:16;not null;default:'zh-Hant'"`
 	FinishedAt time.Time `gorm:"not null;index"`
 }
 
@@ -46,11 +48,14 @@ func (childLessonRow) TableName() string { return "child_lessons" }
 // ChildLesson 是一筆上課紀錄:哪一課、什麼時候看完。
 type ChildLesson struct {
 	Lesson     string    `json:"lesson"`
+	Lang       string    `json:"lang"`
 	FinishedAt time.Time `json:"finishedAt"`
 }
 
 // SaveChildProgress 寫入孩子在某一課的進度;這一次從「沒看完」變成「看完」時,另外記一筆上課紀錄(回傳 logged)。
 func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progress) (logged bool, err error) {
+	p.Lesson = s.TrackKey(ctx, p.Lesson)
+	p.Lang, _ = TrackLang(p.Lang)
 	at := now()
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 先鎖住這個孩子(children 那一列):同一個孩子同時送來兩次進度時一次一個,「看完」只記一筆
@@ -59,21 +64,21 @@ func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progres
 			return notFound(err)
 		}
 		var prev childProgressRow
-		err := tx.First(&prev, "child_id = ? AND lesson = ?", childID, p.Lesson).Error
+		err := tx.First(&prev, "child_id = ? AND lesson = ? AND lang = ?", childID, p.Lesson, p.Lang).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		wasFinished := err == nil && finished(prev.PositionMs, prev.DurationMs)
-		row := childProgressRow{ChildID: childID, Lesson: p.Lesson, PositionMs: p.PositionMs, DurationMs: p.DurationMs, UpdatedAt: at}
+		row := childProgressRow{ChildID: childID, Lesson: p.Lesson, Lang: p.Lang, PositionMs: p.PositionMs, DurationMs: p.DurationMs, UpdatedAt: at}
 		if err := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "child_id"}, {Name: "lesson"}},
+			Columns:   []clause.Column{{Name: "child_id"}, {Name: "lesson"}, {Name: "lang"}},
 			DoUpdates: clause.AssignmentColumns([]string{"position_ms", "duration_ms", "updated_at"}),
 		}).Create(&row).Error; err != nil {
 			return err
 		}
 		if finished(p.PositionMs, p.DurationMs) && !wasFinished {
 			logged = true
-			return tx.Create(&childLessonRow{ID: newID(), ChildID: childID, Lesson: p.Lesson, FinishedAt: at}).Error
+			return tx.Create(&childLessonRow{ID: newID(), ChildID: childID, Lesson: p.Lesson, Lang: p.Lang, FinishedAt: at}).Error
 		}
 		return nil
 	})
@@ -81,7 +86,7 @@ func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progres
 }
 
 // KidsLessonOpen 回傳孩子現在能不能上這一課(兒童模式的鎖頭,前端 kidsMode/progress.ts 同一套規則):
-// 看完的課可以重看;沒看完的只有「接下來那一課」,也就是已開放的課裡照順序第一個還沒看完的。進度的課號是「課程:腳本」(例如 kids:kids/0.1.json)。
+// 看完的課可以重看;沒看完的只有「接下來那一課」,也就是已開放的課裡照順序第一個還沒看完的。進度的課是 lesson:<key>(見 lessonkeys.go;舊格式「課程:腳本」也認)。
 func (s *Store) KidsLessonOpen(ctx context.Context, childID, courseID, lessonID string) (bool, error) {
 	db := s.db.WithContext(ctx)
 	var lessons []lessonRow
@@ -103,7 +108,7 @@ func (s *Store) KidsLessonOpen(ctx context.Context, childID, courseID, lessonID 
 		if l.Script == "" {
 			continue
 		}
-		fin := done[courseID+":"+l.Script]
+		fin := done[LessonKeyPrefix+l.Key] || done[courseID+":"+l.Script]
 		if l.ID == lessonID && fin {
 			return true, nil
 		}
@@ -115,9 +120,11 @@ func (s *Store) KidsLessonOpen(ctx context.Context, childID, courseID, lessonID 
 }
 
 // ChildProgressOf 回傳孩子在某一課的進度;沒有紀錄時回 ErrNotFound。
-func (s *Store) ChildProgressOf(ctx context.Context, childID, lesson string) (Progress, error) {
+func (s *Store) ChildProgressOf(ctx context.Context, childID, lesson, lang string) (Progress, error) {
+	lesson = s.TrackKey(ctx, lesson)
+	lang, _ = TrackLang(lang)
 	var r childProgressRow
-	if err := s.db.WithContext(ctx).First(&r, "child_id = ? AND lesson = ?", childID, lesson).Error; err != nil {
+	if err := s.db.WithContext(ctx).First(&r, "child_id = ? AND lesson = ? AND lang = ?", childID, lesson, lang).Error; err != nil {
 		return Progress{}, notFound(err)
 	}
 	return r.toProgress(), nil
@@ -144,7 +151,7 @@ func (s *Store) ChildLessons(ctx context.Context, childID string) ([]ChildLesson
 	}
 	out := make([]ChildLesson, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ChildLesson{Lesson: r.Lesson, FinishedAt: r.FinishedAt})
+		out = append(out, ChildLesson{Lesson: r.Lesson, Lang: r.Lang, FinishedAt: r.FinishedAt})
 	}
 	return out, nil
 }

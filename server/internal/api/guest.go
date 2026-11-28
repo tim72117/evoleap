@@ -128,6 +128,8 @@ func (s *Server) isMember(r *http.Request) bool {
 func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Lesson string `json:"lesson"`
+		// Lang 是打開的語言版(zh-Hant、en;沒帶是中文)
+		Lang string `json:"lang"`
 		// From 是前端的 document.referrer(進站來源),伺服器只留網域
 		From string `json:"from"`
 	}
@@ -135,7 +137,8 @@ func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Lesson = strings.TrimSpace(req.Lesson)
-	if req.Lesson == "" || utf8.RuneCountInString(req.Lesson) > maxLessonLen {
+	lang, langOK := store.TrackLang(req.Lang)
+	if !langOK || req.Lesson == "" || utf8.RuneCountInString(req.Lesson) > maxLessonLen {
 		writeError(w, http.StatusBadRequest, "invalid_lesson", "課程資料不正確")
 		return
 	}
@@ -152,7 +155,7 @@ func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
 		id = store.NewGuestID()
 		http.SetCookie(w, s.guestCookie(id))
 	}
-	meta := store.GuestMeta{Device: deviceOf(r.UserAgent()), Source: sourceOf(req.From, r.Host)}
+	meta := store.GuestMeta{Device: deviceOf(r.UserAgent()), Source: sourceOf(req.From, r.Host), Lang: lang}
 	viewID, err := s.cfg.Store.OpenGuestView(r.Context(), id, req.Lesson, meta)
 	if err != nil {
 		internalError(w, err)

@@ -20,6 +20,8 @@ export type MapLesson = {
   script?: string
   /** 預估的學習時間(分鐘,含影片與跟做);還沒估的課沒有 */
   minutes?: number
+  /** 這一課的唯一識別(改課號、換腳本都不變);追蹤紀錄記成 lesson:<key>,伺服器會把舊格式 live:/kids:<腳本> 換成它 */
+  key?: string
 }
 export type MapUnit = {
   id: string

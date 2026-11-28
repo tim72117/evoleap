@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -35,7 +36,12 @@ func TestChildProgressAndLessons(t *testing.T) {
 		t.Error("重看再看完要再記一筆")
 	}
 	logs, err := st.ChildLessons(ctx, a.ID)
-	if err != nil || len(logs) != 2 || logs[0].Lesson != "kids:kids/0.1.json" {
+	// 舊格式 kids:<腳本> 存進來時換成這一課的 lesson:<key>
+	want := st.TrackKey(ctx, "kids:kids/0.1.json")
+	if !strings.HasPrefix(want, LessonKeyPrefix) {
+		t.Fatalf("kids/0.1.json 該對到一課: %q", want)
+	}
+	if err != nil || len(logs) != 2 || logs[0].Lesson != want {
 		t.Fatalf("小花的上課紀錄: %+v %v", logs, err)
 	}
 
@@ -46,7 +52,7 @@ func TestChildProgressAndLessons(t *testing.T) {
 	if list, _ := st.ChildProgressList(ctx, b.ID); len(list) != 0 {
 		t.Errorf("小明不該有小花的進度: %+v", list)
 	}
-	if p, err := st.ChildProgressOf(ctx, a.ID, "kids:kids/0.1.json"); err != nil || p.PositionMs != 119_000 {
+	if p, err := st.ChildProgressOf(ctx, a.ID, "kids:kids/0.1.json", ""); err != nil || p.PositionMs != 119_000 {
 		t.Errorf("小花的進度: %+v %v", p, err)
 	}
 	// 家長本人的進度不受影響
@@ -61,7 +67,7 @@ func TestChildProgressAndLessons(t *testing.T) {
 	if logs, _ := st.ChildLessons(ctx, a.ID); len(logs) != 0 {
 		t.Errorf("刪掉後還有紀錄: %+v", logs)
 	}
-	if _, err := st.ChildProgressOf(ctx, a.ID, "kids:kids/0.1.json"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.ChildProgressOf(ctx, a.ID, "kids:kids/0.1.json", ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("刪掉後還有進度: %v", err)
 	}
 }

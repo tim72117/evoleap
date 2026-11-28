@@ -117,6 +117,16 @@ func cmdLessonAdd(c *client, args []string) {
 	send(c, "POST", coursePath(*course)+"/lessons", map[string]any{"id": *lesson, "unitId": *unit, "title": *title, "summary": *summary, "status": *status, "access": *access, "minutes": *minutes})
 }
 
+// cmdLessonRename 改課號(網址跟著換;腳本、草稿、英文譯文一起搬,學習進度不受影響)。
+func cmdLessonRename(c *client, args []string) {
+	fs := flag.NewFlagSet("lesson rename", flag.ExitOnError)
+	course := fs.String("course", "", "課程 id")
+	lesson := fs.String("lesson", "", "現在的課號")
+	to := fs.String("to", "", "新課號")
+	parse(fs, args, "course", "lesson", "to")
+	send(c, "POST", coursePath(*course, "lessons", *lesson, "rename"), map[string]string{"to": *to})
+}
+
 func cmdLessonDelete(c *client, args []string) {
 	fs := flag.NewFlagSet("lesson delete", flag.ExitOnError)
 	course := fs.String("course", "", "課程 id")

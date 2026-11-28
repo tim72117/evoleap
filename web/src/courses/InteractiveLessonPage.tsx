@@ -12,7 +12,7 @@ import { TOPIC_PATHS } from '../content/topics'
 import { ACTORS } from '../live/actors'
 import { loadScript } from '../live/scripts'
 import type { StageScript } from '../live/stage'
-import { useT } from '../i18n/I18nProvider'
+import { useLocale, useT } from '../i18n/I18nProvider'
 import { documentTitle } from '../site/siteInfo'
 import { InteractiveScenePage } from '../studio/interactive/InteractiveScenePage'
 import { withL0Moments } from '../studio/interactive/l0-0.0'
@@ -105,7 +105,8 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
   const t = useT()
   const c = t.courses.lesson
   const courseName = useCourseName(courseMapId(course))
-  const progress = useMemo(() => (memberId ? memberProgress(`live:${script}`) : undefined), [memberId, script])
+  const { locale } = useLocale()
+  const progress = useMemo(() => (memberId ? memberProgress(`live:${script}`, locale) : undefined), [memberId, script, locale])
   useEffect(() => {
     if (status !== 'loading' && !memberId) clearGuestProgress()
   }, [status, memberId])

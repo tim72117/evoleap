@@ -81,8 +81,10 @@ func TestGuestViewFlow(t *testing.T) {
 	// 後台總覽看得到訪客統計
 	boss := env.googleCookie(t, "boss@example.com")
 	rec := call(h, http.MethodGet, "/api/admin/overview", "", boss)
+	// 舊格式 live:<腳本> 記下來時換成這一課的 lesson:<key>
+	tools := env.st.TrackKey(context.Background(), "live:l0/0.0-tools.json")
 	if !strings.Contains(rec.Body.String(), `"guests":1`) ||
-		!strings.Contains(rec.Body.String(), `"lesson":"live:l0/0.0-tools.json","learners":0,"completed":0,"avgPercent":0,"guestViews":1,"guestVisitors":1,"guestWatchedMs":30000`) {
+		!strings.Contains(rec.Body.String(), `"lesson":"`+tools+`","learners":0,"completed":0,"avgPercent":0,"guestViews":1,"guestVisitors":1,"guestWatchedMs":30000`) {
 		t.Errorf("overview: %s", rec.Body)
 	}
 }
@@ -275,8 +277,9 @@ func TestHomePaths(t *testing.T) {
 
 	boss := env.googleCookie(t, "boss@example.com")
 	body := call(h, http.MethodGet, "/api/admin/overview", "", boss).Body.String()
+	web01 := env.st.TrackKey(context.Background(), "live:web/0.1.json")
 	for _, want := range []string{
-		`{"steps":[{"lesson":"page:/","played":false},{"lesson":"page:/topics/web","played":false},{"lesson":"live:web/0.1.json","played":true},{"lesson":"exit","played":false}],"count":1,"played":1}`,
+		`{"steps":[{"lesson":"page:/","played":false},{"lesson":"page:/topics/web","played":false},{"lesson":"`+web01+`","played":true},{"lesson":"exit","played":false}],"count":1,"played":1}`,
 		`{"steps":[{"lesson":"page:/","played":false},{"lesson":"leave:/login","played":false}],"count":1,"played":0}`,
 		`"homeVisits":2`,
 	} {

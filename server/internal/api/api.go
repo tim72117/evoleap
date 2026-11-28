@@ -103,6 +103,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/courses/{id}/units/{unit}", s.requireAdmin(s.handleAdminUnitDelete))
 	mux.HandleFunc("POST /api/admin/courses/{id}/lessons", s.requireAdmin(s.handleAdminLessonCreate))
 	mux.HandleFunc("DELETE /api/admin/courses/{id}/lessons/{lesson}", s.requireAdmin(s.handleAdminLessonDelete))
+	mux.HandleFunc("POST /api/admin/courses/{id}/lessons/{lesson}/rename", s.requireAdmin(s.handleAdminLessonRename))
 	mux.HandleFunc("GET /api/admin/topics", s.requireAdmin(s.handleAdminTopics))
 	mux.HandleFunc("PATCH /api/admin/topics/{id}", s.requireAdmin(s.handleAdminTopicUpdate))
 	mux.HandleFunc("POST /api/admin/topics", s.requireAdmin(s.handleAdminTopicCreate))

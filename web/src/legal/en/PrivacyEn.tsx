@@ -34,10 +34,10 @@ const sections: LegalSection[] = [
             <strong>Account data</strong> (only if you sign up or sign in): your email address, name, a hash of your password (not the password itself) or your Google account ID, and creation and update times.
           </li>
           <li>
-            <strong>Playback progress</strong> (only when you are signed in): which lessons you have watched, the second you stopped at, the full length of the lesson, and when it was last updated.
+            <strong>Playback progress</strong> (only when you are signed in): which lessons you have watched (and in which language version), the second you stopped at, the full length of the lesson, and when it was last updated.
           </li>
           <li>
-            <strong>Guest lesson records</strong> (only when you are not signed in): which lesson, or the home page, demo page, course map, or sign-in page you opened (or which video on the demo page you played, which lesson's sign-in prompt you saw, and whether you successfully signed in or signed up on the sign-in page), when you opened it, how long it actually played that time, as well as your device type, which website you came from, whether the player loaded successfully, how long you stayed on the page, which buttons you clicked on the page, and which page you went to last. These records are distinguished only by a random guest ID (see "Guest lesson records") and do not include your name, email address, or similar data.
+            <strong>Guest lesson records</strong> (only when you are not signed in): which lesson (and in which language version), or the home page, demo page, course map, or sign-in page you opened (or which video on the demo page you played, which lesson's sign-in prompt you saw, and whether you successfully signed in or signed up on the sign-in page), when you opened it, how long it actually played that time, as well as your device type, which website you came from, whether the player loaded successfully, how long you stayed on the page, which buttons you clicked on the page, and which page you went to last. These records are distinguished only by a random guest ID (see "Guest lesson records") and do not include your name, email address, or similar data.
           </li>
           <li>
             <strong>Subscription records</strong> (only after you subscribe): subscription ID, plan, price ID, subscription status, start and end of the current period, cancellation time, and for each transaction, its ID and payment and refund times. Payment data is processed by Paddle, and we do not have access to your card number (see "Payment and subscription records").
@@ -128,7 +128,7 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>
-            Which lesson you opened and when. Videos on the demo page are recorded only when you press play, and are recorded separately as "demo videos", apart from opening lessons.
+            Which lesson you opened, in which language version (Chinese or English), and when. Videos on the demo page are recorded only when you press play, and are recorded separately as "demo videos", apart from opening lessons.
           </li>
           <li>
             How long it actually played that time (paused time is not counted; updated roughly every 30 seconds during playback, and when you pause or leave the page).
@@ -345,7 +345,7 @@ const sections: LegalSection[] = [
             <strong>Purposes of collection:</strong> providing the Site and course services; member account management and sign-in authentication; activating, renewing, cancelling, and processing refunds for paid subscriptions; statistical analysis of Site usage and service improvement; Site operations and information security management; and responding to your requests.
           </li>
           <li>
-            <strong>Categories of data:</strong> account data (email address, name, password hash, Google account ID); subscription records (subscription ID, plan, price ID, subscription status, start and end of the current period, cancellation time, and transaction IDs and payment and refund times); guest lesson records (random guest ID, lessons opened and when, playback time, device type, referring domain, player load result, time on page, and browsing trail); sign-in and guest cookies; GA statistics (pages viewed, interaction events, device information, approximate location, visitor identifier); and server access logs (IP address, time, requested URL, User-Agent, Referer, etc.).
+            <strong>Categories of data:</strong> account data (email address, name, password hash, Google account ID); subscription records (subscription ID, plan, price ID, subscription status, start and end of the current period, cancellation time, and transaction IDs and payment and refund times); guest lesson records (random guest ID, lessons opened and their language version, when, playback time, device type, referring domain, player load result, time on page, and browsing trail); sign-in and guest cookies; GA statistics (pages viewed, interaction events, device information, approximate location, visitor identifier); and server access logs (IP address, time, requested URL, User-Agent, Referer, etc.).
           </li>
           <li>
             <strong>Period of use:</strong> see the next section, "Retention".

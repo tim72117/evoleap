@@ -74,3 +74,35 @@ func TestProgressValidation(t *testing.T) {
 		}
 	}
 }
+
+// 同一課的中文版、英文版共用同一個 key,進度分語言記:沒帶語言是中文,不認得的語言被擋
+func TestProgressLang(t *testing.T) {
+	h := newTestServer(t)
+	amy := registerCookie(t, h, "amy@example.com")
+	put := func(lang string, pos int) int {
+		body := `{"lesson":"live:l0/0.0-tools.json","positionMs":` + strconv.Itoa(pos) + `,"durationMs":300000`
+		if lang != "" {
+			body += `,"lang":"` + lang + `"`
+		}
+		return call(h, http.MethodPut, "/api/progress", body+`}`, amy).Code
+	}
+	if put("", 10000) != http.StatusNoContent || put("en", 200000) != http.StatusNoContent {
+		t.Fatal("PUT 該成功")
+	}
+	if code := put("fr", 1); code != http.StatusBadRequest {
+		t.Errorf("不認得的語言: %d", code)
+	}
+	get := func(q string) string {
+		return call(h, http.MethodGet, "/api/progress?lesson=live:l0/0.0-tools.json"+q, "", amy).Body.String()
+	}
+	if b := get(""); !strings.Contains(b, `"positionMs":10000`) || !strings.Contains(b, `"lang":"zh-Hant"`) {
+		t.Errorf("沒帶語言是中文版: %s", b)
+	}
+	if b := get("&lang=en"); !strings.Contains(b, `"positionMs":200000`) || !strings.Contains(b, `"lang":"en"`) {
+		t.Errorf("英文版: %s", b)
+	}
+	list := call(h, http.MethodGet, "/api/progress", "", amy).Body.String()
+	if strings.Count(list, `"lang"`) != 2 || strings.Count(list, `"lesson":"lesson:ls`) != 2 {
+		t.Errorf("兩個語言版各一筆,課都是 lesson:<key>: %s", list)
+	}
+}

@@ -10,15 +10,17 @@ export type LessonTitles = (key: string) => string | undefined
 
 export function lessonTitles(maps: Record<string, CourseMap | undefined>): LessonTitles {
   const byScript = new Map<string, string>()
+  const byKey = new Map<string, string>()
   for (const [course, map] of Object.entries(maps)) {
     if (!map) continue
     if (map.introScript) byScript.set(map.introScript, `${map.title} · 簡介影片`)
     for (const l of map.units.flatMap((u) => u.lessons)) {
       const label = course === 'software' ? lessonLabel(l) : l.id
       if (l.script) byScript.set(l.script, `${map.title} · ${label} ${l.title}`)
+      if (l.key) byKey.set(`lesson:${l.key}`, `${map.title} · ${label} ${l.title}`)
     }
   }
-  return (key) => byScript.get(key.replace(/^(live|kids):/, ''))
+  return (key) => byKey.get(key) ?? byScript.get(key.replace(/^(live|kids):/, ''))
 }
 
 export function useLessonTitles(): LessonTitles {

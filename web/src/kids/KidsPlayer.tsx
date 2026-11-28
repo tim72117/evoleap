@@ -15,7 +15,7 @@ import { hush, playClip, speak, speaking } from './speech'
 import { homeShowcaseKey, useGuestView } from '../courses/guestActivity'
 import { memberProgress } from '../courses/progress'
 import { useAuth } from '../auth/AuthContext'
-import { useT } from '../i18n/I18nProvider'
+import { useLocale, useT } from '../i18n/I18nProvider'
 import { resumeChapter, toPlain, type Chapter } from './resume'
 
 // 兒童版播放器殼層(試做):給 9 歲孩子用,不用 live/shell.ts 的外殼,舞台與腳本引擎照舊。
@@ -348,7 +348,8 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
   // 會員的播放進度:只有正式課程頁(track 為 true)才存;首頁預覽與研發頁不存
   const { user } = useAuth()
   const memberId = track === true ? (user?.id ?? null) : null
-  const store = useMemo(() => (memberId ? memberProgress(`kids:${path}`) : null), [memberId, path])
+  const { locale } = useLocale()
+  const store = useMemo(() => (memberId ? memberProgress(`kids:${path}`, locale) : null), [memberId, path, locale])
   /** 沒有回答時的段落與總長度(存進度用的時間軸,見 resume.ts) */
   const plain = useRef<{ chapters: Chapter[]; duration: number } | null>(null)
   /** 接著看時跳過的題目(段落名稱):當成走過了,跳段不會被擋;往回跳再播到時照樣會問 */

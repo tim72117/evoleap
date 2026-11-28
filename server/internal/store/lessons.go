@@ -47,6 +47,8 @@ type lessonRow struct {
 	Script string `gorm:"size:200"`
 	// Minutes 是預估的學習時間(分鐘,含影片與跟做);0 代表還沒估
 	Minutes int `gorm:"not null;default:0"`
+	// Key 是這一課的唯一識別(見 lessonkeys.go):新增時產生、永遠不變,改課號、換腳本都不影響;追蹤紀錄一律用它
+	Key string `gorm:"column:lesson_key;size:16;uniqueIndex:idx_lessons_key"`
 }
 
 func (lessonRow) TableName() string { return "lessons" }
@@ -78,6 +80,8 @@ type lessonSeed struct {
 	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進 lesson_files(見 lessonfiles.go)
 	Files   []string `json:"files,omitempty"`
 	Minutes int      `json:"minutes,omitempty"`
+	// Key 是這一課的唯一識別(匯出時帶著,匯入時沿用;沒有的匯入後產生)
+	Key string `json:"key,omitempty"`
 }
 
 // validateLesson 檢查一課的狀態、存取方式,以及「規劃中的課不能有腳本」;種子(unitRows)與 CLI(UpdateLesson、PutScript)共用。
@@ -109,7 +113,7 @@ func unitRows(courseID string, units []unitSeed) ([]unitRow, []lessonRow, error)
 			if err := validateLesson(l.Status, l.Access, l.Script != "" || len(l.Files) > 0); err != nil {
 				return nil, nil, fmt.Errorf("課程 %s 的 %s:%s", courseID, l.ID, err)
 			}
-			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes})
+			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: keyOr(l.Key)})
 		}
 	}
 	return us, ls, nil
@@ -223,6 +227,8 @@ type MapLesson struct {
 	Script string `json:"script,omitempty"`
 	// Minutes 是預估的學習時間(分鐘);還沒估的課沒有這個欄位
 	Minutes int `json:"minutes,omitempty"`
+	// Key 是這一課的唯一識別;追蹤紀錄記成 lesson:<key>
+	Key string `json:"key,omitempty"`
 }
 
 // CourseMapOf 回傳一門課的課程地圖;課程不存在時回 ErrCourseNotFound。
@@ -278,7 +284,7 @@ func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (Course
 		if status == LessonDraft && !drafts {
 			status, script = LessonPlanned, ""
 		}
-		m.Units[i].Lessons = append(m.Units[i].Lessons, MapLesson{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes})
+		m.Units[i].Lessons = append(m.Units[i].Lessons, MapLesson{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes, Key: l.Key})
 	}
 	return m, nil
 }
@@ -317,4 +323,12 @@ func (s *Store) OpenLessonKeys(ctx context.Context) (map[string]bool, error) {
 		}
 	}
 	return open, nil
+}
+
+// keyOr 沿用匯入資料帶的課 key;沒有的(舊格式)產生一個
+func keyOr(k string) string {
+	if k == "" {
+		return newLessonKey()
+	}
+	return k
 }

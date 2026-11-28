@@ -18,6 +18,7 @@ server/cmd/server/web/dist/*
 
 # 本機 SQLite 資料庫(DATABASE_URL 未設定時)
 server/*.db
+server/*.db.bak-*
 server/*.db-*
 
 # ---- 前端／Node(各子目錄另有自己的 .gitignore)----

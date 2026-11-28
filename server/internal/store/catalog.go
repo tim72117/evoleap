@@ -84,7 +84,7 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 				unit := unitSeed{ID: u.ID, Title: u.Title, Subtitle: u.Subtitle, Label: u.Label, Hidden: u.Hidden, Lessons: []lessonSeed{}}
 				for _, l := range lessons {
 					if l.CourseID == c.ID && l.UnitID == u.ID {
-						unit.Lessons = append(unit.Lessons, lessonSeed{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes})
+						unit.Lessons = append(unit.Lessons, lessonSeed{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: l.Key})
 					}
 				}
 				row.Units = append(row.Units, unit)

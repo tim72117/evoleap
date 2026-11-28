@@ -35,3 +35,32 @@ func TestTopicViews(t *testing.T) {
 		t.Errorf("觀看次數: %v(預期 web=3、kids=1)", got)
 	}
 }
+
+// 紀錄轉成 lesson:<key> 之後,觀看次數照樣算(中英文版共用同一個 key,同一人同一課的各語言版進度只算一次)
+func TestTopicViewsAfterKeys(t *testing.T) {
+	st := openSeeded(t)
+	ctx := context.Background()
+	now := time.Now()
+	web01 := st.TrackKey(ctx, "live:web/0.1.json")
+	kids01 := st.TrackKey(ctx, "kids:kids/0.1.json")
+	if web01 == "live:web/0.1.json" || kids01 == "kids:kids/0.1.json" {
+		t.Fatal("web 0.1、kids 0.1 該有 key")
+	}
+	for i, l := range []string{web01, web01, kids01} {
+		if err := st.db.Create(&guestViewRow{ID: string(rune('a' + i)), GuestID: "g", Lesson: l, Device: DeviceDesktop, OpenedAt: now, UpdatedAt: now}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, lang := range []string{"zh-Hant", "en"} {
+		if err := st.db.Create(&progressRow{UserID: "u1", Lesson: web01, Lang: lang, PositionMs: 1, DurationMs: 2, UpdatedAt: now}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.TopicViews(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["web"] != 3 || got["kids"] != 1 {
+		t.Errorf("觀看次數: %v(預期 web=3:兩次訪客 + 一位會員的兩個語言版只算一次;kids=1)", got)
+	}
+}

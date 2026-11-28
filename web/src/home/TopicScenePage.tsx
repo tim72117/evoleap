@@ -9,7 +9,7 @@ import { TOPIC_PATHS } from '../content/topics'
 import { WEB_STATIC_LESSONS } from '../content/webCourse'
 import { LessonGate } from '../courses/LessonGate'
 import { clearGuestProgress, memberProgress } from '../courses/progress'
-import { useT } from '../i18n/I18nProvider'
+import { useLocale, useT } from '../i18n/I18nProvider'
 import { documentTitle } from '../site/siteInfo'
 import { InteractiveScenePage } from '../studio/interactive/InteractiveScenePage'
 import styles from '../studio/interactive/InteractiveScenePage.module.css'
@@ -78,7 +78,8 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
   const memberId = user?.id ?? null
   const { pathname } = useLocation()
   const t = useT()
-  const progress = useMemo(() => (memberId ? memberProgress(`live:${script}`) : undefined), [memberId, script])
+  const { locale } = useLocale()
+  const progress = useMemo(() => (memberId ? memberProgress(`live:${script}`, locale) : undefined), [memberId, script, locale])
   useEffect(() => {
     if (status !== 'loading' && !memberId) clearGuestProgress()
   }, [status, memberId])

@@ -23,6 +23,8 @@
 //	topic create|delete|order、topic item-add|item-set|item-delete|item-order(清單項目,id 見 topic show)
 //	topic set -topic ID [-name 文字] [-slogan 文字] [-path 網址] [-seo-title 文字] [-description 文字] [-content-file 路徑]
 //	                                改一個主題;-content-file 是整包換掉的 JSON 物件檔(其餘內容:lede、learn、flow、outcomes、preview…)
+//	lesson rename -course ID -lesson ID -to 新課號
+//	                                改課號(網址跟著換;腳本、草稿、英文譯文一起搬,學習進度用腳本路徑記不受影響;開放中的課舊網址會失效)
 //	lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|subscription|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑]
 //	i18n list [-lang en] [-kind course|unit|lesson|topic|topic_item|topic_section|page_section|page_block] [-ref ID] [-status draft|reviewed|published] [-stale] [-n 500]
 //	                                列出課程資訊的譯文(附原文;stale 是原文在翻譯之後改過)
@@ -36,6 +38,7 @@
 //	script get -path 路徑 [-out 檔案]
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
+//	db pull [-db shuttle.db]        本機以正式機為準:唯讀讀出 -api 的課程資訊與全部腳本,舊的 SQLite 檔改名備份,寫進新檔(換完重啟後端)
 //	backup export -out 目錄         唯讀匯出 lesson_files 與 studio_files 的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
 //	change list [-n 20]             最近的修改紀錄(誰、什麼時候、改了什麼)
 //	schema check                    資料庫結構檢查:資料表定義與實際欄位、主鍵是否一致,有沒有遺留表(有問題時結束碼 1)
@@ -108,6 +111,7 @@ var resources = []resource{
 	{name: "lesson", commands: []command{
 		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|subscription|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑]", run: cmdLessonSet},
 		{verb: "add", usage: "evoleap lesson add -course ID -lesson ID -unit ID -title 文字 [-summary 文字] [-status planned|draft|open] [-access …] [-minutes N]", run: cmdLessonAdd},
+		{verb: "rename", usage: "evoleap lesson rename -course ID -lesson ID -to 新課號", run: cmdLessonRename},
 		{verb: "delete", usage: "evoleap lesson delete -course ID -lesson ID", run: cmdLessonDelete},
 	}},
 	{name: "i18n", commands: []command{
@@ -125,6 +129,9 @@ var resources = []resource{
 		{verb: "draft-get", usage: "evoleap script draft-get -path 路徑 [-out 檔案]", run: cmdScriptDraftGet},
 		{verb: "draft-drop", usage: "evoleap script draft-drop -path 路徑", run: cmdScriptDraftDrop},
 		{verb: "publish", usage: "evoleap script publish [-force] 路徑…(連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
+	}},
+	{name: "db", commands: []command{
+		{verb: "pull", usage: "evoleap db pull [-db shuttle.db]", run: cmdDBPull},
 	}},
 	{name: "backup", commands: []command{
 		{verb: "export", usage: "evoleap backup export -out 目錄", run: cmdBackupExport},

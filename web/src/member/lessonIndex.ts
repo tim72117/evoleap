@@ -1,4 +1,4 @@
-// 進度紀錄的課號(progress 表的 lesson,例如 live:<腳本>、kids:<腳本>)→ 哪一門課的哪一課、網址。
+// 進度紀錄的課(progress 表的 lesson:每一課的唯一 key,寫成 lesson:<key>;舊格式 live:<腳本>、kids:<腳本> 伺服器會換成 key,這裡也認)→ 哪一門課的哪一課、網址。
 // 會員空間的「課程」分頁用它把進度整理成一門門課。新增有播放器的課程時,在這裡加上對應。
 // 軟體課、上線課、網頁課、兒童課的播放器存的是資料庫課程地圖裡的腳本,所以照課程地圖對:
 // - 地圖讀得到:只列地圖上已開放的課(管理員另外看得到草稿,標上「草稿」);改回規劃中、或從地圖拿掉的課不列。
@@ -77,7 +77,11 @@ export function buildLessonIndex(maps: Partial<Record<MappedCourse, CourseMap>> 
       return lessons.get(id)?.status === 'draft' ? { ...e, title: `${e.title}${messages().member.courses.draft}`, draft: true } : e
     }
     // 腳本以地圖為準
-    for (const l of lessons.values()) if (l.script) add(`${spec.prefix}${l.script}`, entry(l.id))
+    for (const l of lessons.values()) {
+      // 進度紀錄的課是 lesson:<key>(伺服器把舊格式換過);舊格式的紀錄也認
+      if (l.key) add(`lesson:${l.key}`, entry(l.id))
+      if (l.script) add(`${spec.prefix}${l.script}`, entry(l.id))
+    }
   }
 
   return (key) => index.get(key)

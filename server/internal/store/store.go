@@ -42,6 +42,10 @@ func Connect(dsn string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)
 	}
+	// 進度表的主鍵加上語言(要在 AutoMigrate 之前:它會先把 lang 加成普通欄位;可重複執行,見 lessonkeys.go)
+	if err := addLangToProgress(db); err != nil {
+		return nil, fmt.Errorf("progress lang: %w", err)
+	}
 	if err := db.AutoMigrate(models()...); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
@@ -58,6 +62,10 @@ func Connect(dsn string) (*Store, error) {
 	// 預設語言(zh-TW、en)只補缺,幾列而已,所以網站伺服器連線時也補,不用等同步工作
 	if err := ensureI18nLanguages(db); err != nil {
 		return nil, fmt.Errorf("seed i18n languages: %w", err)
+	}
+	// 每一課的唯一 key 與追蹤紀錄的轉換(可重複執行,見 lessonkeys.go)
+	if err := migrateLessonKeys(db); err != nil {
+		return nil, fmt.Errorf("lesson keys: %w", err)
 	}
 	// 主題內容的一次性轉換(可重複執行);放在連線時,新版伺服器上線就讀得到,不用等同步工作
 	err = db.Transaction(func(tx *gorm.DB) error {
