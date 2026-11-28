@@ -187,12 +187,11 @@ test('登入後免費的課程:未登入彈出小登入視窗,登入後在同一
   const lessons = (await mapLessons(page.request, 'software', GATED, ['tools'])).map((l) =>
     l.id === GATED_LESSON ? { ...l, access: 'login-free', label: (l.status === 'open' ? '登入後學習' : l.label) as typeof l.label } : l,
   )
-  // 課程頁的名稱:序章是 0.intro,第 N 課是 0.N
-  const nameOf = (id: string) => (id === '0.intro' ? '序章' : `第 ${id.slice(2)} 課`)
   const pathOf = (id: string) => `/courses/software/${id.slice(2)}`
   await page.goto('/courses/software')
   const rows = page.locator('#stage-tools li')
-  for (const l of lessons) await expectLabel(rows.filter({ hasText: new RegExp(`${nameOf(l.id)}(?!\\d)`) }), l)
+  // 清單每一列用課名當標題(不顯示第幾課),所以用課名(完整比對)找那一列
+  for (const l of lessons) await expectLabel(rows.filter({ has: page.getByText(l.title, { exact: true }) }), l)
   await expect(page.getByText('試看', { exact: true })).toHaveCount(lessons.filter((l) => l.label === '試看').length)
   // 「開始學習」連到序章(不用登入就能看)
   await expect(page.getByRole('link', { name: '開始學習' })).toHaveAttribute('href', '/courses/software/intro')

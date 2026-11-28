@@ -71,8 +71,7 @@
 
 .play {
   flex: none;
-  display: grid;
-  place-items: center;
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -80,9 +79,12 @@
   color: var(--site-muted);
 }
 
-.row:is(a):hover .play {
-  background: var(--site-accent-solid);
-  color: var(--site-accent-contrast);
+/* 圖示用絕對定位加 margin: auto 置中,不靠 grid / flex 對齊 SVG 子項目(在 Chrome 量過偏移是 0;使用者回報 Safari 看起來沒置中,原因沒有在 Safari 重現確認) */
+.play svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: block;
 }
 
 .rowText {
@@ -103,12 +105,6 @@
 
 .row:is(a):hover .rowTitle {
   color: var(--site-link);
-}
-
-.rowNum {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--site-muted);
 }
 
 .badge {
@@ -187,7 +183,7 @@
 
   .row {
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
   }
 

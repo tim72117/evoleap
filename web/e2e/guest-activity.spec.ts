@@ -18,7 +18,7 @@ test.describe('訪客上課紀錄', () => {
     await page.goto(LESSON)
     const res = await opened
     expect(res.status()).toBe(200)
-    expect(JSON.parse(res.request().postData() ?? '{}')).toEqual({ lesson: 'live:l0/0.intro.json', from: '' })
+    expect(JSON.parse(res.request().postData() ?? '{}')).toEqual({ lesson: 'live:l0/0.intro.json', lang: 'zh-Hant', from: '' })
     const cookie = (await context.cookies()).find((c) => c.name === 'evoleap_guest')
     expect(cookie?.httpOnly).toBe(true)
     expect(cookie?.value).toMatch(/^[0-9a-f]{32}$/)

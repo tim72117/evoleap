@@ -24,7 +24,7 @@ test('課程頁:公開階段各一組清單(標題、課數),先不公開的零�
     await expect(group(page, id).locator('li').first()).toBeVisible()
   }
   // 起步階段的課連到 /courses/software/<課號>;基礎階段是規劃中、也有規劃中章節頁的連結
-  await expect(group(page, 'tools').getByRole('link', { name: /序章/ })).toHaveAttribute('href', '/courses/software/intro')
+  await expect(group(page, 'tools').getByRole('link', { name: '測試單課 software/0.intro' })).toHaveAttribute('href', '/courses/software/intro') // 序章(清單不顯示第幾課,用課名找)
   await expect(group(page, 'tools').locator('a[href="/courses/software/0"]')).toHaveCount(1)
   await expect(group(page, 'vibe-coding-basics').locator('a[href^="/courses/software/"]').first()).toBeVisible()
   expect(errors).toEqual([])

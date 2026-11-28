@@ -6,7 +6,7 @@ import { INTERACTIVE_ICON } from '../studio/interactive/scene'
 import styles from './LessonGroup.module.css'
 
 // 課程清單的共用元件:課程總覽頁(整門課一組)與各主題頁的課程地圖(一個單元一組)用同一個畫法。兒童版有自己的畫法,不用這個。
-// 群組可以收合,標題是 h3(單元標題下可放小字)。每一列:播放圖示、課號與課名、一句話、右側標籤與時長。
+// 群組可以收合,標題是 h3(單元標題下可放小字)。每一列:播放圖示、課名(不顯示第幾課)、一句話、右側標籤與時長。
 // 右側標籤:還沒開放的課「🌱 規劃中」、草稿(只有管理員拿到)「草稿」、
 //   未登入且開放的課「預覽」或鎖頭(登入後學習);確認登入狀態前(guest 為 false)不標,已登入的人不會閃過標籤;
 //   有腳本的課標「互動」,有估時間的課標分鐘數。
@@ -56,7 +56,6 @@ export function LessonGroup({
   subtitle,
   lessons,
   pathOf,
-  labelOf,
   guest,
   open = true,
   id,
@@ -69,8 +68,6 @@ export function LessonGroup({
   lessons: MapLesson[]
   /** 一堂課的連結;null 不連 */
   pathOf: (l: MapLesson) => string | null
-  /** 課號的顯示文字(「序章」「第 1 課」「1.2」) */
-  labelOf: (l: MapLesson) => string
   /** 確定是未登入的訪客(還在確認登入狀態時是 false) */
   guest: boolean
   open?: boolean
@@ -103,10 +100,7 @@ export function LessonGroup({
                 </svg>
               </span>
               <span className={styles.rowText}>
-                <span className={styles.rowTitle}>
-                  <span className={styles.rowNum}>{labelOf(l)}</span>
-                  {l.title}
-                </span>
+                <span className={styles.rowTitle}>{l.title}</span>
                 {l.summary && <span className={styles.rowGoal}>{l.summary}</span>}
               </span>
               <span className={styles.rowMeta}>

@@ -10,7 +10,8 @@ test('兒童課程地圖由資料庫讀取', async ({ page }) => {
   await page.goto(`${gated}/courses/kids#map`)
   expect((await res).status()).toBe(200)
   const map = page.locator('#map')
-  const row = (id: string) => map.locator('li').filter({ hasText: new RegExp(`^${id.replace('.', '\\.')}(?![\\d.])`) })
+  // 清單每一列用課名當標題(不顯示第幾課);測試資料的課名是「測試單課 <課程>/<課號>」,完整比對課名找那一列
+  const row = (id: string) => map.locator('li').filter({ has: page.getByText(`測試單課 kids/${id}`, { exact: true }) })
   await expect(row('0.1').getByRole('link', { name: '測試單課 kids/0.1' })).toHaveAttribute('href', '/courses/kids/0-1')
   // 每一課的標示(免費預覽、登入後學習、規劃中)依資料庫的課程地圖
   for (const l of await mapLessons(page.request, 'kids', gated)) await expectLabel(row(l.id), l)
@@ -36,7 +37,7 @@ test('網頁怎麼運作的課程地圖由資料庫讀取', async ({ page }) => 
   await page.goto('/courses/web#map')
   expect((await res).status()).toBe(200)
   const map = page.locator('#map')
-  const row = (id: string) => map.locator('li').filter({ hasText: new RegExp(`^${id.replace('.', '\\.')}(?![\\d.])`) })
+  const row = (id: string) => map.locator('li').filter({ has: page.getByText(`測試單課 web/${id}`, { exact: true }) })
   await expect(map.getByRole('heading', { name: /測試單元零/ })).toContainText('測試單元零的副標')
   await expect(row('0.1').getByRole('link', { name: '測試單課 web/0.1' })).toHaveAttribute('href', '/courses/web/0-1')
   // 每一課的標示依資料庫的課程地圖

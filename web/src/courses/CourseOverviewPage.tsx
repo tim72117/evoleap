@@ -22,7 +22,6 @@ import {
   artOf,
   lessonLink,
   overviewGroups,
-  rowLabel,
   rowLink,
   startLesson,
 } from "./overviewModel";
@@ -185,7 +184,6 @@ export function CourseOverviewPage({ course }: { course: Course }) {
                 subtitle={g.subtitle}
                 lessons={g.lessons}
                 pathOf={(l) => rowLink(course, g, l)}
-                labelOf={(l) => rowLabel(course, g, l)}
                 guest={guest}
               />
             ))}
