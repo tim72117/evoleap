@@ -33,10 +33,10 @@ export const AXES = {
 export type Jog = `${keyof typeof AXES}${'+' | '-'}`
 
 export function jog(pose: Pose, move: string): Pose {
-  const m = /^([xyz])([+-])$/.exec(move)
-  if (!m) throw new Error(`jog 要是 x+、x-、y+、y-、z+、z-(現在是 ${move})`)
+  const m = /^([xyz])(?:([+-])|=(-?\d+))$/.exec(move)
+  if (!m) throw new Error(`jog 要是 x+、x-、y+、y-、z+、z- 或 x=12 這種指定位置(現在是 ${move})`)
   const a = AXES[m[1] as keyof typeof AXES]
-  const next = pose[a.key] + (m[2] === '+' ? a.step : -a.step)
+  const next = m[3] !== undefined ? Number(m[3]) : pose[a.key] + (m[2] === '+' ? a.step : -a.step)
   return { ...pose, [a.key]: Math.min(a.max, Math.max(a.min, next)) }
 }
 

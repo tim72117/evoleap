@@ -106,7 +106,7 @@ export interface Stage {
    * 回傳這段的代號與長度。不同演員同時演、同一位演員依序演;使用者自己點的動作沒有虛擬滑鼠,從點下去那一刻開始。
    * 同一位演員上一段還沒演完又被觸發時,上一段直接跳到結果。之後 renderAt 也會帶著這些回應的結果(重排版時不會還原)。
    */
-  react(steps: Step[]): { id: number; duration: number }
+  react(steps: Step[], opts?: { fromFrame?: boolean }): { id: number; duration: number }
   /** 畫出回應 id 的第 ms 毫秒(從觸發那一刻算起),舞台本身停在上一次 renderAt 的時間 */
   reactAt(id: number, ms: number): void
   /** 清掉演過的回應:下一段回應從時間軸結尾的狀態演起(畫面在下次 reactAt 或 renderAt 時更新) */
@@ -812,13 +812,15 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   }
 
   /** 演員目前的狀態:最後一個觸發的回應,沒有就是時間軸結尾的狀態 */
-  function stateNow(id: string): unknown {
+  /** fromFrame:沒有演過回應時,接在畫面目前的狀態(不是時間軸結尾) */
+  function stateNow(id: string, fromFrame = false): unknown {
     for (let i = reactLog.length - 1; i >= 0; i--) if (reactLog[i].actor === id) return reactLog[i].state
+    if (fromFrame && id in views) return views[id].state
     for (let i = timeline.length - 1; i >= 0; i--) if (timeline[i].actor === id && timeline[i].state !== undefined) return timeline[i].state
     return cast0[id]
   }
 
-  function react(steps: Step[]): { id: number; duration: number } {
+  function react(steps: Step[], opts: { fromFrame?: boolean } = {}): { id: number; duration: number } {
     const rid = ++reactSeq
     const now: Record<string, unknown> = {}
     const offset: Record<string, number> = {}
@@ -834,7 +836,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const def = cast[id].def
       if (!def.apply) throw new Error(`${where}:「${id}」沒有狀態,不能演回應`)
       const kind = def.kinds.find((k) => k in s) as string
-      const prev = id in now ? now[id] : stateNow(id)
+      const prev = id in now ? now[id] : stateNow(id, opts.fromFrame)
       let state: unknown
       try {
         state = def.apply(prev, kind, s)

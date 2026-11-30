@@ -18,7 +18,7 @@
 // 部位操作(認識印表機;介紹文字在 parts.ts):
 //   { "mode": "parts" }       換面板:parts(認識部位)、move(移動)、feed(送料)、heat(加熱)、layers(分層,預設);換面板時噴嘴回到中間
 //   { "inspect": "spool" }    標亮部位並顯示介紹:spool、nozzle、bed、xaxis、yaxis、zaxis、screen;false 取消
-//   { "jog": "x+" }           移一格:x 噴頭左右、y 熱床前後、z 橫桿上下
+//   { "jog": "x+" }           移一格:x 噴頭左右、y 熱床前後、z 橫桿上下;"x=12" 直接移到指定位置(面板滑桿用)
 //   { "dot": true }           熱床上放一個亮點,讓學員把噴嘴移過去;false 拿掉
 //   { "feed": true }          送料:線從線材捲走到噴嘴、擠出一點
 //   { "color": "orange" }     換線材顏色:teal、orange、purple
@@ -37,7 +37,7 @@ import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
 import './actor.css'
 import { FILAMENTS, drawPrinter, type FilamentColor, type Layer, type Part } from './gl'
-import { COLOR_IDS, COLOR_NAMES, DOT, HOME, HOT_PARTS, MODES, MODE_NAMES, PARTS, PART_IDS, jog, reached, type Dot, type Mode, type Pose } from './parts'
+import { AXES, COLOR_IDS, COLOR_NAMES, DOT, HOME, HOT_PARTS, MODES, MODE_NAMES, PARTS, PART_IDS, jog, reached, type Dot, type Mode, type Pose } from './parts'
 import { BEAM_UP, BED, EXTENT, GANTRY, PITCH_LIMIT, SPOOL_AT, bounds, camera, path, type V, type View } from './scene'
 
 export type LayerShape = 'dome' | 'block'
@@ -88,7 +88,7 @@ export function pressSteps(st: Print3dState, name: string): ScriptStep[] | null 
   if (what === 'mode') return MODES.includes(arg as Mode) ? steps({ mode: arg }) : null
   if (what === 'choice' && st.mode === 'layers') return steps({ slice: Number(arg) }, { print: 'all' })
   if (what === 'part' && (st.mode === 'parts' || (st.mode === 'heat' && HOT_PARTS.includes(arg as Part)))) return steps({ inspect: arg })
-  if (what === 'jog' && st.mode === 'move') return steps({ jog: arg })
+  if (what === 'jog' && st.mode === 'move') return steps(arg.includes('=') ? { jog: arg, ms: 250 } : { jog: arg })
   if (st.mode === 'feed') {
     if (name === 'feed') return st.fed ? steps({ mode: 'feed' }, { feed: true }) : steps({ feed: true })
     if (what === 'color') return steps({ color: arg })
@@ -211,8 +211,11 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         </div>
         <div class="pl-mode" data-for="move">
           <p class="pl-head">移動看看</p>
-          ${[['噴頭', 'x-', '← 左', 'x+', '右 →'], ['熱床', 'y-', '往前', 'y+', '往後'], ['橫桿', 'z-', '↓ 下', 'z+', '上 ↑']]
-            .map(([name, a, al, b, bl]) => `<div class="pl-row"><span>${name}</span>${btn(`jog:${a}`, al)}${btn(`jog:${b}`, bl)}</div>`)
+          ${([['噴頭', 'x', '左', '右'], ['熱床', 'y', '前', '後'], ['橫桿', 'z', '下', '上']] as const)
+            .map(([name, axis, low, high]) => {
+              const a = AXES[axis]
+              return `<div class="pl-axis"><span>${name}</span><em>${low}</em><input type="range" class="pl-range" data-axis="${axis}" min="${a.min}" max="${a.max}" step="${a.step}" value="${HOME[a.key]}" aria-label="${name}(${low}到${high})"${pressable ? '' : ' tabindex="-1"'}><em>${high}</em></div>`
+            })
             .join('')}
           <div class="pl-info pl-task"><h3></h3><p></p></div>
         </div>
@@ -254,6 +257,17 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         height: `${r.h * k}px`,
       })
     }
+    // 滑桿:拖的時候把位置寫在 data-t 上並送出 click,走和按鈕一樣的點擊流程
+    const ranges = [...root.querySelectorAll<HTMLInputElement>('.pl-range')]
+    if (pressable)
+      for (const input of ranges) {
+        const mark = () => (input.dataset.t = `jog:${input.dataset.axis}=${input.value}`)
+        mark()
+        input.addEventListener('input', () => {
+          mark()
+          input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        })
+      }
     // 目前畫面的置中縮放(世界畫面座標 → viewBox)
     let fit = { k: 1, x: 0, y: 0 }
     // 觀看者拖曳出來的視角差(度);只影響自己看到的,不進時間軸
@@ -340,6 +354,11 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         latest = to
         const machine = to.mode !== 'layers'
         root.dataset.mode = to.mode
+        for (const input of ranges) {
+          const value = String(to.pose[AXES[input.dataset.axis as keyof typeof AXES].key])
+          if (input.value !== value) input.value = value
+          if (pressable) input.dataset.t = `jog:${input.dataset.axis}=${value}`
+        }
         const kindNow = view.ev?.kind as string | undefined
         const ease = kindNow && (MACHINE as readonly string[]).includes(kindNow) ? kit.ease.inOutCubic(view.ev!.p) : 1
         const mix = (a: number, b: number) => kit.lerp(a, b, ease)

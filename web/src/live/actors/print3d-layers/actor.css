@@ -3,7 +3,7 @@
 .A-print3d-layers {
   display: flex;
   width: 100%; height: 100%;
-  /* 不畫框也不鋪底色:印表機和面板直接放在舞台底色上,只用一條線分開 */
+  /* 不畫外框:印表機直接放在底上(底的淡格線和面板樣式在下面「試做」區塊) */
   font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   color: #14181d;
 }
@@ -47,7 +47,6 @@
 .A-print3d-layers .pl-btn.is-on { background: #e3f3f1; border-color: #0f766e; color: #0f766e; font-weight: 600; }
 .A-print3d-layers .pl-big { font-size: 30px; padding: 18px 0; }
 .A-print3d-layers .pl-color i { width: 22px; height: 22px; border-radius: 50%; }
-.A-print3d-layers .pl-row { display: grid; grid-template-columns: 72px 1fr 1fr; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 26px; }
 .A-print3d-layers .pl-info { margin-top: 20px; }
 .A-print3d-layers .pl-info h3 { margin: 0 0 8px; font-size: 30px; }
 .A-print3d-layers .pl-info h3:empty { display: none; }
@@ -61,10 +60,10 @@
 .A-print3d-layers.pl-pressable[data-mode="parts"] .pl-proxy[data-t],
 .A-print3d-layers.pl-pressable[data-mode="heat"] .pl-proxy[data-name="nozzle"],
 .A-print3d-layers.pl-pressable[data-mode="heat"] .pl-proxy[data-name="bed"] { pointer-events: auto; cursor: pointer; z-index: 2; }
-.A-print3d-layers.pl-pressable .pl-proxy[data-name="bed"] { z-index: 3; }
-.A-print3d-layers.pl-pressable .pl-proxy[data-name="screen"],
-.A-print3d-layers.pl-pressable .pl-proxy[data-name="spool"] { z-index: 5; }
-.A-print3d-layers.pl-pressable .pl-proxy[data-name="nozzle"] { z-index: 6; }
+.A-print3d-layers.pl-pressable[data-mode] .pl-proxy[data-name="bed"][data-t] { z-index: 3; }
+.A-print3d-layers.pl-pressable[data-mode] .pl-proxy[data-name="screen"][data-t],
+.A-print3d-layers.pl-pressable[data-mode] .pl-proxy[data-name="spool"][data-t] { z-index: 5; }
+.A-print3d-layers.pl-pressable[data-mode] .pl-proxy[data-name="nozzle"][data-t] { z-index: 6; }
 /* 分頁:隨時切到想玩的操作 */
 .A-print3d-layers .pl-tabs { display: grid; grid-template-columns: repeat(5, 1fr); margin-bottom: 20px; border-bottom: 2px solid #d5cfc0; }
 .A-print3d-layers .pl-tabs .pl-btn { padding: 8px 0 10px; font-size: 23px; color: #68717d; background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; margin-bottom: -2px; }
@@ -72,73 +71,93 @@
 .A-print3d-layers button.pl-choice { font: inherit; font-size: 28px; color: inherit; pointer-events: auto; cursor: pointer; }
 .A-print3d-layers button.pl-choice.is-on { color: #0f766e; font-weight: 600; }
 
-/* ===== 試做開始:選單面板的玻璃樣式(iOS 26 Liquid Glass)。不要這個樣式時,從這一行刪到「試做結束」即可 ===== */
-/* 只改 .pl-panel 與它裡面的東西;印表機場景不加框、不鋪底色 */
-.A-print3d-layers .pl-panel {
-  margin: 24px 24px 24px 0; padding: 24px;
-  border: 2px solid rgba(255, 255, 255, .75); border-radius: 48px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, .38) 46%, rgba(255, 255, 255, .56) 100%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
-  backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
-  box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, .95),
-    inset 0 -2px 1px rgba(255, 255, 255, .6),
-    inset 0 0 28px rgba(255, 255, 255, .45),
-    0 0 0 1px rgba(92, 76, 48, .10),
-    0 8px 20px -4px rgba(76, 62, 36, .18),
-    0 2px 8px rgba(76, 62, 36, .08);
-}
-.A-print3d-layers.pl-tallscreen .pl-panel { width: auto; margin: 0 24px 24px; border: 2px solid rgba(255, 255, 255, .75); }
+/* 軸線滑桿:玻璃軌道和圓形把手,高度加大方便手指拖 */
+.A-print3d-layers .pl-axis { display: grid; grid-template-columns: 62px 28px 1fr 28px; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 26px; }
+.A-print3d-layers .pl-axis em { font-style: normal; font-size: 23px; color: #525a65; text-align: center; }
+.A-print3d-layers .pl-range { -webkit-appearance: none; appearance: none; width: 100%; height: 72px; margin: 0; background: transparent; pointer-events: none; touch-action: none; }
+.A-print3d-layers.pl-pressable .pl-range { pointer-events: auto; cursor: pointer; }
+.A-print3d-layers .pl-range::-webkit-slider-runnable-track { height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25), 0 0 0 1px rgba(92, 76, 48, .14); }
+.A-print3d-layers .pl-range::-webkit-slider-thumb { -webkit-appearance: none; width: 56px; height: 56px; margin-top: -19px; border: 6px solid rgba(255, 255, 255, .92); border-radius: 50%; background: #12857b; box-shadow: 0 0 0 1px rgba(92, 76, 48, .18), 0 6px 14px -4px rgba(76, 62, 36, .45); }
+.A-print3d-layers .pl-range::-moz-range-track { height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25); }
+.A-print3d-layers .pl-range::-moz-range-thumb { width: 44px; height: 44px; border: 6px solid #fff; border-radius: 50%; background: #12857b; }
+.A-print3d-layers .pl-range:focus-visible { outline: 4px solid #0f766e; outline-offset: 2px; border-radius: 999px; }
 
-/* 按鈕:浮在玻璃上的一片玻璃 */
+/* ===== 試做開始:選單面板的玻璃樣式(iOS 26 Liquid Glass)。不要這個樣式時,從這一行刪到「試做結束」即可 ===== */
+/* 整個演員鋪一層淡格線(印表機場景和面板後面都看得到),面板透出格線 */
+.A-print3d-layers {
+  background-image:
+    linear-gradient(rgba(92, 76, 48, .125) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(92, 76, 48, .125) 2px, transparent 2px);
+  background-size: 48px 48px;
+}
+.A-print3d-layers .pl-panel {
+  width: 430px; margin: 24px 24px 24px 0; padding: 28px;
+  border: 0; border-radius: 48px;
+  /* 不模糊、不加底色,格線裡外接得起來;面板靠亮邊、斜向反光和淡影辨認 */
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .28) 44%, transparent 45%, transparent 62%, rgba(255, 255, 255, .22) 66%, transparent 74%);
+  box-shadow: inset 0 2px 1px #fff, inset 0 0 0 2px rgba(255, 255, 255, .75), 0 0 0 1px rgba(92, 76, 48, .18), 0 24px 48px -16px rgba(76, 62, 36, .24);
+}
+.A-print3d-layers.pl-tallscreen .pl-panel { width: auto; margin: 0 24px 24px; border: 0; }
+
+/* 按鈕、選項、分頁共用同一種玻璃:半透明、上緣亮邊、很淡的影子,不描邊 */
 .A-print3d-layers .pl-panel .pl-btn,
 .A-print3d-layers .pl-panel .pl-choice {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .62));
-  border: 2px solid rgba(255, 255, 255, .9); border-radius: 24px;
-  box-shadow: inset 0 2px 0 #fff, 0 0 0 1px rgba(92, 76, 48, .13), 0 4px 12px rgba(76, 62, 36, .10);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08));
+  border: 0; border-radius: 999px;
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 6px 16px -6px rgba(76, 62, 36, .22);
 }
-.A-print3d-layers .pl-panel .pl-big { border-radius: 999px; }
+.A-print3d-layers .pl-panel .pl-btn { min-height: 68px; padding-left: 12px; padding-right: 12px; }
 .A-print3d-layers .pl-panel .pl-stat + .pl-big { margin-top: 20px; }
+/* 選中的是染了綠色的玻璃 */
 .A-print3d-layers .pl-panel .pl-btn.is-on,
 .A-print3d-layers .pl-panel .pl-choice.is-on {
   color: #fff; font-weight: 600;
-  background: linear-gradient(180deg, #12857b, #0c6a63);
-  border-color: rgba(255, 255, 255, .28);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), 0 0 0 1px rgba(8, 78, 72, .55), 0 6px 16px rgba(15, 118, 110, .30);
+  background: linear-gradient(180deg, rgba(18, 133, 123, .76), rgba(12, 106, 99, .66));
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .18), 0 8px 18px -6px rgba(15, 118, 110, .45);
 }
 .A-print3d-layers .pl-panel .pl-btn.is-on.is-seen::after { color: #fff; }
 /* 線材顏色的圓點:加白圈,選中的綠底上也分得出來 */
-.A-print3d-layers .pl-panel .pl-color i { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(20, 24, 29, .18); }
+.A-print3d-layers .pl-panel .pl-color i { box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 
-/* 分頁:分段控制的膠囊,選中的那一格浮起成白色膠囊 */
+/* 分頁:一條玻璃膠囊,選中的那一格是浮起的亮玻璃 */
 .A-print3d-layers .pl-panel .pl-tabs {
-  gap: 2px; padding: 5px; margin-bottom: 24px;
-  border: 0; border-radius: 999px; background: rgba(104, 88, 58, .11);
-  box-shadow: inset 0 2px 5px rgba(76, 62, 36, .10), 0 1px 0 rgba(255, 255, 255, .85);
+  gap: 4px; padding: 8px; margin-bottom: 28px;
+  border: 0; border-radius: 999px; background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), inset 0 2px 8px rgba(76, 62, 36, .07);
 }
 .A-print3d-layers .pl-panel .pl-tabs .pl-btn {
-  margin: 0; padding: 11px 0; font-size: 24px; color: #4d545e;
-  background: transparent; border: 2px solid transparent; border-radius: 999px; box-shadow: none;
+  min-height: 56px; margin: 0; padding: 0; font-size: 23px; white-space: nowrap; color: #4d545e;
+  background: transparent; border: 0; border-radius: 999px; box-shadow: none;
 }
 .A-print3d-layers .pl-panel .pl-tabs .pl-btn.is-on {
-  color: #0b655e; border-color: #fff;
-  background: linear-gradient(180deg, #fff, rgba(255, 255, 255, .86));
-  box-shadow: inset 0 2px 0 #fff, 0 0 0 1px rgba(92, 76, 48, .08), 0 4px 12px rgba(76, 62, 36, .20);
+  color: #0b655e;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .22));
+  box-shadow: inset 0 2px 1px #fff, inset 0 0 0 1px rgba(255, 255, 255, .6), 0 6px 14px -6px rgba(76, 62, 36, .3);
 }
 
-/* 文字與分隔線:半透明底上加深,維持對比 */
+/* 底部的選項排成一列,不讓第三個落單 */
+.A-print3d-layers .pl-panel .pl-choices { grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 0; }
+.A-print3d-layers .pl-panel .pl-choices:has(.pl-choice:nth-of-type(4)) { grid-template-columns: 1fr 1fr; }
+.A-print3d-layers .pl-panel .pl-choices p { margin-bottom: 2px; }
+.A-print3d-layers .pl-panel .pl-choice { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0; font-size: 24px; white-space: nowrap; }
+
+/* 不畫分隔線,用間距分組;半透明底上文字加深,維持對比 */
+.A-print3d-layers .pl-panel .pl-stat { padding: 16px 6px; border-bottom: 0; }
+.A-print3d-layers .pl-panel .pl-head,
+.A-print3d-layers .pl-panel .pl-sub,
+.A-print3d-layers .pl-panel .pl-info,
+.A-print3d-layers .pl-panel .pl-choices p { padding-left: 6px; padding-right: 6px; }
 .A-print3d-layers .pl-panel .pl-head b,
 .A-print3d-layers .pl-panel .pl-sub,
 .A-print3d-layers .pl-panel .pl-stat span,
 .A-print3d-layers .pl-panel .pl-choices p { color: #525a65; }
 .A-print3d-layers .pl-panel .pl-info p { color: #353d47; }
-.A-print3d-layers .pl-panel .pl-stat { border-bottom-color: rgba(92, 76, 48, .14); }
 
 /* 可以點的時候:滑過、按下、鍵盤焦點(影片裡的面板沒有這些,也不加轉場) */
 .A-print3d-layers.pl-pressable .pl-panel button { transition: transform .12s ease, filter .12s ease; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) {
   .A-print3d-layers.pl-pressable .pl-panel button:hover { filter: brightness(1.04); }
-  .A-print3d-layers.pl-pressable .pl-panel button:not(.is-on):not(.pl-tab):hover { background: #fff; }
+  .A-print3d-layers.pl-pressable .pl-panel button:not(.is-on):not(.pl-tab):hover { background: rgba(255, 255, 255, .42); }
 }
 .A-print3d-layers.pl-pressable .pl-panel button:active { transform: scale(.95); filter: brightness(.92); }
 .A-print3d-layers.pl-pressable .pl-panel button:focus-visible { outline: 4px solid #0f766e; outline-offset: 3px; }

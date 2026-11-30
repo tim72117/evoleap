@@ -14,6 +14,7 @@ import { useCopy } from '../../site/useCopy'
 import { useLocale, useT } from '../../i18n/I18nProvider'
 import { ActorPush } from './ActorPush'
 import { StaticActor } from './StaticActor'
+import { useIdlePress } from './useIdlePress'
 import type { DemoPlan } from './demoEngine'
 import { checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
 import { captionAt, captionChars, splitTimedCaption } from './captionSplit'
@@ -303,6 +304,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       // 示範清單併進時間軸(嵌入的小播放器只播影片,不併)
       const demos = embed ? [] : list.filter((m) => m.demo)
       const timed = withDemoTimeline(expandAnswers(script, next), demos, voice?.durations)
+      // 隨時可以動手的演員(selfPress):載入前標好,演員才會畫成按鈕
+      if (interaction === 'static' && Object.values(script.cast).some((c) => ACTORS[c.actor]?.selfPress)) stageEl.dataset.pressable = '1'
       await stage.load(timed.script, {
         voice: voice?.durations,
         aspect,
@@ -465,6 +468,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   else if (current && pressed.current !== current.id) actorGen.current = holdAuto ? 'hold' : 'run'
   const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
+  const [shellOf] = useState(() => () => ctrl.current?.shell)
+  useIdlePress(pushHost, loaded, shellOf, interaction === 'static' && !current)
   // 靜態演員上場時,影片舞台的同一位演員從 DOM 拿掉:畫面上只有一份(播放器重建或重載舞台後照樣有效)
   const standIns = staticActor && current ? (current.interact?.cast ?? [(current.stage?.focus ?? '').split(':')[0]]).join(' ') : ''
   useLayoutEffect(() => {
