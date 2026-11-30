@@ -569,6 +569,19 @@
   min-height: 0;
 }
 
+/* 演員自己就是一整塊(固定尺寸、自己處理點擊):不畫外層卡片,標題列和舞台直接放在頁面底色上 */
+.staticHost.staticBare {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+.staticBare .staticHint {
+  background: transparent;
+}
+.staticBare .staticRoot :global(.live-stage) {
+  background: transparent;
+}
+
 /* 旁邊一起看的演員(stage.beside):浮在主要演員右邊的卡片,中間留一點間隙 */
 .staticBeside {
   position: relative;
@@ -1081,6 +1094,14 @@
   .controlPanel > * {
     transition: none;
   }
+}
+
+/* 3D 列印課:畫面中央就是要看、要拖的印表機,不放中央大按鈕蓋住它;播放/暫停用控制列(手機也一樣,下面的規則把它藏起來,這裡放回來) */
+.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-big) {
+  display: none !important;
+}
+.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-bottom .vp-play) {
+  display: block;
 }
 
 /* 手機(直拿或橫放)的播放器(只在互動課程頁,首頁的嵌入播放器不套用):播放/暫停只放在畫面中間的大按鈕,控制列上不放。播放中控制列出現時,大按鈕跟著出現(變成暫停鍵) */

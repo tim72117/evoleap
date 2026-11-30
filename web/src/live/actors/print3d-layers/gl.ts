@@ -20,7 +20,25 @@ export type Frame3d = {
   bedY: number
   spin: number
   lcd: string
+  /** 要標亮的部位;null = 沒有 */
+  highlight: Part | null
+  /** 噴嘴和熱床發燙的程度 0–1 */
+  heat: number
+  /** 線材從線材捲走到噴頭的進度 0–1 */
+  feed: number
+  /** 噴嘴下面擠出來的那一小段 0–1 */
+  drop: number
+  color: FilamentColor
 }
+
+export type Part = 'spool' | 'nozzle' | 'bed' | 'xaxis' | 'yaxis' | 'zaxis' | 'screen'
+/** 線材顏色:[深(側面與線)、淺(頂面)、稜線] */
+export const FILAMENTS = {
+  teal: ['#2a9d8f', '#7fd1c4', '#0f5f58'],
+  orange: ['#e76f2c', '#f6a96f', '#8f3d0f'],
+  purple: ['#7c5cc4', '#b9a3e8', '#43307a'],
+} as const
+export type FilamentColor = keyof typeof FILAMENTS
 
 type Mat = [side: string, front: string, top: string]
 const MATS = {
@@ -91,12 +109,14 @@ function build() {
   box(base, 56, 68, -66, 56, -20, -12, 'alu')
   box(base, -68, 68, -76, -66, -20, -12, 'alu')
   for (const x of [-62, 62]) slab(base, x - 0.35, x + 0.35, -66, 66, -12, -11.8, '#6b747f')
-  box(base, -9, 9, 68, 84, -22, -4, 'motor')
-  box(base, -26, -20, -72, 70, -12, -8, 'steel')
-  box(base, 20, 26, -72, 70, -12, -8, 'steel')
-  belt(base, -70, 70, (a, b) => [-0.5, 0.5, a, b, -10.5, -9.5])
+  const yparts = group(base)
+  box(yparts, -9, 9, 68, 84, -22, -4, 'motor')
+  box(yparts, -26, -20, -72, 70, -12, -8, 'steel')
+  box(yparts, 20, 26, -72, 70, -12, -8, 'steel')
+  belt(yparts, -70, 70, (a, b) => [-0.5, 0.5, a, b, -10.5, -9.5])
   // 控制盒:螢幕是一張畫布貼圖
-  box(base, 14, 78, -84, -72, -24, -6, 'motor')
+  const control = group(base)
+  box(control, 14, 78, -84, -72, -24, -6, 'motor')
   const lcdCanvas = document.createElement('canvas')
   lcdCanvas.width = 500
   lcdCanvas.height = 96
@@ -106,9 +126,10 @@ function build() {
   const lcd = new THREE.Mesh(new THREE.PlaneGeometry(50, 9.6), new THREE.MeshBasicMaterial({ map: lcdTexture }))
   lcd.rotation.x = Math.PI / 2
   lcd.position.set(43, -84.2, -13.8)
-  base.add(lcd)
-  disc(base, 73.6, -84.4, -13.8, 3.6, 0.8, '#8a929d')
-  slab(base, 73.2, 74, -85.1, -84.8, -13.8, -10.8, '#ffffff')
+  lcd.userData.noTint = true
+  control.add(lcd)
+  disc(control, 73.6, -84.4, -13.8, 3.6, 0.8, '#8a929d')
+  slab(control, 73.2, 74, -85.1, -84.8, -13.8, -10.8, '#ffffff')
 
   // ---------- 熱床(整組沿 Y 移動) ----------
   const bed = group(scene)
@@ -123,6 +144,11 @@ function build() {
   const contact = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.CircleGeometry(1, 48), flat('#14181d', { transparent: true, opacity: 0.18, depthWrite: false, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
   contact.position.z = 0.02
   bed.add(contact)
+  contact.userData.noTint = true
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(h * 2, h * 2), flat('#e0331f', { transparent: true, opacity: 0, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))
+  glow.position.z = 0.08
+  glow.userData.noTint = true
+  bed.add(glow)
   const square = new THREE.PlaneGeometry(2, 2)
   const circle = contact.geometry
 
@@ -138,25 +164,33 @@ function build() {
     return m
   }
   /** 螺紋:一串深色環,跟著橫桿高度往上下移 */
-  const threads = group(frame)
+  const zdrive = group(frame)
+  const threads = group(zdrive)
   for (const s of [-1, 1]) {
     box(frame, s * gx - 5, s * gx + 5, gy - 5, gy + 5, -12, gt, 'alu')
     slab(frame, s * gx - 0.35, s * gx + 0.35, gy - 5.15, gy - 5, -10, gt - 2, '#6b747f')
     const sx = s * (gx - 10)
-    box(frame, sx - 6, sx + 6, gy - 6, gy + 6, -12, 1, 'motor')
-    box(frame, sx - 3, sx + 3, gy - 3, gy + 3, 1, 5, 'steel')
-    rod(frame, sx, gy, (5 + gt) / 2, 1.2, gt - 5, '#b5bdc7')
+    box(zdrive, sx - 6, sx + 6, gy - 6, gy + 6, -12, 1, 'motor')
+    box(zdrive, sx - 3, sx + 3, gy - 3, gy + 3, 1, 5, 'steel')
+    rod(zdrive, sx, gy, (5 + gt) / 2, 1.2, gt - 5, '#b5bdc7')
     for (let z = 6; z < gt - 3; z += 2.4) rod(threads, sx, gy, z, 1.28, 0.6, '#4b5460')
   }
   box(frame, -gx - 5, gx + 5, gy - 5, gy + 5, gt, gt + 8, 'alu')
   const [px, , pz] = SPOOL_AT
-  box(frame, px - 3, px + 3, gy - 3, gy + 3, gt + 8, gt + 20, 'motor')
-  disc(frame, px, gy + 4, pz, 12, 1, '#aab1ba')
-  disc(frame, px, gy, pz, 8, 7, '#2a9d8f')
-  disc(frame, px, gy - 4, pz, 12, 1, '#e4e7eb')
-  disc(frame, px, gy - 4.6, pz, 8, 0.2, '#2a9d8f', false)
-  disc(frame, px, gy - 4.8, pz, 3.2, 0.2, '#c5ccd4')
-  const spokes = group(frame)
+  const reel = group(frame)
+  // 線材的顏色可以換:用自己的材質,不和別的零件共用
+  const plastic = flat(FILAMENTS.teal[0])
+  box(reel, px - 3, px + 3, gy - 3, gy + 3, gt + 8, gt + 20, 'motor')
+  disc(reel, px, gy + 4, pz, 12, 1, '#aab1ba')
+  const wound = disc(reel, px, gy, pz, 8, 7, '#2a9d8f')
+  disc(reel, px, gy - 4, pz, 12, 1, '#e4e7eb')
+  const face = disc(reel, px, gy - 4.6, pz, 8, 0.2, '#2a9d8f', false)
+  for (const m of [wound, face]) {
+    m.material = plastic
+    m.userData.noTint = true
+  }
+  disc(reel, px, gy - 4.8, pz, 3.2, 0.2, '#c5ccd4')
+  const spokes = group(reel)
   spokes.position.set(px, gy - 5, pz)
   slab(spokes, -2.6, 2.6, -0.1, 0.1, -0.4, 0.4, '#59626e')
   slab(spokes, -0.4, 0.4, -0.1, 0.1, -2.6, 2.6, '#59626e')
@@ -171,8 +205,9 @@ function build() {
 
   // ---------- 噴頭組(原點是噴嘴尖) ----------
   const head = group(scene)
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 0.6, 3, 4).rotateX(Math.PI / 2), mat('#c89b3c'))
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 0.6, 3, 4).rotateX(Math.PI / 2), flat('#c89b3c'))
   tip.position.z = 1.5
+  tip.userData.noTint = true
   head.add(tip)
   box(head, -4, 4, -3, 3, 3, 7, 'steel')
   box(head, -3, 3, -3, 3, 7, 10, 'fins')
@@ -191,7 +226,11 @@ function build() {
   }
   disc(head, 0, -7.5, 17.5, 1.3, 0.2, '#414a55', false)
   const hot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), flat('#cfd4da'))
+  hot.userData.noTint = true
   head.add(hot)
+  const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1, 12).rotateX(Math.PI / 2), plastic)
+  drop.userData.noTint = true
+  head.add(drop)
 
   // ---------- 模型的層:單位大小的柱體,畫的時候再縮放(輪廓取自繪圖工具的 ringAt) ----------
   const prism = (ring: [number, number][]) => new THREE.ExtrudeGeometry(new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false })
@@ -207,8 +246,35 @@ function build() {
   const lifted = group(top)
   const pool: THREE.Mesh[] = []
 
-  const filament = new THREE.Mesh(new THREE.BufferGeometry(), mat('#2a9d8f'))
+  const filament = new THREE.Mesh(new THREE.BufferGeometry(), plastic)
   scene.add(filament)
+
+  // 標亮部位:把那一組零件換成偏橘的材質,稜線也換色
+  const parts: Record<Part, THREE.Object3D> = { spool: reel, nozzle: head, bed, xaxis: beam, yaxis: yparts, zaxis: zdrive, screen: control }
+  const amber = new THREE.Color('#f5a524')
+  const litEdge = stroke('#c2410c')
+  const tints = new Map<THREE.Material, THREE.Material>()
+  const tint = (m: THREE.Material) => {
+    let t = tints.get(m)
+    if (!t) {
+      const copy = (m as THREE.MeshBasicMaterial).clone()
+      copy.color.lerp(amber, 0.65)
+      tints.set(m, (t = copy))
+    }
+    return t
+  }
+  const highlight = (which: Part | null) => {
+    for (const [name, root] of Object.entries(parts)) {
+      const on = name === which
+      root.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.material || m.userData.noTint) return
+        const base = (m.userData.base ??= m.material) as THREE.Material | THREE.Material[]
+        if ((o as THREE.LineSegments).isLineSegments) m.material = on ? litEdge : base
+        else m.material = !on ? base : Array.isArray(base) ? base.map(tint) : tint(base)
+      })
+    }
+  }
 
   const cam = new THREE.PerspectiveCamera()
   cam.up.set(0, 0, 1)
@@ -232,7 +298,19 @@ function build() {
     threads.position.z = (nz % 2.4) * 1
     fan.rotation.y = f.spin * 0.019
     spokes.rotation.y = f.spin * 0.002
-    ;(hot.material as THREE.MeshBasicMaterial).color.set(f.nozzle.hot ? '#dc4c2c' : '#cfd4da')
+    ;(hot.material as THREE.MeshBasicMaterial).color.set(f.nozzle.hot || f.heat > 0.5 ? '#dc4c2c' : '#cfd4da')
+    ;(tip.material as THREE.MeshBasicMaterial).color.set('#c89b3c').lerp(new THREE.Color('#e0331f'), f.heat)
+    ;(glow.material as THREE.MeshBasicMaterial).opacity = 0.4 * f.heat
+    const [dark, light, line] = FILAMENTS[f.color]
+    plastic.color.set(dark)
+    plain.mats[0].color.set(light)
+    plain.mats[1].color.set(dark)
+    plain.line.color.set(line)
+    const drip = Math.min(6, nz) * f.drop
+    drop.visible = drip > 0.05
+    drop.scale.z = drip || 1
+    drop.position.z = -drip / 2
+    highlight(f.highlight)
 
     if (f.lcd !== lcdText) {
       lcdText = f.lcd
@@ -285,6 +363,8 @@ function build() {
     const curve = new THREE.CubicBezierCurve3(from, new THREE.Vector3(px - 25, gy - 4, pz + 4), new THREE.Vector3(to.x, to.y, to.z + 22), to)
     filament.geometry.dispose()
     filament.geometry = new THREE.TubeGeometry(curve, 32, 0.45, 6)
+    // 索引沿著管子排:只畫前面一段,就是線走到哪裡
+    filament.geometry.setDrawRange(0, Math.round(32 * f.feed) * 6 * 6)
 
     renderer.autoClear = true
     renderer.render(scene, cam)

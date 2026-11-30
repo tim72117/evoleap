@@ -280,9 +280,20 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
     }
     touched.current = true
     onPress?.()
-    // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記
+    // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。
+    // 例外是宣告 selfPress 的演員:隨時可以動手,影片先暫停讓學員自己玩,按播放(或拖時間軸)回到講解的畫面
     if (moment.demo) {
-      pressDemo(name)
+      const what = name.split(':')[0]
+      const shell = demoRef.current?.shell()
+      if (what === 'tab' || what === 'stage' || !shell || !ACTORS[script.cast[actor]?.actor]?.selfPress) {
+        pressDemo(name)
+        return
+      }
+      const own = stage.press(actor, name)
+      if (!own) return
+      shell.pause()
+      handsOn.current = shell.time
+      runSelf(own)
       return
     }
     const steps = stage.press(actor, name)
@@ -326,6 +337,8 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
     })
   // 演員自己的回應與自動示範:同時只演一段;演完停一下,問演員下一步要示範什麼
   const selfStop = useRef<() => void>(() => {})
+  /** 學員在示範中自己動手時停下的影片時間;null = 畫面照示範 */
+  const handsOn = useRef<number | null>(null)
   const autoTimer = useRef<number>(0)
   const runSelf = (steps: unknown): void => {
     const stage = stageRef.current
@@ -359,6 +372,13 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       if (!stage || !d || !shell || loadedStage.current !== stage) return
       const { plan } = d
       const time = shell.time
+      if (handsOn.current !== null && (shell.playing || time !== handsOn.current)) {
+        handsOn.current = null
+        selfStop.current()
+        drawn = null
+      }
+      // 學員自己動手中:畫面是他的,示範不蓋掉
+      if (handsOn.current !== null) return
       let view = viewRef.current
       if (view && (shell.playing || time !== view.anchor)) viewRef.current = view = null
       if (view) view.offsetMs += dt * shell.rate
@@ -478,6 +498,8 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       host.style.maxHeight = ''
     }
     host.classList.toggle(styles.staticPage, asPage)
+    /** 演員自己處理點擊:一般網頁排版的演員,或固定尺寸但宣告 selfPress 的演員 */
+    const selfHandled = asPage || (interactive && !interact && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
     /** 當一般網頁時,寬度跟影片舞台上這位演員一樣,開場和後面才不會一寬一窄;找不到影片舞台(量不到)用 PAGE_WIDTH */
     const matchVideoWidth = (): void => {
       if (!asPage) return
@@ -506,7 +528,9 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       canvas.style.transform = `translate(${((root.clientWidth - w * k) / 2).toFixed(1)}px, ${((root.clientHeight - h * k) / 2).toFixed(1)}px) scale(${k.toFixed(4)})`
     }
     // 要在載入前標好:演員掛上去時依它決定畫不畫成按鈕
-    if (asPage) canvas.dataset.pressable = '1'
+    if (selfHandled) canvas.dataset.pressable = '1'
+    // 固定尺寸、宣告 selfPress 的演員自己就是一整塊:外面不再畫卡片(寫了 interact 的互動點也一樣)
+    host.classList.toggle(styles.staticBare, !asPage && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
     const stage = createStage(canvas)
     stageRef.current = stage
     // 沒有互動腳本時,自由點過的東西在網頁重新載入後補點一次(互動腳本的回應記在舞台上,重畫時照樣帶著)
@@ -567,7 +591,7 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       .then(() => {
         if (cancelled) return
         loadedStage.current = stage
-        setSelf(asPage && stage.pressable(actor))
+        setSelf(selfHandled && stage.pressable(actor))
         measure() // 第一次一定會畫:collapsed 還是空字串
         setPlan(dragging)
         ro = new ResizeObserver(measure)

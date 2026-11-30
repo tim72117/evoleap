@@ -15,6 +15,18 @@
 //   { "peek": 3 }          把第 3 層拿起來看它的形狀(要已經疊到那一層);{ "peek": false } 放回去
 //   { "turn": 30 }         視角往右轉 30 度(負數往左);{ "tilt": 10 } 再往下俯看 10 度
 //
+// 部位操作(認識印表機;介紹文字在 parts.ts):
+//   { "mode": "parts" }       換面板:parts(認識部位)、move(移動)、feed(送料)、heat(加熱)、layers(分層,預設);換面板時噴嘴回到中間
+//   { "inspect": "spool" }    標亮部位並顯示介紹:spool、nozzle、bed、xaxis、yaxis、zaxis、screen;false 取消
+//   { "jog": "x+" }           移一格:x 噴頭左右、y 熱床前後、z 橫桿上下
+//   { "dot": true }           熱床上放一個亮點,讓學員把噴嘴移過去;false 拿掉
+//   { "feed": true }          送料:線從線材捲走到噴嘴、擠出一點
+//   { "color": "orange" }     換線材顏色:teal、orange、purple
+//   { "heat": true }          噴嘴和熱床加熱(變紅);false 關掉
+// 學員直接操作(靜態互動,selfPress + press,互動點不寫 interact):點部位(3D 畫面或面板)、移動、送料、換色、加熱;
+// 「繼續看」是互動點的選項,不寫 target,顯示在畫面上方。
+// 整課寫成互動點的 demo(示範時間線)時,學員隨時可以按分頁、部位與按鈕:影片暫停,按播放回到講解。
+//
 // 觀看者也可以直接拖曳畫面轉視角(雙擊回到腳本的視角);拖曳只影響自己看到的角度,不進時間軸。
 //
 // 畫面上的列印機(畫法在 scene.ts,Three.js 的透視 3D;尺與標註是疊在上面的 SVG):X 軸橫桿與皮帶、Y 軸滑軌上前後移動的熱床、Z 軸絲桿與馬達、噴頭組、線材捲、控制盒螢幕。
@@ -22,16 +34,24 @@
 // 目標:window、model、nozzle、spool、bed、screen、xaxis(X 軸橫桿)、yaxis(Y 軸滑軌)、zaxis(Z 軸絲桿與馬達)、panel、slot(面板中間的空位)、layer(層高)、count(層數)、choice:層高(例如 choice:0.2)
 // 狀態 tried:完整疊好過的層高
 import { kit } from '../../kit'
-import { defineActor, type CommonStepFields } from '../../types'
+import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
 import './actor.css'
-import { drawPrinter, type Layer } from './gl'
+import { FILAMENTS, drawPrinter, type FilamentColor, type Layer, type Part } from './gl'
+import { COLOR_IDS, COLOR_NAMES, DOT, HOME, HOT_PARTS, MODES, MODE_NAMES, PARTS, PART_IDS, jog, reached, type Dot, type Mode, type Pose } from './parts'
 import { BEAM_UP, BED, EXTENT, GANTRY, PITCH_LIMIT, SPOOL_AT, bounds, camera, path, type V, type View } from './scene'
 
 export type LayerShape = 'dome' | 'block'
-export type Print3dProps = { shape?: LayerShape; height?: number; layer?: number; printed?: number; choices?: number[]; yaw?: number; pitch?: number }
-export type Print3dState = { shape: LayerShape; height: number; layer: number; count: number; peek: number | null; tried: number[]; yaw: number; pitch: number }
-type Kind = 'print' | 'slice' | 'peek' | 'turn' | 'tilt'
-type Step = CommonStepFields & { print?: number | 'all'; slice?: number; peek?: number | false; turn?: number; tilt?: number }
+export type Print3dProps = { shape?: LayerShape; height?: number; layer?: number; printed?: number; choices?: number[]; yaw?: number; pitch?: number; mode?: Mode }
+export type Print3dState = {
+  shape: LayerShape; height: number; layer: number; count: number; peek: number | null; tried: number[]; yaw: number; pitch: number
+  mode: Mode; part: Part | null; seen: Part[]; pose: Pose; dot: Dot | null; fed: boolean; color: FilamentColor; hot: boolean
+}
+const MACHINE = ['mode', 'inspect', 'jog', 'dot', 'feed', 'color', 'heat'] as const
+type Kind = 'print' | 'slice' | 'peek' | 'turn' | 'tilt' | (typeof MACHINE)[number]
+type Step = CommonStepFields & {
+  print?: number | 'all'; slice?: number; peek?: number | false; turn?: number; tilt?: number
+  mode?: Mode; inspect?: Part | false; jog?: string; dot?: boolean; feed?: boolean; color?: FilamentColor; heat?: boolean
+}
 
 /** 這個層高要疊幾層;除不盡就丟錯 */
 export function layersOf(height: number, layer: number): number {
@@ -61,13 +81,34 @@ export const canvasRatio = (dpr: number, scale: number): number => Math.min(2, M
 /** SVG viewBox(投影後的畫面座標) */
 const VIEW = { x: -540, y: -545, w: 1080, h: 920 }
 
+/** 學員點了 name(data-t)時要演的步驟;不能點回傳 null */
+export function pressSteps(st: Print3dState, name: string): ScriptStep[] | null {
+  const [what, arg] = [name.split(':')[0], name.slice(name.indexOf(':') + 1)]
+  const steps = (...list: object[]) => list as ScriptStep[]
+  if (what === 'mode') return MODES.includes(arg as Mode) ? steps({ mode: arg }) : null
+  if (what === 'choice' && st.mode === 'layers') return steps({ slice: Number(arg) }, { print: 'all' })
+  if (what === 'part' && (st.mode === 'parts' || (st.mode === 'heat' && HOT_PARTS.includes(arg as Part)))) return steps({ inspect: arg })
+  if (what === 'jog' && st.mode === 'move') return steps({ jog: arg })
+  if (st.mode === 'feed') {
+    if (name === 'feed') return st.fed ? steps({ mode: 'feed' }, { feed: true }) : steps({ feed: true })
+    if (what === 'color') return steps({ color: arg })
+  }
+  if (name === 'heat' && st.mode === 'heat') return steps({ heat: !st.hot })
+  return null
+}
+
 export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
   name: 'print3d-layers',
   // 版面照 1920 寬的舞台畫(固定 px),靜態互動時整個等比例縮放
   fixedSize: true,
-  kinds: ['print', 'slice', 'peek', 'turn', 'tilt'],
+  kinds: ['print', 'slice', 'peek', 'turn', 'tilt', ...MACHINE],
+  selfPress: true,
 
   duration(kind, step, _props, prev) {
+    if (kind === 'feed') return 2600
+    if (kind === 'heat') return 1600
+    if (kind === 'mode' || kind === 'inspect' || kind === 'dot' || kind === 'color') return 400
+    if (kind === 'jog') return 600
     if (kind === 'slice') return 700
     if (kind === 'peek' || kind === 'turn' || kind === 'tilt') return 800
     if (!prev) return 2000
@@ -85,11 +126,36 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     const count = props.printed ?? 0
     if (count < 0 || count > total) throw new Error(`printed 要在 0 到 ${total} 之間`)
     for (const c of props.choices ?? []) layersOf(height, c)
-    return { shape: props.shape ?? 'dome', height, layer, count, peek: null, tried: [], yaw: finite(props.yaw ?? 34, 'yaw'), pitch: inRange(props.pitch ?? 28, PITCH_LIMIT, 'pitch') }
+    const mode = props.mode ?? 'layers'
+    if (!MODES.includes(mode)) throw new Error(`mode 要是 ${MODES.join('、')}`)
+    return {
+      shape: props.shape ?? 'dome', height, layer, count, peek: null, tried: [], yaw: finite(props.yaw ?? 34, 'yaw'), pitch: inRange(props.pitch ?? 28, PITCH_LIMIT, 'pitch'),
+      mode, part: null, seen: [], pose: HOME, dot: null, fed: mode !== 'feed', color: 'teal', hot: false,
+    }
   },
 
   apply(state, kind, step) {
     const total = layersOf(state.height, state.layer)
+    if (kind === 'mode') {
+      const mode = step.mode as Mode
+      if (!MODES.includes(mode)) throw new Error(`mode 要是 ${MODES.join('、')}`)
+      return { ...state, mode, part: null, peek: null, pose: HOME, dot: null, fed: mode !== 'feed', hot: false }
+    }
+    if (kind === 'inspect') {
+      if (step.inspect === false) return { ...state, part: null }
+      const part = step.inspect as Part
+      if (!PART_IDS.includes(part)) throw new Error(`inspect 要是 ${PART_IDS.join('、')} 或 false`)
+      return { ...state, part, seen: state.seen.includes(part) ? state.seen : [...state.seen, part] }
+    }
+    if (kind === 'jog') return { ...state, pose: jog(state.pose, String(step.jog)) }
+    if (kind === 'dot') return { ...state, dot: step.dot === false ? null : DOT }
+    if (kind === 'feed') return { ...state, fed: step.feed !== false }
+    if (kind === 'color') {
+      const color = step.color as FilamentColor
+      if (!COLOR_IDS.includes(color)) throw new Error(`color 要是 ${COLOR_IDS.join('、')}`)
+      return { ...state, color }
+    }
+    if (kind === 'heat') return { ...state, hot: step.heat !== false, part: null }
     if (kind === 'turn') return { ...state, yaw: finite(state.yaw + Number(step.turn), 'turn') }
     if (kind === 'tilt') return { ...state, pitch: inRange(state.pitch + Number(step.tilt), PITCH_LIMIT, 'pitch') }
     if (kind === 'slice') {
@@ -112,6 +178,12 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
   mount(root, props) {
     root.classList.add('A-print3d-layers')
     const choices = props.choices ?? []
+    // 靜態互動(外層標 data-pressable):可以點的畫成按鈕;影片裡是一般元素
+    const pressable = !!root.closest('[data-pressable]')
+    if (pressable) root.classList.add('pl-pressable')
+    const btn = (name: string, label: string, cls = '') =>
+      pressable ? `<button type="button" class="pl-btn ${cls}" data-t="${name}">${label}</button>` : `<div class="pl-btn ${cls}" data-t="${name}">${label}</div>`
+    let latest: Print3dState | null = null
     const proxies = ['model', 'nozzle', 'spool', 'bed', 'screen', 'xaxis', 'yaxis', 'zaxis']
     root.innerHTML = `
       <div class="pl-scene">
@@ -121,14 +193,43 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           <text class="pl-peek-label" x="0" y="${VIEW.y + 44}" text-anchor="middle"></text>
         </svg>
         <p class="pl-nogl" hidden>這個瀏覽器無法顯示 3D 畫面（WebGL 不可用）。換一個瀏覽器，或開啟硬體加速後重新整理。</p>
-        ${proxies.map((n) => `<i class="pl-proxy" data-name="${n}"></i>`).join('')}
+        ${proxies.map((n) => `<i class="pl-proxy" data-name="${n}"${pressable && n !== 'model' ? ` data-t="part:${n}" title="${PARTS[n as Part].name}"` : ''}></i>`).join('')}
       </div>
       <div class="pl-panel">
-        <div class="pl-stat pl-layer"><span>層高</span><b></b></div>
-        <div class="pl-stat pl-count"><span>疊了幾層</span><b></b></div>
-        <div class="pl-stat pl-tall"><span>現在多高</span><b></b></div>
-        <div class="pl-slot"></div>
-        ${choices.length ? `<div class="pl-choices"><p>換一種層高</p>${choices.map((c) => `<div class="pl-choice" data-v="${c}">${fmt(c)} mm</div>`).join('')}</div>` : ''}
+        <div class="pl-tabs">${MODES.slice(1).concat('layers').map((m) => btn(`mode:${m}`, MODE_NAMES[m], 'pl-tab')).join('')}</div>
+        <div class="pl-mode" data-for="layers">
+          <div class="pl-stat pl-layer"><span>層高</span><b></b></div>
+          <div class="pl-stat pl-count"><span>疊了幾層</span><b></b></div>
+          <div class="pl-stat pl-tall"><span>現在多高</span><b></b></div>
+          <div class="pl-slot"></div>
+          ${choices.length ? `<div class="pl-choices"><p>換一種層高</p>${choices.map((c) => (pressable ? `<button type="button" class="pl-choice" data-v="${c}" data-t="choice:${c}">${fmt(c)} mm</button>` : `<div class="pl-choice" data-v="${c}">${fmt(c)} mm</div>`)).join('')}</div>` : ''}
+        </div>
+        <div class="pl-mode" data-for="parts">
+          <p class="pl-head">認識部位 <b class="pl-seen"></b></p>
+          <div class="pl-grid">${PART_IDS.map((id) => btn(`part:${id}`, PARTS[id].name, 'pl-part')).join('')}</div>
+          <div class="pl-info"><h3></h3><p></p></div>
+        </div>
+        <div class="pl-mode" data-for="move">
+          <p class="pl-head">移動看看</p>
+          ${[['噴頭', 'x-', '← 左', 'x+', '右 →'], ['熱床', 'y-', '往前', 'y+', '往後'], ['橫桿', 'z-', '↓ 下', 'z+', '上 ↑']]
+            .map(([name, a, al, b, bl]) => `<div class="pl-row"><span>${name}</span>${btn(`jog:${a}`, al)}${btn(`jog:${b}`, bl)}</div>`)
+            .join('')}
+          <div class="pl-info pl-task"><h3></h3><p></p></div>
+        </div>
+        <div class="pl-mode" data-for="feed">
+          <p class="pl-head">送料</p>
+          ${btn('feed', '送料', 'pl-big')}
+          <p class="pl-sub">線材顏色</p>
+          <div class="pl-grid">${COLOR_IDS.map((c) => btn(`color:${c}`, `<i style="background:${FILAMENTS[c][0]}"></i>${COLOR_NAMES[c]}`, 'pl-color')).join('')}</div>
+          <div class="pl-info pl-fed"><h3></h3><p></p></div>
+        </div>
+        <div class="pl-mode" data-for="heat">
+          <p class="pl-head">加熱</p>
+          <div class="pl-stat pl-temp-nozzle"><span>噴頭</span><b></b></div>
+          <div class="pl-stat pl-temp-bed"><span>熱床</span><b></b></div>
+          ${btn('heat', '打開加熱', 'pl-big')}
+          <div class="pl-info pl-warn"><h3></h3><p></p></div>
+        </div>
       </div>`
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
     const world = q<SVGGElement>('.pl-world')
@@ -177,13 +278,14 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     scene.addEventListener('pointerdown', (e) => {
       from0 = { x: e.clientX, y: e.clientY, at: offset }
       moved = false
-      scene.setPointerCapture?.(e.pointerId)
     })
     scene.addEventListener('pointermove', (e) => {
       if (!from0) return
       const dx = e.clientX - from0.x
       const dy = e.clientY - from0.y
       if (!moved && Math.hypot(dx, dy) < 5) return
+      // 開始拖了才抓住指標:一按下就抓的話,點部位的 click 會變成點在畫面上
+      if (!moved) scene.setPointerCapture?.(e.pointerId)
       moved = true
       const wanted = from0.at.pitch + dy * 0.3
       const pitch = Math.min(PITCH_LIMIT[1] - scriptPitch, Math.max(PITCH_LIMIT[0] - scriptPitch, wanted))
@@ -235,24 +337,36 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           pitch: clamp(scriptPitch + offset.pitch, PITCH_LIMIT),
         })
 
+        latest = to
+        const machine = to.mode !== 'layers'
+        root.dataset.mode = to.mode
+        const kindNow = view.ev?.kind as string | undefined
+        const ease = kindNow && (MACHINE as readonly string[]).includes(kindNow) ? kit.ease.inOutCubic(view.ev!.p) : 1
+        const mix = (a: number, b: number) => kit.lerp(a, b, ease)
+        const heat = mix(from.hot ? 1 : 0, to.hot ? 1 : 0)
+        const feed = mix(from.fed ? 1 : 0, to.fed ? 1 : 0)
+
         // 三軸運動:噴頭沿 X 左右、熱床沿 Y 前後(合起來噴嘴在模型上畫圓),橫桿沿 Z 上下
         const printingNow = !!printing && p < 1 && to.count > from.count
         const last = Math.max(0, Math.min(drawn, total) - 1)
         const half = halfWidthOf(shape, base.height, layer, last)
         const swing = printingNow ? kit.clamp(Math.min(p, 1 - p) * 8) : 0
         const phase = printing ? printing.local / 170 : 0
-        const nx = printingNow ? Math.cos(phase) * half * swing : 36
-        const bedY = printingNow ? -Math.sin(phase) * half * swing : 0
+        // 部位操作時噴嘴照學員移到的位置;從分層畫面切過來時由停車位置滑過去
+        const park = (st: Print3dState) => (st.mode === 'layers' ? { x: 36, bed: 0, z: st.count * st.layer + 7 } : st.pose)
+        const nx = machine ? mix(park(from).x, to.pose.x) : printingNow ? Math.cos(phase) * half * swing : 36
+        const bedY = machine ? mix(park(from).bed, to.pose.bed) : printingNow ? -Math.sin(phase) * half * swing : 0
         const tall = (st: Print3dState) => st.count * st.layer
-        const nz = printingNow ? (last + 1) * layer : kit.lerp(tall(from), tall(to), ev ? kit.ease.inOutCubic(p) : 1) + 7
+        const nz = machine ? mix(park(from).z, to.pose.z) : printingNow ? (last + 1) * layer : kit.lerp(tall(from), tall(to), ev ? kit.ease.inOutCubic(p) : 1) + 7
         const spin = printingNow ? printing.local : 0
-        const lcdText = printingNow ? `列印中 ${Math.round((drawn / total) * 100)}%　噴頭 200°C` : '噴頭 200°C　熱床 60°C'
+        const [tn, tb] = [Math.round(25 + 175 * (to.mode === 'heat' ? heat : 1)), Math.round(25 + 35 * (to.mode === 'heat' ? heat : 1))]
+        const lcdText = printingNow ? `列印中 ${Math.round((drawn / total) * 100)}%　噴頭 200°C` : `噴頭 ${tn}°C　熱床 ${tb}°C`
 
         // 模型:一層一個柱體;拿起來的那一層升到模型上方
         let peekAmount = 0
         let peekIndex = -1
         const layers: Layer[] = []
-        for (let i = 0; i < drawn; i++) {
+        for (let i = 0; i < (machine ? 0 : drawn); i++) {
           const grow = i === full ? part : 1
           const up = ev?.kind === 'peek' ? kit.lerp(lift(from, i), lift(to, i), e) : lift(base, i)
           if (up > peekAmount) {
@@ -269,7 +383,13 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           const [x, y] = cam.p([82, -20, mm])
           ruler += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}h18"/><text x="${(x + 24).toFixed(1)}" y="${(y + 8).toFixed(1)}">${mm} mm</text>`
         }
-        kit.setIf(world as unknown as HTMLElement, 'html', `<g class="pl-ruler">${ruler}</g>`)
+        // 亮點:跟著熱床前後移動,虛線指到它在熱床上的位置
+        let marker = ''
+        if (to.dot) {
+          const [x, y] = cam.p([to.dot.x, to.dot.y + bedY, to.dot.z])
+          marker = `<g class="pl-dot${reached(to.pose, to.dot) ? ' is-hit' : ''}"><path d="${path(cam, [[to.dot.x, to.dot.y + bedY, 0], [to.dot.x, to.dot.y + bedY, to.dot.z]])}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/></g>`
+        }
+        kit.setIf(world as unknown as HTMLElement, 'html', machine ? marker : `<g class="pl-ruler">${ruler}</g>`)
         label.textContent = peekIndex >= 0 ? `第 ${peekIndex + 1} 層:一片薄薄的${shape === 'dome' ? '圓' : '正方形'}` : ''
         label.style.opacity = peekAmount.toFixed(3)
 
@@ -287,7 +407,7 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           const [pw, ph] = [Math.round(cw * ratio), Math.round(ch * ratio)]
           if (gl.width !== pw || gl.height !== ph) Object.assign(gl, { width: pw, height: ph })
           const visible = { x: VIEW.x - (cw / meet - VIEW.w) / 2, y: VIEW.y - (ch / meet - VIEW.h) / 2, w: cw / meet, h: ch / meet }
-          const ok = drawPrinter(gl, { camera: cam, fit, visible, shape, layers, contact: drawn ? halfWidthOf(shape, base.height, layer, 0) * 1.08 : 0, opacity: slicing ? Math.abs(1 - 2 * p) : 1, nozzle: { x: nx, z: nz, hot: printingNow }, bedY, spin, lcd: lcdText }, () => redraw())
+          const ok = drawPrinter(gl, { camera: cam, fit, visible, shape, layers, contact: !machine && drawn ? halfWidthOf(shape, base.height, layer, 0) * 1.08 : 0, opacity: slicing ? Math.abs(1 - 2 * p) : 1, nozzle: { x: nx, z: nz, hot: printingNow }, bedY, spin, lcd: lcdText, highlight: to.part, heat, feed, drop: to.mode === 'feed' ? kit.clamp((feed - 0.8) * 5) : 0, color: to.color }, () => redraw())
           // null:context 暫時遺失,保留原本的畫面,回復時重畫
           if (ok !== null) nogl.hidden = ok
         }
@@ -308,7 +428,38 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         countText.textContent = `${drawn} / ${total}`
         tallText.textContent = `${fmt(drawn * layer)} mm`
         for (const el of root.querySelectorAll<HTMLElement>('.pl-choice')) el.classList.toggle('is-on', Number(el.dataset.v) === layer)
+
+        for (const el of root.querySelectorAll<HTMLElement>('.pl-tab')) el.classList.toggle('is-on', el.dataset.t === `mode:${to.mode}`)
+
+        // 部位操作的面板
+        const text = (sel: string, value: string) => kit.setIf(q(sel), 'text', value)
+        const info = (box: string, title: string, body: string) => {
+          text(`${box} h3`, title)
+          text(`${box} p`, body)
+        }
+        text('.pl-seen', `${to.seen.length} / ${PART_IDS.length}`)
+        for (const el of root.querySelectorAll<HTMLElement>('.pl-part')) {
+          const id = el.dataset.t!.slice(5) as Part
+          el.classList.toggle('is-on', to.part === id)
+          el.classList.toggle('is-seen', to.seen.includes(id))
+        }
+        const shown = to.part ? PARTS[to.part] : null
+        info('[data-for="parts"] .pl-info', shown?.name ?? '', shown?.text ?? '點印表機上的部位，或點上面的名字。拖曳畫面可以轉方向。')
+        if (to.dot) {
+          const hit = reached(to.pose, to.dot)
+          info('.pl-task', hit ? '到了！' : '小任務', hit ? '三個方向合起來，噴嘴就能到任何位置。' : '把噴嘴移到橘色亮點上。熱床也要動。')
+        } else info('.pl-task', '', '噴頭左右、熱床前後、橫桿上下。')
+        info('.pl-fed', to.fed ? '擠出來了' : '還沒送料', to.fed ? '線一路走到噴頭，加熱融化後從噴嘴擠出。' : '按「送料」，看線從哪裡走到哪裡。')
+        for (const el of root.querySelectorAll<HTMLElement>('.pl-color')) el.classList.toggle('is-on', el.dataset.t === `color:${to.color}`)
+        text('[data-t="feed"]', to.fed ? '再看一次' : '送料')
+        text('.pl-temp-nozzle b', `${tn}°C`)
+        text('.pl-temp-bed b', `${tb}°C`)
+        text('[data-t="heat"]', to.hot ? '關掉加熱' : '打開加熱')
+        const touched = to.mode === 'heat' && to.part && HOT_PARTS.includes(to.part)
+        info('.pl-warn', to.hot ? (touched ? '很燙，不能摸' : '小心燙') : '', to.hot ? (touched ? '要碰它，先請大人關掉加熱，等它涼下來。' : '噴嘴約 200°C、熱床約 60°C。列印和取件請大人來。') : '打開加熱，看哪裡會變燙。')
+        root.querySelector('.pl-warn')!.classList.toggle('is-hot', to.hot)
       },
+      press: (name) => (latest ? pressSteps(latest, name) : null),
       target(name) {
         if (name === 'window') return root
         if (proxies.includes(name)) return proxy(name)

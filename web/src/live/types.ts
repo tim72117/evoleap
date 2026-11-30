@@ -176,6 +176,8 @@ export interface Actor<K extends string = string, S extends object = object, P e
   readonly fixedSize?: boolean
   /** 靜態互動時當一般網頁排版(限寬、可捲動);實例要有 press,自己處理點擊 */
   readonly page?: boolean
+  /** 靜態互動時照固定尺寸演出,但自己處理點擊(實例有 press);互動點寫了 interact 時不適用 */
+  readonly selfPress?: boolean
   /** 這個動作要多久(毫秒) */
   duration(kind: K, step: S, props: P, prev: St | undefined): number
   /** camera 為 auto 時建議看哪裡;false = 全景,undefined = 沿用上一個鏡頭 */
