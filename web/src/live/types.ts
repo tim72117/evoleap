@@ -154,6 +154,11 @@ export interface ActorInstance<St = undefined> {
    * 有寫的演員,靜態互動不疊透明按鈕:外層標 data-pressable,演員把可以點的東西畫成真正的 <button>(README 第 2A.7 節)
    */
   press?(name: string): ScriptStep[] | null
+  /**
+   * 選用:演員自己畫 callout(例如 3D 部件上的標籤)。回傳 true 表示接手了,舞台不畫聚光燈和說明框。
+   * 沒有 callout 或指到別的演員時傳 null,讓演員清掉
+   */
+  callout?(on: { target: string; text: string; opacity: number } | null): boolean
   /** 選用:放在舞台左側的浮空按鈕(靜態互動時由播放頁畫,點了和點身上的 data-t 一樣);沒有回傳 null */
   controls?(): ActorControl[] | null
   /** 選用:自動示範的下一步(靜態互動時載入後、每段回應演完後問一次);沒有下一步回傳 null */

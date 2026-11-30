@@ -29,7 +29,7 @@
 //   舞台的動作:
 //     { "card": "標題", "eyebrow": "小標", "sub": "副標" }         全畫面的章節卡/片尾卡
 //       加 "fx": "rise":標題逐字由模糊浮現,[[強調]] 的字落定後畫上螢光筆(宣傳片用)
-//     { "callout": "claude:ask", "text": "說明" }                 聚光燈:其他地方變暗,框出目標並顯示說明
+//     { "callout": "claude:ask", "text": "說明" }                 聚光燈:其他地方變暗,框出目標並顯示說明(演員有 callout 時由演員自己標,例如標在 3D 部件上)
 //     { "show": "finder", …其他欄位轉給演員 }                     演員出場(淡入);其他欄位會當成給演員的動作
 //     { "hide": "finder" }                                        演員退場
 //     { "move": "finder", "to": "center" }                        演員移到新位置
@@ -756,12 +756,19 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const bubble = $('.st-bubble')
     const step = e?.step as StageStepOf<'callout'> | undefined
     const target = e && step ? resolve(step.callout) : null
-    if (!e || !step || !target) {
+    const o = e ? Math.min(kit.progress(e.local, 0, 320), kit.progress(e.dur - e.local, 0, 320)) : 0
+    // 會自己畫標示的演員(例如標在 3D 部件上):接手了就不畫下面的聚光燈和說明框
+    const [owner, name] = step ? step.callout.split(':') : []
+    let handled = false
+    for (const id in cast) {
+      const on = id === owner && target && step ? { target: name, text: step.text || '', opacity: o } : null
+      if (cast[id].inst.callout?.(on) && on) handled = true
+    }
+    if (!e || !step || !target || handled) {
       spot.hidden = true
       bubble.hidden = true
       return
     }
-    const o = Math.min(kit.progress(e.local, 0, 320), kit.progress(e.dur - e.local, 0, 320))
     const r = rectOf(target)
     spot.hidden = false
     kit.css(spot, { ...kit.spotlight(o, r, { dim: 0.55, pad: 10, radius: 12 }), outline: `3px solid rgba(217,119,87,${o.toFixed(3)})` })

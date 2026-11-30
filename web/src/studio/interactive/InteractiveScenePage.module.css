@@ -1103,6 +1103,23 @@
 .page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-bottom .vp-play) {
   display: block;
 }
+/* 播放中也要能轉印表機、按面板:蓋在舞台上的手勢層不擋(點面板會先暫停,由 useIdlePress 處理) */
+.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-hit) {
+  pointer-events: none;
+}
+/* 手勢層不擋之後,觸控點畫面叫不出控制列:播放中一直顯示 */
+.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-ui) {
+  opacity: 1;
+}
+.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-ui > *) {
+  pointer-events: auto;
+}
+/* 控制列一直在:字幕墊高,不壓到播放條(手機照手機版自己的位置) */
+@media (min-width: 601px) and (min-height: 501px) {
+  .page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-caption) {
+    bottom: calc(var(--vp-below) + 84px);
+  }
+}
 
 /* 手機(直拿或橫放)的播放器(只在互動課程頁,首頁的嵌入播放器不套用):播放/暫停只放在畫面中間的大按鈕,控制列上不放。播放中控制列出現時,大按鈕跟著出現(變成暫停鍵) */
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {

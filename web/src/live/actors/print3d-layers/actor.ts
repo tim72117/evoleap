@@ -190,6 +190,7 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         <canvas class="pl-gl" aria-hidden="true"></canvas>
         <svg class="pl-over" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <g class="pl-world"></g>
+          <g class="pl-tag"></g>
           <text class="pl-peek-label" x="0" y="${VIEW.y + 44}" text-anchor="middle"></text>
         </svg>
         <p class="pl-nogl" hidden>這個瀏覽器無法顯示 3D 畫面（WebGL 不可用）。換一個瀏覽器，或開啟硬體加速後重新整理。</p>
@@ -275,6 +276,9 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     let from0: { x: number; y: number; at: View } | null = null
     let moved = false
     let redraw = () => {}
+    // 舞台的 callout 指到 3D 部件時,標在部件上(跟著轉視角),不用平面的框
+    let tag: { part: Part; text: string; opacity: number } | null = null
+    const tagLayer = root.querySelector<SVGGElement>('.pl-tag')!
     // 腳本目前的俯角:拖曳的差要讓兩者相加留在範圍內
     let scriptPitch = 0
     // 只量整個舞台被外層縮放的倍率;鏡頭、進場這些隨時間變的 transform 在舞台裡面,不影響畫布大小(同一時間畫出同樣結果)
@@ -426,10 +430,33 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           const [pw, ph] = [Math.round(cw * ratio), Math.round(ch * ratio)]
           if (gl.width !== pw || gl.height !== ph) Object.assign(gl, { width: pw, height: ph })
           const visible = { x: VIEW.x - (cw / meet - VIEW.w) / 2, y: VIEW.y - (ch / meet - VIEW.h) / 2, w: cw / meet, h: ch / meet }
-          const ok = drawPrinter(gl, { camera: cam, fit, visible, shape, layers, contact: !machine && drawn ? halfWidthOf(shape, base.height, layer, 0) * 1.08 : 0, opacity: slicing ? Math.abs(1 - 2 * p) : 1, nozzle: { x: nx, z: nz, hot: printingNow }, bedY, spin, lcd: lcdText, highlight: to.part, heat, feed, drop: to.mode === 'feed' ? kit.clamp((feed - 0.8) * 5) : 0, color: to.color }, () => redraw())
+          const ok = drawPrinter(gl, { camera: cam, fit, visible, shape, layers, contact: !machine && drawn ? halfWidthOf(shape, base.height, layer, 0) * 1.08 : 0, opacity: slicing ? Math.abs(1 - 2 * p) : 1, nozzle: { x: nx, z: nz, hot: printingNow }, bedY, spin, lcd: lcdText, highlight: tag?.part ?? to.part, heat, feed, drop: to.mode === 'feed' ? kit.clamp((feed - 0.8) * 5) : 0, color: to.color }, () => redraw())
           // null:context 暫時遺失,保留原本的畫面,回復時重畫
           if (ok !== null) nogl.hidden = ok
         }
+
+        // 部件上的標籤:圓點釘在部件,拉一條引線到文字
+        let tagged = ''
+        if (tag) {
+          const anchors: Record<Part, V> = {
+            spool: SPOOL_AT,
+            nozzle: [nx, -7, nz + 8],
+            bed: [BED.half * 0.55, bedY - BED.half * 0.55, 0],
+            xaxis: [-GANTRY.x * 0.55, GANTRY.y, nz + BEAM_UP],
+            yaxis: [0, -68, -9],
+            zaxis: [-GANTRY.x + 6, GANTRY.y, GANTRY.top * 0.62],
+            screen: [46, -84, -15],
+          }
+          const [px, py] = cam.p(anchors[tag.part])
+          const [x, y] = [fit.x + px * fit.k, fit.y + py * fit.k]
+          const width = [...tag.text].reduce((w, c) => w + (c.charCodeAt(0) > 255 ? 32 : 18), 40)
+          const side = x < VIEW.x + VIEW.w / 2 ? -1 : 1
+          const cx = kit.clamp(x + side * (90 + width / 2), VIEW.x + width / 2 + 12, VIEW.x + VIEW.w - width / 2 - 12)
+          const cy = kit.clamp(y - 100, VIEW.y + 40, VIEW.y + VIEW.h - 40)
+          const words = tag.text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
+          tagged = `<g opacity="${tag.opacity.toFixed(3)}"><path d="M${x.toFixed(1)} ${y.toFixed(1)}L${cx.toFixed(1)} ${cy.toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11"/><rect x="${(cx - width / 2).toFixed(1)}" y="${(cy - 30).toFixed(1)}" width="${width}" height="60" rx="30"/><text x="${cx.toFixed(1)}" y="${(cy + 11).toFixed(1)}" text-anchor="middle">${words}</text></g>`
+        }
+        kit.setIf(tagLayer as unknown as HTMLElement, 'html', tagged)
 
         const around = (pts: V[]) => bounds(cam, pts)
         const cube = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
@@ -477,6 +504,15 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         const touched = to.mode === 'heat' && to.part && HOT_PARTS.includes(to.part)
         info('.pl-warn', to.hot ? (touched ? '很燙，不能摸' : '小心燙') : '', to.hot ? (touched ? '要碰它，先請大人關掉加熱，等它涼下來。' : '噴嘴約 200°C、熱床約 60°C。列印和取件請大人來。') : '打開加熱，看哪裡會變燙。')
         root.querySelector('.pl-warn')!.classList.toggle('is-hot', to.hot)
+      },
+      callout(on) {
+        const part = on && PART_IDS.includes(on.target as Part) ? (on.target as Part) : null
+        const next = on && part ? { part, text: on.text, opacity: on.opacity } : null
+        if (JSON.stringify(next) !== JSON.stringify(tag)) {
+          tag = next
+          redraw()
+        }
+        return !!next
       },
       press: (name) => (latest ? pressSteps(latest, name) : null),
       target(name) {

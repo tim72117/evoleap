@@ -22,6 +22,10 @@
 .A-print3d-layers .pl-choices p { grid-column: 1 / -1; margin: 0; font-size: 24px; color: #68717d; }
 .A-print3d-layers .pl-choice { padding: 14px 0; text-align: center; font-size: 28px; background: #fff; border: 2px solid #cfd4da; border-radius: 8px; }
 .A-print3d-layers .pl-choice.is-on { background: #e3f3f1; border-color: #0f766e; color: #0f766e; font-weight: 600; }
+.A-print3d-layers .pl-tag path { fill: none; stroke: #c2410c; stroke-width: 3; }
+.A-print3d-layers .pl-tag circle { fill: #f59e0b; stroke: #fff; stroke-width: 4; }
+.A-print3d-layers .pl-tag rect { fill: rgba(255, 255, 255, .92); stroke: #c2410c; stroke-width: 2; }
+.A-print3d-layers .pl-tag text { fill: #14181d; font-size: 30px; font-weight: 600; }
 .A-print3d-layers .pl-peek-label { fill: #14181d; font-size: 30px; font-weight: 600; }
 .A-print3d-layers .pl-ruler path { fill: none; stroke: #7b8490; stroke-width: 2.5; }
 .A-print3d-layers .pl-ruler text { fill: #414a55; font-size: 26px; }
