@@ -254,8 +254,10 @@ const actor = defineActor<FlowKind, FlowStep, FlowProps, FlowState, FlowTarget>(
         const prev = view.prev
 
         // 出場/退場中的項目:依序淡入
-        const appearList = k === 'appear' ? listOf(evStep!.appear) : []
-        const fadeList = k === 'fade' ? listOf(evStep!.fade) : []
+        // 連線可以逆向寫:換成正式代號才對得上(節點代號照舊)
+        const canon = (id: string) => (st.nodes[id] ? id : edgeKey(st.edges, id)?.[0] ?? id)
+        const appearList = k === 'appear' ? listOf(evStep!.appear).map(canon) : []
+        const fadeList = k === 'fade' ? listOf(evStep!.fade).map(canon) : []
         const opOf = (id: string, nowShown: boolean, wasShown: boolean): number => {
           if (!nowShown && !wasShown) return 0
           const ri = appearList.indexOf(id)
