@@ -1,7 +1,6 @@
 // print3d-nametag 的規則與狀態:名牌吊飾的尺寸、檢查(模擬)、切片層數、估計時間、列印與取件的順序。純函式,不碰畫面。
 import { printSeconds } from '../../../shapes/mesh'
 import type { CommonStepFields, ScriptStep } from '../../types'
-import { parseWork } from '../print3d-design/files'
 
 export const MODES = ['make', 'check', 'slice', 'print', 'pickup'] as const
 export type Mode = (typeof MODES)[number]
@@ -123,7 +122,7 @@ export const VIEWS = { iso: { label: '立體', yaw: 20, pitch: 45 }, top: { labe
 export type ViewName = keyof typeof VIEWS
 export const PITCH_LIMIT = [12, 90] as const
 
-export const KINDS = ['mode', 'name', 'tag', 'size', 'hole', 'inset', 'layer', 'load', 'file', 'start', 'again', 'cool', 'take', 'view', 'turn', 'tilt', 'restore'] as const
+export const KINDS = ['mode', 'name', 'tag', 'size', 'hole', 'inset', 'layer', 'load', 'file', 'start', 'again', 'cool', 'take', 'view', 'turn', 'tilt'] as const
 export type Kind = (typeof KINDS)[number]
 export type Step = CommonStepFields & {
   mode?: Mode
@@ -142,8 +141,8 @@ export type Step = CommonStepFields & {
   view?: ViewName
   turn?: number
   tilt?: number
-  /** 讀回作品檔(內容同 workData) */
-  restore?: Record<string, unknown>
+  /** 和 file 一起:選到的 STL 記的設計,印的就是檔案裡的設計 */
+  design?: Record<string, unknown>
 }
 
 const oneOf = <T extends string>(v: unknown, list: readonly T[], name: string): T => {
@@ -190,12 +189,18 @@ export function initState(props: TagProps): TagState {
   }
 }
 
-/** 存進作品檔的內容:整個狀態(「太燙」的提醒不用存) */
-export const workData = ({ tooHot: _, ...data }: TagState) => data
+/** STL 檔頭(80 位元組)裡記著吊牌的設計,列印選檔時靠它讀回來;形狀本身和三角形一致 */
+const HEAD = 'evoleap-tag|'
+export function stampStl(stl: ArrayBuffer, { name, tag, size, side, inset }: Design): ArrayBuffer {
+  const head = new Uint8Array(stl, 0, 80)
+  head.fill(0)
+  head.set(new TextEncoder().encode(HEAD + JSON.stringify([name, tag, size, side, inset])))
+  return stl
+}
 
-/** 作品檔的內容 → 狀態。缺的用預設,超出範圍的夾回合法值;列印、取件的進度要前後對得上 */
-export function restore(data: Record<string, unknown>): { state: TagState; clamped: boolean } {
-  if (typeof data.name !== 'string') throw new Error('這個作品檔裡沒有吊牌的資料，打不開。')
+/** 檔頭記的內容 → 設計。缺的用預設,超出範圍的夾回合法值 */
+export function readDesign(data: Record<string, unknown>): { design: Design; clamped: boolean } {
+  if (typeof data.name !== 'string') throw new Error('這個檔案裡沒有吊牌的資料，打不開。')
   const base = initState({})
   let clamped = false
   const fix = <T>(v: unknown, fixed: T): T => {
@@ -203,38 +208,35 @@ export function restore(data: Record<string, unknown>): { state: TagState; clamp
     return fixed
   }
   const pick = <T extends string>(v: unknown, list: readonly T[], fallback: T) => fix(v, list.includes(v as T) ? (v as T) : fallback)
-  const number = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-  const snap = (v: unknown, r: Range, fallback: number) => fix(v, r.min + Math.round((Math.min(r.max, Math.max(r.min, number(v, fallback))) - r.min) / r.step) * r.step)
-  const name = fix(data.name, clip(data.name.trim()).trim())
-  const loaded = data.loaded === true
-  const filed = loaded && data.filed === true
-  const printed = filed && data.printed === true
-  const cooled = printed ? Math.round(Math.min(TEMPS.length - 1, Math.max(0, number(data.cooled, 0)))) : 0
-  const state: TagState = {
-    name,
+  const snap = (v: unknown, r: Range, fallback: number) => {
+    const n = typeof v === 'number' && Number.isFinite(v) ? v : fallback
+    return fix(v, r.min + Math.round((Math.min(r.max, Math.max(r.min, n)) - r.min) / r.step) * r.step)
+  }
+  const design: Design = {
+    name: fix(data.name, clip(data.name.trim()).trim()),
     tag: pick(data.tag, TAGS, base.tag),
     size: snap(data.size, RANGES.size, base.size),
     side: pick(data.side, SIDES, base.side),
     inset: snap(data.inset, RANGES.inset, base.inset),
-    mode: pick(data.mode, MODES, base.mode),
-    layer: snap(data.layer, RANGES.layer, base.layer),
-    loaded,
-    filed,
-    printed,
-    cooled,
-    tooHot: false,
-    taken: printed && data.taken === true && TEMPS[cooled] <= SAFE,
-    yaw: number(data.yaw, base.yaw) % 360,
-    pitch: Math.min(PITCH_LIMIT[1], Math.max(PITCH_LIMIT[0], number(data.pitch, base.pitch))),
   }
-  return { state, clamped }
+  return { design, clamped }
 }
 
-/** 讀到的檔案文字 → 要送出的步驟名稱與提示(壞檔丟中文錯誤) */
-export function openWork(text: string): { press: string; message: string } {
-  const data = parseWork(text, 'nametag')
-  const { clamped } = restore(data)
-  return { press: `restore:${JSON.stringify(data)}`, message: clamped ? '讀回來了；有些內容超出範圍，已經調回可以用的值。' : '讀回你的吊牌了。' }
+/** 列印時選的 STL → 要送出的步驟名稱與提示(不是這裡存的、或檔案不完整就丟中文錯誤) */
+export function openWork(stl: ArrayBuffer): { press: string; message: string } {
+  const text = new TextDecoder().decode(new Uint8Array(stl, 0, Math.min(80, stl.byteLength))).replace(/\0+$/, '')
+  if (!text.startsWith(HEAD)) throw new Error('這不是在這裡存的吊牌 STL。')
+  if (stl.byteLength < 84 || stl.byteLength !== 84 + new DataView(stl).getUint32(80, true) * 50) throw new Error('這個 STL 檔不完整，請重新存一次。')
+  let data: Record<string, unknown>
+  try {
+    const [name, tag, size, side, inset] = JSON.parse(text.slice(HEAD.length)) as unknown[]
+    data = { name, tag, size, side, inset }
+  } catch {
+    throw new Error('這個 STL 檔讀不懂，請重新存一次。')
+  }
+  const { design, clamped } = readDesign(data)
+  const opened = `打開了「${design.name || '名牌'}的吊牌」`
+  return { press: `file:${JSON.stringify(data)}`, message: clamped ? `${opened}；有些內容超出範圍，已經調回可以用的值。` : `${opened}。` }
 }
 
 /** 改了設計:之前選的檔和印好的東西都不算了 */
@@ -245,8 +247,6 @@ function redesign(st: TagState, change: Partial<Design>): TagState {
 
 export function applyStep(st: TagState, kind: Kind, step: Step): TagState {
   switch (kind) {
-    case 'restore':
-      return restore(step.restore ?? {}).state
     case 'mode':
       return { ...st, mode: oneOf(step.mode, MODES, 'mode'), tooHot: false }
     case 'name':
@@ -265,7 +265,8 @@ export function applyStep(st: TagState, kind: Kind, step: Step): TagState {
       return { ...st, loaded: true }
     case 'file':
       if (!st.loaded) throw new Error('要先裝料(load)才能選檔')
-      return { ...st, filed: true }
+      if (!step.design) return { ...st, filed: true }
+      return { ...st, ...readDesign(step.design).design, filed: true, printed: false, cooled: 0, tooHot: false, taken: false }
     case 'start':
       if (!st.loaded || !st.filed) throw new Error('要先裝料(load)、選檔(file)才能開始')
       if (st.printed) throw new Error('已經印好了;要重印先 again')
@@ -297,14 +298,6 @@ export function pressSteps(st: TagState, target: string): ScriptStep[] | null {
   const what = colon < 0 ? target : target.slice(0, colon)
   const arg = colon < 0 ? '' : target.slice(colon + 1)
   switch (what) {
-    case 'restore':
-      try {
-        const data = JSON.parse(arg) as Record<string, unknown>
-        restore(data)
-        return one({ restore: data })
-      } catch {
-        return null
-      }
     case 'mode':
       return MODES.includes(arg as Mode) && arg !== st.mode ? one({ mode: arg as Mode }) : null
     case 'name': {
@@ -325,7 +318,15 @@ export function pressSteps(st: TagState, target: string): ScriptStep[] | null {
     case 'load':
       return st.loaded ? null : one({ load: true })
     case 'file':
-      return st.loaded && !st.filed ? one({ file: true }) : null
+      // 學員要自己選檔:只點按鈕不算,選到檔案(file:內容)才算
+      if (!arg || !st.loaded || st.printed) return null
+      try {
+        const data = JSON.parse(arg) as Record<string, unknown>
+        readDesign(data)
+        return one({ file: true, design: data })
+      } catch {
+        return null
+      }
     case 'start':
       return st.filed && !st.printed ? one({ start: true }) : null
     case 'again':

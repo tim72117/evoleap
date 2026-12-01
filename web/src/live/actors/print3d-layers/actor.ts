@@ -33,6 +33,7 @@
 //
 // 目標:window、model、nozzle、spool、bed、screen、xaxis(X 軸橫桿)、yaxis(Y 軸滑軌)、zaxis(Z 軸絲桿與馬達)、panel、slot(面板中間的空位)、layer(層高)、count(層數)、choice:層高(例如 choice:0.2)
 // 狀態 tried:完整疊好過的層高
+import { TAP_AT, tapPlan, tapped } from '../print3d-design/tap'
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
 import './actor.css'
@@ -97,6 +98,35 @@ export function pressSteps(st: Print3dState, name: string): ScriptStep[] | null 
   return null
 }
 
+function actionMs(kind: Kind, step: Step, prev: Print3dState | undefined): number {
+  if (kind === 'feed') return 2600
+  if (kind === 'heat') return 1600
+  if (kind === 'mode' || kind === 'inspect' || kind === 'dot' || kind === 'color') return 400
+  if (kind === 'jog') return 600
+  if (kind === 'slice') return 700
+  if (kind === 'peek' || kind === 'turn' || kind === 'tilt') return 800
+  if (!prev) return 2000
+  const total = layersOf(prev.height, prev.layer)
+  const to = step.print === 'all' ? total : Number(step.print)
+  return kit.clamp(600 + (to - prev.count) * 400, 1400, 4500)
+}
+
+/**
+ * 腳本做這個動作時,虛擬滑鼠要點哪一顆;沒有對應按鈕、按鈕不在目前分頁,或步驟自己寫了長度(ms,滑桿拖曳也是)的回傳 null
+ */
+function clickTarget(kind: string, step: Step, prev: Print3dState | undefined): string | null {
+  if (step.ms != null) return null
+  if (kind === 'mode') return `mode:${step.mode}`
+  const on = (...modes: string[]) => !prev || modes.includes(prev.mode)
+  if (kind === 'slice') return on('layers') ? `choice:${step.slice}` : null
+  if (kind === 'inspect') return step.inspect && on('parts') ? `part:${step.inspect}` : null
+  if (kind === 'jog') return on('move') ? `jog:${step.jog}` : null
+  if (kind === 'color') return on('feed') ? `color:${step.color}` : null
+  if (kind === 'feed') return on('feed') ? kind : null
+  if (kind === 'heat') return on('heat') ? kind : null
+  return null
+}
+
 export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
   name: 'print3d-layers',
   // 版面照 1920 寬的舞台畫(固定 px),靜態互動時整個等比例縮放
@@ -104,18 +134,8 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
   kinds: ['print', 'slice', 'peek', 'turn', 'tilt', ...MACHINE],
   selfPress: true,
 
-  duration(kind, step, _props, prev) {
-    if (kind === 'feed') return 2600
-    if (kind === 'heat') return 1600
-    if (kind === 'mode' || kind === 'inspect' || kind === 'dot' || kind === 'color') return 400
-    if (kind === 'jog') return 600
-    if (kind === 'slice') return 700
-    if (kind === 'peek' || kind === 'turn' || kind === 'tilt') return 800
-    if (!prev) return 2000
-    const total = layersOf(prev.height, prev.layer)
-    const to = step.print === 'all' ? total : Number(step.print)
-    return kit.clamp(600 + (to - prev.count) * 400, 1400, 4500)
-  },
+  duration: (kind, step, _props, prev) => actionMs(kind, step, prev) + (clickTarget(kind, step, prev) ? TAP_AT : 0),
+  cursor: (kind, step, prev) => tapPlan(clickTarget(kind, step, prev)),
 
   autoFocus: () => false,
 
@@ -325,8 +345,9 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
 
     return {
       render(frame, ms) {
-        const view = frame.view
-        if (!view) return
+        if (!frame.view) return
+        const raw = frame.view.ev
+        const view = tapped(frame.view, !!raw && !!clickTarget(raw.kind, raw.step as Step, frame.view.prev))
         redraw = () => this.render(frame, ms)
         root.classList.toggle('pl-tallscreen', isTall())
         const kind = view.ev?.kind as string | undefined
@@ -524,7 +545,9 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         if (name === 'layer') return q('.pl-layer')
         if (name === 'count') return q('.pl-count')
         if (name.startsWith('choice:')) return root.querySelector<HTMLElement>(`.pl-choice[data-v="${name.slice(7)}"]`)
-        return null
+        // 面板上的按鈕與滑桿(虛擬滑鼠要點的地方)
+        if (name.startsWith('jog:')) return root.querySelector<HTMLElement>(`.pl-range[data-axis="${name[4]}"]`)
+        return root.querySelector<HTMLElement>(`.pl-panel [data-t="${name}"]`)
       },
     }
   },

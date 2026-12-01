@@ -24,30 +24,27 @@
 // 學員直接操作(selfPress + press):形狀工具、滑桿、挖空、復原／重做／重新開始、視角、線框;沒在播放時也能在影片舞台上操作,
 // 靜態互動的互動點不用寫 interact。拖曳工作區轉視角(雙擊回到腳本的視角),只影響自己看到的,不進時間軸。
 //
-// 存檔、讀檔、匯出 STL(按鈕在工具列):存檔下載作品檔(JSON),讀檔選回來;STL 的單位是 mm、Z 朝上、底面在 z=0。
-// 這三顆只有真人點得動(見 files.ts),腳本動作不會觸發下載;{ "restore": {…} } 是讀檔用的步驟。
+// 匯出 STL(按鈕在工具列):單位 mm、Z 朝上、底面在 z=0。只有真人點得動(見 files.ts),腳本動作不會觸發下載。
 //
-// 目標:save、open、stl、window、view(工作區)、panel(屬性面板)、toolbar、cube(視角方塊)、shapes、shape:形狀、field:欄位(例如 field:height)、
+// 目標:stl、window、view(工作區)、panel(屬性面板)、toolbar、cube(視角方塊)、shapes、shape:形狀、field:欄位(例如 field:height)、
 //       hollow、undo、redo、reset、view:iso|top|front|side、wire、size(做出來的大小)、slot(屬性面板的空位)
 // 區塊(parts):shapes、sizes、hollow、scale、history、files、views、size
 import { toStl, type ShapeParams } from '../../../shapes/mesh'
 import { kit } from '../../kit'
 import { defineActor } from '../../types'
 import './actor.css'
-import { fileTools, safeName, workText } from './files'
+import { fileTools, safeName } from './files'
 import { drawDesign } from './gl'
 import { drawIcon } from './icons'
 import { cube, mm, overlay } from './overlay'
 import { boxOf, sizeOf, viewFor } from './scene'
 import { solidMesh } from './solid'
-import { KINDS, PITCH_LIMIT, SCALE, SHAPE_NAMES, SLIDERS, VIEWS, VIEW_NAMES, WALL, applyStep, initState, openWork, pressSteps, valueText, viewOf, workData, type DesignProps, type DesignState, type Key, type Kind, type Slider, type Step } from './shape'
+import { KINDS, PITCH_LIMIT, SCALE, SHAPE_NAMES, SLIDERS, VIEWS, VIEW_NAMES, WALL, applyStep, initState, pressSteps, valueText, viewOf, type DesignProps, type DesignState, type Key, type Kind, type Slider, type Step } from './shape'
 
-const DURATION: Record<Kind, number> = { shape: 700, adjust: 700, hollow: 800, undo: 600, redo: 600, reset: 700, turn: 800, tilt: 800, view: 800, wire: 400, restore: 600 }
+const DURATION: Record<Kind, number> = { shape: 700, adjust: 700, hollow: 800, undo: 600, redo: 600, reset: 700, turn: 800, tilt: 800, view: 800, wire: 400 }
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 const ICONS = {
-  save: svg('M12 3v12M7 10l5 5 5-5M4 19h16'),
-  open: svg('M3 6h6l2 2h10v11H3zM3 11h18'),
   stl: svg('M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 8v8M9 13l3 3 3-3'),
   undo: svg('M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3'),
   redo: svg('M15 5l5 5-5 5M20 10H10a6 6 0 0 0 0 12h3'),
@@ -94,12 +91,12 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     const first = initState(props)
     const tool = (name: keyof typeof ICONS, label: string, data: string = name) => btn(data, `${ICONS[name]}<span>${label}</span>`, 'pd-tool')
     // 檔案按鈕不標 data-t:點擊由 files.ts 直接處理
-    const file = (name: 'save' | 'open' | 'stl', label: string) => `<${tag} class="pd-btn pd-tool" data-file="${name}">${ICONS[name]}<span>${label}</span></${end}>`
+    const file = (name: 'stl', label: string) => `<${tag} class="pd-btn pd-tool" data-file="${name}">${ICONS[name]}<span>${label}</span></${end}>`
     root.innerHTML = `
       <div class="pd-shapes">${first.shapes.map((k) => btn(`shape:${k}`, `<canvas width="112" height="112" data-icon="${k}" aria-hidden="true"></canvas><span>${SHAPE_NAMES[k]}</span>`, 'pd-shape')).join('')}</div>
       <div class="pd-bar">
         <div class="pd-group pd-history">${tool('undo', '復原')}${tool('redo', '重做')}${tool('reset', '重新開始')}</div>
-        <div class="pd-group pd-files">${file('save', '存檔')}${file('open', '讀檔')}${file('stl', '匯出 STL')}</div>
+        <div class="pd-group pd-files">${file('stl', '匯出 STL')}</div>
         <div class="pd-group pd-views">${VIEW_NAMES.map((n) => tool(n, VIEWS[n].label, `view:${n}`)).join('')}${tool('wire', '線框')}</div>
       </div>
       <div class="pd-scene">
@@ -116,8 +113,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         <div class="pd-scaling">${row(SCALE)}</div>
         <div class="pd-slot"></div>
         <div class="pd-size"><span>做出來的大小</span><b></b></div>
-      </div>
-      <i class="pd-send" hidden></i>`
+      </div>`
     for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]')) drawIcon(canvas, canvas.dataset.icon as ShapeParams['kind'])
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
     const scene = q('.pd-scene')
@@ -148,18 +144,9 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     }
 
     if (pressable) {
-      const send = q('.pd-send')
       const baseName = (p: ShapeParams) => `3D作品-${SHAPE_NAMES[p.kind]}-${sizeOf(boxOf(p)).map(mm).join('x')}mm`
       fileTools(root, q('.pd-note'), {
-        save: () => (latest ? { name: safeName(baseName(latest.p), 'json'), text: workText('design', workData(latest)) } : null),
         stl: () => (latest ? { name: safeName(baseName(latest.p), 'stl'), data: toStl(solidMesh(latest.p)) } : null),
-        open: (text) => openWork(latest ?? initState(props), text),
-        send: (name) => {
-          offset = { yaw: 0, pitch: 0 }
-          send.dataset.t = name
-          send.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-          delete send.dataset.t
-        },
       })
     }
 
@@ -295,7 +282,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         if (name === 'cube') return cubeBox as unknown as HTMLElement
         if (name === 'shapes' || name === 'size' || name === 'slot') return q(`.pd-${name}`)
         if (name.startsWith('field:')) return root.querySelector<HTMLElement>(`.pd-row[data-key="${name.slice(6)}"]`)
-        if (name === 'save' || name === 'open' || name === 'stl') return q(`[data-file="${name}"]`)
+        if (name === 'stl') return q(`[data-file="${name}"]`)
         return root.querySelector<HTMLElement>(`[data-t="${name}"]`)
       },
     }

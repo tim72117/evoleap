@@ -2,7 +2,6 @@
 // 幾何在 shapes/mesh.ts(和研發基地的繪圖工具共用)。
 import { DEFAULTS, type ShapeKind, type ShapeParams } from '../../../shapes/mesh'
 import type { CommonStepFields, ScriptStep } from '../../types'
-import { parseWork } from './files'
 
 export const SHAPES = ['box', 'prism', 'cone', 'sphere', 'vase', 'twist', 'star'] as const satisfies readonly ShapeKind[]
 export const SHAPE_NAMES: Record<ShapeKind, string> = { box: '方塊', prism: '多邊形柱', cone: '錐台', sphere: '球', vase: '花瓶', twist: '扭轉柱', star: '星星柱' }
@@ -85,7 +84,7 @@ export type DesignState = {
   wire: boolean
 }
 
-export const KINDS = ['shape', 'adjust', 'hollow', 'undo', 'redo', 'reset', 'turn', 'tilt', 'view', 'wire', 'restore'] as const
+export const KINDS = ['shape', 'adjust', 'hollow', 'undo', 'redo', 'reset', 'turn', 'tilt', 'view', 'wire'] as const
 export type Kind = (typeof KINDS)[number]
 export type Step = CommonStepFields & {
   shape?: ShapeKind
@@ -100,8 +99,6 @@ export type Step = CommonStepFields & {
   tilt?: number
   view?: ViewName
   wire?: boolean
-  /** 讀回作品檔(內容同 workData) */
-  restore?: Record<string, unknown>
 }
 
 export const sliderOf = (kind: ShapeKind, key: string): Slider | null => (key === 'wall' ? WALL : key === 'scale' ? SCALE : (SLIDERS[kind].find((r) => r.key === key) ?? null))
@@ -158,45 +155,7 @@ function edit(st: DesignState, p: ShapeParams, drag: string | null = null): Desi
   return { ...st, p, wall: p.wall || st.wall, drag, future: [], past: merged ? st.past : [...st.past.slice(-49), st.p] }
 }
 
-/** 存進作品檔的內容 */
-export const workData = (st: DesignState) => ({ shape: st.p, wall: st.wall, yaw: st.yaw, pitch: st.pitch, wire: st.wire })
-
-/**
- * 作品檔的內容 → 狀態。缺的用預設,超出範圍的夾回最近的一格;clamped 表示有改過值。
- * 讀回是一次編輯,可以復原。
- */
-export function restore(st: DesignState, data: Record<string, unknown>): { state: DesignState; clamped: boolean } {
-  const raw = (data.shape && typeof data.shape === 'object' ? data.shape : {}) as Record<string, unknown>
-  if (!SHAPES.includes(raw.kind as ShapeKind)) throw new Error('這個作品檔的形狀認不得，打不開。')
-  const kind = raw.kind as ShapeKind
-  let clamped = false
-  const number = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-  const p: ShapeParams = { ...DEFAULTS, kind }
-  for (const key of Object.keys(DEFAULTS) as (keyof ShapeParams)[]) {
-    if (key !== 'kind') p[key] = Math.min(400, Math.max(0, number(raw[key], DEFAULTS[key])))
-  }
-  for (const r of [...SLIDERS[kind], SCALE, WALL]) {
-    const v = raw[r.key]
-    // 壁厚沒寫或是 0 就是實心,不能夾成最薄的挖空
-    const fixed = r.key === 'wall' && !(typeof v === 'number' && v > 0) ? 0 : snap(number(v, p[r.key]), r)
-    if (typeof v !== 'number' || Math.abs(fixed - v) > 1e-6) clamped = true
-    p[r.key] = fixed
-  }
-  const wall = p.wall || snap(number(data.wall, FIRST_WALL), WALL)
-  const next = edit(st, p)
-  const pitch = Math.min(PITCH_LIMIT[1], Math.max(PITCH_LIMIT[0], number(data.pitch, st.pitch)))
-  return { state: { ...next, wall, drag: null, yaw: number(data.yaw, st.yaw) % 360, pitch, wire: data.wire === true }, clamped }
-}
-
-/** 讀到的檔案文字 → 要送出的步驟名稱與提示(壞檔丟中文錯誤) */
-export function openWork(st: DesignState, text: string): { press: string; message: string } {
-  const data = parseWork(text, 'design')
-  const { clamped } = restore(st, data)
-  return { press: `restore:${JSON.stringify(data)}`, message: clamped ? '讀回來了；有些數值超出範圍，已經調回可以用的值。' : '讀回你的作品了。' }
-}
-
 export function applyStep(st: DesignState, kind: Kind, step: Step): DesignState {
-  if (kind === 'restore') return restore(st, step.restore ?? {}).state
   if (kind === 'turn') return { ...st, yaw: finite(st.yaw + Number(step.turn), 'turn') }
   if (kind === 'tilt') return { ...st, pitch: pitchOk(st.pitch + Number(step.tilt)) }
   if (kind === 'view') {
@@ -228,15 +187,6 @@ export function applyStep(st: DesignState, kind: Kind, step: Step): DesignState 
 /** 學員點了 name(data-t)時要演的步驟;不能點回傳 null */
 export function pressSteps(st: DesignState, name: string): ScriptStep[] | null {
   const one = (step: Step) => [step as ScriptStep]
-  if (name.startsWith('restore:')) {
-    try {
-      const data = JSON.parse(name.slice(8)) as Record<string, unknown>
-      restore(st, data)
-      return one({ restore: data })
-    } catch {
-      return null
-    }
-  }
   if (name.startsWith('shape:')) {
     const kind = name.slice(6) as ShapeKind
     return st.shapes.includes(kind) && kind !== st.p.kind ? one({ shape: kind }) : null

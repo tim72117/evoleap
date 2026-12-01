@@ -3,8 +3,8 @@ import { buildMesh, measure, toStl, type ShapeParams, type Tri } from '../../../
 import type { Grid } from '../print3d-nametag/glyph'
 import { tagSolid } from '../print3d-nametag/solid'
 import * as tag from '../print3d-nametag/tag'
-import { parseWork, safeName, workText } from './files'
-import { SHAPES, SLIDERS, applyStep, initState, openWork, pressSteps, workData, type DesignState } from './shape'
+import { safeName } from './files'
+import { SHAPES, SLIDERS, initState } from './shape'
 import { solidMesh } from './solid'
 
 /** 寫成 STL 再讀回來(float32),每條邊要剛好兩個面、方向相反 */
@@ -90,42 +90,29 @@ describe('匯出 STL:名牌', () => {
   })
 })
 
-describe('作品檔', () => {
-  it('造形:存了再讀回一樣,讀回可以復原', () => {
-    const made = applyStep(applyStep(initState({ shape: 'vase' }), 'adjust', { adjust: { height: 60, wave: 6 } }), 'wire', { wire: true })
-    const opened = openWork(initState({}), workText('design', workData(made)))
-    expect(opened.message).toBe('讀回你的作品了。')
-    const st = applyStep(initState({}), 'restore', pressSteps(initState({}), opened.press)![0] as never) as DesignState
-    expect(workData(st)).toEqual(workData(made))
-    expect(applyStep(st, 'undo', { undo: true }).p.kind).toBe('box')
+describe('名牌的 STL 存檔、列印選檔', () => {
+  const made = tag.initState({ name: '王小明', tag: 'circle', size: 9, side: 'top', inset: 3.5 })
+  const stl = () => tag.stampStl(toStl(tagSolid(made, grid)), made)
+
+  it('做吊牌存 STL,列印時選它,印的是檔案裡的設計', () => {
+    const opened = tag.openWork(stl())
+    expect(opened.message).toBe('打開了「王小明的吊牌」。')
+    // 沒裝料、或只點按鈕沒選檔案:不算
+    expect(tag.pressSteps(tag.initState({}), opened.press)).toBeNull()
+    const loaded = tag.applyStep(tag.initState({}), 'load', {})
+    expect(tag.pressSteps(loaded, 'file')).toBeNull()
+    const st = tag.applyStep(loaded, 'file', tag.pressSteps(loaded, opened.press)![0] as never)
+    expect([st.name, st.tag, st.size, st.side, st.inset]).toEqual(['王小明', 'circle', 9, 'top', 3.5])
+    expect([st.loaded, st.filed, st.printed]).toEqual([true, true, false])
   })
 
-  it('名牌:存了再讀回整個狀態', () => {
-    let st = tag.initState({ name: '小明', tag: 'circle', size: 9 })
-    for (const kind of ['load', 'file', 'start'] as const) st = tag.applyStep(st, kind, {})
-    st = tag.applyStep(tag.applyStep(st, 'cool', { cool: 'all' }), 'take', {})
-    const opened = tag.openWork(workText('nametag', tag.workData(st)))
-    expect(opened.message).toBe('讀回你的吊牌了。')
-    expect(tag.pressSteps(tag.initState({}), opened.press)).toHaveLength(1)
-    expect(tag.restore(parseWork(workText('nametag', tag.workData(st)), 'nametag')).state).toEqual(st)
-  })
-
-  it('壞檔、別種作品、超出範圍:中文提示或夾回', () => {
-    expect(() => parseWork('{壞', 'design')).toThrow('讀不懂')
-    expect(() => parseWork('null', 'design')).toThrow('不是')
-    expect(() => parseWork(workText('nametag', {}), 'design')).toThrow('名牌吊飾')
-    expect(() => parseWork(workText('design', {}).replace('"version": 1', '"version": 9'), 'design')).toThrow('比較新')
-    expect(() => openWork(initState({}), workText('design', { shape: { kind: 'cube' } }))).toThrow('形狀')
-    expect(() => tag.openWork(workText('nametag', {}))).toThrow('沒有吊牌')
-
-    const wild = workText('design', { shape: { kind: 'box', width: 9999, depth: -3, height: 'x', wall: 77, scale: 1 }, pitch: 500 })
-    expect(openWork(initState({}), wild).message).toContain('超出範圍')
-    const st = applyStep(initState({}), 'restore', pressSteps(initState({}), openWork(initState({}), wild).press)![0] as never)
-    expect([st.p.width, st.p.depth, st.p.height, st.p.wall, st.pitch]).toEqual([80, 5, 30, 5, 90])
-
-    const odd = tag.restore({ name: '很長很長的名字', size: 99, inset: 'a', tag: 'x', printed: true, taken: true, cooled: 40 })
+  it('別的 STL、不完整的檔案:中文提示', () => {
+    expect(() => tag.openWork(toStl(tagSolid(made, grid)))).toThrow('不是在這裡存的')
+    expect(() => tag.openWork(new ArrayBuffer(3))).toThrow('不是在這裡存的')
+    expect(() => tag.openWork(stl().slice(0, 200))).toThrow('不完整')
+    const odd = tag.readDesign({ name: '很長很長的名字', size: 99, inset: 'a', tag: 'x' })
     expect(odd.clamped).toBe(true)
-    expect([odd.state.name, odd.state.size, odd.state.inset, odd.state.tag, odd.state.printed, odd.state.taken]).toEqual(['很長很', 12, 2.5, 'round', false, false])
+    expect([odd.design.name, odd.design.size, odd.design.inset, odd.design.tag]).toEqual(['很長很', 12, 2.5, 'round'])
   })
 
   it('檔名', () => {
