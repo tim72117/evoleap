@@ -29,6 +29,8 @@ export type Frame3d = {
   /** 噴嘴下面擠出來的那一小段 0–1 */
   drop: number
   color: FilamentColor
+  /** 熱床上另外放的模型(其他演員用,例如名牌吊飾);跟著熱床前後移動,材質可以用 clippingPlanes 切到目前印到的高度 */
+  piece?: THREE.Object3D | null
 }
 
 export type Part = 'spool' | 'nozzle' | 'bed' | 'xaxis' | 'yaxis' | 'zaxis' | 'screen'
@@ -279,6 +281,7 @@ function build() {
   const cam = new THREE.PerspectiveCamera()
   cam.up.set(0, 0, 1)
   let lcdText = ''
+  let placed: THREE.Object3D | null = null
 
   return (renderer: THREE.WebGLRenderer, f: Frame3d) => {
     // 相機:位置照 scene.ts;投影矩陣讓 3D 畫面和疊在上面的 SVG 用同一套座標(不是另外設視角角度)
@@ -327,6 +330,14 @@ function build() {
       g.fillText(f.lcd, 250, 50, 480)
       lcdTexture.needsUpdate = true
     }
+
+    if (placed && placed !== f.piece) placed.removeFromParent()
+    placed = f.piece ?? null
+    if (placed) {
+      model.add(placed)
+      placed.position.y = f.bedY
+    }
+    renderer.localClippingEnabled = !!placed
 
     const geo = shapes[f.shape]
     for (let i = 0; i < Math.max(pool.length, f.layers.length); i++) {

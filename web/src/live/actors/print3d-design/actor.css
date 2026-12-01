@@ -1,0 +1,135 @@
+/* 演員 print3d-design:選擇器都以 .A-print3d-design 開頭。版面像 3D 建模軟體(左工具、上工具列、中工作區、右屬性),
+   外觀和 print3d-layers 一致:淡格線底、清玻璃面板、膠囊按鈕、玻璃軌道的滑桿。
+   尺寸是 1920 寬舞台的 px(平板上約縮成 0.6,按鈕高度至少 72)。 */
+.A-print3d-design {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr) 460px;
+  grid-template-rows: 100px minmax(0, 1fr);
+  grid-template-areas: "shapes bar bar" "shapes scene panel";
+  gap: 12px; padding: 14px;
+  width: 100%; height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #14181d;
+  background-image:
+    linear-gradient(rgba(92, 76, 48, .125) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(92, 76, 48, .125) 2px, transparent 2px);
+  background-size: 48px 48px;
+}
+.A-print3d-design.pd-tallscreen {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar" "shapes" "scene" "panel";
+}
+.A-print3d-design *, .A-print3d-design *::before, .A-print3d-design *::after { box-sizing: border-box; }
+
+/* 工具列、形狀列、屬性面板、工作區共用的清玻璃 */
+.A-print3d-design .pd-shapes,
+.A-print3d-design .pd-group,
+.A-print3d-design .pd-panel {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .28) 44%, transparent 45%, transparent 62%, rgba(255, 255, 255, .22) 66%, transparent 74%);
+  box-shadow: inset 0 2px 1px #fff, inset 0 0 0 2px rgba(255, 255, 255, .75), 0 0 0 1px rgba(92, 76, 48, .18), 0 14px 30px -16px rgba(76, 62, 36, .24);
+}
+
+.A-print3d-design .pd-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 76px; margin: 0; padding: 0 10px;
+  font: inherit; font-size: 24px; line-height: 1.2; white-space: nowrap; color: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08));
+  border: 0; border-radius: 999px;
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 6px 16px -6px rgba(76, 62, 36, .22);
+}
+.A-print3d-design .pd-btn.is-on {
+  color: #fff; font-weight: 600;
+  background: linear-gradient(180deg, rgba(18, 133, 123, .82), rgba(12, 106, 99, .74));
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .18), 0 8px 18px -6px rgba(15, 118, 110, .45);
+}
+.A-print3d-design .pd-btn.is-off { opacity: .4; }
+
+/* 左側:形狀工具 */
+.A-print3d-design .pd-shapes { grid-area: shapes; display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 10px; border-radius: 36px; overflow: hidden auto; }
+.A-print3d-design .pd-shape { flex: 1 1 0; flex-direction: column; gap: 0; min-height: 88px; max-height: 118px; padding: 4px 2px; font-size: 22px; border-radius: 28px; }
+.A-print3d-design .pd-shape canvas { width: 62px; height: 62px; flex: 0 1 auto; min-height: 0; object-fit: contain; }
+/* 選中的形狀用淺色底,圖示才看得清楚 */
+.A-print3d-design .pd-shape.is-on { color: #0b655e; background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 4px #12857b, 0 8px 18px -6px rgba(15, 118, 110, .45); }
+
+/* 上方工具列 */
+.A-print3d-design .pd-bar { grid-area: bar; display: flex; align-items: stretch; justify-content: space-between; gap: 12px; min-width: 0; }
+.A-print3d-design .pd-group { display: flex; gap: 8px; padding: 10px; border-radius: 999px; }
+.A-print3d-design .pd-tool { flex-direction: column; gap: 2px; min-width: 96px; padding: 0 14px; font-size: 22px; }
+.A-print3d-design .pd-tool svg { width: 30px; height: 30px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.A-print3d-design .pd-tool svg .pd-face { fill: currentColor; fill-opacity: .35; }
+
+/* 中間:工作區 */
+.A-print3d-design .pd-scene {
+  grid-area: scene; position: relative; overflow: hidden; min-width: 0; min-height: 0; border-radius: 36px;
+  pointer-events: auto; cursor: grab; touch-action: pan-y;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .2));
+  box-shadow: inset 0 0 0 1px rgba(92, 76, 48, .16);
+}
+.A-print3d-design .pd-scene:active { cursor: grabbing; }
+.A-print3d-design .pd-gl, .A-print3d-design .pd-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.A-print3d-design .pd-over { pointer-events: none; overflow: hidden; }
+.A-print3d-design .pd-over .pd-axis { stroke-width: 5; stroke-linecap: round; }
+.A-print3d-design .pd-over .pd-axis-name { font-size: 26px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.A-print3d-design .pd-over .pd-handle { fill: #fff; stroke: #1683d8; stroke-width: 2.5; }
+.A-print3d-design .pd-over .pd-ext { stroke: #7b8794; stroke-width: 1.5; }
+.A-print3d-design .pd-over .pd-span { stroke: #33414f; stroke-width: 2.5; }
+.A-print3d-design .pd-over .pd-dim circle { fill: #33414f; }
+.A-print3d-design .pd-over .pd-dim rect { fill: rgba(255, 255, 255, .94); stroke: #33414f; stroke-width: 1.5; }
+.A-print3d-design .pd-over .pd-dim text { font-size: 24px; font-weight: 600; fill: #14181d; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.A-print3d-design .pd-cube { position: absolute; top: 10px; right: 10px; width: 128px; height: 128px; pointer-events: none; }
+.A-print3d-design .pd-cube polygon { fill: #fff; stroke: #5f7485; stroke-width: 2; stroke-linejoin: round; }
+.A-print3d-design .pd-cube text { font-size: 22px; font-weight: 600; fill: #33414f; text-anchor: middle; dominant-baseline: central; }
+.A-print3d-design .pd-nogl { position: absolute; inset: auto 24px 24px; margin: 0; padding: 20px 24px; font-size: 28px; line-height: 1.5; background: #fff; border: 2px solid #c2410c; border-radius: 12px; }
+.A-print3d-design .pd-nogl[hidden] { display: none; }
+
+/* 右側:屬性面板 */
+.A-print3d-design .pd-panel { grid-area: panel; display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 16px 18px; border-radius: 36px; overflow: hidden auto; }
+.A-print3d-design .pd-panel > * { flex: none; }
+.A-print3d-design .pd-name { margin: 0; padding: 0 6px; font-size: 28px; }
+.A-print3d-design .pd-sizes { display: flex; flex-direction: column; }
+.A-print3d-design .pd-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 86px; align-items: center; gap: 10px; padding: 0 6px; font-size: 24px; }
+.A-print3d-design .pd-row span { color: #525a65; white-space: nowrap; }
+.A-print3d-design .pd-row b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.A-print3d-design .pd-range { -webkit-appearance: none; appearance: none; width: 100%; height: 66px; margin: 0; background: transparent; pointer-events: none; touch-action: none; }
+.A-print3d-design.pd-pressable .pd-range { pointer-events: auto; cursor: pointer; }
+.A-print3d-design .pd-range::-webkit-slider-runnable-track { height: 16px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25), 0 0 0 1px rgba(92, 76, 48, .14); }
+.A-print3d-design .pd-range::-webkit-slider-thumb { -webkit-appearance: none; width: 52px; height: 52px; margin-top: -18px; border: 6px solid rgba(255, 255, 255, .92); border-radius: 50%; background: #12857b; box-shadow: 0 0 0 1px rgba(92, 76, 48, .18), 0 6px 14px -4px rgba(76, 62, 36, .45); }
+.A-print3d-design .pd-range::-moz-range-track { height: 16px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25); }
+.A-print3d-design .pd-range::-moz-range-thumb { width: 40px; height: 40px; border: 6px solid #fff; border-radius: 50%; background: #12857b; }
+.A-print3d-design .pd-range:focus-visible { outline: 4px solid #0f766e; outline-offset: 2px; border-radius: 999px; }
+.A-print3d-design .pd-hollowing { display: grid; }
+.A-print3d-design .pd-hollow { min-height: 72px; }
+.A-print3d-design.pd-solid .pd-hollowing .pd-row { display: none; }
+.A-print3d-design .pd-panel > .pd-slot { flex: 1 0 0; min-height: 0; }
+.A-print3d-design .pd-size { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 6px; }
+.A-print3d-design .pd-size span { font-size: 22px; color: #525a65; white-space: nowrap; }
+.A-print3d-design .pd-size b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 直式:工具列分兩排、形狀橫排、屬性在下面 */
+.A-print3d-design.pd-tallscreen .pd-bar { display: grid; grid-template-columns: 1fr 1fr; }
+.A-print3d-design.pd-tallscreen .pd-views { grid-column: 1 / -1; }
+.A-print3d-design.pd-tallscreen .pd-group { border-radius: 40px; }
+.A-print3d-design.pd-tallscreen .pd-tool { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 20px; }
+.A-print3d-design.pd-tallscreen .pd-shapes { flex-direction: row; }
+.A-print3d-design.pd-tallscreen .pd-shape { min-width: 0; height: 112px; }
+
+/* 可以點的時候:滑過、按下、鍵盤焦點 */
+.A-print3d-design.pd-pressable .pd-btn { pointer-events: auto; cursor: pointer; transition: transform .12s ease, filter .12s ease; -webkit-tap-highlight-color: transparent; }
+.A-print3d-design.pd-pressable .pd-btn.is-off { cursor: default; }
+@media (hover: hover) {
+  .A-print3d-design.pd-pressable .pd-btn:not(.is-off):hover { filter: brightness(1.04); }
+  .A-print3d-design.pd-pressable .pd-btn:not(.is-on):not(.is-off):hover { background: rgba(255, 255, 255, .42); }
+}
+.A-print3d-design.pd-pressable .pd-btn:not(.is-off):active { transform: scale(.95); filter: brightness(.92); }
+.A-print3d-design.pd-pressable .pd-btn:focus-visible { outline: 4px solid #0f766e; outline-offset: 3px; }
+@media (prefers-reduced-transparency: reduce) {
+  .A-print3d-design .pd-shapes, .A-print3d-design .pd-group, .A-print3d-design .pd-panel { background: #f7f5f0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .A-print3d-design.pd-pressable .pd-btn { transition: none; }
+}
+
+/* 存檔、讀檔的提示:疊在工作區下方,點一下關掉 */
+.A-print3d-design .pd-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 16px 28px; font-size: 26px; line-height: 1.4; color: #0b655e; background: rgba(255, 255, 255, .96); border-radius: 32px; box-shadow: inset 0 0 0 3px rgba(18, 133, 123, .5), 0 10px 24px -10px rgba(76, 62, 36, .4); pointer-events: auto; cursor: pointer; }
+.A-print3d-design .pd-note.is-bad { color: #a3241a; box-shadow: inset 0 0 0 3px rgba(185, 45, 32, .6), 0 10px 24px -10px rgba(76, 62, 36, .4); }
+.A-print3d-design .pd-note[hidden] { display: none; }

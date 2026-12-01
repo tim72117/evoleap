@@ -218,6 +218,9 @@ type Props = {
   onAnswer: (a: Answer) => void
 }
 
+/** 互動點上可以直接按演員的操作(data-t 冒號前):只換看的東西,不改進度 */
+const VIEW_ONLY = ['mode', 'tab', 'view', 'wire']
+
 export function StaticActor({ script, answers, moment, interactive, holdAuto = false, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
   const L = useT().player.scene
   const hostRef = useRef<HTMLDivElement>(null)
@@ -272,12 +275,20 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
   const press = (name: string): void => {
     const stage = stageRef.current
     if (!self || !stage) return
+    // 互動點上按到觸發點的目標(鍵盤、左側按鈕):和點觸發點一樣,算進 until
+    const spot = interact && spots.find((s) => s.target === `${actor}:${name}`)
+    if (spot) {
+      pressSpot(spot)
+      return
+    }
     // 腳本的選項指到的目標是「回答」,交給播放頁;其他的由演員依目前狀態決定
     const option = moment.options.findIndex((o) => o.target === `${actor}:${name}`)
     if (option >= 0) {
-      onAnswer({ option })
+      if (!locked) onAnswer({ option })
       return
     }
+    // 互動點的進度由腳本的觸發點推動:其他操作只放行換分頁、視角,免得改掉狀態讓後面的回應演不出來
+    if (interact && !VIEW_ONLY.includes(name.split(':')[0])) return
     touched.current = true
     onPress?.()
     // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。
@@ -498,8 +509,9 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       host.style.maxHeight = ''
     }
     host.classList.toggle(styles.staticPage, asPage)
-    /** 演員自己處理點擊:一般網頁排版的演員,或固定尺寸但宣告 selfPress 的演員 */
-    const selfHandled = asPage || (interactive && !interact && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
+    /** 演員自己處理點擊:一般網頁排版的演員,或固定尺寸但宣告 selfPress 的演員(寫了 interact 的互動點也是:
+     *  觸發點的透明按鈕蓋在上面照常觸發,其他地方例如面板分頁由演員自己處理) */
+    const selfHandled = asPage || (interactive && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
     /** 當一般網頁時,寬度跟影片舞台上這位演員一樣,開場和後面才不會一寬一窄;找不到影片舞台(量不到)用 PAGE_WIDTH */
     const matchVideoWidth = (): void => {
       if (!asPage) return
@@ -723,7 +735,8 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
               .filter((s) => s.target.split(':')[0] === actor)
               .map((s) => {
                 const r = rects[s.target]
-                return r ? (
+                // 目標沒顯示(例如換到別的分頁)就不放按鈕,免得鍵盤按到看不見的觸發點
+                return r && r.w && r.h ? (
                   <button
                     key={s.key}
                     type="button"
@@ -748,7 +761,7 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
                 }}
               />
             )}
-            {!self && moment.options.map((o, option) => {
+            {(!self || interact) && moment.options.map((o, option) => {
               const r = o.target ? rects[o.target] : undefined
               return r ? <button key={o.label} type="button" disabled={locked} className={styles.pushHit} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} aria-label={o.label} onClick={() => onAnswer({ option })} /> : null
             })}

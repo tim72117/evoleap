@@ -1096,27 +1096,27 @@
   }
 }
 
-/* 3D 列印課:畫面中央就是要看、要拖的印表機,不放中央大按鈕蓋住它;播放/暫停用控制列(手機也一樣,下面的規則把它藏起來,這裡放回來) */
-.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-big) {
+/* 3D 列印課:畫面中央就是要看、要拖的印表機或模型,不放中央大按鈕蓋住它;播放/暫停用控制列(手機也一樣,下面的規則把它藏起來,這裡放回來) */
+.page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-big) {
   display: none !important;
 }
-.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-bottom .vp-play) {
+.page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-bottom .vp-play) {
   display: block;
 }
 /* 播放中也要能轉印表機、按面板:蓋在舞台上的手勢層不擋(點面板會先暫停,由 useIdlePress 處理) */
-.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-hit) {
+.page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-hit) {
   pointer-events: none;
 }
 /* 手勢層不擋之後,觸控點畫面叫不出控制列:播放中一直顯示 */
-.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-ui) {
+.page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-ui) {
   opacity: 1;
 }
-.page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-ui > *) {
+.page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-ui > *) {
   pointer-events: auto;
 }
 /* 控制列一直在:字幕墊高,不壓到播放條(手機照手機版自己的位置) */
 @media (min-width: 601px) and (min-height: 501px) {
-  .page:has(:global(.A-print3d-layers)) :global(.vp.vp-float .vp-caption) {
+  .page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-caption) {
     bottom: calc(var(--vp-below) + 84px);
   }
 }

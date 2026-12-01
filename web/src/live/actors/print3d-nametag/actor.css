@@ -1,0 +1,153 @@
+/* 演員 print3d-nametag:選擇器都以 .A-print3d-nametag 開頭。外觀和 print3d-design 一致(淡格線底、清玻璃、膠囊按鈕、玻璃滑桿)。
+   尺寸是 1920 寬舞台的 px(平板上約縮成 0.6,按鈕高度至少 72)。 */
+.A-print3d-nametag {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 520px;
+  grid-template-rows: 100px minmax(0, 1fr);
+  grid-template-areas: "tabs tabs" "scene panel";
+  gap: 12px; padding: 14px;
+  width: 100%; height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #14181d;
+  background-image:
+    linear-gradient(rgba(92, 76, 48, .125) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(92, 76, 48, .125) 2px, transparent 2px);
+  background-size: 48px 48px;
+}
+.A-print3d-nametag.nt-tallscreen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs" "scene" "panel"; }
+.A-print3d-nametag *, .A-print3d-nametag *::before, .A-print3d-nametag *::after { box-sizing: border-box; }
+
+.A-print3d-nametag .nt-tabs,
+.A-print3d-nametag .nt-panel {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .28) 44%, transparent 45%, transparent 62%, rgba(255, 255, 255, .22) 66%, transparent 74%);
+  box-shadow: inset 0 2px 1px #fff, inset 0 0 0 2px rgba(255, 255, 255, .75), 0 0 0 1px rgba(92, 76, 48, .18), 0 14px 30px -16px rgba(76, 62, 36, .24);
+}
+.A-print3d-nametag .nt-tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 10px; border-radius: 999px; }
+
+.A-print3d-nametag .nt-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 76px; margin: 0; padding: 0 12px;
+  font: inherit; font-size: 28px; line-height: 1.2; white-space: nowrap; color: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08));
+  border: 0; border-radius: 999px;
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 6px 16px -6px rgba(76, 62, 36, .22);
+}
+.A-print3d-nametag .nt-btn i { display: inline-grid; place-items: center; width: 38px; height: 38px; font-style: normal; font-size: 23px; font-weight: 700; border-radius: 50%; background: rgba(92, 76, 48, .12); }
+.A-print3d-nametag .nt-btn.is-on {
+  color: #fff; font-weight: 600;
+  background: linear-gradient(180deg, rgba(18, 133, 123, .82), rgba(12, 106, 99, .74));
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .18), 0 8px 18px -6px rgba(15, 118, 110, .45);
+}
+.A-print3d-nametag .nt-btn.is-on i { background: rgba(255, 255, 255, .25); }
+.A-print3d-nametag .nt-btn.is-off { opacity: .4; }
+
+.A-print3d-nametag .nt-scene {
+  grid-area: scene; position: relative; overflow: hidden; min-width: 0; min-height: 0; border-radius: 36px;
+  pointer-events: auto; cursor: grab; touch-action: pan-y;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .2));
+  box-shadow: inset 0 0 0 1px rgba(92, 76, 48, .16);
+}
+.A-print3d-nametag .nt-scene:active { cursor: grabbing; }
+.A-print3d-nametag .nt-gl, .A-print3d-nametag .nt-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.A-print3d-nametag .nt-over { pointer-events: none; overflow: hidden; }
+.A-print3d-nametag .nt-machine,
+.A-print3d-nametag[data-mode="print"] .nt-bench, .A-print3d-nametag[data-mode="pickup"] .nt-bench,
+.A-print3d-nametag[data-mode="print"] .nt-cube, .A-print3d-nametag[data-mode="pickup"] .nt-cube,
+.A-print3d-nametag[data-mode="print"] .nt-views, .A-print3d-nametag[data-mode="pickup"] .nt-views { display: none; }
+.A-print3d-nametag[data-mode="print"] .nt-machine, .A-print3d-nametag[data-mode="pickup"] .nt-machine { display: block; }
+.A-print3d-nametag .nt-over .pd-axis { stroke-width: 5; stroke-linecap: round; }
+.A-print3d-nametag .nt-over .pd-axis-name { font-size: 26px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.A-print3d-nametag .nt-over .pd-handle { fill: #fff; stroke: #1683d8; stroke-width: 2.5; }
+.A-print3d-nametag .nt-over .pd-ext { stroke: #7b8794; stroke-width: 1.5; }
+.A-print3d-nametag .nt-over .pd-span { stroke: #33414f; stroke-width: 2.5; }
+.A-print3d-nametag .nt-over .pd-dim circle { fill: #33414f; }
+.A-print3d-nametag .nt-over .pd-dim rect { fill: rgba(255, 255, 255, .94); stroke: #33414f; stroke-width: 1.5; }
+.A-print3d-nametag .nt-over .pd-dim text { font-size: 24px; font-weight: 600; fill: #14181d; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.A-print3d-nametag .nt-cube { position: absolute; top: 10px; right: 10px; width: 128px; height: 128px; pointer-events: none; }
+.A-print3d-nametag .nt-cube polygon { fill: #fff; stroke: #5f7485; stroke-width: 2; stroke-linejoin: round; }
+.A-print3d-nametag .nt-cube text { font-size: 22px; font-weight: 600; fill: #33414f; text-anchor: middle; dominant-baseline: central; }
+.A-print3d-nametag .nt-views { position: absolute; top: 14px; left: 14px; display: flex; gap: 8px; }
+.A-print3d-nametag .nt-views .nt-btn { padding: 0 26px; font-size: 24px; }
+.A-print3d-nametag .nt-nogl { position: absolute; inset: auto 24px 24px; margin: 0; padding: 20px 24px; font-size: 28px; line-height: 1.5; background: #fff; border: 2px solid #c2410c; border-radius: 12px; }
+.A-print3d-nametag .nt-nogl[hidden] { display: none; }
+
+.A-print3d-nametag .nt-panel { grid-area: panel; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 20px; border-radius: 36px; overflow: hidden auto; }
+.A-print3d-nametag .nt-panel > * { flex: none; }
+.A-print3d-nametag .nt-page, .A-print3d-nametag .nt-shared { display: none; flex-direction: column; gap: 12px; }
+.A-print3d-nametag[data-mode="make"] .nt-page[data-for="make"],
+.A-print3d-nametag[data-mode="check"] .nt-page[data-for="check"],
+.A-print3d-nametag[data-mode="slice"] .nt-page[data-for="slice"],
+.A-print3d-nametag[data-mode="print"] .nt-page[data-for="print"],
+.A-print3d-nametag[data-mode="pickup"] .nt-page[data-for="pickup"],
+.A-print3d-nametag[data-mode="make"] .nt-shared,
+.A-print3d-nametag[data-mode="check"] .nt-shared { display: flex; }
+.A-print3d-nametag h3 { margin: 0; padding: 0 6px; font-size: 32px; }
+.A-print3d-nametag p { margin: 0; font-size: 24px; line-height: 1.5; color: #414a55; }
+.A-print3d-nametag .nt-hint, .A-print3d-nametag .nt-kind { padding: 0 6px; }
+.A-print3d-nametag .nt-hint { font-size: 22px; color: #525a65; }
+.A-print3d-nametag .nt-label { display: flex; align-items: center; gap: 16px; padding: 0 6px; font-size: 28px; }
+.A-print3d-nametag .nt-label span { color: #525a65; white-space: nowrap; }
+.A-print3d-nametag .nt-input {
+  flex: 1; min-width: 0; height: 84px; padding: 0 28px; font: inherit; font-size: 42px; font-weight: 600; color: #14181d;
+  background: rgba(255, 255, 255, .75); border: 0; border-radius: 999px; outline: none;
+  box-shadow: inset 0 1px 5px rgba(76, 62, 36, .2), 0 0 0 2px rgba(92, 76, 48, .2);
+  user-select: text; -webkit-user-select: text;
+}
+.A-print3d-nametag .nt-input:focus { box-shadow: inset 0 1px 5px rgba(76, 62, 36, .2), 0 0 0 4px #0f766e; }
+.A-print3d-nametag .nt-input::placeholder { font-weight: 400; font-size: 32px; color: #8a929d; }
+.A-print3d-nametag.nt-pressable .nt-input { pointer-events: auto; }
+.A-print3d-nametag .nt-choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: center; }
+.A-print3d-nametag .nt-shape svg { width: 44px; height: 44px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.A-print3d-nametag .nt-sides span { padding: 0 6px; font-size: 24px; color: #525a65; }
+.A-print3d-nametag .nt-row { display: grid; grid-template-columns: 124px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding: 0 6px; font-size: 25px; }
+.A-print3d-nametag .nt-row span { color: #525a65; white-space: nowrap; }
+.A-print3d-nametag .nt-row b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.A-print3d-nametag .nt-range { -webkit-appearance: none; appearance: none; width: 100%; height: 72px; margin: 0; background: transparent; pointer-events: none; touch-action: none; }
+.A-print3d-nametag.nt-pressable .nt-range { pointer-events: auto; cursor: pointer; }
+.A-print3d-nametag .nt-range::-webkit-slider-runnable-track { height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25), 0 0 0 1px rgba(92, 76, 48, .14); }
+.A-print3d-nametag .nt-range::-webkit-slider-thumb { -webkit-appearance: none; width: 54px; height: 54px; margin-top: -18px; border: 6px solid rgba(255, 255, 255, .92); border-radius: 50%; background: #12857b; box-shadow: 0 0 0 1px rgba(92, 76, 48, .18), 0 6px 14px -4px rgba(76, 62, 36, .45); }
+.A-print3d-nametag .nt-range::-moz-range-track { height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25); }
+.A-print3d-nametag .nt-range::-moz-range-thumb { width: 42px; height: 42px; border: 6px solid #fff; border-radius: 50%; background: #12857b; }
+.A-print3d-nametag .nt-range:focus-visible { outline: 4px solid #0f766e; outline-offset: 2px; border-radius: 999px; }
+
+.A-print3d-nametag .nt-card { padding: 16px 22px; border-radius: 28px; background: rgba(224, 245, 238, .8); box-shadow: inset 0 0 0 2px rgba(18, 133, 123, .4); }
+.A-print3d-nametag .nt-card b { display: block; font-size: 28px; color: #0b655e; }
+.A-print3d-nametag .nt-card.is-bad, .A-print3d-nametag .nt-card.is-warn { background: rgba(255, 232, 228, .85); box-shadow: inset 0 0 0 3px rgba(185, 45, 32, .55); }
+.A-print3d-nametag .nt-card.is-bad b, .A-print3d-nametag .nt-card.is-warn b { color: #a3241a; }
+/* 檢查分頁:有問題的那一條滑桿也變紅 */
+.A-print3d-nametag.nt-badtext[data-mode="check"] .nt-row[data-key="size"] *,
+.A-print3d-nametag.nt-badhole[data-mode="check"] .nt-row[data-key="inset"] * { color: #a3241a; }
+.A-print3d-nametag .nt-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 6px; }
+.A-print3d-nametag .nt-stat span { font-size: 25px; color: #525a65; }
+.A-print3d-nametag .nt-stat b { font-size: 32px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.A-print3d-nametag .nt-steps { display: grid; gap: 12px; }
+.A-print3d-nametag .nt-progress { padding: 4px 6px; }
+.A-print3d-nametag .nt-progress div { height: 18px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .6); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25); }
+.A-print3d-nametag .nt-progress i { display: block; height: 100%; background: #12857b; }
+.A-print3d-nametag .nt-temp { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px; color: #0b655e; }
+.A-print3d-nametag .nt-temp span { font-size: 28px; color: #525a65; }
+.A-print3d-nametag .nt-temp b { font-size: 84px; font-variant-numeric: tabular-nums; }
+.A-print3d-nametag .nt-temp.is-hot { color: #b42318; }
+.A-print3d-nametag .nt-panel > .nt-slot { flex: 1 0 0; min-height: 0; }
+.A-print3d-nametag .nt-files { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; }
+.A-print3d-nametag .nt-files .nt-btn { font-size: 26px; }
+/* 存檔、讀檔的提示:疊在工作區下方,點一下關掉 */
+.A-print3d-nametag .nt-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 16px 28px; font-size: 26px; line-height: 1.4; color: #0b655e; background: rgba(255, 255, 255, .96); border-radius: 32px; box-shadow: inset 0 0 0 3px rgba(18, 133, 123, .5), 0 10px 24px -10px rgba(76, 62, 36, .4); pointer-events: auto; cursor: pointer; }
+.A-print3d-nametag .nt-note.is-bad { color: #a3241a; box-shadow: inset 0 0 0 3px rgba(185, 45, 32, .6), 0 10px 24px -10px rgba(76, 62, 36, .4); }
+.A-print3d-nametag .nt-note[hidden] { display: none; }
+
+.A-print3d-nametag.nt-tallscreen .nt-tabs { border-radius: 40px; }
+.A-print3d-nametag.nt-tallscreen .nt-tab { flex-direction: column; gap: 2px; min-height: 96px; font-size: 26px; }
+
+.A-print3d-nametag.nt-pressable .nt-btn { pointer-events: auto; cursor: pointer; transition: transform .12s ease, filter .12s ease; -webkit-tap-highlight-color: transparent; }
+.A-print3d-nametag.nt-pressable .nt-btn.is-off { cursor: default; }
+@media (hover: hover) {
+  .A-print3d-nametag.nt-pressable .nt-btn:not(.is-off):hover { filter: brightness(1.04); }
+}
+.A-print3d-nametag.nt-pressable .nt-btn:not(.is-off):active { transform: scale(.95); filter: brightness(.92); }
+.A-print3d-nametag.nt-pressable .nt-btn:focus-visible { outline: 4px solid #0f766e; outline-offset: 3px; }
+@media (prefers-reduced-transparency: reduce) {
+  .A-print3d-nametag .nt-tabs, .A-print3d-nametag .nt-panel { background: #f7f5f0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .A-print3d-nametag.nt-pressable .nt-btn { transition: none; }
+}
