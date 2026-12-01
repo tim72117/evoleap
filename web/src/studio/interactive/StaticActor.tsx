@@ -218,8 +218,8 @@ type Props = {
   onAnswer: (a: Answer) => void
 }
 
-/** 互動點上可以直接按演員的操作(data-t 冒號前):只換看的東西,不改進度 */
-const VIEW_ONLY = ['mode', 'tab', 'view', 'wire']
+/** 互動點上可以直接按演員的操作(data-t 冒號前):換看的東西,以及虛擬檔案夾的存檔、選檔(不會讓後面的回應演不出來) */
+const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'file', 'pick']
 
 export function StaticActor({ script, answers, moment, interactive, holdAuto = false, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
   const L = useT().player.scene
@@ -288,8 +288,7 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
       return
     }
     // 互動點的進度由腳本的觸發點推動:其他操作只放行換分頁、視角,免得改掉狀態讓後面的回應演不出來
-    // 學員自己選的檔案(file:內容)也放行
-    if (interact && !VIEW_ONLY.includes(name.split(':')[0]) && !name.startsWith('file:')) return
+    if (interact && !VIEW_ONLY.includes(name.split(':')[0])) return
     touched.current = true
     onPress?.()
     // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。

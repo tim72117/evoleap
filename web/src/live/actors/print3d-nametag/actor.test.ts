@@ -56,4 +56,32 @@ describe('print3d-nametag', () => {
     // 兩格連在一起:頂面 1 片 + 上下各 1 + 左右各 1 = 5 片 × 2 個三角形 × 9 個數
     expect(extrude({ cells: new Uint8Array([1, 1]), width: 2, height: 1 })).toHaveLength(90)
   })
+
+  it('虛擬檔案夾:自己命名、存很多個,列印時選哪個就印哪個', () => {
+    let st = start({ name: '小明', size: 9 })
+    expect((pressSteps(st, 'save')![0] as Step).naming).toBe(true)
+    st = run(run(st, 'naming', { naming: true }), 'save', { save: '給媽媽.stl' })
+    expect([st.folder, st.saved]).toEqual(['saved', '給媽媽.stl'])
+    st = run(run(st, 'name', { name: '小美' }), 'save', { save: 'a/b' })
+    st = run(st, 'save', { save: true })
+    expect(st.files.map((f) => f.file)).toEqual(['給媽媽.stl', 'ab.stl', '名牌吊飾-小美.stl'])
+    // 同名蓋掉舊的
+    expect(run(st, 'save', { save: 'ab' }).files).toHaveLength(3)
+    st = run(run(st, 'mode', { mode: 'print' }), 'load', { load: true })
+    expect((pressSteps(st, 'file')![0] as Step).browse).toBe(true)
+    st = run(run(st, 'browse', { browse: true }), 'file', { file: true, design: st.files[0] })
+    expect([st.folder, st.filed, st.name, st.picked]).toEqual(['', true, '小明', '給媽媽.stl'])
+    expect(() => run(start(), 'browse', { browse: true })).toThrow()
+  })
+
+  it('開始、再印一次、改設計會關掉檔案夾;腳本選檔套用剛存的那個;禁用字元不會變成兩個檔', () => {
+    let st = run(start({ name: 'a/b' }), 'save', { save: true })
+    expect(st.saved).toBe('名牌吊飾-ab.stl')
+    expect(run(st, 'save', { save: st.saved }).files).toHaveLength(1)
+    expect(run(st, 'name', { name: '小明' }).folder).toBe('')
+    st = run(run(st, 'name', { name: '小明' }), 'mode', { mode: 'print' })
+    st = run(run(st, 'load', { load: true }), 'file', { file: true })
+    expect([st.name, st.picked]).toEqual(['a/b', '名牌吊飾-ab.stl'])
+    expect(run(run(st, 'browse', { browse: true }), 'start', { start: true }).folder).toBe('')
+  })
 })

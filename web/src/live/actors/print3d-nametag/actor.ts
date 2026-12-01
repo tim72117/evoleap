@@ -22,31 +22,28 @@
 // 改了名字、形狀、字或孔,選好的檔和印好的吊牌會清掉。
 //
 // 學員直接操作(selfPress + press),互動點不用寫 interact。名字輸入框是一般的 <input>(支援中文輸入法)。
-// 存檔與選檔是給學員練習的:做吊牌分頁按「存成 STL」下載(單位 mm、Z 朝上、底面在 z=0,含掛繩孔和凸字),
-// 列印分頁按「2 選檔」打開那個 STL,印的是檔案裡的吊牌(設計記在 STL 檔頭,只認這裡存的)。
-// 這些只有真人點得動(見 ../print3d-design/files.ts);腳本用 { "file": true }。
+// 存檔與選檔是給學員練習的,用畫面裡的虛擬檔案夾(folder.ts),不下載也不開啟裝置上的檔案:
+// 做吊牌分頁按「存成 STL」,打檔名後按「儲存」,檔案出現在檔案夾(可以存很多個,同名蓋掉舊的);列印分頁按「2 選檔」打開檔案夾,點哪個檔就印哪個。
+// 腳本:{ "naming": true }(打開存檔視窗)、{ "save": "檔名" 或 true }、{ "browse": true }、{ "file": true }、{ "close": true };目標 save、file、pick(檔案夾第一個檔)、folder。
 //
-// 目標:stl、window、view、panel、tabs、mode:分頁、name、tag:形狀、size、hole:left|top、inset、result:text、result:hole、
+// 目標:save、folder、pick、window、view、panel、tabs、mode:分頁、name、tag:形狀、size、hole:left|top、inset、result:text、result:hole、
 //       layer、count、estimate、load、file、start、again、warning、progress、temp、cool、take、view:iso|top、cube、slot
 // 區塊(parts):tabs、views、files
 import { TAP_AT, tapPlan, tapped } from '../print3d-design/tap'
-import { toStl } from '../../../shapes/mesh'
 import { kit } from '../../kit'
 import { defineActor } from '../../types'
-import { fileTools, safeName } from '../print3d-design/files'
 import { cube, overlay } from '../print3d-design/overlay'
 import { viewFor, type Box } from '../print3d-design/scene'
 import './actor.css'
 import { PLATE, drawBench, drawMachine } from './gl'
-import { rasterize } from './glyph'
-import { tagSolid } from './solid'
 import {
   BASE, KINDS, LAYER, LAYERS, MAX_NARROW, MAX_WIDE, MODES, MODE_NAMES, PITCH_LIMIT, RAISE, RANGES, SAFE, SIDES, SIDE_NAMES, TAGS, TAG_NAMES, TEMPS, VIEWS,
-  applyStep, checksOf, clip, initState, layerKind, layoutOf, minutesOf, openWork, pressSteps, stampStl,
+  applyStep, checksOf, clip, initState, layerKind, layoutOf, minutesOf, pressSteps,
   type Kind, type Step, type TagProps, type TagState, type ViewName,
 } from './tag'
+import { MAX_NAME, defaultName, fileName, folderFiles, keepFile } from './folder'
 
-const DURATION: Record<Kind, number> = { mode: 400, name: 500, tag: 600, size: 500, hole: 600, inset: 500, layer: 500, load: 800, file: 600, start: 7000, again: 500, cool: 1500, take: 1000, view: 800, turn: 800, tilt: 800 }
+const DURATION: Record<Kind, number> = { mode: 400, name: 500, tag: 600, size: 500, hole: 600, inset: 500, layer: 500, load: 800, file: 600, start: 7000, again: 500, cool: 1500, take: 1000, view: 800, turn: 800, tilt: 800, save: 700, browse: 600, close: 400, naming: 600 }
 
 const TAG_ICONS = {
   rect: '<rect x="3" y="9" width="34" height="22"/><circle cx="10" cy="20" r="3"/>',
@@ -57,7 +54,7 @@ const TAG_ICONS = {
 /** 每個控制項在哪些分頁看得到 */
 const CONTROL_MODES: Partial<Record<Kind, readonly string[]>> = {
   name: ['make'], tag: ['make'], hole: ['make'], size: ['make', 'check'], inset: ['make', 'check'], layer: ['slice'],
-  load: ['print'], file: ['print'], start: ['print'], again: ['print'], cool: ['pickup'], take: ['pickup'],
+  naming: ['make'], save: ['make'], load: ['print'], browse: ['print'], file: ['print'], start: ['print'], again: ['print'], cool: ['pickup'], take: ['pickup'],
 }
 
 /** 腳本做這個動作時,虛擬滑鼠要點哪裡;沒有按鈕、按鈕不在目前分頁,或步驟自己寫了長度(ms)的回傳 null */
@@ -69,6 +66,12 @@ function clickTarget(kind: string, step: Step, prev: TagState | undefined): stri
   if (!modes || (prev && !modes.includes(prev.mode))) return null
   if (kind === 'tag') return `tag:${step.tag}`
   if (kind === 'hole') return `hole:${step.hole}`
+  if (kind === 'browse') return 'file'
+  if (kind === 'naming') return 'save'
+  // 存檔視窗開著:點「儲存」
+  if (kind === 'save' && prev?.folder === 'save') return 'confirm'
+  // 檔案夾開著:點裡面的檔
+  if (kind === 'file' && prev?.folder === 'open') return prev.files.length ? 'pick' : null
   return kind
 }
 
@@ -98,8 +101,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
     const off = pressable ? '' : ' readonly tabindex="-1"'
     const row = (key: keyof typeof RANGES, label: string) =>
       `<div class="nt-row" data-key="${key}"><span>${label}</span><input type="range" class="nt-range" data-key="${key}" min="${RANGES[key].min}" max="${RANGES[key].max}" step="${RANGES[key].step}" aria-label="${label}"${off}><b></b></div>`
-    // 檔案按鈕不標 data-t:點擊由 files.ts 直接處理
-    const file = (name: 'stl', label: string) => `<${tag} class="nt-btn" data-file="${name}">${label}</${end}>`
+    const fileRow = `<${tag} class="nt-file"><i></i><b></b><small></small></${end}>`
     root.innerHTML = `
       <div class="nt-tabs">${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'nt-tab')).join('')}</div>
       <div class="nt-scene">
@@ -108,7 +110,12 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         <svg class="nt-over" aria-hidden="true"></svg>
         <svg class="nt-cube" viewBox="-64 -64 128 128" aria-hidden="true"></svg>
         <div class="nt-views">${(Object.keys(VIEWS) as ViewName[]).map((v) => btn(`view:${v}`, VIEWS[v].label)).join('')}</div>
-        <p class="nt-note" role="status" hidden></p>
+        <div class="nt-folder" data-name="folder" hidden>
+          <div class="nt-folder-head"><b>我的檔案夾</b>${btn('close', '關閉')}</div>
+          <div class="nt-saveform" hidden><label><span>檔名</span><input type="text" class="nt-filename" maxlength="${MAX_NAME}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"${off}></label><b>.stl</b>${btn('confirm', '儲存')}</div>
+          <p></p>
+          <div class="nt-folder-list">${fileRow.repeat(24)}</div>
+        </div>
         <p class="nt-nogl" hidden>這個瀏覽器無法顯示 3D 畫面（WebGL 不可用）。換一個瀏覽器，或開啟硬體加速後重新整理。</p>
       </div>
       <div class="nt-panel">
@@ -136,7 +143,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         </div>
         <div class="nt-page" data-for="print">
           <div class="nt-card is-warn" data-name="warning"><b>噴頭很燙，請大人幫忙</b><p>列印時不要把手伸進去。</p></div>
-          <div class="nt-steps">${btn('load', '<i>1</i>裝料')}<${tag} class="nt-btn " data-t="file" data-file="open"><i>2</i>選檔</${end}>${btn('start', '<i>3</i>開始')}</div>
+          <div class="nt-steps">${btn('load', '<i>1</i>裝料')}${btn('file', '<i>2</i>選檔')}${btn('start', '<i>3</i>開始')}</div>
           <div class="nt-progress" data-name="progress"><p></p><div><i></i></div></div>
           <p class="nt-hint nt-remind"></p>
           ${btn('again', '再印一次')}
@@ -148,7 +155,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
           <div class="nt-choices">${btn('cool', '再等一下')}${btn('take', '拿起來')}</div>
         </div>
         <div class="nt-slot"></div>
-        <div class="nt-files">${file('stl', '存成 STL')}</div>
+        <div class="nt-files">${btn('save', '存成 STL')}</div>
       </div>
       <i class="nt-send" hidden></i>`
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
@@ -200,24 +207,15 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       })
       input.addEventListener('keydown', (e) => {
         e.stopPropagation()
-        if (e.key === 'Enter' && !e.isComposing) input.blur()
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) input.blur()
       })
       input.addEventListener('click', (e) => e.stopPropagation())
-      const baseName = (st: TagState) => `名牌吊飾-${st.name || '未命名'}`
-      fileTools(root, q('.nt-note'), {
-        stl: () => (latest ? { name: safeName(baseName(latest), 'stl'), data: stampStl(toStl(tagSolid(latest, rasterize(latest.name))), latest) } : null),
-        open: (data) => {
-          // 挑檔案的時候影片可能已經往下演了
-          if (!latest?.loaded || latest.printed) throw new Error('畫面已經換了。停在「列印」、裝好料後再選一次。')
-          return openWork(data)
-        },
-        canOpen: () => (busy ? '還在印，等印好。' : !latest?.loaded ? '先按「1 裝料」，才能選檔。' : latest.printed ? '這個已經印了。要再印，先按「再印一次」。' : null),
-        send: (name) => {
-          // 輸入框還有焦點的話,檔案裡的名字蓋不上去
-          input.blur()
-          offset = { yaw: 0, pitch: 0 }
-          emit(send, name)
-        },
+      const typedName = q<HTMLInputElement>('.nt-filename')
+      typedName.addEventListener('click', (e) => e.stopPropagation())
+      typedName.addEventListener('keydown', (e) => {
+        e.stopPropagation()
+        // Enter 等於按「儲存」(注音選字的 Enter 不算)
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) q<HTMLElement>('.nt-saveform .nt-btn').click()
       })
       root.addEventListener('input', (e) => {
         const range = e.target
@@ -237,7 +235,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       ro.observe(box)
     }
     scene.addEventListener('pointerdown', (e) => {
-      if (e.target instanceof Element && e.target.closest('.nt-views')) return
+      if (e.target instanceof Element && e.target.closest('.nt-views, .nt-folder')) return
       from0 = { x: e.clientX, y: e.clientY, at: offset }
       moved = false
     })
@@ -310,6 +308,34 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         text('.nt-kind', layerKind(st.layer))
         text('[data-name="estimate"] b', `約 ${minutesOf(st)} 分鐘`)
 
+        // ---------- 虛擬檔案夾 ----------
+        const folder = q('.nt-folder')
+        folder.hidden = !st.folder || !(st.mode === 'make' || st.mode === 'print')
+        const files = folderFiles(st.files, st.saved)
+        const naming = st.folder === 'save'
+        const form = q('.nt-saveform')
+        const typedName = q<HTMLInputElement>('.nt-filename')
+        // 剛打開存檔視窗:放預設檔名,之後不蓋掉使用者打的
+        if (naming && form.hidden) typedName.value = defaultName(st)
+        form.hidden = !naming
+        // 腳本示範存成某個檔名:點「儲存」之前,欄位裡就要看得到
+        if (naming && raw?.kind === 'save' && typeof (raw.step as Step).save === 'string') typedName.value = (raw.step as Step).save as string
+        const justSaved = st.folder === 'saved' ? st.saved : ''
+        text('.nt-folder p', naming ? '取一個檔名;和舊檔同名會蓋掉它' : st.folder === 'saved' ? `存好了:${justSaved}` : files.length ? '點一個檔案來列印' : '裡面還沒有檔案。回「做吊牌」按「存成 STL」。')
+        folder.querySelectorAll<HTMLElement>('.nt-file').forEach((el, i) => {
+          const d = files[i]
+          el.hidden = !d
+          if (!d) return
+          const name = d.file
+          el.dataset.fileName = name
+          // 只有選檔時點得動
+          if (st.folder === 'open') el.dataset.t = `pick:${name}`
+          else delete el.dataset.t
+          el.classList.toggle('is-new', name === justSaved)
+          kit.setIf(el.querySelector('b') as HTMLElement, 'text', name)
+          kit.setIf(el.querySelector('small') as HTMLElement, 'text', `${d.name || '沒有名字'}・${TAG_NAMES[d.tag]}・字 ${d.size} mm`)
+        })
+
         const printing = kind === 'start' && p < 1
         busy = printing
         const done = printing ? Math.floor(p * LAYERS) : st.printed ? LAYERS : 0
@@ -319,7 +345,8 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         able('again', st.printed && !printing)
         text('.nt-progress p', printing ? `列印中：第 ${done} / ${LAYERS} 層` : st.printed ? `印好了！共 ${LAYERS} 層` : st.filed ? '準備好了，按「開始」' : st.loaded ? '按「選檔」，打開剛剛存的 STL' : '照 1 → 2 → 3 的順序')
         q('.nt-progress i').style.width = `${((printing ? p : st.printed ? 1 : 0) * 100).toFixed(1)}%`
-        text('.nt-remind', !checks.text.ok || !checks.hole.ok ? '檢查還有紅色的地方，建議先改好再印。' : st.filed ? `檔案：${st.name || '名牌'}的吊牌` : '')
+        const red = !checks.text.ok || !checks.hole.ok
+        text('.nt-remind', st.filed ? `檔案：${st.picked}${red ? '（檢查還有紅色的地方）' : ''}` : red ? '檢查還有紅色的地方，建議先改好再印。' : '')
 
         const temp = Math.round(kind === 'cool' ? kit.lerp(TEMPS[from.cooled], TEMPS[st.cooled], e) : st.printed ? TEMPS[st.cooled] : 25)
         text('.nt-temp b', `${temp}°C`)
@@ -385,6 +412,18 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       },
       press(name) {
         if (name.startsWith('view:')) offset = { yaw: 0, pitch: 0 }
+        // 「儲存」:用打的檔名存
+        if (name === 'confirm') name = `save:${q<HTMLInputElement>('.nt-filename').value}`
+        if (name.startsWith('save:') && latest) {
+          const { name: who, tag, size, side, inset } = latest
+          const file = fileName(name.slice(5), latest)
+          keepFile({ name: who, tag, size, side, inset, file })
+          name = `save:${file}`
+        }
+        if (name.startsWith('pick:') && latest) {
+          const found = folderFiles(latest.files).find((d) => `pick:${d.file}` === name)
+          return found ? pressSteps(latest, `file:${JSON.stringify(found)}`) : null
+        }
         // 還在印:不能清掉、降溫或拿起來
         if (busy && (name === 'again' || name === 'cool' || name === 'take')) return null
         return latest ? pressSteps(latest, name) : null
@@ -396,7 +435,11 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         if (name === 'tabs') return q('.nt-tabs')
         if (name === 'cube') return cubeBox as unknown as HTMLElement
         if (name === 'slot') return q('.nt-slot')
-        if (name === 'stl') return q(`[data-file="${name}"]`)
+        if (name === 'folder') return q('.nt-folder')
+        // 檔案夾裡要點的那個檔:剛存的,沒有就第一個
+        if (name === 'pick') return root.querySelector<HTMLElement>(`.nt-file[data-file-name="${CSS.escape(latest?.saved ?? '')}"]`) ?? q('.nt-file')
+        if (name === 'save') return q('.nt-files .nt-btn')
+        if (name === 'confirm') return q('.nt-saveform .nt-btn')
         if (name === 'size' || name === 'inset' || name === 'layer') return q(`.nt-row[data-key="${name}"]`)
         return root.querySelector<HTMLElement>(`[data-name="${name}"]`) ?? root.querySelector<HTMLElement>(`[data-t="${name}"]`)
       },

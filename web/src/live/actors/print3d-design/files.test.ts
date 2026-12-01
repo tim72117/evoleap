@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { buildMesh, measure, toStl, type ShapeParams, type Tri } from '../../../shapes/mesh'
-import type { Grid } from '../print3d-nametag/glyph'
-import { tagSolid } from '../print3d-nametag/solid'
-import * as tag from '../print3d-nametag/tag'
 import { safeName } from './files'
 import { SHAPES, SLIDERS, initState } from './shape'
 import { solidMesh } from './solid'
@@ -59,63 +56,8 @@ describe('匯出 STL:造形', () => {
   })
 })
 
-/** 假的字形:有斜角相碰的格子 */
-const grid: Grid = { width: 4, height: 3, cells: new Uint8Array([1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1]) }
-
-describe('匯出 STL:名牌', () => {
-  it('每種外形和孔的位置都封閉;尺寸是版面的寬深、高 4.6', () => {
-    for (const shape of tag.TAGS) {
-      for (const side of tag.SIDES) {
-        for (const inset of [0.5, 6]) {
-          const design = { name: '王小明', tag: shape, side, inset, size: 8 }
-          const tris = tagSolid(design, grid)
-          const { bad, volume, floor } = checkStl(tris)
-          expect([bad, floor], `${shape} ${side} ${inset}`).toEqual([0, 0])
-          expect(volume).toBeGreaterThan(0)
-          const { width, depth } = tag.layoutOf(design)
-          const [w, d, h] = measure(tris).size
-          expect(w).toBeCloseTo(width, 1)
-          expect(d).toBeCloseTo(depth, 1)
-          expect(h).toBeCloseTo(4.6, 6)
-        }
-      }
-    }
-  })
-
-  it('掛繩孔穿透:底板體積是外框扣掉洞', () => {
-    const design = { name: '', tag: 'rect' as const, side: 'left' as const, inset: 2.5, size: 8 }
-    const { width, depth } = tag.layoutOf(design)
-    const hole = (48 / 2) * tag.HOLE_R ** 2 * Math.sin((Math.PI * 2) / 48)
-    expect(measure(tagSolid(design, null)).volume).toBeCloseTo((width * depth - hole) * 3, 4)
-  })
-})
-
-describe('名牌的 STL 存檔、列印選檔', () => {
-  const made = tag.initState({ name: '王小明', tag: 'circle', size: 9, side: 'top', inset: 3.5 })
-  const stl = () => tag.stampStl(toStl(tagSolid(made, grid)), made)
-
-  it('做吊牌存 STL,列印時選它,印的是檔案裡的設計', () => {
-    const opened = tag.openWork(stl())
-    expect(opened.message).toBe('打開了「王小明的吊牌」。')
-    // 沒裝料、或只點按鈕沒選檔案:不算
-    expect(tag.pressSteps(tag.initState({}), opened.press)).toBeNull()
-    const loaded = tag.applyStep(tag.initState({}), 'load', {})
-    expect(tag.pressSteps(loaded, 'file')).toBeNull()
-    const st = tag.applyStep(loaded, 'file', tag.pressSteps(loaded, opened.press)![0] as never)
-    expect([st.name, st.tag, st.size, st.side, st.inset]).toEqual(['王小明', 'circle', 9, 'top', 3.5])
-    expect([st.loaded, st.filed, st.printed]).toEqual([true, true, false])
-  })
-
-  it('別的 STL、不完整的檔案:中文提示', () => {
-    expect(() => tag.openWork(toStl(tagSolid(made, grid)))).toThrow('不是在這裡存的')
-    expect(() => tag.openWork(new ArrayBuffer(3))).toThrow('不是在這裡存的')
-    expect(() => tag.openWork(stl().slice(0, 200))).toThrow('不完整')
-    const odd = tag.readDesign({ name: '很長很長的名字', size: 99, inset: 'a', tag: 'x' })
-    expect(odd.clamped).toBe(true)
-    expect([odd.design.name, odd.design.size, odd.design.inset, odd.design.tag]).toEqual(['很長很', 12, 2.5, 'round'])
-  })
-
-  it('檔名', () => {
-    expect(safeName('名牌吊飾-a/b:c', 'stl')).toBe('名牌吊飾-abc.stl')
+describe('檔名', () => {
+  it('拿掉不能當檔名的字', () => {
+    expect(safeName('作品-a/b:c', 'stl')).toBe('作品-abc.stl')
   })
 })
