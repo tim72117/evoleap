@@ -71,19 +71,40 @@ export function LiveScriptPage() {
       }
     }
 
-    // EventSource 斷線會自己重連,重連後伺服器先送目前的版本
-    const es = new EventSource(LIVE_EVENTS)
-    es.onopen = () => setConn('open')
-    es.onerror = () => setConn('retrying')
-    es.addEventListener('script', (ev) => {
-      const s = parseSnapshot((ev as MessageEvent<string>).data)
-      if (!s) return
-      setSnap(s)
-      void apply(s)
-    })
+    // 只在切到這一頁時連線:後端看有沒有連線,決定這個帳號的 AI 工具能不能讀、改腳本。
+    // 斷線 EventSource 會自己重連,連上後伺服器先送目前的版本
+    let es: EventSource | null = null
+    let shown = ''
+    const connect = () => {
+      if (es || document.visibilityState === 'hidden') return
+      setConn('connecting')
+      es = new EventSource(LIVE_EVENTS)
+      es.onopen = () => setConn('open')
+      es.onerror = () => setConn('retrying')
+      es.addEventListener('script', (ev) => {
+        const data = (ev as MessageEvent<string>).data
+        const s = parseSnapshot(data)
+        if (!s) return
+        // 切回來時版本沒變:不用重新載入,停在原本的位置
+        const key = JSON.stringify([s.version, s.script])
+        if (key === shown) return
+        shown = key
+        setSnap(s)
+        void apply(s)
+      })
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        es?.close()
+        es = null
+      } else connect()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    connect()
     return () => {
       disposed = true
-      es.close()
+      document.removeEventListener('visibilitychange', onVisibility)
+      es?.close()
       vp.destroy()
     }
   }, [])
@@ -94,7 +115,7 @@ export function LiveScriptPage() {
     <ProposalLayout title="即時腳本" footer="API：server/internal/api/livescript.go · MCP：evoleap mcp">
       <h1>即時腳本</h1>
       <p className={ui.lead}>
-        在 AI 工具裡透過 MCP 改這份臨時腳本，這裡會即時照著演。加入 Claude Code：
+        在 AI 工具裡透過 MCP 改這份臨時腳本，這裡會即時照著演。只有用同一個帳號、而且正切在這一頁時，AI 才讀得到、改得了。加入 Claude Code：
         <code className={styles.cmd}>claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp</code>
         （先用 <code>evoleap -api http://localhost:8190 login -console http://localhost:5190</code> 以管理員登入）。臨時腳本只放在伺服器的記憶體，重啟就沒了。
       </p>

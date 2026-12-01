@@ -69,7 +69,7 @@ func liveTools() []mcpTool {
 	return []mcpTool{
 		{
 			Name:        "get_live_script",
-			Description: "讀目前的即時腳本:版本(version)、整份腳本(script),以及研發基地頁面回報的載入結果(report:這一版有沒有演出來、錯在哪)。修改前先讀。\n\n" + liveScriptFormat,
+			Description: "(要用同一個帳號打開並切在研發基地的 /studio/live-script,讀和改才能用)讀目前的即時腳本:版本(version)、整份腳本(script),以及研發基地頁面回報的載入結果(report:這一版有沒有演出來、錯在哪)。修改前先讀。\n\n" + liveScriptFormat,
 			InputSchema: obj(map[string]any{}),
 			run: func(c *client, _ map[string]any) (string, error) {
 				return liveCall(c, "GET", "/api/live-script", nil)
@@ -127,7 +127,7 @@ func liveTools() []mcpTool {
 		},
 		{
 			Name:        "wait_live_report",
-			Description: "等研發基地的 /studio/live-script 回報某一版的載入結果(成功時有長度 duration,失敗時有 error 指出第幾步錯在哪)。改完腳本後用它確認有沒有演出來;沒有人開著那一頁時會等到逾時。",
+			Description: "等研發基地的 /studio/live-script 回報某一版的載入結果(成功時有長度 duration,失敗時有 error 指出第幾步錯在哪)。改完腳本後用它確認有沒有演出來;要用同一個帳號打開並切在那一頁。",
 			InputSchema: obj(map[string]any{
 				"version":    map[string]any{"type": "integer", "description": "要等的版本(省略就等目前的版本)"},
 				"timeout_ms": map[string]any{"type": "integer", "description": "最多等幾毫秒(預設 8000,上限 60000)"},
@@ -179,7 +179,7 @@ func waitLiveReport(c *client, args map[string]any) (string, error) {
 			return string(out), nil
 		}
 		if time.Now().After(deadline) {
-			return "", fmt.Errorf("等了 %d 毫秒還沒有第 %d 版的回報:研發基地的 /studio/live-script 要開著(管理員登入)才會回報", timeout, v)
+			return "", fmt.Errorf("等了 %d 毫秒還沒有第 %d 版的回報:研發基地的 /studio/live-script 要用同一個帳號開著、切在那一頁才會回報", timeout, v)
 		}
 		time.Sleep(300 * time.Millisecond)
 	}

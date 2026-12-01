@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -42,6 +43,31 @@ func liveSnap(t *testing.T, rec *httptest.ResponseRecorder) liveSnapshot {
 	return s
 }
 
+// openPage 模擬這個帳號切到即時腳本頁(連上 SSE);回傳的函式是離開。
+func openPage(t *testing.T, env adminEnv, who *http.Cookie) func() {
+	t.Helper()
+	srv := httptest.NewServer(env.h)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events", nil)
+	req.AddCookie(who)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("開頁面: %v", err)
+	}
+	// 收到第一行代表訂閱好了
+	if _, err := bufio.NewReader(res.Body).ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	leave := func() {
+		once.Do(func() {
+			res.Body.Close()
+			srv.Close() // 等處理中的請求結束,訂閱也就拿掉了
+		})
+	}
+	t.Cleanup(leave)
+	return leave
+}
+
 func stepsOf(s liveSnapshot) []any { steps, _ := s.Script["steps"].([]any); return steps }
 
 func TestLiveScriptAccess(t *testing.T) {
@@ -62,6 +88,19 @@ func TestLiveScriptAccess(t *testing.T) {
 			t.Errorf("一般會員 %s %s: %d, want 403", p.method, p.path, rec.Code)
 		}
 	}
+	// 沒切到頁面:管理員自己也不能讀、改
+	for _, p := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/live-script", ""},
+		{http.MethodPut, "/api/live-script", `{"script":{}}`},
+		{http.MethodPost, "/api/live-script/steps", `{"step":{"x":1}}`},
+		{http.MethodPatch, "/api/live-script/steps/1", `{"set":{"x":1}}`},
+		{http.MethodDelete, "/api/live-script/steps/1", ""},
+	} {
+		if rec := call(env.h, p.method, p.path, p.body, boss); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "page_not_open") {
+			t.Errorf("沒開頁面 %s %s: %d %s", p.method, p.path, rec.Code, rec.Body)
+		}
+	}
+	leave := openPage(t, env, boss)
 	if s := liveSnap(t, call(env.h, http.MethodGet, "/api/live-script", "", boss)); s.Version != 0 || len(stepsOf(s)) != 0 {
 		t.Errorf("一開始是空的第 0 版: %+v", s)
 	}
@@ -76,11 +115,17 @@ func TestLiveScriptAccess(t *testing.T) {
 	if s := liveSnap(t, call(env.h, http.MethodGet, "/api/live-script", "", boss)); s.Version != 1 || len(stepsOf(s)) != 1 {
 		t.Errorf("網站看到 CLI 改的版本: %+v", s)
 	}
+	// 離開頁面後又不能用
+	leave()
+	if rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps", `{"step":{"show":"browser"}}`, bearer); rec.Code != http.StatusConflict {
+		t.Errorf("離開後: %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestLiveScriptEdits(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	boss := env.googleCookie(t, "boss@example.com")
+	openPage(t, env, boss)
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		return call(env.h, method, path, body, boss)
 	}

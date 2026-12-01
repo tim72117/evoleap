@@ -114,6 +114,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 - 後端：`server/internal/api/livescript.go`，管理員專用（網站登入的管理員或 `evoleap` 的 CLI token）。臨時腳本只放在伺服器的記憶體，每位管理員一份，重啟就沒了。API：`GET`／`PUT /api/live-script`、`POST /api/live-script/steps`、`PATCH`／`DELETE /api/live-script/steps/{n}`、`GET /api/live-script/events`（SSE 推播）、`POST /api/live-script/report`（頁面回報載入結果）。
 - MCP：`evoleap mcp`（`server/cmd/evoleap/mcp.go`，stdio），工具有 `get_live_script`、`set_live_script`、`add_live_step`、`update_live_step`、`remove_live_step`、`wait_live_report`。寫錯的動作（演員不認得、狀態對不上）後端不擋，頁面載入時才知道並回報；AI 用 `wait_live_report` 看結果，錯了照訊息修。
 - 頁面：`web/src/studio/live/LiveScriptPage.tsx`，用 SSE 訂閱，收到新版本就重新載入舞台、停在原本的位置附近；載入失敗時顯示錯誤，舞台留在上一個能演的版本。
+- 綁帳號：`evoleap login` 用哪個帳號，就改那個帳號的臨時腳本；那個帳號要在瀏覽器打開並切在 `/studio/live-script`（分頁藏起來會斷線），讀和改才收，否則回 `page_not_open`。
 - 本機試用（前端 5190、後端 8190 要開著）：
 
   ```bash

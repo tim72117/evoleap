@@ -15,6 +15,9 @@ import (
 // 即時腳本:管理員在 AI 工具裡透過 MCP(evoleap mcp)改一份「臨時腳本」,研發基地的 /studio/live-script 訂閱它,
 // 每次修改都即時推到頁面、舞台照新腳本演出;頁面把載入的結果(成功的長度,或錯在哪一步)回報回來,AI 讀腳本時一起看得到。
 //
+// 綁帳號:每位管理員一份,AI 工具用哪個帳號登入就改哪一份;而且那個帳號要正切在 /studio/live-script(有 SSE 連著,
+// 分頁藏起來時頁面會斷線),讀和改才收,否則回 409 page_not_open。
+//
 // 臨時腳本只放在這台伺服器的記憶體(每位管理員一份),重啟就沒了;正式環境 Cloud Run 可能有好幾台執行個體、彼此不共用,
 // 所以這是給本機開發用的(正式站也能用,但 MCP 和頁面可能連到不同台)。存成正式的腳本檔要另外用 evoleap script push。
 //
@@ -125,6 +128,22 @@ func (l *liveScripts) subscribe(userID string) (chan liveSnapshot, liveSnapshot,
 	}
 }
 
+// watching 回報這個帳號現在有沒有切在即時腳本頁。
+func (l *liveScripts) watching(userID string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.doc(userID).subs) > 0
+}
+
+// requireLivePage 讓讀、改即時腳本只在這個帳號切到該頁時可用;不行就回 409 並回傳 false。
+func (s *Server) requireLivePage(w http.ResponseWriter, user store.User) bool {
+	if s.live.watching(user.ID) {
+		return true
+	}
+	writeError(w, http.StatusConflict, "page_not_open", fmt.Sprintf("%s 現在沒有切在即時腳本頁:用這個帳號登入網站、打開並切到研發基地的 /studio/live-script 再試", user.Email))
+	return false
+}
+
 func (l *liveScripts) setReport(userID string, r liveReport) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -211,10 +230,16 @@ func stepIndex(r *http.Request, steps []any) (int, error) {
 }
 
 func (s *Server) handleLiveGet(w http.ResponseWriter, r *http.Request, user store.User) {
+	if !s.requireLivePage(w, user) {
+		return
+	}
 	writeJSON(w, http.StatusOK, s.live.get(user.ID))
 }
 
 func (s *Server) handleLivePut(w http.ResponseWriter, r *http.Request, user store.User) {
+	if !s.requireLivePage(w, user) {
+		return
+	}
 	var body struct {
 		Script map[string]any `json:"script"`
 	}
@@ -231,6 +256,9 @@ func (s *Server) handleLivePut(w http.ResponseWriter, r *http.Request, user stor
 }
 
 func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user store.User) {
+	if !s.requireLivePage(w, user) {
+		return
+	}
 	var body struct {
 		Step map[string]any `json:"step"`
 		At   *int           `json:"at"`
@@ -260,6 +288,9 @@ func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user 
 }
 
 func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, user store.User) {
+	if !s.requireLivePage(w, user) {
+		return
+	}
 	var body struct {
 		Set map[string]any `json:"set"`
 	}
@@ -294,6 +325,9 @@ func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, us
 }
 
 func (s *Server) handleLiveStepDelete(w http.ResponseWriter, r *http.Request, user store.User) {
+	if !s.requireLivePage(w, user) {
+		return
+	}
 	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
