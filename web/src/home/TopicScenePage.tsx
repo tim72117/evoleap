@@ -29,6 +29,8 @@ type SceneConfig = {
   autoStart?: (id: string) => boolean
   /** 直式舞台鋪滿兩側(InteractiveScenePage 的 fillWidth) */
   fillWidth?: (id: string) => boolean
+  /** 這一課的 git 練習面板接上後端的哪個練習場(server/internal/api/gitsandbox.go 的場景) */
+  sandbox?: (id: string) => string | undefined
 }
 
 type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent'
@@ -59,6 +61,9 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     topic: { path: TOPIC_PATHS.launch },
     interaction: () => 'static',
     markDraft: true,
+    // 0.3 開場就是 git 練習面板
+    autoStart: (id) => id === '0.3',
+    sandbox: (id) => (id === '0.3' ? 'launch-0.3' : undefined),
   },
 }
 
@@ -107,6 +112,7 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
       interaction={cfg.interaction(lesson.id)}
       autoStart={cfg.autoStart?.(lesson.id)}
       fillWidth={cfg.fillWidth?.(lesson.id)}
+      sandbox={cfg.sandbox?.(lesson.id)}
       course={{
         docTitle: documentTitle(docTitle),
         heading,

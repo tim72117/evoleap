@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useCourseMap, type MapLesson } from '../content/courseMap'
+import { LessonPresence } from '../gitPractice/LessonPresence'
 import { LoginGate } from './LoginGate'
 
 // 單課頁共用的把關(軟體課、網頁、上線、兒童、Claude Code 都用這個),全部照課程地圖 API(GET /api/courses/{id}/map):
@@ -41,7 +42,13 @@ export function LessonGate({ course, id, requireScript, login, blocked, children
   // 上一課、下一課:先不公開單元的課不列給公開單元的人;本身就在先不公開的單元則照原順序
   const neighbors = hiddenIds.has(id) ? playable : playable.filter((l) => l === lesson || !hiddenIds.has(l.id))
   const index = neighbors.indexOf(lesson)
-  const content = children(lesson, neighbors[index - 1], neighbors[index + 1])
+  // 有遠端 MCP 授權的人:回報停在這一課(工具清單依它而定)
+  const content = (
+    <>
+      <LessonPresence course={course} lesson={id} />
+      {children(lesson, neighbors[index - 1], neighbors[index + 1])}
+    </>
+  )
   if (lesson.access === 'free') return <>{content}</>
   return (
     <LoginGate key={id} {...login}>

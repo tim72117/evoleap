@@ -194,10 +194,28 @@ function internalBundleGuard(): Plugin {
   }
 }
 
+// 授權同意頁與練習頁(可撤銷授權)不能被嵌進 iframe;正式的靜態處理器也加同樣的標頭(server/cmd/server/static.go)
+function noFraming(): Plugin {
+  return {
+    name: 'no-framing',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (pathname === '/connect/mcp' || pathname === '/practice/git') {
+          res.setHeader('X-Frame-Options', 'DENY')
+          res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
+        }
+        next()
+      })
+    },
+  }
+}
+
 // 開發時 /api 轉發到本機 Go server(go run ./cmd/server,預設 :8190),
 // 正式環境前端由 Go server 以 go:embed 提供,同源不需要 proxy。
 export default defineConfig({
-  plugins: [react(), seoDevFiles(), devStudioGate(), courseMapFile(), voiceSamples(), internalBundleGuard()],
+  plugins: [react(), noFraming(), seoDevFiles(), devStudioGate(), courseMapFile(), voiceSamples(), internalBundleGuard()],
   build: {
     rollupOptions: {
       output: {
@@ -224,7 +242,13 @@ export default defineConfig({
     // 改過的語音設定要重開 dev server 才會讀到
     // 旁白與章節音軌清單(產生時會大量改寫)、錄影輸出、Blender 渲染圖與場景檔、建置輸出都不是模組,不用監聽
     watch: { ignored: ['**/*.voice.json', '**/*.mix.json', '**/recordings/**', '**/art/**/renders/**', '**/test-results/**'] },
+    // 遠端 MCP 與 OAuth 要保留瀏覽器／工具用的 Host(changeOrigin: false):伺服器用它組網址、比對 Origin。
+    // 所以在 dev server 上,MCP 網址就是 http://localhost:5190/mcp。比 /api 長的前綴要寫在前面。
     proxy: {
+      '/api/oauth': { target: 'http://127.0.0.1:8190', changeOrigin: false },
+      '^/mcp$': { target: 'http://127.0.0.1:8190', changeOrigin: false },
+      '/oauth/': { target: 'http://127.0.0.1:8190', changeOrigin: false },
+      '/.well-known/': { target: 'http://127.0.0.1:8190', changeOrigin: false },
       '/api': 'http://127.0.0.1:8190',
     },
   },

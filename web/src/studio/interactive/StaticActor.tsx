@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
 import { placeOf } from '../../live/place'
@@ -8,6 +8,9 @@ import { dragPlan, type DragPlan } from '../../kids/drag'
 import { DragLayer } from '../../kids/DragLayer'
 import { clickInPage, collapsedParts, goneInPage, spotId, staticScript, untilReached, type Answer, type Answers, type InteractSpot, type Moment } from './scene'
 import { useT } from '../../i18n/I18nProvider'
+import { useCourseSandbox } from '../../gitPractice/courseSandbox'
+import { GuideLayer } from '../../gitPractice/GuideLayer'
+import { canPerform } from '../../gitPractice/courseGuide'
 import { locate, screenOf, startOf, type DemoPlan, type DemoView } from './demoEngine'
 import type { Shell } from '../../live/shell'
 import styles from './InteractiveScenePage.module.css'
@@ -210,6 +213,8 @@ type Props = {
   holdAuto?: boolean
   /** 併進主時間軸的示範(moment.demo):at 是它在時間軸上的開始;畫面照播放器目前的位置算(demoEngine.ts) */
   demo?: { plan: DemoPlan; at: number; shell: () => Shell | undefined } | null
+  /** 後端的 Git 練習場場景:演員接上它(gitPractice/courseSandbox.tsx),AI 工具的操作也演在這裡 */
+  sandbox?: string
   /** 學員自己按了演員身上的東西 */
   onPress?: () => void
   headRef: RefObject<HTMLHeadingElement | null>
@@ -223,7 +228,7 @@ type Props = {
 /** 互動點上可以直接按演員的操作(data-t 冒號前):換看的東西,以及虛擬檔案夾的存檔、選檔(不會讓後面的回應演不出來) */
 const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'file', 'pick']
 
-export function StaticActor({ script, answers, moment, interactive, matchVideo = false, holdAuto = false, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
+export function StaticActor({ script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
   const L = useT().player.scene
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -236,6 +241,12 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
   const stageRef = useRef<Stage | null>(null)
   /** 載入完成的那個舞台(示範時間線等它) */
   const loadedStage = useRef<Stage | null>(null)
+  const [shownStage, setShownStage] = useState<Stage | null>(null)
+  /** 帶著做的互動點:演員上演過的步驟(學員的、腳本的、後端傳來的),算任務與小區塊用 */
+  const [history, setHistory] = useState<ScriptStep[]>([])
+  const record = (steps: ScriptStep[], reset = false): void => {
+    if (moment.keep) setHistory((h) => (reset ? steps : [...h, ...steps]))
+  }
   const demoRef = useRef(demo)
   demoRef.current = demo
   /** 學員正在看別的大段(影片停著);anchor 是停下時的影片時間,影片一動就回到主線 */
@@ -295,7 +306,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     onPress?.()
     // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。
     // 例外是宣告 selfPress 的演員:隨時可以動手,影片先暫停讓學員自己玩,按播放(或拖時間軸)回到講解的畫面
-    if (moment.demo) {
+    if (moment.demo && !moment.keep) {
       const what = name.split(':')[0]
       const shell = demoRef.current?.shell()
       if (what === 'tab' || what === 'stage' || !shell || !ACTORS[script.cast[actor]?.actor]?.selfPress) {
@@ -310,8 +321,10 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       return
     }
     const steps = stage.press(actor, name)
-    if (!steps) return
+    // 接著後端時:送出去,等後端的狀態回來才演
+    if (!steps || link.press(steps)) return
     light(name)
+    record(steps)
     runSelf(steps)
   }
   // 示範的切換鈕:別的大段只換檢視位置(影片暫停);正在播的大段與它的階段是時間軸上的位置
@@ -369,9 +382,69 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       setError(String(err instanceof Error ? err.message : err))
     }
   }
+  // 後端練習場的狀態演到舞台上:接在目前的畫面後面;reset 先回到腳本的起始狀態。不重新載入,大小位置不變
+  const showSynced = (steps: ScriptStep[], { reset, animate }: { reset: boolean; animate: boolean }): void => {
+    const stage = stageRef.current
+    if (!stage) return
+    selfStop.current()
+    if (reset) {
+      stage.unreact()
+      stage.renderAt(stage.duration)
+    }
+    record(steps, reset)
+    if (!steps.length) return measureRef.current()
+    const run = { stage, ...stage.react(steps as never) }
+    if (!animate) {
+      stage.reactAt(run.id, run.duration)
+      measureRef.current()
+    } else selfStop.current = play([run], () => measureRef.current())
+  }
+  const link = useCourseSandbox({
+    scene: sandbox,
+    stage: self ? shownStage : null,
+    props: script.cast[actor]?.props ?? {},
+    show: showSynced,
+    say: (text, bad) => {
+      const el = rootRef.current?.querySelector<HTMLElement>('.gt-say')
+      if (!el) return
+      el.textContent = text
+      el.classList.toggle('is-bad', bad)
+    },
+    // 連上就算動手過:開場旁白講完時不重新掛一次演員
+    onLive: () => onPress?.(),
+  })
+  // 帶著做的互動點:腳本示範一步。接著後端就送出去;沒有就接在目前的畫面上,做不到(學員已經做過)就跳過
+  const historyRef = useRef(history)
+  historyRef.current = history
+  const act = (step: ScriptStep): void => {
+    const stage = stageRef.current
+    // 學員已經做過、現在做不了的步驟先擋掉(不送後端)
+    if (!stage || !canPerform(script.cast[actor]?.props ?? {}, historyRef.current, step) || link.run(step)) return
+    try {
+      selfStop.current()
+      const run = { stage, ...stage.react([step] as never) }
+      record([step])
+      selfStop.current = play([run], () => measureRef.current())
+    } catch {
+      // 狀態對不上:這一步不用做
+    }
+  }
+  const resetLocal = (): void => {
+    selfStop.current()
+    stageRef.current?.unreact()
+    stageRef.current?.renderAt(stageRef.current.duration)
+    record([], true)
+  }
+  const rectOf = useCallback((target: string, layer: HTMLElement) => {
+    const el = stageRef.current?.element(`${actor}:${target}`)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    const base = layer.getBoundingClientRect()
+    return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
+  }, [actor])
   // 示範:每一格照播放器的位置(或正在看的另一段)畫演員;聲音與字幕是播放器的
   useEffect(() => {
-    if (!moment.demo) return
+    if (!moment.demo || moment.keep) return
     let raf = 0
     let prev = performance.now()
     let drawn: { stage: Stage; key: string; id: number; duration: number; t: number } | null = null
@@ -528,7 +601,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     // 尺寸固定的演員(fixedSize):放進一般大小的舞台(1920×1080,演員佔滿),再整個等比例縮放到這一格裡
     const def = ACTORS[script.cast[actor]?.actor]
     const fixed = !split && !!def?.fixedSize
-    // matchVideo 的頁面(onagent),其他可以直接操作的演員:和播放時一樣 —— 照腳本的位置換算到影片畫面上(版面大小與倍率都和影片相同),互動時不會變大或跳動。
+    // matchVideo 的頁面(onagent、launch 0.3),其他可以直接操作的演員:和播放時一樣 —— 照腳本的位置換算到影片畫面上(版面大小與倍率都和影片相同),互動時不會變大或跳動。
     // 影片舞台上的這位演員互動時已經拿掉(stage.detach),所以不量它,量影片舞台本身
     // 固定尺寸的演員(3D 列印的繪圖軟體)也一樣:版面照腳本的位置(place)大小,不放大成 1920×1080
     const zoomed = matchVideo && !beside && !asPage && !!def?.selfPress
@@ -643,6 +716,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       .then(() => {
         if (cancelled) return
         loadedStage.current = stage
+        setShownStage(stage)
         setSelf(selfHandled && stage.pressable(actor))
         measure() // 第一次一定會畫:collapsed 還是空字串
         setPlan(dragging)
@@ -674,6 +748,8 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       cancelAnimationFrame(raf)
       ro?.disconnect()
       stageRef.current = null
+      // 舊舞台已經拆掉:接著練習場的連線不能再對它送狀態,等新的載好再設
+      setShownStage(null)
       root.replaceChildren()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -706,7 +782,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
   const rects = measured?.rects ?? {}
   const height = measured?.height ?? 0
   // 量到位置之前還不知道哪些選項要放進提示,先不放(否則全部選項會閃一下);載入失敗時全部放進提示,學員才答得了
-  const loose = measured || error ? moment.options.map((o, option) => ({ ...o, option })).filter((o) => !o.target || !rects[o.target]) : []
+  const loose = !moment.keep && (measured || error) ? moment.options.map((o, option) => ({ ...o, option })).filter((o) => !o.target || !rects[o.target]) : []
   const chips = loose.map((o) => (
     <button key={o.label} type="button" disabled={locked} onClick={() => onAnswer({ option: o.option })}>
       {o.label}
@@ -719,6 +795,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
         {moment.title}
       </h2>
       {!choicesRect && chips.length > 0 && <div className={styles.pushChips}>{chips}</div>}
+      {link.bar}
       {!moment.noSkip && (
         <button type="button" className={styles.skip} onClick={() => onAnswer({ skipped: true })}>
           {moment.skip?.label ?? L.skip}
@@ -828,6 +905,9 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
           onStage={(s) => (besideStageRef.current = s)}
           onSpot={pressSpot}
         />
+      )}
+      {moment.keep && demo && (
+        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} rectOf={rectOf} reset={link.live ? undefined : resetLocal} />
       )}
       {hintSlot && hint && createPortal(hint, hintSlot)}
     </div>

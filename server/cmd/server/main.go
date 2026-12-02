@@ -6,6 +6,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -26,6 +27,7 @@ func main() {
 	dbPath := flag.String("db", "shuttle.db", "DATABASE_URL 未設定時使用的本機 SQLite 檔案")
 	distDir := flag.String("dist", "", "從磁碟目錄提供前端 build(例如 ../web/dist);留空使用內嵌的 build")
 	openStudio := flag.Bool("open-studio", false, "不檢查內部頁(研發基地)與管理後台的權限,只給本機與 E2E 測試用;Cloud Run 上會拒絕啟動")
+	mcpURL := flag.String("mcp-public-url", "", "遠端 MCP 另外接受的對外 https 網址(例如 tailscale serve 給的),不能和 -open-studio 一起用")
 	seed := flag.String("seed", "", "只給測試:含範例腳本 live/ 的目錄,啟動時用內建的測試假資料初始化資料庫(正式與本機開發用 gcs.mjs init)")
 	envFile := flag.String("env", ".env", "本機開發時從這個檔案補上還沒設定的環境變數(Google 登入、管理員等);空字串不讀。Cloud Run 上不讀")
 	flag.Parse()
@@ -65,6 +67,17 @@ func main() {
 		AdminEmails:    os.Getenv("ADMIN_BOOTSTRAP_EMAIL"),
 		// -open-studio 時管理後台也不檢查權限(研發基地與 /admin 一起開放,只給本機開發用)
 		OpenAdmin: *openStudio,
+		// 遠端 MCP(/mcp + OAuth)目前只做本機版
+		LocalMCP: !onCloudRun,
+	}
+	if *mcpURL != "" {
+		// 開放給別的裝置連:一定要 https、一定要登入檢查
+		u, err := url.Parse(*mcpURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || (u.Path != "" && u.Path != "/") || onCloudRun || *openStudio {
+			log.Fatal("-mcp-public-url 要是 https://主機[:埠],而且不能用在 Cloud Run 或和 -open-studio 一起用")
+		}
+		cfg.MCPPublicURL = "https://" + u.Host
+		cfg.SecureCookie = true
 	}
 	// 設定寫錯就讓啟動失敗(不默默放寬或略過)
 	allow, allowErr := store.ParseCliAuthRedirectAllowlist(os.Getenv("CLI_AUTH_REDIRECT_ALLOWLIST"))
@@ -107,6 +120,11 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", apiServer.Routes())
+	// 遠端 MCP 與它的 OAuth(只在本機啟用,其他情況回 404)
+	mcpRoutes := apiServer.MCPRoutes()
+	for _, p := range []string{"/mcp", "/oauth/", "/.well-known/"} {
+		mux.Handle(p, mcpRoutes)
+	}
 	access := accessFunc(apiServer.InternalAccess)
 	if *openStudio {
 		access = openAccess

@@ -2,6 +2,7 @@
 // 載入時併進主時間軸(demoTimeline.ts),播放、暫停、拖曳、速度都是播放器的;這裡是純函式,不認得演員、畫面與瀏覽器:
 // 清單的檢查,以及「示範裡的第幾毫秒,演員該做過哪些動作」。
 import type { ScriptStep } from '../../live/types'
+import type { GuidePanel, GuideTask } from '../../gitPractice/courseGuide'
 export type DemoAction = ScriptStep & { at?: number }
 export type DemoItem = {
   /** 固定的代號(學員看到哪裡靠它記) */
@@ -18,9 +19,13 @@ export type DemoItem = {
   ms?: number
   /** 觸發的動作;at 是這一項開始後的毫秒(不寫就是一開始) */
   do?: DemoAction | DemoAction[]
+  /** 以下三個只用在帶著做的互動點("keep": true,gitPractice/GuideLayer.tsx):小區塊(false 收起)、演員身上要框起來的目標、段尾的小任務 */
+  panel?: GuidePanel | false
+  mark?: string
+  try?: GuideTask
 }
 
-const FIELDS = ['id', 'segment', 'section', 'reset', 'say', 'ms', 'do']
+const FIELDS = ['id', 'segment', 'section', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
 const isMs = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const isText = (v: unknown): boolean => typeof v === 'string' && !!v.trim()
 
@@ -58,6 +63,10 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
     if (item.reset !== undefined && (typeof item.reset !== 'boolean' || item.segment === undefined)) fail('的 reset 要是 true 或 false,而且只能寫在有 segment 的項目')
     if (item.say !== undefined && !isText(item.say)) fail('的 say 要是一句話')
     if (item.ms !== undefined && !isMs(item.ms)) fail('的 ms 要是 0 以上的毫秒數')
+    if (item.try !== undefined && !isText(item.try?.task)) fail('的 try 要寫 task')
+    if (item.try?.until !== undefined && !['ignored-one', 'ignored-all', 'committed'].includes(item.try.until)) fail('的 try.until 不認得')
+    if (item.mark !== undefined && !isText(item.mark)) fail('的 mark 要是目標名稱')
+    if (item.panel && !item.panel.kind && !isText(item.panel.text)) fail('的 panel 要寫 kind 或 text')
     for (const a of [item.do ?? []].flat() as DemoAction[]) {
       if (!a || typeof a !== 'object') fail('的 do 要是動作(或動作清單)')
       if (a.at !== undefined && !isMs(a.at)) fail('的 do.at 要是 0 以上的毫秒數')

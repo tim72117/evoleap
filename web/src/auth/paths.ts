@@ -3,6 +3,10 @@
 export const LOGIN_PATH = '/login'
 /** evoleap CLI 的登入核准頁(evoleap login --web 會打開這裡) */
 export const CLI_AUTH_PATH = '/login/cli'
+/** AI 工具(遠端 MCP)的授權同意頁;伺服器的 OAuth metadata 指到這裡(server/internal/api/oauth.go) */
+export const MCP_CONNECT_PATH = '/connect/mcp'
+/** Git 練習場(gitPractice/) */
+export const GIT_PRACTICE_PATH = '/practice/git'
 
 /** 只接受站內路徑(以 '/' 開頭、不是 '//' 或 '/\'),否則回首頁 */
 export function safeNextPath(next: string | null | undefined): string {

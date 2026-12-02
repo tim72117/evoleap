@@ -1,0 +1,27 @@
+/* 帶著做的 git 課:疊在練習面板右下的小卡片,字用一般網頁大小(不跟舞台縮放) */
+.layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.card {
+  position: absolute; right: 8px; bottom: 8px; width: min(380px, 36%); max-height: min(62%, 460px);
+  display: flex; flex-direction: column; pointer-events: auto; color: #151713; font-size: 14px; line-height: 1.6;
+  background: #fff; border: 1px solid #e3e2da; border-radius: 16px; box-shadow: 0 1px 2px rgb(30 30 20 / 8%), 0 12px 32px rgb(30 30 20 / 16%);
+}
+.card header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; }
+.card header b { margin-right: auto; font-size: 15px; }
+.card button { min-height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: inherit; background: #fff; border: 1px solid #e3e2da; border-radius: 999px; cursor: pointer; }
+.card button:hover { border-color: #b9b4a6; background: #f5f4ee; }
+.card button:focus-visible { outline: 2px solid #2563c9; outline-offset: 2px; }
+.card .primary, .card .primary:hover { color: #fffdf8; background: linear-gradient(180deg, #34322c, #1b1a16); border-color: transparent; }
+.task { margin: 0; padding: 0 12px 12px; font-weight: 700; color: #7a4a06; }
+.task:empty { display: none; }
+.panel { min-height: 0; flex: 1 1 auto; overflow: auto; padding: 12px; border-top: 1px solid #efeee7; }
+.panel h3 { margin: 0 0 8px; font-size: 13px; color: #5c6057; }
+.panel pre { margin: 0; font: 13px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.panel p { margin: 8px 0 0; }
+.mark { position: absolute; border: 4px solid #f59e0b; border-radius: 12px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgb(245 158 11 / 30%); } }
+@media (prefers-reduced-motion: reduce) { .mark { animation: none; } }
+@media (max-width: 600px) {
+  .card { left: 0; right: 0; bottom: 0; width: auto; max-height: 56%; font-size: 13px; }
+  .card header { padding: 8px 10px; gap: 6px; }
+  .task { padding: 0 10px 8px; }
+}

@@ -19,6 +19,7 @@ func models() []any {
 		&userRow{}, &progressRow{}, &guestViewRow{},
 		&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{}, &courseRow{}, &unitRow{}, &lessonRow{}, &lessonFileRow{}, &studioFileRow{}, &scriptDraftRow{},
 		&cliAuthSessionRow{}, &cliTokenRow{}, &courseChangeRow{},
+		&oauthClientRow{}, &oauthCodeRow{}, &oauthGrantRow{},
 		&childRow{}, &childProgressRow{}, &childLessonRow{},
 		&i18nSourceRow{}, &i18nTranslationRow{}, &i18nHistoryRow{}, &i18nLanguageRow{},
 	}

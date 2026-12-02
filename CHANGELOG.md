@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### 新增
+
+- onagent 課切成兩課(1.1 範例、1.2 工具與做法);onagent 與「從做好到上線」0.3 打開就是互動畫面、旁白同步,互動時元件和播放時一樣大;git 練習面板改用點選忽略、字放大。
+- git 練習場 `/practice/git`(原型,登入會員):遠端 MCP `/mcp` 用 OAuth 授權(僅本機,Cloud Run 上關閉),AI 工具模擬 git,頁面用 `fc2-git` 即時演出;不碰電腦上的檔案。管理員的 `evoleap mcp` 照舊。
+- 「從做好到上線」0.3 多一段自己操作 Git:新增檔案、`.gitignore`、`git add`、`git commit`(`fc2-git` 的 `play`)。
+- Git 練習面板多「畫面／終端機」切換(`fc2-git` 的 `terminal: true`,0.3 的互動區):模擬終端機可打 `git status`、`add`、`commit -m`、`restore --staged`、`log`、`check-ignore`、`echo … >> .gitignore`、`cat`、`ls`,輸出照真的 git(英文),和畫面共用同一份狀態,AI 工具的操作也會印出來。
+
 ## [0.67.4] - 2026-12-02
 
 沒有資料庫變更、沒有破壞性變更。

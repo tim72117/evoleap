@@ -12,7 +12,7 @@ import { findInternalPage } from './internalPages'
 import { absoluteUrl, findPage, headTags, NOT_FOUND, PAGES as PUBLIC_PAGES, resolvePage } from './pages'
 
 const indexable = PAGES.filter((p) => !p.noindex)
-const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/login', '/admin', '/member']
+const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/login', '/admin', '/member', '/connect', '/practice']
 const isInternal = (path: string) => INTERNAL_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))
 const coursePage = (path: string) => COURSE_PAGES.find((p) => p.path === path)!
 

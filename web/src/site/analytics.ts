@@ -39,7 +39,8 @@ function gtag(...args: unknown[]) {
 
 function isExcluded(path: string): boolean {
   const pathname = path.split(/[?#]/)[0]
-  return isInternalPath(pathname)
+  // AI 工具授權同意頁(以及登入後要回到它的登入頁):網址帶授權要求的參數,不送出去
+  return isInternalPath(pathname) || pathname === '/connect/mcp' || path.includes('connect%2Fmcp')
 }
 
 export function trackPageView(path: string, title: string = document.title): void {

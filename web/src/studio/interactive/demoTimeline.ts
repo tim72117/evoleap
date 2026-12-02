@@ -39,17 +39,18 @@ export function demoSpeech(plan: DemoPlan, at: number, durations: Record<string,
 }
 
 /** 照清單順序把動作套到演員的狀態上,演員不會的、狀態對不上的在載入時就報出來(指出項目 id) */
-export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string): void {
+export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string, keep = false): void {
   const cast = script.cast?.[actor]
   const def = cast && ACTORS[cast.actor]
   if (!def?.init || !def.apply) throw new Error(`${where}:demo 的演員「${actor}」不能示範(要有狀態)`)
+  // keep:動作接在學員做過的狀態上,做不到就跳過,這裡只檢查演員會不會這個動作
   simulateDemo<unknown>(
     demo,
     () => def.init!((cast.props ?? {}) as never),
     (state, step) => {
       const kind = def.kinds.find((k) => k in step)
       if (!kind) throw new Error(`「${actor}」沒有這個動作`)
-      return def.apply!(state as never, kind as never, step as never)
+      return keep ? state : def.apply!(state as never, kind as never, step as never)
     },
     where,
   )

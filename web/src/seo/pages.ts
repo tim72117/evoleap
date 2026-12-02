@@ -114,6 +114,12 @@ const CLI_AUTH_PAGE: PageMeta = {
   noindex: true,
 }
 
+// AI 工具(遠端 MCP)的授權同意頁與 Git 練習場:要登入,不收錄
+const MCP_PAGES: PageMeta[] = [
+  { path: '/connect/mcp', title: documentTitle('連接 AI 工具'), description: '決定是否讓你的 AI 工具用這個帳號操作 Git 練習場。', noindex: true },
+  { path: '/practice/git', title: documentTitle('Git 練習場'), description: '用自己的 AI 工具模擬操作 git,即時看到結果。', noindex: true },
+]
+
 // 會員空間(member/):要登入才看得到自己的資料,不收錄;每個分頁一筆,跟著 MEMBER_SECTIONS 產生
 const MEMBER_PAGES: PageMeta[] = MEMBER_SECTIONS.map((s) => ({
   path: s.path,
@@ -144,6 +150,7 @@ export const PAGES: PageMeta[] = [
   ...LEGAL_PAGES,
   LOGIN_PAGE,
   CLI_AUTH_PAGE,
+  ...MCP_PAGES,
   ...MEMBER_PAGES,
   ADMIN_PAGE,
 ]

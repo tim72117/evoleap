@@ -9,6 +9,12 @@
 //   ignore    .gitignore 一開始就有的規則,例如 ["node_modules/", ".env", "*.log"];預設沒有
 //             規則寫法:完整檔名、以 / 結尾的資料夾(資料夾裡的檔案都算)、*.副檔名
 //   view      both(預設,上面三區、下面線圖)| areas(只有三區)| graph(只有線圖)
+//   play      true 時,可以操作的畫面多一排練習面板:git add、commit(檔案用 work 預先放好);工作區的新檔卡片上有「忽略」鈕,點了加進 .gitignore;
+//             練習面板裡被忽略的檔留在工作區原位(虛線、標「忽略」),不放到下面的忽略那一格,git add 不會帶走它
+//             (學員直接操作,selfPress+press;點工作區的卡片是 add,點暫存區的卡片是拿回來)。目標多一個 slot(面板裡放按鈕的空位)
+//   terminal  true 時(要同時 play:true),練習面板上方多「畫面／終端機」切換:終端機是模擬的,可以打 git status、add、commit、restore --staged、log、check-ignore、
+//             echo <規則> >> .gitignore、cat、ls、clear、help;打的指令轉成和點按鈕一樣的操作(走同一條路,接後端時也等後端回來才演),兩邊共用同一份狀態。
+//             別處(AI 工具)做的操作也會在終端機印一行「(AI) …」。解析在 web/src/gitPractice/terminal.ts。沒寫就沒有終端機
 //
 // 動作(依序操作;對不上目前狀態時載入就報錯,並指出第幾步):
 //   { "change": "index.html" }        改了一個已經存進版控的檔案:出現在工作區,標「修改」
@@ -19,6 +25,7 @@
 //   { "commit": "加上自我介紹區塊" }   git commit:暫存區的檔案收成一個 commit 點,接在目前分支的最後(暫存區要有東西)
 //   { "restore": "index.html" }       git restore:丟掉工作區裡這個檔案的修改,回到上次 commit 的樣子(新檔不能 restore)
 //   { "ignore": ".env" }              在 .gitignore 加一條規則:工作區裡符合的檔案移到「忽略」那一格,.gitignore 本身變成有修改
+//   { "unignore": "*.log" }           從 .gitignore 拿掉一條規則:沒有別的規則擋的檔案回到工作區(新檔);規則和上次 commit 的一樣時 .gitignore 就沒有變更
 //   { "revert": "加上自我介紹" }       git revert:新增一個「還原」commit 抵銷那一次(寫 commit 訊息裡的一段字),原本的紀錄還在
 //   { "reset": 1 }                    git reset:把目前分支最後 N 個 commit 拿掉(畫成被劃掉的虛線點),紀錄被改寫
 //   { "branch": "feature/contact" }   開新分支並切過去(git switch -c),從目前的 commit 岔出去
@@ -33,11 +40,12 @@
 //   window、work、stage、repo、ignored(忽略那一格)、graph(線圖)、file:<檔名>(工作區/暫存區/忽略裡的那張卡)、
 //   commit:last、commit:<N>(第 N 個,1 起算)、branch:<名稱>、tag:<名稱>、head、pr
 import { kit } from '../../kit'
-import { defineActor, type CommonStepFields } from '../../types'
+import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
+import { historyStep, runTerminal, WELCOME, type Line } from '../../../gitPractice/terminal'
 import './actor.css'
 
-type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'revert' | 'reset' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view'
-const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'revert', 'reset', 'branch', 'switch', 'pr', 'merge', 'tag', 'view']
+type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view'
+const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'reset', 'branch', 'switch', 'pr', 'merge', 'tag', 'view']
 type GitStep = CommonStepFields & {
   change?: string
   create?: string
@@ -47,6 +55,7 @@ type GitStep = CommonStepFields & {
   commit?: string
   restore?: string
   ignore?: string
+  unignore?: string
   revert?: string
   reset?: number
   branch?: string
@@ -63,6 +72,8 @@ interface GitProps {
   work?: Record<string, Status>
   ignore?: string[]
   view?: View
+  play?: boolean
+  terminal?: boolean
 }
 interface FileChip {
   name: string
@@ -87,6 +98,8 @@ interface GitState {
   stage: FileChip[]
   ignored: string[]
   rules: string[]
+  /** 最後一次 commit 進去的 .gitignore 規則 */
+  savedRules: string[]
   commits: Commit[]
   branches: Record<string, string | null>
   order: string[]
@@ -94,12 +107,14 @@ interface GitState {
   tags: Record<string, string>
   pr: Pr | null
   view: View
+  /** 存進版控過的檔名:練習面板再「新增」它時當成修改 */
+  tracked: string[]
 }
 type GitTarget = 'window' | 'work' | 'stage' | 'repo' | 'ignored' | 'graph' | 'head' | 'pr' | `file:${string}` | `commit:${string}` | `branch:${string}` | `tag:${string}`
 
 const ST_LABEL: Record<Status, string> = { M: '修改', U: '新檔', D: '刪除' }
 const DUR: Record<GitKind, number> = {
-  change: 900, create: 900, remove: 900, add: 1100, unstage: 1000, commit: 1500, restore: 1200, ignore: 1300,
+  change: 900, create: 900, remove: 900, add: 1100, unstage: 1000, commit: 1500, restore: 1200, ignore: 1300, unignore: 1200,
   revert: 1500, reset: 1600, branch: 1200, switch: 1100, pr: 1300, merge: 1600, tag: 1100, view: 700,
 }
 
@@ -131,14 +146,116 @@ const putWork = (st: GitState, name: string, s: Status): GitState => {
   return { ...st, work }
 }
 
+/** 練習面板的操作(data-t 是 git:<動作>:<參數>)→ 要演的步驟;做不到的丟出 apply 的中文說明 */
+export function playStep(st: GitState, name: string): ScriptStep {
+  const [, what, ...rest] = name.split(':')
+  const arg = rest.join(':').trim()
+  if (what === 'unignore') return playUnignore(st, arg)[0]
+  if (!['add', 'unstage', 'commit', 'ignore'].includes(what)) throw new Error('不認得的操作')
+  if (!arg) throw new Error('先寫一句這次改了什麼')
+  if (what === 'add' && st.ignored.includes(arg)) throw new Error(`${arg} 被 .gitignore 擋住,不會加入`)
+  const kind = what as GitKind
+  const step = { [kind]: arg } as GitStep
+  actor.apply!(st, kind, step)
+  return step as ScriptStep
+}
+
+/** 「取消忽略」一個檔:移除所有擋住它的規則(同一條規則擋的其他檔案一起恢復) */
+export function playUnignore(st: GitState, file: string): ScriptStep[] {
+  const rules = st.rules.filter((r) => matches(r, file))
+  if (!st.ignored.includes(file) || !rules.length) throw new Error(`${file} 沒有被忽略`)
+  return rules.map((r) => ({ unignore: r }) as GitStep as ScriptStep)
+}
+
+/** 取消忽略後提示列要說的話 */
+export function unignoreNote(st: GitState, steps: ScriptStep[]): string {
+  const rules = steps.map((s) => (s as GitStep).unignore!)
+  const left = st.rules.filter((r) => !rules.includes(r))
+  const back = st.ignored.filter((n) => !ignoredBy(left, n))
+  return `移除 ${rules.join('、')},${back.length} 個檔恢復:${back.join('、')}`
+}
+
+/** 練習面板的工作區:有變更的和被忽略的檔一起列,照一開始的順序(之後才出現的排後面),忽略的不換位置 */
+export function playWork(order: string[], st: { work: { name: string; st: Status }[]; ignored: string[] }): { name: string; st: Status | 'I' }[] {
+  const at = (name: string): number => (order.includes(name) ? order.indexOf(name) : order.length)
+  return [...st.work, ...st.ignored.map((name) => ({ name, st: 'I' as const }))].sort((a, b) => at(a.name) - at(b.name))
+}
+
+/** 點「忽略」時加的規則:資料夾裡的檔忽略整個(最外層)資料夾,.log、.pem 忽略同一類,其他用完整檔名 */
+export function ruleFor(name: string): string {
+  if (name.includes('/')) return `${name.slice(0, name.indexOf('/'))}/`
+  const ext = /\.(log|pem)$/.exec(name)?.[1]
+  return ext ? `*.${ext}` : name
+}
+
+/** 通常不該存進版控的檔:回傳原因;可以存的回傳 null */
+export function riskOf(name: string): string | null {
+  if (/(^|\/)\.env(\..*)?$/.test(name) && !name.endsWith('.env.example')) return '裡面常放密碼和金鑰'
+  if (/\.(pem|key|p12)$/.test(name)) return '這是金鑰檔'
+  if (/\.(db|sqlite3?)$/.test(name)) return '本機資料庫,可能有個資'
+  if (/(^|\/)node_modules\//.test(name)) return '套件可以重新安裝,不用存'
+  if (/(^|\/)(dist|build)\//.test(name)) return 'build 產物,可以重新產生'
+  if (/\.log$/.test(name)) return '執行紀錄檔,不用存'
+  if (/(^|\/)(\.DS_Store|Thumbs\.db)$/.test(name)) return '系統自動產生的檔'
+  return null
+}
+
+const riskNote = (names: string[]): string | null => {
+  const risky = names.filter((n) => riskOf(n))
+  return risky.length ? `注意:${risky[0]} ${riskOf(risky[0])}${risky.length > 1 ? `(還有 ${risky.length - 1} 個也不該存)` : ''}。點暫存區的檔案可以拿回來。` : null
+}
+const neededNote = (names: string[]): string | null => {
+  const needed = names.find((n) => !riskOf(n))
+  return needed ? `注意:${needed} 這個通常要存。` : null
+}
+
+/** 起始 props 接著演過這些步驟後的狀態 */
+export function stateAfter(props: Record<string, unknown>, steps: unknown[]): GitState {
+  return (steps as GitStep[]).reduce((st, s) => actor.apply!(st, KINDS.find((k) => k in s)!, s), actor.init!(props as GitProps))
+}
+
+/** 操作是別處做的(AI 工具、另一個分頁):面板上要說的話,不該存的檔照樣提醒 */
+export function remoteNote(before: GitState, after: GitState, command: string): { text: string; bad: boolean } {
+  const warn =
+    riskNote(after.stage.filter((f) => !before.stage.some((x) => x.name === f.name)).map((f) => f.name)) ??
+    neededNote(after.ignored.filter((n) => !before.ignored.includes(n)))
+  return { text: `收到操作:${command}${warn ? `。${warn}` : ''}`, bad: !!warn }
+}
+
+// ---------- 練習面板的外觀(只有 props.play、可以操作時用) ----------
+const icon = (d: string, cls = 'gt-ico'): string => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
+const ICONS = {
+  doc: 'M7 3h7l5 5v13H7zM14 3v5h5',
+  key: 'M14.5 4a5.5 5.5 0 0 0-5.3 7L4 16.2V20h4v-2h2v-2h2l1-1a5.5 5.5 0 1 0 1.5-11zM16 8h.01',
+  db: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zm0 0v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  log: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0-6v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.600 8.600 2.1 2.1m0-12.800-2.1 2.1m-8.600 8.600-2.1 2.1',
+  eyeOff: 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9 6 9 6a16 16 0 0 1-2.4 3.200M6.5 7.5C4.2 9.2 3 12 3 12s3 6 9 6a9 9 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  eye: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zm9-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  arrow: 'M5 12h14m-6-6 6 6-6 6',
+  check: 'M5 12.500 10 17.500 19 7',
+  tray: 'M4 13l2.500-8h11L20 13v6H4zm0 0h5a3 3 0 0 0 6 0h5',
+}
+const fileIcon = (name: string): string =>
+  /\.(env|pem|key|p12)($|\.)/.test(name) ? ICONS.key
+  : /\.(db|sqlite3?)$/.test(name) ? ICONS.db
+  : /(^|\/)(node_modules|dist|build)\//.test(name) ? ICONS.box
+  : /\.log$/.test(name) ? ICONS.log
+  : /(^|\/)\.(DS_Store|gitignore)$/.test(name) ? ICONS.gear
+  : ICONS.doc
+/** 太長的檔名中段省略(完整名稱在 title) */
+export const shortName = (name: string, max = 24): string => (name.length <= max ? name : `${name.slice(0, Math.ceil(max / 2) - 1)}…${name.slice(-Math.floor(max / 2))}`)
+
 const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
   name: 'fc2-git',
   kinds: KINDS,
+  selfPress: true,
 
   init(props) {
     const st: GitState = {
-      work: [], stage: [], ignored: [], rules: [...(props.ignore ?? [])], commits: [],
-      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both',
+      work: [], stage: [], ignored: [], rules: [...(props.ignore ?? [])], savedRules: [...(props.ignore ?? [])], commits: [],
+      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both', tracked: [],
     }
     if (!['both', 'areas', 'graph'].includes(st.view)) throw new Error(`fc2-git:view 只能是 both、areas、graph`)
     let s = st
@@ -175,7 +292,8 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
       }
       case 'commit': {
         if (!st.stage.length) throw new Error('commit:暫存區是空的,先 add')
-        return { ...addCommit(st, newCommit(st, str(), 'normal')), stage: [] }
+        const savedRules = st.stage.some((f) => f.name === '.gitignore') ? st.rules : st.savedRules
+        return { ...addCommit(st, newCommit(st, str(), 'normal')), stage: [], savedRules, tracked: [...new Set([...st.tracked, ...st.stage.map((f) => f.name)])] }
       }
       case 'restore': {
         const name = str()
@@ -190,6 +308,17 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         const rules = [...st.rules, rule]
         const moved = st.work.filter((f) => f.st === 'U' && matches(rule, f.name)).map((f) => f.name)
         const next: GitState = { ...st, rules, work: st.work.filter((f) => !moved.includes(f.name)), ignored: [...st.ignored, ...moved] }
+        return putWork(next, '.gitignore', 'M')
+      }
+      case 'unignore': {
+        const rule = str()
+        if (!st.rules.includes(rule)) throw new Error(`unignore:.gitignore 裡沒有「${rule}」`)
+        const rules = st.rules.filter((r) => r !== rule)
+        const back = st.ignored.filter((n) => !ignoredBy(rules, n))
+        const next: GitState = { ...st, rules, ignored: st.ignored.filter((n) => !back.includes(n)), work: [...st.work, ...back.map((name) => ({ name, st: 'U' as const }))] }
+        // 規則回到上次 commit 的樣子:.gitignore 沒有變更了
+        const same = rules.length === st.savedRules.length && rules.every((r) => st.savedRules.includes(r))
+        if (same) return { ...next, work: next.work.filter((f) => f.name !== '.gitignore'), stage: next.stage.filter((f) => f.name !== '.gitignore') }
         return putWork(next, '.gitignore', 'M')
       }
       case 'revert': {
@@ -260,22 +389,45 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     return false
   },
 
-  mount(root) {
+  mount(root, props) {
     root.classList.add('A-fc2-git')
+    // 練習面板:只在可以操作的畫面出現
+    const playing = !!props.play && !!root.closest('[data-pressable]')
+    root.classList.toggle('is-play', playing)
+    const terminalOn = playing && !!props.terminal
+    const count = playing ? '<em class="gt-count"></em>' : ''
+    const arrow = (cmd: string): string => (playing ? `<div class="gt-arrow">${icon(ICONS.arrow)}<span>${cmd}</span></div>` : `<div class="gt-arrow">${cmd} →</div>`)
+    const tabs = terminalOn
+      ? `<div class="gt-tabs" role="tablist" aria-label="切換畫面或終端機"><button type="button" role="tab" data-tab="screen" aria-selected="true">畫面</button><button type="button" role="tab" data-tab="term" aria-selected="false">終端機</button></div>`
+      : ''
+    const termBox = terminalOn
+      ? `<div class="gt-term" role="tabpanel" aria-label="終端機"><div class="gt-out" role="log" aria-live="polite"></div><label class="gt-cmdline"><span class="gt-ps"></span><input class="gt-cmd" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="終端機指令"></label></div>`
+      : ''
     root.innerHTML = `
-      <div class="gt-frame">
+      <div class="gt-frame" data-pane="screen">
+        ${tabs}
         <div class="gt-areas">
-          <div class="gt-box gt-work" data-box="work"><div class="gt-h"><b>工作區</b><span>正在改的檔案</span></div><div class="gt-list"></div>
+          <div class="gt-box gt-work" data-box="work"><div class="gt-h"><b>工作區</b><span>正在改的檔案</span>${count}</div><div class="gt-list"></div>
             <div class="gt-ign"><div class="gt-ign-h">被 .gitignore 忽略</div><div class="gt-ign-list"></div></div></div>
-          <div class="gt-arrow">git add →</div>
-          <div class="gt-box gt-stage" data-box="stage"><div class="gt-h"><b>暫存區</b><span>這次要存的</span></div><div class="gt-list"></div></div>
-          <div class="gt-arrow">git commit →</div>
-          <div class="gt-box gt-repo" data-box="repo"><div class="gt-h"><b>儲存庫</b><span>存好的紀錄</span></div><div class="gt-list"></div></div>
+          ${arrow('git add')}
+          <div class="gt-box gt-stage" data-box="stage"><div class="gt-h"><b>暫存區</b><span>這次要存的</span>${count}</div><div class="gt-list"></div></div>
+          ${arrow('git commit')}
+          <div class="gt-box gt-repo" data-box="repo"><div class="gt-h"><b>儲存庫</b><span>存好的紀錄</span>${count}</div><div class="gt-list"></div></div>
         </div>
         <div class="gt-graph">
           <div class="gt-lanes"><svg class="gt-lines" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div class="gt-nodes"></div></div>
           <div class="gt-pr"></div>
         </div>
+        ${termBox}
+        ${
+          playing
+            ? `<div class="gt-play">
+          <div class="gt-row"><button type="button" data-t="git:add:.">git add .</button><input class="gt-in" data-in="commit" placeholder="這次改了什麼" aria-label="commit 訊息"><button type="button" class="gt-primary" data-go="commit">git commit</button><div class="gt-slot"></div></div>
+          <p class="gt-say" role="status">點工作區的檔案是 git add,按「忽略」是加進 .gitignore,點暫存區的檔案是拿回來。</p>
+          <i class="gt-send" hidden></i>
+        </div>`
+            : ''
+        }
       </div>`
     const frame = root.querySelector<HTMLElement>('.gt-frame')!
     const areas = root.querySelector<HTMLElement>('.gt-areas')!
@@ -289,14 +441,154 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     const nodes = root.querySelector<HTMLElement>('.gt-nodes')!
     const prBox = root.querySelector<HTMLElement>('.gt-pr')!
 
+    let latest: GitState | null = null
+    if (playing) {
+      const send = root.querySelector<HTMLElement>('.gt-send')!
+      const inputOf = (what: string) => root.querySelector<HTMLInputElement>(`[data-in="${what}"]`)!
+      // 打的字寫在代理元素的 data-t 上送出 click,走和按鈕一樣的點擊流程
+      const submit = (what: string) => {
+        const input = inputOf(what)
+        send.dataset.t = `git:${what}:${input.value}`
+        send.click()
+        delete send.dataset.t
+        input.value = ''
+      }
+      for (const button of root.querySelectorAll<HTMLElement>('[data-go]'))
+        button.addEventListener('click', (e) => {
+          e.stopPropagation()
+          submit(button.dataset.go!)
+        })
+      for (const input of root.querySelectorAll<HTMLInputElement>('.gt-in')) {
+        input.addEventListener('click', (e) => e.stopPropagation())
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) submit(input.dataset.in!)
+        })
+      }
+    }
+
+    // ---------- 模擬終端機(props.terminal) ----------
+    let tab: 'screen' | 'term' = 'screen'
+    let ps: HTMLElement | null = null
+    if (terminalOn) {
+      const out = root.querySelector<HTMLElement>('.gt-out')!
+      const cmd = root.querySelector<HTMLInputElement>('.gt-cmd')!
+      const send = root.querySelector<HTMLElement>('.gt-send')!
+      const say = root.querySelector<HTMLElement>('.gt-say')!
+      ps = root.querySelector<HTMLElement>('.gt-ps')!
+      const history: string[] = []
+      let at = 0
+      const print = (lines: Line[]): void => {
+        for (const l of lines) {
+          const div = document.createElement('div')
+          div.className = 'gt-ln'
+          if (l.tone) div.dataset.tone = l.tone
+          div.textContent = l.text || ' '
+          out.append(div)
+        }
+        out.scrollTop = out.scrollHeight
+      }
+      print(WELCOME)
+      const setTab = (next: 'screen' | 'term'): void => {
+        tab = next
+        frame.dataset.pane = next
+        for (const b of root.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === next))
+        if (next === 'term') {
+          out.scrollTop = out.scrollHeight
+          cmd.focus()
+        }
+      }
+      for (const b of root.querySelectorAll<HTMLElement>('[data-tab]'))
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          setTab(b.dataset.tab as 'screen' | 'term')
+        })
+      root.querySelector<HTMLElement>('.gt-term')!.addEventListener('click', (e) => {
+        e.stopPropagation()
+        if (!window.getSelection()?.toString()) cmd.focus()
+      })
+      const run = (line: string): void => {
+        const echo = document.createElement('div')
+        echo.className = 'gt-ln gt-echo'
+        const mark = document.createElement('span')
+        mark.className = 'gt-ps'
+        mark.textContent = ps!.textContent
+        echo.append(mark, ` ${line}`)
+        out.append(echo)
+        if (!line.trim() || !latest) return print([])
+        if (history[history.length - 1] !== line) history.push(line)
+        at = history.length
+        const result = runTerminal(line, latest, hashOf)
+        if (result.clear) out.replaceChildren()
+        print(result.lines)
+        // 和點按鈕走同一條路:寫在代理元素的 data-t 上送出 click
+        for (const name of result.presses) {
+          send.dataset.t = name
+          send.click()
+          delete send.dataset.t
+        }
+      }
+      cmd.addEventListener('keydown', (e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          const line = cmd.value
+          cmd.value = ''
+          run(line)
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const step = historyStep(history, at, e.key === 'ArrowUp' ? -1 : 1)
+          at = step.index
+          cmd.value = step.text
+        } else if (e.key === 'l' && e.ctrlKey) {
+          e.preventDefault()
+          out.replaceChildren()
+        }
+      })
+      cmd.addEventListener('keyup', (e) => e.stopPropagation())
+      // 面板上那一行說明:自己打的指令已經印在終端機,不重複;錯誤、提醒、別處(AI 工具)的操作、後端回來的訊息印出來
+      new MutationObserver(() => {
+        const text = say.textContent ?? ''
+        const bad = say.classList.contains('is-bad')
+        if (!text || (!bad && (text.startsWith('$ git') || text.startsWith('已加進 .gitignore')))) return
+        if (text.startsWith('收到操作:')) print([{ text: `(AI) ${text.slice('收到操作:'.length)}`, tone: bad ? 'yellow' : 'ai' }])
+        else if (bad) print([{ text, tone: text.includes('注意:') ? 'yellow' : 'err' }])
+        else print([{ text: `# ${text}`, tone: 'dim' }])
+      }).observe(say, { childList: true, characterData: true, subtree: true })
+      ps.textContent = 'my-site (main) $'
+    }
+    const termTab = (): boolean => tab === 'term'
+
+    if (playing)
+      root.addEventListener('keydown', (e) => {
+        const el = e.target as HTMLElement
+        if ((e.key !== 'Enter' && e.key !== ' ') || !el.classList.contains('gt-chip')) return
+        e.preventDefault()
+        e.stopPropagation()
+        el.click()
+      })
+
     type Row = { name: string; st: Status | 'I'; mode: 'in' | 'out' | 'stay' }
     const union = (a: { name: string; st: Status }[], b: { name: string; st: Status }[]): Row[] => {
       const rows: Row[] = a.map((f) => ({ name: f.name, st: b.find((x) => x.name === f.name)?.st ?? f.st, mode: b.some((x) => x.name === f.name) ? 'stay' : 'out' }))
       for (const f of b) if (!a.some((x) => x.name === f.name)) rows.push({ name: f.name, st: f.st, mode: 'in' })
       return rows
     }
-    const chip = (r: Row): string =>
+    const chip = (r: Row, op = ''): string => (playing ? playChip(r, op) : plainChip(r))
+    const plainChip = (r: Row): string =>
       `<div class="gt-chip st-${r.st}" data-file="${kit.esc(r.name)}" data-mode="${r.mode}"><span class="gt-name">${kit.esc(r.name)}</span><span class="gt-st">${r.st === 'I' ? '忽略' : ST_LABEL[r.st]}</span></div>`
+    // 練習面板的檔案列:類型圖示、檔名、狀態、忽略/取消忽略
+    const playChip = (r: Row, op: string): string => {
+      const name = kit.esc(r.name)
+      const live = r.mode !== 'out'
+      const side =
+        op === 'add' && live && r.st === 'I'
+          ? `<button type="button" class="gt-ig" data-t="git:unignore:${name}" aria-label="取消忽略 ${name}">${icon(ICONS.eye)}取消忽略</button>`
+          : op === 'add' && live && r.st === 'U' && r.name !== '.gitignore'
+            ? `<button type="button" class="gt-ig" data-t="git:ignore:${kit.esc(ruleFor(r.name))}" aria-label="忽略 ${name}">${icon(ICONS.eyeOff)}忽略</button>`
+            : ''
+      const press = op && live ? ` data-t="git:${op}:${name}" role="button" tabindex="0" aria-label="${op === 'add' ? 'git add' : '從暫存區拿回'} ${name}"` : ''
+      return `<div class="gt-chip st-${r.st}"${press} data-file="${name}" data-mode="${r.mode}" title="${name}">${icon(fileIcon(r.name))}<span class="gt-name">${kit.esc(shortName(r.name))}</span><span class="gt-st">${r.st === 'I' ? '忽略中' : ST_LABEL[r.st]}</span>${side}</div>`
+    }
 
     // 線圖的座標(百分比)
     const layout = (st: GitState) => {
@@ -325,6 +617,8 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         const st = view.ev?.kind === 'hide' ? view.prev : view.state
         const pv = ev ? view.prev : st
 
+        latest = st
+        if (ps) kit.setIf(ps, 'text', `my-site (${st.head}) $`)
         // ---------- 版面 ----------
         frame.dataset.view = st.view
         if (kind === 'view') {
@@ -339,13 +633,22 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         }
 
         // ---------- 三個區域 ----------
-        const workRows = union(pv.work, st.work)
+        // 練習面板:忽略的檔留在工作區原位
+        const order = Object.keys(props.work ?? {})
+        const workRows: Row[] = playing
+          ? playWork(order, st).map((r) => ({ ...r, mode: r.st === 'I' || pv.work.some((f) => f.name === r.name) ? 'stay' : 'in' }))
+          : union(pv.work, st.work)
         const stageRows = union(pv.stage, st.stage)
         const ignRows: Row[] = [...pv.ignored.map((n) => ({ name: n, st: 'I' as const, mode: 'stay' as const })), ...st.ignored.filter((n) => !pv.ignored.includes(n)).map((n) => ({ name: n, st: 'I' as const, mode: 'in' as const }))]
-        kit.setIf(workList, 'html', workRows.map(chip).join('') || '<div class="gt-empty">沒有變更</div>')
-        kit.setIf(stageList, 'html', stageRows.map(chip).join('') || '<div class="gt-empty">空的</div>')
-        kit.setIf(ignList, 'html', ignRows.map(chip).join(''))
-        kit.css(ign, { display: ignRows.length ? 'block' : 'none' })
+        const empty = (plain: string, d: string, text: string): string => (playing ? `<div class="gt-empty">${icon(d)}<span>${text}</span></div>` : `<div class="gt-empty">${plain}</div>`)
+        kit.setIf(workList, 'html', workRows.map((r) => chip(r, 'add')).join('') || empty('沒有變更', ICONS.check, '都存好了,沒有變更'))
+        kit.setIf(stageList, 'html', stageRows.map((r) => chip(r, 'unstage')).join('') || empty('空的', ICONS.tray, '點工作區的檔案放進來'))
+        if (playing) {
+          const counts = [workRows.filter((r) => r.st !== 'I' && r.mode !== 'out').length, st.stage.length, st.commits.filter((c) => !c.gone).length]
+          root.querySelectorAll<HTMLElement>('.gt-count').forEach((el, i) => kit.setIf(el, 'text', String(counts[i])))
+        }
+        kit.setIf(ignList, 'html', playing ? '' : ignRows.map((r) => chip(r)).join(''))
+        kit.css(ign, { display: ignRows.length && !playing ? 'block' : 'none' })
         const live = (s: GitState): Commit[] => {
           const out: Commit[] = []
           let c = tipOf(s, s.head)
@@ -388,7 +691,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
           kit.css(el, { opacity: kit.clamp(q).toFixed(3), transform: `scale(${kit.lerp(0.7, 1, q).toFixed(3)})` })
         }
         for (const [box, on] of [
-          ['work', kind === 'change' || kind === 'create' || kind === 'remove' || kind === 'restore' || kind === 'ignore' || kind === 'unstage'],
+          ['work', kind === 'change' || kind === 'create' || kind === 'remove' || kind === 'restore' || kind === 'ignore' || kind === 'unignore' || kind === 'unstage'],
           ['stage', kind === 'add'],
           ['repo', kind === 'commit' || kind === 'revert' || kind === 'reset'],
         ] as const) {
@@ -466,7 +769,48 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         }
       },
 
+      press(name) {
+        if (!playing || !latest || !name.startsWith('git:')) return null
+        const say = root.querySelector<HTMLElement>('.gt-say')!
+        try {
+          if (name.startsWith('git:unignore:')) {
+            const steps = playUnignore(latest, name.slice('git:unignore:'.length))
+            say.textContent = unignoreNote(latest, steps)
+            say.classList.remove('is-bad')
+            return steps
+          }
+          const step = playStep(latest, name)
+          say.textContent = `$ git ${name.split(':')[1]} ${name.split(':').slice(2).join(':')}`
+          say.classList.remove('is-bad')
+          // add 到不該存的檔:照做(真的 git 也不會擋),但提醒
+          const [, what, ...rest] = name.split(':')
+          const picked = what === 'add' ? (rest.join(':') === '.' ? latest.work.map((f) => f.name) : [rest.join(':')]) : []
+          const risk = riskNote(picked)
+          if (risk) {
+            say.textContent = risk
+            say.classList.add('is-bad')
+          }
+          if (what === 'ignore') {
+            const rule = rest.join(':')
+            say.textContent = `已加進 .gitignore:${rule}`
+            const needed = neededNote(latest.work.map((f) => f.name).filter((n) => ignoredBy([rule], n)))
+            if (needed) {
+              say.textContent += `。${needed}`
+              say.classList.add('is-bad')
+            }
+          }
+          return [step]
+        } catch (e) {
+          say.textContent = e instanceof Error ? e.message : String(e)
+          say.classList.add('is-bad')
+          return null
+        }
+      },
+
       target(name) {
+        // 在終端機分頁時,畫面上的目標(檔案、三個區域…)是藏起來的
+        if (termTab() && name !== 'window') return null
+        if (name === 'slot') return root.querySelector<HTMLElement>('.gt-slot')
         if (name === 'window') return frame
         if (name === 'work' || name === 'stage' || name === 'repo') return root.querySelector<HTMLElement>(`[data-box="${name}"]`)
         if (name === 'ignored') return ign

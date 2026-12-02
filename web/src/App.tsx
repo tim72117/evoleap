@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { adminRoutes } from './admin/routes'
 import { authRoutes } from './auth/routes'
+import { gitPracticeRoutes } from './gitPractice/routes'
 import { courseRoutes, legacyCourseRoutes } from './courses/routes'
 import { homeRoutes } from './home/routes'
 import { isKidsModePath, KIDS_MODE_HOME, useKidsMode } from './kidsMode/KidsModeContext'
@@ -18,7 +19,7 @@ import { NotFoundPage } from './site/NotFoundPage'
 const StudioApp = lazy(() => import('./studio/StudioApp'))
 
 // scripts/seo.mjs 會檢查這裡與 studio/StudioApp 的 internalRoutes 的每個路由在 SEO 資料裡都有一筆。
-export const routes = [...homeRoutes, ...courseRoutes, ...legalRoutes, ...authRoutes, ...memberRoutes, ...adminRoutes]
+export const routes = [...homeRoutes, ...courseRoutes, ...legalRoutes, ...authRoutes, ...memberRoutes, ...adminRoutes, ...gitPracticeRoutes]
 
 // 內部頁的 SEO 資料在 StudioApp 裡,公開的打包內容不包含內部頁清單。
 // 公開頁的資料(seo/pages.ts)用到才下載(第一次載入的標籤 server 回傳的 HTML 已經帶好);課程相關頁面的資料向 server 讀

@@ -1,0 +1,21 @@
+/* Git 練習場頁。沿用 SiteLayout 的 --site-* tokens。 */
+.lead { color: var(--site-muted); }
+.account { margin: 0 0 8px; }
+.setup { padding-left: 1.4em; }
+.setup li { margin-bottom: 6px; }
+.url { display: block; margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: var(--site-surface-2); word-break: break-all; user-select: all; }
+.hint { font-size: 13.5px; color: var(--site-muted); }
+.error { color: var(--site-accent-strong); }
+.box { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0 10px; font-size: 13.5px; color: var(--site-muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--site-muted); }
+.open { background: #2f9e5b; }
+.connecting { background: #d19a2a; }
+.retrying { background: #c9473a; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.panels h3 { margin: 0 0 6px; font-size: 14px; }
+.panels pre { max-height: 320px; overflow: auto; margin: 0; padding: 10px; border-radius: 8px; background: var(--site-surface); border: 1px solid var(--site-border); font-size: 12px; white-space: pre-wrap; }
+.connections { list-style: none; padding: 0; }
+.connections li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--site-border); }
+.connections small { display: block; color: var(--site-muted); }
+.connections button { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--site-border); background: var(--site-surface); color: var(--site-text); font: inherit; cursor: pointer; }

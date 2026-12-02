@@ -73,6 +73,8 @@ type Props = {
   }
   /** 研發基地試做頁的返回連結;不寫就回構想 */
   back?: { to: string; label: string }
+  /** 後端的 Git 練習場場景:腳本裡的 git 練習面板接上它,學員的 AI 工具也能操作(嵌入時不接) */
+  sandbox?: string
   /** 嵌進其他頁面(首頁的展示):一開始停在第一個互動點前面一點,按播放後很快就輪到學員動手,題目放在播放器下方(選項在演員身上),開始播放才放大(在頁面內變寬,外層用 data-expanded 調整版面),學員可以縮小,再播放時又放大;不記進度、不改頁面標題,不提供全螢幕 */
   embed?: boolean
   /** 嵌進展示頁(home/ShowcasePage.tsx,以前在首頁)時寫 'home':訪客播放展示影片的時間記成「展示影片」(home:live:<腳本>),和打開課程頁的紀錄分開算 */
@@ -98,7 +100,7 @@ function useMedia(query: string): boolean {
   return on
 }
 
-export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, fillWidth }: Props) {
+export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, sandbox, fillWidth }: Props) {
   const [params] = useSearchParams()
   const t = useT()
   const L = t.player.scene
@@ -318,7 +320,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       })
       // 演員在舞台載入時才下載:載好後才能照示範清單套一遍,動作或順序寫錯在這裡就報出來
       for (const m of list) if (m.demo && interaction !== 'static') throw new Error(`互動點「${m.id}」:demo 只能用在 static 模式的課頁(演員要是當一般網頁操作的演員)`)
-      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`)
+      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`, m.keep)
       const momentAt: Record<string, number> = {}
       for (const m of list) {
         const stop = stage.stops.find((s) => s.title === m.title)
@@ -330,7 +332,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       shell.update({
         duration: stage.duration,
         renderAt: stage.renderAt,
-        chapters: stage.chapters,
+        // 帶著做的互動點:清單的每個大段也是一個章節
+        chapters: [
+          ...stage.chapters,
+          ...list.filter((m) => m.keep && timed.plans[m.id]).flatMap((m) => timed.plans[m.id].items.flatMap((item, i) => (item.segment ? [{ at: momentAt[m.id] + timed.plans[m.id].starts[i], label: item.segment }] : []))),
+        ],
         // 回答過或略過的互動點不再停下來
         stops: stage.stops.filter((s) => !list.some((m) => m.title === s.title && next[m.id])).map((s) => ({ ...s, live: list.find((m) => m.title === s.title)?.live })),
         captions: (ms) => {
@@ -485,6 +491,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     const plan = timeline.demos?.[m.id]
     if (plan) {
       const from = timeline.momentAt[m.id]
+      // 帶著做的:開始之後一直留在演員上(播完也是),不換回影片舞台
+      if (m.keep) return from <= OPENING_MOMENT_MS || now.t >= from
       return (from <= OPENING_MOMENT_MS || now.t >= from) && now.t < from + plan.total
     }
     const at = timeline.momentAt[m.id]
@@ -523,7 +531,10 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const actorGen = useRef('run')
   if (current?.demo) actorGen.current = 'demo'
   else if (current && pressed.current !== current.id) actorGen.current = holdAuto ? 'hold' : 'run'
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
+  /** 這個互動點是 git 練習面板:接上後端的練習場 */
+  const linked = !embed && focused?.actor === 'fc2-git' && focused.props?.play ? sandbox : undefined
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   const [shellOf] = useState(() => () => ctrl.current?.shell)
   useIdlePress(pushHost, loaded, shellOf, interaction === 'static' && !current)
@@ -659,6 +670,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     aspect === 'portrait' && styles.portrait,
     phonePortrait && styles.phoneBare,
     current && styles.atMoment,
+    current?.keep && styles.guided,
     autoStart && styles.autoStart,
     // 換上靜態演員的舞台時,主舞台先藏起來(不是壓暗)
     staticActor && styles.staticOn,
@@ -708,7 +720,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       </ControlPanel>
 
       {/* 播完時:登入提示浮在播放條上方(上一課、下一課在底部工具列) */}
-      {!current && !now.playing && timeline.loaded && course?.footer && <div className={styles.bareFooter}>{course.footer}</div>}
+      {(!current || (current.keep && now.ended)) && !now.playing && timeline.loaded && course?.footer && <div className={styles.bareFooter}>{course.footer}</div>}
       {/* 要在面板裡回答的互動點直接浮出題目與選項;推到主畫面的互動,緊湊版面的題目也在這裡 */}
       {current && !onActor && (compact || !pushed) && (
         <div className={styles.momentPop}>

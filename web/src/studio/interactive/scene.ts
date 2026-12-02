@@ -24,6 +24,9 @@ export type Moment = {
   noSkip?: boolean
   /** 腳本寫 "live": true:互動點出現時不暫停,旁白與時間軸照常播,學員邊播邊操作舞台;作答後從回應接著播 */
   live?: boolean
+  /** 腳本寫 "keep": true(要同時是 live 加 demo):整段都在演員身上上課,demo 的動作接在目前狀態上、學員做過的不重置,
+   * 走到結尾也留在演員上(gitPractice/GuideLayer.tsx) */
+  keep?: boolean
   /** 這個互動點回答過(或有示範)才會出現(後面的演出要接著前面的結果時用,例如先下指令才有確認提示) */
   requires?: string
   /**
@@ -94,7 +97,7 @@ export const answersOnActor = (moment: Moment): boolean => !!moment.stage && !mo
 export type Answer = { option: number } | { text: string } | { skipped: true }
 export type Answers = Record<string, Answer>
 
-type CheckpointFields = { checkpoint?: string; live?: boolean; body?: string; id?: string; options?: MomentOption[]; free?: Moment['free']; skip?: Moment['skip'] | false; requires?: string; stage?: Moment['stage']; interact?: Interact; demo?: unknown }
+type CheckpointFields = { checkpoint?: string; keep?: boolean; live?: boolean; body?: string; id?: string; options?: MomentOption[]; free?: Moment['free']; skip?: Moment['skip'] | false; requires?: string; stage?: Moment['stage']; interact?: Interact; demo?: unknown }
 
 /** 列出腳本裡的互動點;id 或標題重複、沒有選項、requires 不是前面的互動點時丟錯(標題用來對應舞台的 stops) */
 export function momentsOf(script: StageScript): Moment[] {
@@ -107,8 +110,9 @@ export function momentsOf(script: StageScript): Moment[] {
     if (s.requires && !moments.some((m) => m.id === s.requires)) throw new Error(`互動點「${s.id}」的 requires 要指向前面的互動點`)
     if (s.interact) checkInteract(s.interact, Object.keys(script.cast ?? {}), `互動點「${s.id}」`)
     if (s.demo !== undefined && !s.live) throw new Error(`互動點「${s.id}」寫了 demo,要同時寫 "live": true`)
+    if (s.keep && s.demo === undefined) throw new Error(`互動點「${s.id}」寫了 keep,要有 demo`)
     if (s.demo !== undefined && !s.stage?.focus) throw new Error(`互動點「${s.id}」寫了 demo,要寫 stage.focus 指出示範的演員`)
-    moments.push({ demo: s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`), interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, requires: s.requires, stage: s.stage })
+    moments.push({ demo: s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`), interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, keep: s.keep || undefined, requires: s.requires, stage: s.stage })
   }
   return moments
 }

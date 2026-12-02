@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -29,6 +30,11 @@ type Config struct {
 	AuthRateLimit int
 	// OpenAdmin 為 true 時管理後台 API(/api/admin/*)不檢查登入與白名單(-open-studio,只給本機開發用;Cloud Run 上 main 會拒絕啟動)。
 	OpenAdmin bool
+	// LocalMCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go);目前只做本機版,Cloud Run 上不開。
+	LocalMCP bool
+	// MCPPublicURL 是本機版另外接受的一個對外 https 網址(例如 Tailscale 給的 https://電腦名.tailnet.ts.net:8443);
+	// 空字串只認本機位址。Host 完全相符才用它組網址。
+	MCPPublicURL string
 	// VerifyGoogle 驗證 Google 登入憑證;nil 時用 auth.VerifyGoogleToken。測試可替換。
 	VerifyGoogle func(ctx context.Context, credential, clientID string) (auth.GoogleIdentity, error)
 }
@@ -40,10 +46,23 @@ type Server struct {
 	loginEmail *rateLimiter
 	guestOpen  *rateLimiter
 	prune      guestPruner
+	// live 是管理員的即時腳本(livescript.go),只放記憶體
+	live *liveScripts
+	// git 是 Git 練習場(gitsandbox.go),只放記憶體
+	git *gitSandboxes
+	// mcpClients 是遠端 MCP 連進來的軟體自報的名稱(mcpclient.go),只供顯示
+	mcpClients *mcpClients
+	// 遠端 MCP 與 OAuth 的限流(一律限,不看 AuthRateLimit)與同意頁 CSRF token 的金鑰(重啟就換)
+	oauthRegisterIP, oauthTokenIP, oauthConsentIP, mcpIP, mcpUser *rateLimiter
+	csrfKey                                                       []byte
 }
 
 func New(cfg Config) *Server {
-	s := &Server{cfg: cfg}
+	s := &Server{cfg: cfg, live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
+		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
+		oauthConsentIP: newRateLimiter(oauthConsentLimit, time.Minute), mcpIP: newRateLimiter(mcpIPLimit, time.Minute),
+		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: make([]byte, 32)}
+	rand.Read(s.csrfKey)
 	if cfg.AuthRateLimit > 0 {
 		s.authIP = newRateLimiter(cfg.AuthRateLimit, time.Minute)
 		s.loginEmail = newRateLimiter(loginEmailLimit, time.Minute)
@@ -137,6 +156,26 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/i18n/item", s.requireAdmin(s.handleAdminI18nGet))
 	mux.HandleFunc("GET /api/admin/i18n/missing", s.requireAdmin(s.handleAdminI18nMissing))
 	mux.HandleFunc("PUT /api/admin/i18n", s.requireAdmin(s.handleAdminI18nSet))
+	// 即時腳本(MCP 改、研發基地的頁面即時演出,見 livescript.go)
+	mux.HandleFunc("GET /api/live-script", s.requireAdmin(s.handleLiveGet))
+	mux.HandleFunc("PUT /api/live-script", s.requireAdmin(s.handleLivePut))
+	mux.HandleFunc("POST /api/live-script/steps", s.requireAdmin(s.handleLiveStepAdd))
+	mux.HandleFunc("PATCH /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepUpdate))
+	mux.HandleFunc("DELETE /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepDelete))
+	mux.HandleFunc("GET /api/live-script/events", s.requireAdmin(s.handleLiveEvents))
+	mux.HandleFunc("POST /api/live-script/report", s.requireAdmin(s.handleLiveReport))
+	// Git 練習場(MCP 模擬操作、/practice/git 即時演出,見 gitsandbox.go):登入會員各用自己的
+	mux.HandleFunc("GET /api/git-sandbox", s.requireUser(s.handleGitGet))
+	mux.HandleFunc("POST /api/git-sandbox/ops", s.requireUser(s.handleGitOp))
+	mux.HandleFunc("GET /api/git-sandbox/events", s.requireUser(s.handleGitEvents))
+	// 使用者目前在哪一課(遠端 MCP 依它列工具,見 mcplocation.go)
+	mux.HandleFunc("GET /api/mcp/presence", s.requireUser(s.handlePresenceGet))
+	mux.HandleFunc("POST /api/mcp/presence", s.requireUser(s.handlePresencePost))
+	// 遠端 MCP 的同意頁與授權管理(oauth.go;/mcp、/oauth/ 在 MCPRoutes)
+	mux.HandleFunc("GET /api/oauth/authorize", s.consentUser(s.handleAuthorizeGet))
+	mux.HandleFunc("POST /api/oauth/authorize", s.consentUser(s.handleAuthorizePost))
+	mux.HandleFunc("GET /api/oauth/connections", s.consentUser(s.handleOAuthConnections))
+	mux.HandleFunc("DELETE /api/oauth/connections/{id}", s.consentUser(s.handleOAuthConnectionRevoke))
 	mux.HandleFunc("POST /api/guest/views", s.requireAuth(s.handleGuestOpen))
 	mux.HandleFunc("PUT /api/guest/views/{id}", s.requireAuth(s.handleGuestWatch))
 	mux.HandleFunc("GET /api/admin/me", s.requireAdmin(s.handleAdminMe))

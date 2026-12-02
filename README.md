@@ -107,6 +107,36 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
   - `evoleap schema check`：資料庫結構檢查（仿照 tripace 的 schema-check）：程式的資料表定義和資料庫實際的欄位、主鍵是否一致，有沒有遺留表（AutoMigrate 不會處理欄位改名、刪欄位、改主鍵，也不會刪表）；有問題時結束碼 1。研發基地的「會員」標籤也有同樣的檢查（`GET /api/admin/schema-check`）。
 - 伺服器端：登入在 `server/internal/api/cliauth.go`、`store/cliauth.go`；改課程資料在 `api/coursesadmin.go`、`store/coursesadmin.go`（全部經 `requireAdmin`，每次修改記在 `course_changes`）；核准頁是 `web/src/auth/CliAuthPage.tsx`。
 
+## 即時腳本（MCP）
+
+在 AI 工具（Claude Code 等）裡邊說邊改一份「臨時腳本」，研發基地的 `/studio/live-script` 同時照著演，不用存檔、重新整理。
+
+- 後端：`server/internal/api/livescript.go`，管理員專用（網站登入的管理員或 `evoleap` 的 CLI token）。臨時腳本只放在伺服器的記憶體，每位管理員一份，重啟就沒了。API：`GET`／`PUT /api/live-script`、`POST /api/live-script/steps`、`PATCH`／`DELETE /api/live-script/steps/{n}`、`GET /api/live-script/events`（SSE 推播）、`POST /api/live-script/report`（頁面回報載入結果）。
+- MCP：`evoleap mcp`（`server/cmd/evoleap/mcp.go`，stdio），工具有 `get_live_script`、`set_live_script`、`add_live_step`、`update_live_step`、`remove_live_step`、`wait_live_report`。寫錯的動作（演員不認得、狀態對不上）後端不擋，頁面載入時才知道並回報；AI 用 `wait_live_report` 看結果，錯了照訊息修。
+- 頁面：`web/src/studio/live/LiveScriptPage.tsx`，用 SSE 訂閱，收到新版本就重新載入舞台、停在原本的位置附近；載入失敗時顯示錯誤，舞台留在上一個能演的版本。
+- 綁帳號：`evoleap login` 用哪個帳號，就改那個帳號的臨時腳本；那個帳號要在瀏覽器打開並切在 `/studio/live-script`（分頁藏起來會斷線），讀和改才收，否則回 `page_not_open`。
+- 本機試用（前端 5190、後端 8190 要開著）：
+
+  ```bash
+  cd server && go install ./cmd/evoleap
+  evoleap -api http://localhost:8190 login -console http://localhost:5190   # 以管理員核准
+  claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp
+  ```
+
+  打開 http://localhost:5190/studio/live-script，再在 Claude Code 裡說要演什麼。
+- 限制：正式環境 Cloud Run 可能有好幾台執行個體，記憶體不共用，MCP 和頁面可能連到不同台，所以目前是給本機開發用的。存成正式的腳本檔要另外用 `evoleap script push`。
+
+## Git 練習場（MCP，原型）
+
+登入的會員在自己的 AI 工具裡模擬操作 git，`/practice/git` 用演員 `fc2-git` 即時演出。只是伺服器記憶體裡的模擬（每個帳號一份、互相隔離，重啟就沒了），不碰任何檔案、不執行 git；同一帳號要切在該頁才能操作。
+
+- 一般會員用**遠端 MCP**（目前只做本機版，Cloud Run 上不開）：AI 工具新增遠端 MCP（HTTP），網址填 `http://localhost:5190/mcp`（dev server；直接用 Go server 是 `http://localhost:8190/mcp`，這時 `web/dist` 要是最新的 build），第一次使用時在瀏覽器登入並按同意。授權可以在 `/practice/git` 撤銷。
+- OAuth（`server/internal/api/oauth.go`，MCP 端點 `mcp.go`）：動態註冊、authorization code + PKCE(S256)、refresh 輪替、撤銷；權杖只能用在 `/mcp`。只認本機位址的 Host。上線前還要處理：固定的對外網址（issuer）、HTTPS、多台執行個體共用狀態、限流。
+- 管理員也可以照舊用 `evoleap mcp`（stdio，接法同上面的即時腳本；更新 CLI 後要重新 `go install` 並開新對話）。
+- 工具：`git_status`、`git_log`、`create_file`、`edit_file`、`delete_file`、`git_add`、`git_unstage`、`git_restore`、`git_commit`、`gitignore_add`、`git_branch`、`git_switch`、`git_merge`、`reset_playground`。兩種 MCP 的工具定義共用 `server/internal/gittools`。
+- 後端 `server/internal/api/gitsandbox.go`（`GET /api/git-sandbox`、`POST /api/git-sandbox/ops`、`GET /api/git-sandbox/events`），stdio 版 `server/cmd/evoleap/mcpgit.go`。`gitRepo.apply` 照抄演員的 `apply`，改演員的動作語意時要一起改。
+- 和真的 git 不同：只記檔案有無、不記內容（沒有合併衝突）、合併一定產生合併 commit、`.gitignore` 規則不分分支。
+
 ## 研發基地的權限
 
 - `/studio`、`/materials`、`/docs` 與打包內容 `/assets/internal/*` 只有管理員能取得（判定條件同上），由 Go server 檢查（`server/cmd/server/static.go`）。未登入開頁面導向 `/login?next=…`；其他沒有權限的請求回 404。

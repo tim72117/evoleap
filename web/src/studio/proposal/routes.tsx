@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { Navigate } from 'react-router-dom'
 import { ActorsPage } from '../actors/ActorsPage'
 import { InteractiveScenePage } from '../interactive/InteractiveScenePage'
 import { ActorInteractionPage } from './ActorInteractionPage'
@@ -12,6 +13,7 @@ import { WebBasicsPage } from './WebBasicsPage'
 import { KidsXrayLivePage } from '../kids/KidsXrayLivePage'
 import { FableTrialPage } from '../fable/FableTrialPage'
 import { ScenesPage } from '../fable/ScenesPage'
+import { LiveScriptPage } from '../live/LiveScriptPage'
 import { L1IdeasPage } from './L1IdeasPage'
 import { LifeToolsPage } from './LifeToolsPage'
 import { KidsFamilyPage } from './KidsFamilyPage'
@@ -83,4 +85,8 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/studio/fable-trial', element: <FableTrialPage /> },
   // 開發 › 場景:背景依狀態自動變化的場景(試作)
   { path: '/studio/scenes', element: <ScenesPage /> },
+  // 開發 › 即時腳本:AI 透過 MCP(evoleap mcp)改後端的臨時腳本,這一頁即時演出(server/internal/api/livescript.go)
+  { path: '/studio/live-script', element: <LiveScriptPage /> },
+  // 開發 › Git 練習場:已開放給會員,頁面搬到公開路徑(gitPractice/)
+  { path: '/studio/git-sandbox', element: <Navigate to="/practice/git" replace /> },
 ]

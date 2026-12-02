@@ -103,3 +103,125 @@
 .A-fc2-git .gt-pr-s { margin-left: auto; padding: 0.15em 0.7em; border-radius: 1em; font-size: 0.8em; font-weight: 700; background: #dcfce7; color: #166534; }
 .A-fc2-git .gt-pr-card.s-merged { border-color: #d8b4fe; background: #faf5ff; }
 .A-fc2-git .gt-pr-card.s-merged .gt-pr-s { background: #ede9fe; color: #6d28d9; }
+
+/* ---------- 練習面板(props.play,可以操作時:根元素有 .is-play) ----------
+   沿用網站的色票(SiteLayout 的 --site-*,這裡寫淺色值)與膠囊按鈕;中性表面、細邊、淡陰影,顏色只當點綴。
+   間距固定用 8/12/16/24px,圓角:卡片 22、列 12、按鈕膠囊。字級:標題 1.1em、檔名 1em、狀態與提示 0.82em。 */
+.A-fc2-git.is-play {
+  --gt-text: #151713; --gt-muted: #5c6057; --gt-line: #e3e2da; --gt-soft: #f5f4ee; --gt-surface: #fff; --gt-accent: #4a8217;
+  --gt-shadow: 0 1px 2px rgb(30 30 20 / 6%), 0 10px 28px rgb(30 30 20 / 8%);
+  color: var(--gt-text); line-height: 1.5;
+}
+.A-fc2-git.is-play .gt-frame { gap: 16px; padding: 0 0 80px; /* 下面留給字幕 */ background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.A-fc2-git.is-play .gt-areas { flex: 1 1 0; gap: 8px; }
+.A-fc2-git.is-play .gt-box { background: var(--gt-surface); border: 1.5px solid var(--gt-line); border-radius: 22px; padding: 16px 12px 12px; box-shadow: var(--gt-shadow); }
+.A-fc2-git.is-play .gt-work { --tone: #c26a12; flex: 1.55 1 0; }
+.A-fc2-git.is-play .gt-stage { --tone: #2563c9; flex: 1.2 1 0; }
+.A-fc2-git.is-play .gt-repo { --tone: #4a8217; flex: 1.25 1 0; }
+.A-fc2-git.is-play .gt-h { align-items: center; gap: 10px; margin: 0 4px 12px; }
+.A-fc2-git.is-play .gt-h::before { content: ''; width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--tone); }
+.A-fc2-git.is-play .gt-h b { font-size: 1.1em; white-space: nowrap; }
+.A-fc2-git.is-play .gt-h span { font-size: 0.78em; color: var(--gt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.A-fc2-git.is-play .gt-count { margin-left: auto; min-width: 1.9em; padding: 0 0.5em; text-align: center; font-size: 0.78em; font-style: normal; font-weight: 700; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); border-radius: 999px; }
+.A-fc2-git.is-play .gt-arrow { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 0.6em/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: var(--gt-muted); }
+.A-fc2-git.is-play .gt-arrow span { max-width: 4.5em; text-align: center; white-space: normal; }
+.A-fc2-git.is-play .gt-arrow .gt-ico { width: 26px; height: 26px; }
+.A-fc2-git.is-play .gt-ico { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 檔案清單:一列一個,細分隔線;放不下就在欄裡捲動,不壓縮列高 */
+.A-fc2-git.is-play .gt-list { flex: 1 1 0; gap: 0; overflow-y: auto; scrollbar-width: thin; }
+.A-fc2-git.is-play .gt-chip { flex: none; justify-content: flex-start; gap: 10px; min-height: 60px; padding: 4px 8px; font-size: 1em; background: transparent; border: 1.5px solid transparent; border-bottom-color: #efeee7; border-radius: 12px; box-shadow: none; }
+.A-fc2-git.is-play .gt-chip > .gt-ico { width: 26px; height: 26px; color: var(--gt-muted); }
+.A-fc2-git.is-play .gt-chip[role="button"] { cursor: pointer; }
+.A-fc2-git.is-play .gt-chip[role="button"]:hover { background: var(--gt-soft); border-color: var(--gt-line); outline: none; }
+.A-fc2-git.is-play .gt-chip:focus-visible { outline: 3px solid #2563c9; outline-offset: -3px; }
+.A-fc2-git.is-play .gt-chip:active { transform: scale(0.99); }
+.A-fc2-git.is-play .gt-name { flex: 1 1 auto; min-width: 0; margin: 0; font: 1em/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.A-fc2-git.is-play .gt-st { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: 0.78em; font-weight: 600; color: var(--gt-muted); background: none; white-space: nowrap; }
+.A-fc2-git.is-play .gt-st::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.A-fc2-git.is-play .st-U .gt-st { color: #3d7012; }
+.A-fc2-git.is-play .st-M .gt-st { color: #9a5b00; }
+.A-fc2-git.is-play .st-D .gt-st { color: #b42318; }
+.A-fc2-git.is-play .st-I { opacity: 1; background: transparent; }
+.A-fc2-git.is-play .st-I .gt-name { color: #7b7f75; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.A-fc2-git.is-play .st-I > .gt-ico { color: #9a9d94; }
+.A-fc2-git.is-play .st-I .gt-st { color: #6d7168; background: none; }
+.A-fc2-git.is-play .st-I .gt-st::before { background: transparent; border: 2px solid currentColor; box-sizing: border-box; }
+.A-fc2-git.is-play .gt-chip .gt-ig { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 4.6em; min-height: 46px; padding: 0 12px; font-family: inherit; font-size: 0.78em; font-weight: 600; line-height: 1; color: var(--gt-muted); background: transparent; border: 1.5px solid transparent; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.A-fc2-git.is-play .gt-ig .gt-ico { width: 22px; height: 22px; }
+.A-fc2-git.is-play .gt-chip .gt-ig:hover { color: var(--gt-text); background: var(--gt-surface); border-color: #b9b4a6; }
+.A-fc2-git.is-play .gt-chip .gt-ig:focus-visible { outline: 3px solid #2563c9; outline-offset: 1px; }
+.A-fc2-git.is-play .gt-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto; padding: 24px 8px; text-align: center; font-size: 0.82em; color: var(--gt-muted); }
+.A-fc2-git.is-play .gt-empty .gt-ico { width: 44px; height: 44px; color: #b9b4a6; }
+.A-fc2-git.is-play .gt-ign { display: none !important; }
+.A-fc2-git.is-play .gt-repo .gt-list { gap: 8px; }
+.A-fc2-git.is-play .gt-rc { flex: none; gap: 12px; min-height: 52px; padding: 6px 12px; background: var(--gt-soft); border: 0; border-radius: 12px; }
+.A-fc2-git.is-play .gt-rc code { font-size: 0.7em; color: var(--gt-accent); }
+.A-fc2-git.is-play .gt-rc span { font-size: 0.86em; }
+
+/* 指令列:git add .、訊息、git commit 一組;下面一行提示 */
+.A-fc2-git.is-play .gt-play { display: flex; flex-direction: column; gap: 12px; }
+.A-fc2-git.is-play .gt-row { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--gt-surface); border: 1.5px solid var(--gt-line); border-radius: 999px; box-shadow: var(--gt-shadow); }
+.A-fc2-git.is-play .gt-play button[data-t], .A-fc2-git.is-play .gt-play button[data-go] { flex: none; min-height: 66px; padding: 0 28px; font-family: inherit; font-size: 0.92em; font-weight: 700; line-height: 1; color: var(--gt-text); background: var(--gt-surface); border: 1.5px solid var(--gt-line); border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.A-fc2-git.is-play .gt-play button[data-t]:hover { border-color: #b9b4a6; background: var(--gt-soft); }
+.A-fc2-git.is-play .gt-play button.gt-primary { color: #fffdf8; background: linear-gradient(180deg, #34322c, #1b1a16); border-color: transparent; }
+.A-fc2-git.is-play .gt-play button.gt-primary:hover { background: linear-gradient(180deg, #45423a, #26241e); }
+.A-fc2-git.is-play .gt-play button:active { transform: translateY(1px); }
+.A-fc2-git.is-play .gt-play button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.A-fc2-git.is-play .gt-in { flex: 1 1 8em; min-width: 0; min-height: 66px; padding: 0 24px; font: inherit; color: var(--gt-text); background: var(--gt-soft); border: 1.5px solid transparent; border-radius: 999px; }
+.A-fc2-git.is-play .gt-in:focus { outline: none; background: var(--gt-surface); border-color: #2563c9; }
+.A-fc2-git.is-play .gt-slot { flex: 0 1 0; min-width: 0; min-height: 66px; }
+.A-fc2-git.is-play .gt-say { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 0 16px; font-size: 0.82em; color: var(--gt-muted); }
+.A-fc2-git.is-play .gt-say::before { content: 'i'; flex: none; width: 1.4em; height: 1.4em; margin-top: 0.05em; text-align: center; font-weight: 700; line-height: 1.4em; color: var(--gt-surface); background: var(--gt-muted); border-radius: 50%; }
+.A-fc2-git.is-play .gt-say.is-bad { color: #b42318; }
+.A-fc2-git.is-play .gt-say.is-bad::before { content: '!'; background: #b42318; }
+
+/* 終端機(props.terminal):上方「畫面／終端機」切換,終端機用和主按鈕同色的深色底;
+   切到終端機時畫面那一半藏起來,指令列留在底部(手機叫出鍵盤時看得到)。橫式右側 36% 留給「跟著做」的卡片,不蓋到輸入列 */
+.A-fc2-git.is-play .gt-tabs { flex: none; align-self: flex-start; display: inline-flex; gap: 4px; padding: 6px; background: var(--gt-soft); border: 1.5px solid var(--gt-line); border-radius: 999px; }
+.A-fc2-git.is-play .gt-tabs button { min-height: 56px; padding: 0 32px; font: inherit; font-size: 0.92em; font-weight: 700; line-height: 1; color: var(--gt-muted); background: transparent; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.A-fc2-git.is-play .gt-tabs button:hover { color: var(--gt-text); }
+.A-fc2-git.is-play .gt-tabs button[aria-selected="true"] { color: var(--gt-text); background: var(--gt-surface); box-shadow: 0 1px 2px rgb(30 30 20 / 10%), 0 4px 12px rgb(30 30 20 / 8%); }
+.A-fc2-git.is-play .gt-tabs button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.A-fc2-git .gt-term { display: none; }
+.A-fc2-git.is-play .gt-frame[data-pane="term"] .gt-areas, .A-fc2-git.is-play .gt-frame[data-pane="term"] .gt-graph, .A-fc2-git.is-play .gt-frame[data-pane="term"] .gt-play { display: none; }
+.A-fc2-git.is-play .gt-frame[data-pane="term"] .gt-term { flex: 1 1 0; min-height: 0; max-width: 64cqw; display: flex; flex-direction: column; overflow: hidden; color: #ece9df; background: linear-gradient(180deg, #2a2823, #1b1a16); border-radius: 22px; box-shadow: var(--gt-shadow); cursor: text; }
+.A-fc2-git.is-play .gt-out { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 20px 24px 8px; scrollbar-width: thin; font: 0.86em/1.6 ui-monospace, "SF Mono", Menlo, monospace; tab-size: 4; }
+.A-fc2-git.is-play .gt-ln { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.6em; }
+.A-fc2-git.is-play .gt-ln[data-tone="green"] { color: #86d99a; }
+.A-fc2-git.is-play .gt-ln[data-tone="red"], .A-fc2-git.is-play .gt-ln[data-tone="err"] { color: #ff9b8f; }
+.A-fc2-git.is-play .gt-ln[data-tone="yellow"] { color: #f2c76e; }
+.A-fc2-git.is-play .gt-ln[data-tone="dim"] { color: #9b988d; }
+.A-fc2-git.is-play .gt-ln[data-tone="ai"] { color: #8fbdf5; }
+.A-fc2-git.is-play .gt-echo { color: #fffdf8; }
+.A-fc2-git.is-play .gt-ps { color: #9bd16b; font-weight: 600; white-space: nowrap; }
+.A-fc2-git.is-play .gt-cmdline { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 24px 18px; border-top: 1px solid rgb(255 255 255 / 10%); font: 0.86em/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+.A-fc2-git.is-play .gt-cmd { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 0 4px; font: inherit; color: #fffdf8; caret-color: #9bd16b; background: transparent; border: 0; outline: none; }
+
+/* 直式(手機):工作區在上、整個寬度,暫存區和儲存庫並排在下;字放大(舞台整個縮到手機寬);下面留一塊給「跟著做」的卡片 */
+@container (max-aspect-ratio: 4/5) {
+  .A-fc2-git.is-play .gt-frame { font-size: 40px; gap: 20px; padding-bottom: 370px; }
+  .A-fc2-git.is-play .gt-areas { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 2.6fr) minmax(0, 1fr); gap: 16px; }
+  .A-fc2-git.is-play .gt-work { grid-column: 1 / -1; }
+  .A-fc2-git.is-play .gt-arrow, .A-fc2-git.is-play .gt-h span { display: none; }
+  .A-fc2-git.is-play .gt-box { padding: 16px; border-radius: 32px; border-width: 2px; }
+  .A-fc2-git.is-play .gt-chip { min-height: 116px; gap: 18px; }
+  .A-fc2-git.is-play .gt-chip > .gt-ico { width: 44px; height: 44px; }
+  .A-fc2-git.is-play .gt-stage .gt-chip { gap: 10px; padding: 4px; }
+  .A-fc2-git.is-play .gt-stage .gt-chip > .gt-ico, .A-fc2-git.is-play .gt-stage .gt-st { display: none; }
+  .A-fc2-git.is-play .gt-stage .gt-name { font-size: 0.82em; }
+  .A-fc2-git.is-play .gt-chip .gt-ig { min-height: 96px; padding: 0 20px; }
+  .A-fc2-git.is-play .gt-ig .gt-ico { width: 36px; height: 36px; }
+  .A-fc2-git.is-play .gt-empty .gt-ico { display: none; }
+  .A-fc2-git.is-play .gt-empty { padding: 4px; }
+  .A-fc2-git.is-play .gt-rc { min-height: 0; flex-direction: column; align-items: flex-start; gap: 0; }
+  .A-fc2-git.is-play .gt-row { flex-wrap: wrap; border-radius: 40px; padding: 16px; gap: 16px; }
+  .A-fc2-git.is-play .gt-in { flex-basis: 100%; order: -1; min-height: 112px; }
+  .A-fc2-git.is-play .gt-play button[data-t], .A-fc2-git.is-play .gt-play button[data-go] { flex: 1 1 0; min-height: 112px; }
+  .A-fc2-git.is-play .gt-slot { display: none; }
+  .A-fc2-git.is-play .gt-tabs button { min-height: 88px; padding: 0 48px; }
+  .A-fc2-git.is-play .gt-frame[data-pane="term"] .gt-term { max-width: none; border-radius: 32px; }
+  .A-fc2-git.is-play .gt-out { padding: 24px 28px 8px; }
+  .A-fc2-git.is-play .gt-cmdline { padding: 12px 28px 20px; }
+  .A-fc2-git.is-play .gt-cmd { min-height: 88px; }
+}

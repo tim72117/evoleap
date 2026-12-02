@@ -1,0 +1,31 @@
+/* 課程 Git 互動區的狀態列:膠囊,放在互動區上方的提示那一行,字用一般網頁大小(不跟舞台縮放);沿用網站色票 */
+.bar { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; line-height: 1.5; color: #151713; }
+.bar button, .login, .status, .operator { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; background: #fff; border: 1px solid #e3e2da; border-radius: 999px; }
+.bar button { font: inherit; color: inherit; cursor: pointer; }
+.bar button:hover { border-color: #b9b4a6; background: #f5f4ee; }
+.bar button:active { transform: translateY(1px); }
+.bar button:focus-visible, .login a:focus-visible { outline: 2px solid #2563c9; outline-offset: 2px; }
+.login a { color: #447a14; font-weight: 700; text-decoration: none; }
+.login a:hover { text-decoration: underline; }
+.status { min-width: 0; max-width: 100%; white-space: nowrap; }
+.status b { max-width: 18em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.dot, .on { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #9a9d94; }
+.on { background: #4a8217; border-color: #4a8217; }
+.operator { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: #2f5a0c; background: #eef6e2; border-color: #cfe3b4; }
+.bar > span:empty { display: none; }
+.how {
+  position: absolute; top: calc(100% + 8px); left: 50%; z-index: 5; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; padding: 12px 16px; text-align: left; line-height: 1.6;
+  background: #fff; border: 1px solid #e3e2da; border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+}
+.how ol { margin: 0; padding-left: 1.3em; }
+.how code { display: block; margin: 4px 0; padding: 6px 8px; font-size: 13px; background: #f1f3f6; border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
+.how p { margin: 8px 0 0; color: #5b6573; font-size: 13px; }
+.operator { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 10px; font-weight: 600; color: #14532d; background: #dcfce7; border-radius: 999px; }
+.bar > span:empty { display: none; }
+/* 手機:連線列收成一兩行,不擠掉檔案區 */
+@media (max-width: 600px) {
+  .bar { gap: 6px; font-size: 13px; }
+  .bar button, .status, .operator, .login { min-height: 32px; padding: 0 10px; }
+  .status b { max-width: 11em; }
+}

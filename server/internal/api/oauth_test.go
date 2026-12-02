@@ -1,0 +1,563 @@
+package api
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tim72117/evoleap/internal/auth"
+)
+
+const (
+	testBase     = "http://localhost:8190"
+	testVerifier = "verifier-verifier-verifier-verifier-verifier"
+	testRedirect = "http://localhost:33418/callback"
+)
+
+type oauthEnv struct{ adminEnv }
+
+// newOAuthEnv 同時掛上 /api 與 /mcp、/oauth、/.well-known(和 cmd/server 一樣)。
+func newOAuthEnv(t *testing.T, cfg Config) oauthEnv {
+	t.Helper()
+	st := openTestStore(t)
+	signer := auth.NewSigner("test-secret", time.Hour)
+	cfg.Store, cfg.Signer = st, signer
+	s := New(cfg)
+	mux := http.NewServeMux()
+	mux.Handle("/api/", s.Routes())
+	mux.Handle("/", s.MCPRoutes())
+	return oauthEnv{adminEnv{h: mux, st: st, signer: signer}}
+}
+
+type req struct {
+	method, path, body, contentType string
+	cookie                          *http.Cookie
+	header                          map[string]string
+	host, ip                        string
+}
+
+func (e oauthEnv) do(r req) *httptest.ResponseRecorder {
+	q := httptest.NewRequest(r.method, r.path, strings.NewReader(r.body))
+	q.Host = "localhost:8190"
+	if r.host != "" {
+		q.Host = r.host
+	}
+	if r.ip != "" {
+		q.RemoteAddr = r.ip + ":1"
+	}
+	if r.contentType != "" {
+		q.Header.Set("Content-Type", r.contentType)
+	}
+	for k, v := range r.header {
+		q.Header.Set(k, v)
+	}
+	if r.cookie != nil {
+		q.AddCookie(r.cookie)
+	}
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, q)
+	return rec
+}
+
+func jsonOf(t *testing.T, rec *httptest.ResponseRecorder, want int) map[string]any {
+	t.Helper()
+	if rec.Code != want {
+		t.Fatalf("status %d, want %d: %s", rec.Code, want, rec.Body)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+		t.Fatalf("不是 JSON: %s", rec.Body)
+	}
+	return m
+}
+
+func (e oauthEnv) register(redirects ...string) *httptest.ResponseRecorder {
+	b, _ := json.Marshal(map[string]any{"client_name": "測試工具", "redirect_uris": redirects})
+	return e.do(req{method: "POST", path: "/oauth/register", body: string(b), contentType: "application/json"})
+}
+
+// registerFrom 換一個來源 IP 註冊,免得測試互相撞到限流
+func (e oauthEnv) registerFrom(ip string, redirects ...string) *httptest.ResponseRecorder {
+	b, _ := json.Marshal(map[string]any{"client_name": "測試工具", "redirect_uris": redirects})
+	return e.do(req{method: "POST", path: "/oauth/register", body: string(b), contentType: "application/json", ip: ip})
+}
+
+func (e oauthEnv) client(t *testing.T) string {
+	t.Helper()
+	return jsonOf(t, e.register(testRedirect), http.StatusCreated)["client_id"].(string)
+}
+
+func authorizeValues(clientID string) map[string]string {
+	sum := sha256.Sum256([]byte(testVerifier))
+	return map[string]string{
+		"response_type": "code", "client_id": clientID, "redirect_uri": testRedirect, "state": "xyz",
+		"code_challenge": base64.RawURLEncoding.EncodeToString(sum[:]), "code_challenge_method": "S256", "resource": testBase + "/mcp",
+	}
+}
+
+func query(m map[string]string) string {
+	q := url.Values{}
+	for k, v := range m {
+		q.Set(k, v)
+	}
+	return q.Encode()
+}
+
+// consent 走同意頁:讀要求拿 CSRF token,再送出;回傳導回的網址。
+func (e oauthEnv) consent(t *testing.T, cookie *http.Cookie, params map[string]string, approve bool) *url.URL {
+	t.Helper()
+	got := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: cookie}), http.StatusOK)
+	body := map[string]any{"csrf": got["csrf"], "approve": approve}
+	for k, v := range params {
+		body[k] = v
+	}
+	b, _ := json.Marshal(body)
+	out := jsonOf(t, e.do(req{method: "POST", path: "/api/oauth/authorize", body: string(b), contentType: "application/json", cookie: cookie, header: map[string]string{"Origin": testBase}}), http.StatusOK)
+	u, err := url.Parse(out["redirect"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+func (e oauthEnv) token(form map[string]string) *httptest.ResponseRecorder {
+	return e.do(req{method: "POST", path: "/oauth/token", body: query(form), contentType: "application/x-www-form-urlencoded"})
+}
+
+func codeForm(clientID, code string) map[string]string {
+	return map[string]string{"grant_type": "authorization_code", "client_id": clientID, "code": code, "redirect_uri": testRedirect, "code_verifier": testVerifier}
+}
+
+// grant 走完整個授權,回傳 client_id、access、refresh
+func (e oauthEnv) grant(t *testing.T, cookie *http.Cookie) (string, string, string) {
+	t.Helper()
+	id := e.client(t)
+	code := e.consent(t, cookie, authorizeValues(id), true).Query().Get("code")
+	got := jsonOf(t, e.token(codeForm(id, code)), http.StatusOK)
+	return id, got["access_token"].(string), got["refresh_token"].(string)
+}
+
+func (e oauthEnv) rpc(access, method, params string) *httptest.ResponseRecorder {
+	body := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":%q,"params":%s}`, method, params)
+	h := map[string]string{"Accept": "application/json, text/event-stream"}
+	if access != "" {
+		h["Authorization"] = "Bearer " + access
+	}
+	return e.do(req{method: "POST", path: "/mcp", body: body, contentType: "application/json", header: h})
+}
+
+func (e oauthEnv) tool(t *testing.T, access, name, args string) (string, bool) {
+	t.Helper()
+	got := jsonOf(t, e.rpc(access, "tools/call", fmt.Sprintf(`{"name":%q,"arguments":%s}`, name, args)), http.StatusOK)
+	result := got["result"].(map[string]any)
+	isErr, _ := result["isError"].(bool)
+	return result["content"].([]any)[0].(map[string]any)["text"].(string), isErr
+}
+
+func (e oauthEnv) member(t *testing.T, email string) *http.Cookie {
+	return registerCookie(t, withHost(e.h), email)
+}
+
+func withHost(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { r.Host = "localhost:8190"; h.ServeHTTP(w, r) })
+}
+
+func TestOAuthMCPFlow(t *testing.T) {
+	e := newOAuthEnv(t, Config{LocalMCP: true})
+	amy := e.member(t, "amy@example.com")
+
+	// 沒帶權杖:401 + resource_metadata
+	rec := e.rpc("", "initialize", `{}`)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Header().Get("WWW-Authenticate"), `resource_metadata="`+testBase+`/.well-known/oauth-protected-resource/mcp"`) {
+		t.Fatalf("401: %d %s", rec.Code, rec.Header().Get("WWW-Authenticate"))
+	}
+	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"} {
+		if m := jsonOf(t, e.do(req{method: "GET", path: p}), 200); m["resource"] != testBase+"/mcp" {
+			t.Errorf("%s: %v", p, m)
+		}
+	}
+	meta := jsonOf(t, e.do(req{method: "GET", path: "/.well-known/oauth-authorization-server"}), 200)
+	if meta["issuer"] != testBase || meta["authorization_endpoint"] != testBase+"/connect/mcp" || fmt.Sprint(meta["code_challenge_methods_supported"]) != "[S256]" {
+		t.Errorf("metadata: %v", meta)
+	}
+
+	id := e.client(t)
+	back := e.consent(t, amy, authorizeValues(id), true)
+	if back.Host != "localhost:33418" || back.Query().Get("state") != "xyz" || back.Query().Get("iss") != testBase {
+		t.Fatalf("redirect: %s", back)
+	}
+	code := back.Query().Get("code")
+	tokens := jsonOf(t, e.token(codeForm(id, code)), http.StatusOK)
+	access, refresh := tokens["access_token"].(string), tokens["refresh_token"].(string)
+
+	init := jsonOf(t, e.rpc(access, "initialize", `{"protocolVersion":"2025-06-18"}`), 200)["result"].(map[string]any)
+	if init["protocolVersion"] != "2025-06-18" || !strings.Contains(init["instructions"].(string), "/practice/git") {
+		t.Errorf("initialize: %v", init)
+	}
+	if rec := e.do(req{method: "POST", path: "/mcp", body: `{"jsonrpc":"2.0","method":"notifications/initialized"}`, contentType: "application/json", header: map[string]string{"Authorization": "Bearer " + access}}); rec.Code != http.StatusAccepted {
+		t.Errorf("通知: %d", rec.Code)
+	}
+	if rec := e.do(req{method: "GET", path: "/mcp", header: map[string]string{"Authorization": "Bearer " + access}}); rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET /mcp: %d", rec.Code)
+	}
+	if got := e.toolNames(t, access); len(got) != 1 || got[0] != "current_lesson" {
+		t.Errorf("沒停在任何頁面只列 current_lesson: %v", got)
+	}
+
+	// 頁面沒開:告訴使用者開哪一頁
+	if text, isErr := e.tool(t, access, "git_status", `{}`); !isErr || !strings.Contains(text, testBase+"/practice/git") || !strings.Contains(text, "amy@example.com") {
+		t.Errorf("沒開頁面: %s", text)
+	}
+	defer openGitPage(t, adminEnv{h: e.h}, amy)()
+	if got := e.toolNames(t, access); len(got) != 16 || got[0] != "current_lesson" || got[1] != "git_status" {
+		t.Errorf("停在練習頁: %v", got)
+	}
+	if text, isErr := e.tool(t, access, "create_file", `{"path":"a.txt"}`); isErr || !strings.Contains(text, "a.txt") {
+		t.Errorf("create_file: %s", text)
+	}
+	if text, isErr := e.tool(t, access, "git_commit", `{"message":"m"}`); !isErr || !strings.Contains(text, "暫存區是空的") {
+		t.Errorf("git_commit: %s", text)
+	}
+	if rec := e.do(req{method: "GET", path: "/api/git-sandbox", cookie: amy}); !strings.Contains(rec.Body.String(), "a.txt") {
+		t.Errorf("網頁看到同一份: %s", rec.Body)
+	}
+	// 別人的權杖只碰自己的練習場
+	bob := e.member(t, "bob@example.com")
+	_, bobAccess, _ := e.grant(t, bob)
+	defer openGitPage(t, adminEnv{h: e.h}, bob)()
+	if text, isErr := e.tool(t, bobAccess, "git_status", `{}`); isErr || strings.Contains(text, "a.txt") {
+		t.Errorf("帳號隔離: %s", text)
+	}
+
+	// refresh 輪替:舊的 access、refresh 作廢
+	next := jsonOf(t, e.token(map[string]string{"grant_type": "refresh_token", "client_id": id, "refresh_token": refresh}), 200)
+	access2, refresh2 := next["access_token"].(string), next["refresh_token"].(string)
+	if access2 == access || refresh2 == refresh {
+		t.Fatal("沒有輪替")
+	}
+	if rec := e.rpc(access, "ping", `{}`); rec.Code != 401 || !strings.Contains(rec.Header().Get("WWW-Authenticate"), "invalid_token") {
+		t.Errorf("舊 access: %d", rec.Code)
+	}
+	if rec := e.rpc(access2, "ping", `{}`); rec.Code != 200 {
+		t.Errorf("新 access: %d", rec.Code)
+	}
+	// 舊 refresh 又出現:整個授權撤銷
+	if m := jsonOf(t, e.token(map[string]string{"grant_type": "refresh_token", "client_id": id, "refresh_token": refresh}), 400); m["error"] != "invalid_grant" {
+		t.Errorf("重用: %v", m)
+	}
+	if rec := e.rpc(access2, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("重用舊 refresh 後要撤銷: %d", rec.Code)
+	}
+
+	// 撤銷端點
+	id3, access3, refresh3 := e.grant(t, amy)
+	if rec := e.do(req{method: "POST", path: "/oauth/revoke", body: query(map[string]string{"token": refresh3, "client_id": id3}), contentType: "application/x-www-form-urlencoded"}); rec.Code != 200 {
+		t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.rpc(access3, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("撤銷後: %d", rec.Code)
+	}
+
+	// 網頁上看、撤銷;只能撤銷自己的
+	_, access4, refresh4 := e.grant(t, amy)
+	conns := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/connections", cookie: amy}), 200)["connections"].([]any)
+	if len(conns) != 1 || conns[0].(map[string]any)["name"] != "測試工具" {
+		t.Fatalf("連線清單: %v", conns)
+	}
+	path := "/api/oauth/connections/" + conns[0].(map[string]any)["id"].(string)
+	if rec := e.do(req{method: "DELETE", path: path, cookie: bob}); rec.Code != 404 {
+		t.Errorf("撤銷別人的: %d", rec.Code)
+	}
+	if rec := e.do(req{method: "DELETE", path: path, cookie: amy, header: map[string]string{"Origin": "http://localhost:9999"}}); rec.Code != 403 {
+		t.Errorf("跨站撤銷: %d", rec.Code)
+	}
+	if rec := e.do(req{method: "DELETE", path: path, cookie: amy, header: map[string]string{"Origin": testBase}}); rec.Code != 204 {
+		t.Errorf("撤銷: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.rpc(access4, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("網頁撤銷後: %d", rec.Code)
+	}
+	_ = refresh4
+}
+
+// 權杖只能用在 /mcp:打不了任何 /api,授權碼和 refresh token 也不能當 access token
+func TestOAuthTokenScope(t *testing.T) {
+	e := newOAuthEnv(t, Config{LocalMCP: true, AdminEmails: "boss@example.com"})
+	boss := e.googleCookie(t, "boss@example.com")
+	_, access, refresh := e.grant(t, boss)
+	for _, p := range []req{
+		{method: "GET", path: "/api/progress"},
+		{method: "GET", path: "/api/admin/me"},
+		{method: "GET", path: "/api/admin/users"},
+		{method: "GET", path: "/api/git-sandbox"},
+		{method: "GET", path: "/api/kids/children"},
+		{method: "GET", path: "/api/oauth/connections"},
+		{method: "GET", path: "/api/oauth/authorize"},
+		{method: "PATCH", path: "/api/me", body: `{"name":"x"}`, contentType: "application/json"},
+	} {
+		for _, token := range []string{access, refresh} {
+			asBearer, asCookie := p, p
+			asBearer.header = map[string]string{"Authorization": "Bearer " + token}
+			asCookie.cookie = &http.Cookie{Name: sessionCookie, Value: token}
+			for _, r := range []req{asBearer, asCookie} {
+				if rec := e.do(r); rec.Code != http.StatusUnauthorized {
+					t.Errorf("%s %s 用 OAuth 權杖: %d %s", p.method, p.path, rec.Code, rec.Body)
+				}
+			}
+		}
+	}
+	if m := jsonOf(t, e.do(req{method: "GET", path: "/api/me", header: map[string]string{"Authorization": "Bearer " + access}}), 200); m["user"] != nil {
+		t.Errorf("/api/me: %v", m)
+	}
+	if rec := e.rpc(refresh, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("refresh 當 access: %d", rec.Code)
+	}
+	// 網站登入的 cookie / JWT 也不能打 /mcp
+	if rec := e.rpc(boss.Value, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("JWT 打 /mcp: %d", rec.Code)
+	}
+	// 權杖只認發給的網址
+	if rec := e.do(req{method: "POST", path: "/mcp", host: "127.0.0.1:8190", body: `{}`, header: map[string]string{"Authorization": "Bearer " + access}}); rec.Code != 401 {
+		t.Errorf("別的網址: %d", rec.Code)
+	}
+}
+
+func TestOAuthRejects(t *testing.T) {
+	// -open-studio:匿名身分也不能授權、拿權杖
+	e := newOAuthEnv(t, Config{LocalMCP: true, OpenAdmin: true})
+	amy := e.member(t, "amy@example.com")
+	id := e.client(t)
+	params := authorizeValues(id)
+	for _, path := range []string{"/api/oauth/authorize?" + query(params), "/api/oauth/connections"} {
+		if rec := e.do(req{method: "GET", path: path}); rec.Code != 401 {
+			t.Errorf("匿名 %s: %d", path, rec.Code)
+		}
+	}
+	if rec := e.do(req{method: "POST", path: "/api/oauth/authorize", body: `{"approve":true}`, contentType: "application/json", header: map[string]string{"Origin": testBase}}); rec.Code != 401 {
+		t.Errorf("匿名同意: %d", rec.Code)
+	}
+
+	for i, bad := range []string{"http://example.com/cb", "myapp://cb", "javascript:alert(1)", "https://a.com/cb#x", "http://localhost.evil.com/cb", "http://u@localhost/cb", "https:///cb", ""} {
+		if m := jsonOf(t, e.registerFrom("10.0.1."+strconv.Itoa(i), bad), 400); m["error"] != "invalid_redirect_uri" {
+			t.Errorf("redirect %q: %v", bad, m)
+		}
+	}
+	for _, ok := range []string{"https://claude.ai/api/mcp/auth_callback", "http://127.0.0.1:1/cb", "http://[::1]:5/cb"} {
+		jsonOf(t, e.registerFrom("10.0.2.1", ok), 201)
+	}
+
+	// 授權要求
+	for name, change := range map[string][2]string{
+		"redirect 埠不同":  {"redirect_uri", "http://localhost:1/callback"},
+		"redirect 多了查詢": {"redirect_uri", testRedirect + "?a=1"},
+		"沒有 PKCE":       {"code_challenge", ""},
+		"plain":         {"code_challenge_method", "plain"},
+		"token 流程":      {"response_type", "token"},
+		"別的資源":          {"resource", "http://localhost:8190/api"},
+		"沒註冊的用戶端":       {"client_id", "nope"},
+	} {
+		p := authorizeValues(id)
+		p[change[0]] = change[1]
+		if rec := e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(p), cookie: amy}); rec.Code != 400 {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+
+	// 同意的 CSRF
+	got := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: amy}), 200)
+	post := func(csrf any, origin, contentType string, cookie *http.Cookie, changed map[string]string) int {
+		body := map[string]any{"csrf": csrf, "approve": true}
+		for k, v := range params {
+			body[k] = v
+		}
+		for k, v := range changed {
+			body[k] = v
+		}
+		b, _ := json.Marshal(body)
+		h := map[string]string{}
+		if origin != "" {
+			h["Origin"] = origin
+		}
+		return e.do(req{method: "POST", path: "/api/oauth/authorize", body: string(b), contentType: contentType, cookie: cookie, header: h}).Code
+	}
+	bob := e.member(t, "bob@example.com")
+	for name, code := range map[string]int{
+		"沒有 CSRF":    post("", testBase, "application/json", amy, nil),
+		"亂填 CSRF":    post("99999999999.abc", testBase, "application/json", amy, nil),
+		"別人的 CSRF":   post(got["csrf"], testBase, "application/json", bob, nil),
+		"改了 state":   post(got["csrf"], testBase, "application/json", amy, map[string]string{"state": "other"}),
+		"沒有 Origin":  post(got["csrf"], "", "application/json", amy, nil),
+		"別的埠 Origin": post(got["csrf"], "http://localhost:3000", "application/json", amy, nil),
+	} {
+		if code != 403 {
+			t.Errorf("%s: %d, want 403", name, code)
+		}
+	}
+	if code := post(got["csrf"], testBase, "text/plain", amy, nil); code != 415 {
+		t.Errorf("表單送出: %d", code)
+	}
+	if back := e.consent(t, amy, params, false); back.Query().Get("error") != "access_denied" || back.Query().Get("code") != "" {
+		t.Errorf("拒絕: %s", back)
+	}
+
+	// 授權碼:綁 client、redirect_uri、verifier;一次性
+	newCode := func() string { return e.consent(t, amy, params, true).Query().Get("code") }
+	other := e.client(t)
+	for name, change := range map[string][2]string{
+		"別的 client":   {"client_id", other},
+		"別的 redirect": {"redirect_uri", "http://localhost:1/callback"},
+		"verifier 錯":  {"code_verifier", strings.Repeat("x", 43)},
+		"別的資源":        {"resource", "http://localhost:8190/other"},
+	} {
+		code := newCode()
+		form := codeForm(id, code)
+		form[change[0]] = change[1]
+		if rec := e.token(form); rec.Code != 400 {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		if name != "別的資源" { // 參數在進到授權碼之前就擋掉的不算用過
+			if rec := e.token(codeForm(id, code)); rec.Code != 400 {
+				t.Errorf("%s 之後授權碼要作廢: %d", name, rec.Code)
+			}
+		}
+	}
+	code := newCode()
+	access := jsonOf(t, e.token(codeForm(id, code)), 200)["access_token"].(string)
+	jsonOf(t, e.token(codeForm(id, code)), 400)
+	if rec := e.rpc(access, "ping", `{}`); rec.Code != 401 {
+		t.Errorf("授權碼重用要撤銷換出的權杖: %d", rec.Code)
+	}
+
+	// /mcp:Origin、Host、大小、協定版本
+	_, access, _ = e.grant(t, amy)
+	h := map[string]string{"Authorization": "Bearer " + access, "Origin": "http://evil.example"}
+	if rec := e.do(req{method: "POST", path: "/mcp", body: `{}`, contentType: "application/json", header: h}); rec.Code != 403 {
+		t.Errorf("Origin: %d", rec.Code)
+	}
+	for _, p := range []string{"/mcp", "/.well-known/oauth-authorization-server"} {
+		if rec := e.do(req{method: "GET", path: p, host: "evil.example"}); rec.Code != 403 {
+			t.Errorf("Host %s: %d", p, rec.Code)
+		}
+	}
+	h = map[string]string{"Authorization": "Bearer " + access}
+	if rec := e.do(req{method: "POST", path: "/mcp", body: `{"x":"` + strings.Repeat("a", mcpMaxBody) + `"}`, contentType: "application/json", header: h}); rec.Code != 413 {
+		t.Errorf("太大: %d", rec.Code)
+	}
+	if rec := e.do(req{method: "OPTIONS", path: "/mcp"}); rec.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Error("不開 CORS")
+	}
+	if rec := e.do(req{method: "POST", path: "/oauth/register", body: `{"redirect_uris":["https://a.com/` + strings.Repeat("a", oauthMaxBody) + `"]}`, contentType: "application/json", ip: "10.0.0.9"}); rec.Code != 400 {
+		t.Errorf("註冊太大: %d", rec.Code)
+	}
+}
+
+func TestOAuthRateLimit(t *testing.T) {
+	e := newOAuthEnv(t, Config{LocalMCP: true})
+	for range oauthRegisterLimit {
+		jsonOf(t, e.register(testRedirect), 201)
+	}
+	if rec := e.register(testRedirect); rec.Code != 429 {
+		t.Errorf("註冊限流: %d", rec.Code)
+	}
+	for range oauthTokenLimit {
+		e.token(map[string]string{"grant_type": "x"})
+	}
+	if rec := e.token(map[string]string{}); rec.Code != 429 {
+		t.Errorf("token 限流: %d", rec.Code)
+	}
+	for range mcpIPLimit {
+		e.rpc("", "ping", `{}`)
+	}
+	if rec := e.rpc("", "ping", `{}`); rec.Code != 429 {
+		t.Errorf("mcp 限流: %d", rec.Code)
+	}
+}
+
+// 沒啟用(正式環境)時全部 404
+func TestOAuthDisabled(t *testing.T) {
+	e := newOAuthEnv(t, Config{})
+	for _, p := range []string{"/mcp", "/.well-known/oauth-authorization-server", "/api/oauth/connections"} {
+		if rec := e.do(req{method: "GET", path: p}); rec.Code != 404 {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+	if rec := e.register(testRedirect); rec.Code != 404 {
+		t.Errorf("register: %d", rec.Code)
+	}
+}
+
+func TestGitSandboxLimits(t *testing.T) {
+	g := newGitSandboxes()
+	var cancels []func()
+	for range gitMaxPages {
+		_, _, cancel, ok := g.subscribe("u", "")
+		if !ok {
+			t.Fatal("subscribe")
+		}
+		cancels = append(cancels, cancel)
+	}
+	if _, _, _, ok := g.subscribe("u", ""); ok {
+		t.Error("同一帳號的頁面數要有上限")
+	}
+	g.mu.Lock()
+	for i := range gitMaxSandboxes + 10 {
+		g.doc(fmt.Sprint("x", i), "")
+	}
+	n := len(g.docs)
+	g.mu.Unlock()
+	if n > gitMaxSandboxes || !g.watching("u", "") {
+		t.Errorf("上限: %d,有人在用的不能丟", n)
+	}
+	for _, c := range cancels {
+		c()
+	}
+	g.mu.Lock()
+	for _, d := range g.docs {
+		d.used = time.Now().Add(-gitIdleTTL - time.Minute)
+	}
+	g.doc("new", "")
+	n = len(g.docs)
+	g.mu.Unlock()
+	if n != 1 {
+		t.Errorf("閒置清除後剩 %d", n)
+	}
+}
+
+// 指定的對外網址:Host 完全相符才接受,組出來的是 https;其他非本機 Host 照樣拒絕
+func TestMCPPublicURL(t *testing.T) {
+	s := &Server{cfg: Config{MCPPublicURL: "https://box.example.ts.net:8443"}}
+	for host, want := range map[string]string{
+		"box.example.ts.net:8443": "https://box.example.ts.net:8443",
+		"localhost:8191":          "http://localhost:8191",
+		"box.example.ts.net":      "",
+		"evil.example.com:8443":   "",
+	} {
+		r := httptest.NewRequest(http.MethodGet, "http://x/", nil)
+		r.Host = host
+		base, ok := s.publicBase(r)
+		if base != want || ok != (want != "") {
+			t.Errorf("%s: %q %v, want %q", host, base, ok, want)
+		}
+	}
+}
+
+func (e oauthEnv) toolNames(t *testing.T, access string) []string {
+	t.Helper()
+	list := jsonOf(t, e.rpc(access, "tools/list", `{}`), http.StatusOK)["result"].(map[string]any)["tools"].([]any)
+	var out []string
+	for _, x := range list {
+		out = append(out, x.(map[string]any)["name"].(string))
+		if x.(map[string]any)["inputSchema"] == nil {
+			t.Errorf("缺 inputSchema: %v", x)
+		}
+	}
+	return out
+}

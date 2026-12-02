@@ -126,6 +126,12 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := path.Clean("/" + r.URL.Path)
 		internal := isInternalPath(name)
+		// MCP 的同意頁與撤銷頁不能被別的網頁放進 iframe(點擊劫持)
+		if name == "/connect/mcp" || name == "/practice/git" {
+			w.Header().Set("X-Frame-Options", "DENY")
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+		}
 
 		if internal {
 			if a := access(r); a != api.AccessAllowed {

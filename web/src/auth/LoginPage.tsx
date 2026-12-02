@@ -55,7 +55,8 @@ export function LoginPage() {
   // 訪客打開登入頁也記一筆(page:/login):從哪一課被帶過來(next)、登入失敗的訊息;登入成功由伺服器記(store.NoteGuestLogin)
   const guest = useGuestView(PAGE_PREFIX + LOGIN_PATH, () => false)
   useEffect(() => {
-    if (next !== '/') guest.note(`next:${next}`)
+    // 授權同意頁的參數不記下來
+    if (next !== '/') guest.note(`next:${next.startsWith('/connect/') ? next.split('?')[0] : next}`)
   }, [guest, next])
 
   const onSignedIn = (u: User) => {

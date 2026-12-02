@@ -35,6 +35,8 @@ const DEV: Tab[] = [
   { to: '/studio/practice', label: '動手練習' },
   { to: '/studio/agent-studio', label: '虛擬開發介面' },
   { to: '/studio/scenes', label: '場景' },
+  { to: '/studio/live-script', label: '即時腳本' },
+  { to: '/studio/git-sandbox', label: 'Git 練習場' },
 ]
 
 /** 跨等級構想。 */
