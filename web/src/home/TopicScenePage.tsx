@@ -15,7 +15,7 @@ import { InteractiveScenePage } from '../studio/interactive/InteractiveScenePage
 import styles from '../studio/interactive/InteractiveScenePage.module.css'
 import { TopicBlocked } from './TopicBlocked'
 
-// 「網頁怎麼運作」「從做好到上線」「3D 列印」的一課:整個視窗都是互動舞台(InteractiveScenePage,和 L0 的互動課同一個外殼)。
+// 「網頁怎麼運作」「從做好到上線」「3D 列印」「在產品裡放進 AI 功能」的一課:整個視窗都是互動舞台(InteractiveScenePage,和 L0 的互動課同一個外殼)。
 // 這幾門課共用這一頁,差別只在 TOPIC_SCENES 的設定。路由是 /courses/<課程>/:lesson(home/routes.tsx、courses/LessonRoute.tsx),資料庫裡的每一課都打得開;
 // 能不能上、播哪個腳本、要不要登入、課名都照資料庫(LessonGate)。網頁課要用靜態版面的課列在 WEB_STATIC_LESSONS。播放進度只有登入的會員才記。
 // 追蹤:打開課程頁由 InteractiveScenePage 記 live:<腳本>;看到提示頁的訪客記 page:<網址>(PageView)。
@@ -25,9 +25,11 @@ type SceneConfig = {
   interaction: (id: string) => 'stage' | 'static' | undefined
   /** 草稿的課在標題前標示 */
   markDraft: boolean
+  /** 打開就播,不出現開始播放(InteractiveScenePage 的 autoStart) */
+  autoStart?: (id: string) => boolean
 }
 
-type SceneCourse = 'web' | 'launch' | 'print3d'
+type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent'
 
 const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
   // 3D 列印:操作點直接在演員上做(靜態互動)
@@ -35,6 +37,13 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     topic: { path: TOPIC_PATHS.print3d },
     interaction: () => 'static',
     markDraft: true,
+  },
+  // 在產品裡放進 AI 功能:模擬畫面直接在演員上操作(靜態互動);「課程地圖」回這門課的總覽頁
+  onagent: {
+    topic: { path: '/courses/onagent' },
+    interaction: () => 'static',
+    markDraft: true,
+    autoStart: () => true,
   },
   web: {
     topic: { path: TOPIC_PATHS.web },
@@ -51,6 +60,7 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
 export const WebLessonPage = ({ id }: { id: string }) => <TopicScenePage course="web" id={id} />
 export const LaunchLessonPage = ({ id }: { id: string }) => <TopicScenePage course="launch" id={id} />
 export const Print3dLessonPage = ({ id }: { id: string }) => <TopicScenePage course="print3d" id={id} />
+export const OnagentLessonPage = ({ id }: { id: string }) => <TopicScenePage course="onagent" id={id} />
 
 function TopicScenePage({ course, id }: { course: SceneCourse; id: string }) {
   const title = useLessonTitle(course)(id)
@@ -90,6 +100,7 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
       script={script}
       pageTitle={heading}
       interaction={cfg.interaction(lesson.id)}
+      autoStart={cfg.autoStart?.(lesson.id)}
       course={{
         docTitle: documentTitle(docTitle),
         heading,

@@ -71,6 +71,7 @@ export const LESSON_ROUTES: LessonRouteEntry[] = COURSES.filter((c) => c.lessonP
 const SOFTWARE_ITEM = { course: 'software', path: '/courses/software' }
 // 中階課沒有自己的頁面,課程介紹在主題頁
 const AI_APP_ITEMS = [
+  { course: 'onagent', path: '/courses/onagent' },
   { course: 'ai-agent', path: TOPIC_PATHS.aiApps },
   { course: 'advanced', path: '/courses/advanced' },
 ]

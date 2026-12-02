@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { lessonUrl, PREVIEW_LESSON_ID } from '../content/catalog'
 import { useCourseMap } from '../content/courseMap'
 import { LessonListStatus } from '../courses/LessonGroup'
@@ -9,6 +9,7 @@ import { sortByViews, useTopicViews } from './useTopicViews'
 import { SiteLayout } from '../site/SiteLayout'
 import type { CourseArt } from '../content/levels'
 import { LevelArt } from './LevelArt'
+import { CATEGORIES, categoryOf, inCategory, type CategoryId } from './categories'
 import { TopicArt, TourCoverArt } from './TopicArt'
 import styles from './HomePage.module.css'
 
@@ -46,6 +47,20 @@ const TOPIC_ICONS = {
   ),
 }
 
+/** 分類膠囊裡的線條圖示(24×24,顏色跟著文字) */
+const FILTER_ICONS: Record<CategoryId | 'all', ReactNode> = {
+  // 四宮格
+  all: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></>,
+  // 角括號
+  build: <path d="m8.5 7.5-4.5 4.5 4.5 4.5M15.5 7.5l4.5 4.5-4.5 4.5M13.5 5.5l-3 13" />,
+  // 火箭
+  ship: <><path d="M13.5 4.5c3-1.2 5.5-1 6 0 .8 1 .9 3.2-.2 6-1 2.4-3.2 4.7-6.3 6.5l-5-5c1.700-3.100 3.300-6.200 5.500-7.500Z" /><circle cx="14.500" cy="9.500" r="1.600" /><path d="M8 12H4.500L7 8.500h3M12 16v3.500l3.500-2.500v-3M6.500 15.500c-1.500.5-2 2-2 4 2 0 3.500-.5 4-2" /></>,
+  // 積木
+  kids: <><rect x="4" y="10" width="16" height="10" rx="2.5" /><path d="M7 10V8a1.5 1.5 0 0 1 1.5-1.500h1A1.500 1.500 0 0 1 11 8v2M13 10V8a1.500 1.500 0 0 1 1.500-1.500h1A1.500 1.500 0 0 1 17 8v2M9 15h6" /></>,
+  // 長條圖
+  tools: <path d="M4.500 19.500h15M7.500 16v-4M12 16V6.500M16.500 16v-6.500" />,
+}
+
 export function HomePage() {
   // 課程地圖以前在首頁:舊連結(/#map、/#level-tools)導到主題頁的同一個位置
   const { hash } = useLocation()
@@ -53,15 +68,29 @@ export function HomePage() {
   const topicsState = useTopics()
   const softwareState = useCourseMap('software')
   const topicViews = useTopicViews()
-  const software = findTopic(topicsState, FEATURED)
+  // 選到的分類放在網址(?cat=):可以分享、上一頁會回到原本的篩選
+  const [params, setParams] = useSearchParams()
+  const category = categoryOf(params.get('cat'))
+  const pick = (next: CategoryId | null) =>
+    setParams((prev) => {
+      const q = new URLSearchParams(prev)
+      if (next) q.set('cat', next)
+      else q.delete('cat')
+      return q
+    }, { preventScrollReset: true })
+  const featured = findTopic(topicsState, FEATURED)
+  const software = featured && inCategory(category, FEATURED) ? featured : undefined
   const softwareViews = topicViews?.[FEATURED]
   // 階段(起步、基礎;先不公開的不列)的名稱與開放與否照資料庫課程地圖的單元;還在讀、讀不到時不列
   const ladder = softwareState.status === 'ready'
     ? softwareState.map.units.filter((u) => !u.hidden && u.label).map((u) => ({ name: u.label!, open: u.lessons.some((l) => l.status === 'open') }))
     : []
   const topics = topicsState.status === 'ready' ? topicsState.topics : []
-  const second = SECOND_ROW.flatMap((id) => topics.filter((p) => p.id === id))
-  const others = topics.filter((p) => p.id !== FEATURED && !SECOND_ROW.includes(p.id))
+  const shown = topics.filter((p) => inCategory(category, p.id))
+  const second = SECOND_ROW.flatMap((id) => shown.filter((p) => p.id === id))
+  const others = shown.filter((p) => p.id !== FEATURED && !SECOND_ROW.includes(p.id))
+  // 沒有任何主題的分類不列(例如主題還沒建)
+  const categories = (Object.keys(CATEGORIES) as CategoryId[]).filter((id) => topics.some((p) => inCategory(id, p.id)))
   const facts = [t.home.home.facts.free, t.home.home.facts.noCode]
   if (/^#(map|level-)/.test(hash)) return <Navigate replace to={{ pathname: TOPIC_PATHS.software, hash }} />
 
@@ -81,6 +110,20 @@ export function HomePage() {
             {titleTail && <span className={`${styles.titleLine} ${styles.titleAccent}`}>{titleTail}</span>}
           </h1>
           <p className={styles.pitch}>{t.home.introPitch}</p>
+          {categories.length > 0 && (
+            <div className={styles.filter} role="group" aria-label={t.home.home.filterLabel}>
+              {[null, ...categories].map((id) => (
+                <button key={id ?? 'all'} type="button" data-cat={id ?? 'all'} aria-pressed={category === id} onClick={() => pick(id)}>
+                  <span className={styles.filterIcon} aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                      {FILTER_ICONS[id ?? 'all']}
+                    </svg>
+                  </span>
+                  {t.home.home.categories[id ?? 'all']}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -155,7 +198,8 @@ export function HomePage() {
 
         {others.length > 0 && (
           <section className={styles.next} aria-labelledby="next-themes">
-            <h2 id="next-themes">{t.home.home.moreTopics}</h2>
+            {/* 篩選時標題寫分類名稱 */}
+            <h2 id="next-themes">{category ? t.home.home.categories[category] : t.home.home.moreTopics}</h2>
             <div className={styles.nextGrid}>
               {others.map((p) => (
                 <ThemeCard t={p} key={p.id} art={cardArt(p.id)} />

@@ -204,6 +204,8 @@ type Props = {
   moment: Moment
   /** false:只呈現演員,回答在詢問框 */
   interactive: boolean
+  /** true:演員的位置與大小和影片播放時一致(不放大填滿) */
+  matchVideo?: boolean
   /** true:自動示範先等著(開場旁白還在講) */
   holdAuto?: boolean
   /** 併進主時間軸的示範(moment.demo):at 是它在時間軸上的開始;畫面照播放器目前的位置算(demoEngine.ts) */
@@ -221,7 +223,7 @@ type Props = {
 /** 互動點上可以直接按演員的操作(data-t 冒號前):換看的東西,以及虛擬檔案夾的存檔、選檔(不會讓後面的回應演不出來) */
 const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'file', 'pick']
 
-export function StaticActor({ script, answers, moment, interactive, holdAuto = false, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
+export function StaticActor({ script, answers, moment, interactive, matchVideo = false, holdAuto = false, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
   const L = useT().player.scene
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -524,19 +526,56 @@ export function StaticActor({ script, answers, moment, interactive, holdAuto = f
     }
     matchVideoWidth()
     // 尺寸固定的演員(fixedSize):放進一般大小的舞台(1920×1080,演員佔滿),再整個等比例縮放到這一格裡
-    const fixed = !split && !!ACTORS[script.cast[actor]?.actor]?.fixedSize
+    const def = ACTORS[script.cast[actor]?.actor]
+    const fixed = !split && !!def?.fixedSize
+    // matchVideo 的頁面(onagent),其他可以直接操作的演員:和播放時一樣 —— 照腳本的位置換算到影片畫面上(版面大小與倍率都和影片相同),互動時不會變大或跳動。
+    // 影片舞台上的這位演員互動時已經拿掉(stage.detach),所以不量它,量影片舞台本身
+    const zoomed = matchVideo && !beside && !fixed && !asPage && !!def?.selfPress
+    const videoStage = (): HTMLElement | undefined => {
+      const layer = host.parentElement
+      return [...(layer?.parentElement?.querySelectorAll<HTMLElement>('.live-stage') ?? [])].find((el) => !layer?.contains(el))
+    }
+    const videoScale = (): number => {
+      const video = videoStage()
+      return video?.offsetWidth ? video.getBoundingClientRect().width / video.offsetWidth : 0
+    }
     let canvas = root
-    if (fixed) {
+    if (fixed || zoomed) {
       canvas = document.createElement('div')
       root.style.position = 'relative'
+      if (zoomed) Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%' })
       root.appendChild(canvas)
     }
     const scaleToFit = (): void => {
+      if (zoomed) {
+        const video = videoStage()
+        const shown = videoScale()
+        if (!video || !shown) return
+        const at = placeOf(script.cast[actor]?.place, video.offsetHeight > video.offsetWidth ? 'portrait' : 'landscape')
+        if (at.h == null) {
+          canvas.style.zoom = String(Math.min(1, shown))
+          return
+        }
+        const seen = video.getBoundingClientRect()
+        const base = root.getBoundingClientRect()
+        const area = host.parentElement!.getBoundingClientRect()
+        // 下緣到控制列為止;放不下才比播放時小
+        const bar = host.parentElement!.parentElement?.querySelector('.vp-bottom')?.getBoundingClientRect()
+        const bottom = bar?.height ? bar.top - 4 : area.bottom
+        const k = Math.min(shown, area.width / at.w, (bottom - base.top) / at.h)
+        const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(v, max))
+        const left = clamp(seen.left + at.x * shown + (at.w * (shown - k)) / 2, area.left, area.right - at.w * k)
+        const top = clamp(seen.top + at.y * shown, base.top, bottom - at.h * k)
+        Object.assign(canvas.style, {
+          left: `${(left - base.left).toFixed(1)}px`, top: `${(top - base.top).toFixed(1)}px`,
+          width: `${at.w}px`, height: `${at.h}px`, transformOrigin: '0 0', transform: `scale(${k.toFixed(4)})`,
+        })
+      }
       if (!fixed) return
       Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' })
       const w = canvas.offsetWidth || 1
       const h = canvas.offsetHeight || 1
-      const k = Math.min(root.clientWidth / w, root.clientHeight / h)
+      const k = Math.min(root.clientWidth / w, root.clientHeight / h, videoScale() || Infinity)
       canvas.style.transform = `translate(${((root.clientWidth - w * k) / 2).toFixed(1)}px, ${((root.clientHeight - h * k) / 2).toFixed(1)}px) scale(${k.toFixed(4)})`
     }
     // 要在載入前標好:演員掛上去時依它決定畫不畫成按鈕

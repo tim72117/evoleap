@@ -144,7 +144,7 @@ export const findTopic = (state: TopicsState, id: string): Topic | undefined => 
 
 /** 課程所在主題的主題頁網址(依課程頁路徑):麵包屑、「課程地圖」連結用 */
 export function topicPathOfCourse(coursePath: string): string {
-  if (coursePath === '/courses/advanced') return TOPIC_PATHS.aiApps
+  if (coursePath === '/courses/advanced' || coursePath === '/courses/onagent') return TOPIC_PATHS.aiApps
   return coursePath === '/courses/software' ? TOPIC_PATHS.software : coursePath
 }
 

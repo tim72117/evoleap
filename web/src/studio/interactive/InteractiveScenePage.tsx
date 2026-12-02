@@ -79,6 +79,8 @@ type Props = {
   track?: 'home'
   /** 嵌進其他頁面時,「縮小播放器」要放在哪裡(開始播放放大後才出現);不寫就在播放器下方 */
   shrinkSlot?: HTMLElement | null
+  /** 打開就播(畫面與旁白同步),中央不放大播放鍵;瀏覽器擋下有聲自動播放時停在開頭,學員第一次點頁面就開始播 */
+  autoStart?: boolean
 }
 
 /** 視窗符不符合這個媒體查詢(轉向、改變大小時跟著變) */
@@ -94,7 +96,7 @@ function useMedia(query: string): boolean {
   return on
 }
 
-export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot }: Props) {
+export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart }: Props) {
   const [params] = useSearchParams()
   const t = useT()
   const L = t.player.scene
@@ -169,6 +171,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   /** 每個互動點那一步的尾端(載入時就要用,不等 state) */
   const endRef = useRef<Record<string, number>>({})
   const ctrl = useRef<Controller | null>(null)
+  /** autoStart:已經試著自動播放、還不確定有沒有被瀏覽器擋下(這段期間的第一次點擊用來開始播) */
+  const awaitingGesture = useRef(false)
   // 正式課程頁:訪客打開這一課與播放的時間要記下來(研發頁的試做、首頁的展示不記)
   const guest = useGuestView(embed ? (track === 'home' ? homeShowcaseKey(`live:${scriptPath}`) : null) : course ? `live:${scriptPath}` : null, () => ctrl.current?.shell.playing ?? false)
   const [moments, setMoments] = useState<Moment[]>([])
@@ -384,8 +388,9 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         if (carry.current > 0) {
           shell.seek(carry.current)
           setNow({ t: carry.current, playing: false })
-        } else if (!embed && list[0]?.live && (at[list[0].id] ?? Infinity) <= OPENING_MOMENT_MS) {
+        } else if (!embed && (autoStart || (list[0]?.live && (at[list[0].id] ?? Infinity) <= OPENING_MOMENT_MS))) {
           // live 的互動點要在播放中才出現;開頭就是互動點時直接開始播,學員打開就能操作
+          awaitingGesture.current = !!autoStart
           shell.play()
         }
       })
@@ -393,7 +398,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         if (!cancelled) setError(String(e instanceof Error ? e.message : e))
       })
 
+    /** 連續播了多久:被擋下的播放很快就會暫停,持續在播代表自動播放成功,之後的點擊照常 */
+    let playingSince: number | null = null
     const timer = window.setInterval(() => {
+      playingSince = shell.playing ? (playingSince ?? performance.now()) : null
+      if (playingSince != null && performance.now() - playingSince > 1500) awaitingGesture.current = false
       setNow({ t: shell.time, playing: shell.playing, ended: shell.ended })
       setMuted(shell.muted)
     }, 200)
@@ -411,16 +420,38 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale])
 
+  // autoStart 被瀏覽器擋下時:第一次點頁面(有使用者操作了)就開始播,旁白和畫面從停住的地方一起走
+  useEffect(() => {
+    const page = pageRef.current
+    if (!autoStart || !page) return
+    const onClick = (e: MouseEvent) => {
+      const shell = ctrl.current?.shell
+      const el = e.target as Element
+      // 連結是要離開這一頁
+      if (!awaitingGesture.current || !shell || el.closest('a')) return
+      awaitingGesture.current = false
+      // 播放鈕自己會播
+      if (shell.playing || el.closest(`.vp-play, .vp-big, .${styles.barePlay}`)) return
+      // 點在畫面上的這一下只用來開始播,不同時操作演員(操作會讓影片暫停,就聽不到聲音了)
+      // 靜態互動的演員是舞台旁邊的另一層,要一起算
+      if ((boxRef.current?.contains(el) && !el.closest('.vp-ui')) || el.closest('[data-testid="static-actor"]')) e.stopPropagation()
+      shell.play()
+    }
+    page.addEventListener('click', onClick, true)
+    return () => page.removeEventListener('click', onClick, true)
+  }, [autoStart])
+
   // 停在還沒回答的互動點上:由播放器目前的狀態決定,拖走或按播放就自然離開
   useEffect(() => {
     answersRef.current = answers
   }, [answers])
   // 邊播邊互動(live)的互動點要播到才出現;出現之後暫停(按暫停、切到別的分頁)也留著,不退回影片被中央播放鍵擋住
   const liveShown = useRef<string | undefined>(undefined)
-  /** 演員當一般網頁操作(page)的 live 互動點:只在它自己那一段顯示,走到段尾停下來等學員;之後回傳段尾,其他回傳 undefined */
+  /** 演員當一般網頁操作(page)的 live 互動點、打開就播的頁面(autoStart)開場的 live 互動點:只在它自己那一段顯示,走到段尾停下來等學員;之後回傳段尾,其他回傳 undefined */
   const holdAt = (m: Moment): number | undefined => {
     const actor = m.stage?.focus?.split(':')[0]
-    return m.live && !m.demo && actor && loaded && ACTORS[loaded.cast[actor]?.actor]?.page ? timeline.momentEnd[m.id] : undefined
+    const opening = !!autoStart && (timeline.momentAt[m.id] ?? Infinity) <= OPENING_MOMENT_MS
+    return m.live && !m.demo && actor && loaded && (opening || ACTORS[loaded.cast[actor]?.actor]?.page) ? timeline.momentEnd[m.id] : undefined
   }
   const current = moments.find((m) => {
     if (embed && holdAt(m) != null) return false
@@ -466,7 +497,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const actorGen = useRef('run')
   if (current?.demo) actorGen.current = 'demo'
   else if (current && pressed.current !== current.id) actorGen.current = holdAuto ? 'hold' : 'run'
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   const [shellOf] = useState(() => () => ctrl.current?.shell)
   useIdlePress(pushHost, loaded, shellOf, interaction === 'static' && !current)
@@ -602,6 +633,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     aspect === 'portrait' && styles.portrait,
     phonePortrait && styles.phoneBare,
     current && styles.atMoment,
+    autoStart && styles.autoStart,
     // 換上靜態演員的舞台時,主舞台先藏起來(不是壓暗)
     staticActor && styles.staticOn,
     interaction === 'stage' && styles.pushable,

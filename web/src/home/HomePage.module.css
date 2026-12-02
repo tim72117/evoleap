@@ -29,6 +29,104 @@
 }
 
 /* ---------- 主打主題 ---------- */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+/* 膠囊:左邊圓形底的圖示,右邊分類名稱;每個分類一個點綴色(--tone) */
+.filter button {
+  --tone: var(--site-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 5px 18px 5px 6px;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  color: var(--site-text);
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s, background-color 0.18s;
+}
+
+.filter button[data-cat='ship'] {
+  --tone: #d9622b;
+}
+
+.filter button[data-cat='kids'] {
+  --tone: #c2468f;
+}
+
+.filter button[data-cat='tools'] {
+  --tone: #12857b;
+}
+
+.filterIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  border-radius: 50%;
+  transition: background-color 0.18s, color 0.18s;
+}
+
+.filter button:hover {
+  border-color: color-mix(in srgb, var(--tone) 55%, var(--site-border));
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tone) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.filter button:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+
+/* 選到的:整顆染色、圖示反白、字加粗(不只靠顏色分辨) */
+.filter button[aria-pressed='true'] {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--tone) 10%, var(--site-surface));
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px var(--tone), 0 8px 18px -10px color-mix(in srgb, var(--tone) 70%, transparent);
+}
+
+.filter button[aria-pressed='true'] .filterIcon {
+  color: #fff;
+  background: var(--tone);
+}
+
+@media (max-width: 480px) {
+  .filter {
+    gap: 8px;
+  }
+
+  .filter button {
+    gap: 7px;
+    padding-right: 13px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter button,
+  .filterIcon {
+    transition: none;
+  }
+
+  .filter button:hover {
+    transform: none;
+  }
+}
+
 .featured {
   margin-top: -12px;
   overflow: hidden;
@@ -1083,4 +1181,14 @@
   .home .ctas a:hover {
     transform: none;
   }
+}
+
+/* 分類標籤到第一張卡片的距離固定,和卡片之間一樣(不論篩選後排第一的是主打卡、一般卡或標題) */
+.home .hero {
+  padding-bottom: 32px;
+}
+
+.home .hero + .container > :first-child {
+  margin-top: 0;
+  padding-top: 0;
 }

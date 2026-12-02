@@ -28,6 +28,8 @@ export const home = {
     ladderLabel: '課程順序',
     learnTitle: '你會學到什麼',
     moreTopics: '更多主題課程',
+    filterLabel: '依分類篩選課程',
+    categories: { all: '全部', build: '做軟體', ship: '上線與變現', kids: '親子動手做', tools: '工具與資料' },
   },
 
   themeCard: {

@@ -1,0 +1,128 @@
+/* 演員 salon-agent:選擇器都以 .A-salon-agent 開頭。配色與版面照沙龍案例(SupportDemo.module.css),字級跟著演員大小。 */
+.A-salon-agent {
+  --sl-bg: #f4f1ea; --sl-panel: #fff; --sl-border: #e7e0cf; --sl-text: #2b2718; --sl-text-2: #6b6250; --sl-text-3: #857c66;
+  --sl-grad: linear-gradient(135deg, #f0d58c, #c9a24b);
+  container-type: size;
+  width: 100%; height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: var(--sl-text);
+}
+.A-salon-agent *, .A-salon-agent *::before, .A-salon-agent *::after { box-sizing: border-box; }
+.A-salon-agent [hidden] { display: none !important; }
+.A-salon-agent svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.A-salon-agent .sa-wrap {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  gap: .8em; width: 100%; height: 100%; padding: .4em; font-size: clamp(9px, 3cqmin, 34px);
+}
+.A-salon-agent .sa-panel {
+  display: flex; flex-direction: column; gap: .6em; min-height: 0; padding: .8em 1em; overflow: hidden;
+  background: var(--sl-bg); border: 1px solid var(--sl-border); border-radius: 1.2em;
+}
+.A-salon-agent .sa-top, .A-salon-agent .sa-bar { display: flex; align-items: center; justify-content: space-between; gap: .6em; }
+.A-salon-agent .sa-tabs, .A-salon-agent .sa-sections { display: flex; gap: .4em; }
+.A-salon-agent .sa-tab, .A-salon-agent .sa-section, .A-salon-agent .sa-again, .A-salon-agent .sa-chip {
+  margin: 0; padding: .4em .9em; font: inherit; line-height: 1.3; white-space: nowrap; color: var(--sl-text-2);
+  background: var(--sl-panel); border: 1px solid var(--sl-border); border-radius: 999px;
+}
+.A-salon-agent .sa-tab.is-on, .A-salon-agent .sa-section.is-on { background: var(--sl-text); border-color: var(--sl-text); color: #fff; font-weight: 700; }
+.A-salon-agent.sa-pressable button { pointer-events: auto; cursor: pointer; }
+.A-salon-agent .sa-sim { margin-left: auto; padding: .2em .7em; font-size: .92em; white-space: nowrap; color: #7a5c14; border: 1px dashed #b8923d; border-radius: 999px; }
+.A-salon-agent .sa-view { flex: 1; min-height: 0; }
+
+/* 週曆 */
+.A-salon-agent .sa-app { display: flex; flex-direction: column; gap: .7em; }
+.A-salon-agent .sa-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5em; }
+.A-salon-agent .sa-title { display: flex; align-items: center; gap: .5em; font-size: 1.15em; font-weight: 700; }
+.A-salon-agent .sa-title i { width: 1.3em; height: 1.3em; border-radius: .35em; background: var(--sl-text); }
+.A-salon-agent .sa-legend, .A-salon-agent .sa-legend > span { display: flex; align-items: center; gap: .35em; font-size: .95em; color: var(--sl-text-2); }
+.A-salon-agent .sa-legend { gap: .8em; font-size: 1em; }
+.A-salon-agent em { display: grid; place-items: center; width: 1.8em; height: 1.8em; font-style: normal; line-height: 1; background: var(--sl-panel); border: 2px solid; border-radius: 50%; }
+.A-salon-agent .sa-week { flex: 1; width: 100%; min-height: 0; border-collapse: collapse; table-layout: fixed; }
+.A-salon-agent .sa-week th { padding: 0 0 .3em; font-weight: 400; }
+.A-salon-agent .sa-week th:first-child { width: 3.4em; }
+.A-salon-agent .sa-week th small { display: block; font-size: .92em; font-weight: 700; color: var(--sl-text-3); text-transform: uppercase; }
+.A-salon-agent .sa-week th b { font-family: ui-monospace, Menlo, monospace; }
+.A-salon-agent .sa-week td { padding: .2em; text-align: center; vertical-align: middle; border: 1px solid var(--sl-border); }
+.A-salon-agent .sa-week td.sa-time { text-align: left; border: 0; font: .92em ui-monospace, Menlo, monospace; color: var(--sl-text-3); }
+.A-salon-agent .sa-who { position: relative; display: inline-block; }
+.A-salon-agent .sa-who em { font-size: 1.1em; }
+.A-salon-agent .sa-badge {
+  position: absolute; top: -.3em; right: -.3em; z-index: 1; display: none; place-items: center; width: 1.2em; height: 1.2em;
+  color: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--sl-panel);
+}
+.A-salon-agent .sa-who.is-booked .sa-badge { display: grid; }
+.A-salon-agent .sa-badge svg, .A-salon-agent .sa-fly svg { width: 65%; height: 65%; }
+.A-salon-agent .sa-fly {
+  position: absolute; z-index: 5; display: grid; place-items: center; width: 1.3em; height: 1.3em; margin: -.65em 0 0 -.65em;
+  color: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff, 0 .3em 1em rgba(0, 0, 0, .25); pointer-events: none;
+}
+
+/* 幕後 */
+.A-salon-agent .sa-peek { display: flex; flex-direction: column; justify-content: flex-end; gap: .5em; overflow: hidden; }
+.A-salon-agent .sa-empty { margin: auto; color: var(--sl-text-2); }
+.A-salon-agent .sa-call { flex: none; overflow: hidden; background: #fbf5e4; border: 1px solid #dcc47f; border-radius: .7em; }
+.A-salon-agent .sa-call-head { display: flex; align-items: center; justify-content: space-between; padding: .25em .8em; border-bottom: 1px dashed #dcc47f; }
+.A-salon-agent code, .A-salon-agent pre, .A-salon-agent dd { font-family: ui-monospace, Menlo, Consolas, "PingFang TC", monospace; }
+.A-salon-agent .sa-call-head code { font-weight: 700; color: #7a5c14; }
+.A-salon-agent .sa-call-head span { padding: 0 .6em; font-size: .9em; border-radius: 999px; background: rgba(201, 162, 75, .2); }
+.A-salon-agent .sa-call-head span.is-done { background: rgba(63, 168, 106, .18); color: #25704a; }
+.A-salon-agent .sa-call dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1em .8em; margin: 0; padding: .35em .8em; font-size: .95em; }
+.A-salon-agent .sa-call dt { color: var(--sl-text-3); }
+.A-salon-agent .sa-call dd { margin: 0; overflow-wrap: anywhere; color: var(--sl-text-2); }
+
+/* 程式 */
+.A-salon-agent .sa-code { display: flex; flex-direction: column; gap: .5em; }
+.A-salon-agent .sa-src { flex: 1; min-height: 0; overflow: auto; }
+.A-salon-agent .sa-src p { margin: 0 0 .3em; font-size: .92em; color: var(--sl-text-2); }
+.A-salon-agent .sa-src pre { margin: 0; padding: .6em .8em; font-size: .78em; line-height: 1.42; white-space: pre-wrap; background: var(--sl-panel); border: 1px solid var(--sl-border); border-radius: .8em; }
+.A-salon-agent .sa-src pre span { display: block; padding-left: 2ch; text-indent: -2ch; border-radius: .2em; }
+.A-salon-agent .sa-src pre span.is-mark { background: #ffe9a3; }
+.A-salon-agent .sa-src ol { display: grid; gap: .5em; margin: 0; padding: 0; list-style: none; counter-reset: sa; }
+.A-salon-agent .sa-src li { display: grid; gap: .15em; padding: .55em .9em; background: var(--sl-panel); border: 1px solid var(--sl-border); border-radius: .8em; counter-increment: sa; }
+.A-salon-agent .sa-src li b::before { content: counter(sa) ". "; }
+.A-salon-agent .sa-src li code { font-size: .92em; overflow-wrap: anywhere; }
+.A-salon-agent .sa-src li small { font-size: .92em; color: var(--sl-text-2); }
+/* 字放大後:寬畫面把程式與步驟排兩欄,整段看得到;仍放不下(窄畫面)時可以捲動 */
+.A-salon-agent.sa-pressable .sa-src { pointer-events: auto; }
+@container (min-aspect-ratio: 5 / 4) {
+  .A-salon-agent .sa-src pre { columns: 2; column-gap: 1.2em; }
+  .A-salon-agent .sa-src ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.A-salon-agent .sa-slot { min-width: max(6.5em, 120px); height: max(2.4em, 58px); margin-left: auto; }
+
+/* 手機客服框 */
+.A-salon-agent .sa-phone { min-height: 0; padding: .45em; background: #0a0906; border: 2px solid #3a3222; border-radius: 1.8em; }
+.A-salon-agent .sa-screen { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--sl-panel); border-radius: 1.4em; }
+.A-salon-agent header { display: flex; align-items: center; gap: .6em; padding: .55em .9em; border-bottom: 1px solid var(--sl-border); }
+.A-salon-agent header b { display: block; }
+.A-salon-agent header small { display: block; font-size: .92em; color: var(--sl-text-3); }
+.A-salon-agent .sa-bolt { display: grid; place-items: center; width: 2em; height: 2em; background: var(--sl-grad); border-radius: 50%; }
+.A-salon-agent .sa-bolt svg { width: 1em; height: 1em; }
+.A-salon-agent .sa-thread { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: .45em; min-height: 0; padding: .6em .8em; overflow: hidden; }
+.A-salon-agent .sa-thread > * { flex: none; }
+.A-salon-agent .sa-day { text-align: center; font-size: .85em; color: var(--sl-text-3); }
+.A-salon-agent .sa-row { display: flex; }
+.A-salon-agent .sa-row p { max-width: 88%; margin: 0; padding: .5em .8em; font-size: 1em; line-height: 1.45; white-space: pre-line; border-radius: 1em; }
+.A-salon-agent .sa-row.is-ai p { background: var(--sl-bg); border: 1px solid var(--sl-border); border-bottom-left-radius: .3em; }
+.A-salon-agent .sa-row.is-user { justify-content: flex-end; }
+.A-salon-agent .sa-row.is-user p { background: var(--sl-grad); color: #1a1408; font-weight: 500; border-bottom-right-radius: .3em; }
+.A-salon-agent .sa-row p.sa-dots { display: flex; gap: .3em; padding: .8em; }
+.A-salon-agent .sa-dots i { width: .45em; height: .45em; border-radius: 50%; background: var(--sl-text-3); }
+.A-salon-agent footer { padding: .5em .7em .35em; border-top: 1px solid var(--sl-border); }
+.A-salon-agent .sa-chips { display: flex; flex-wrap: wrap; gap: .35em; margin-bottom: .45em; }
+.A-salon-agent .sa-chip { padding: .3em .7em; font-size: .95em; border-color: #cdb271; }
+.A-salon-agent .sa-chip.is-on { background: #f7e9bf; }
+.A-salon-agent .sa-input { display: flex; align-items: center; gap: .5em; padding: .25em .3em .25em .9em; background: var(--sl-bg); border: 1px solid var(--sl-border); border-radius: 1em; }
+.A-salon-agent .sa-input span { flex: 1; min-width: 0; overflow: hidden; font-size: .95em; white-space: nowrap; color: var(--sl-text-3); }
+.A-salon-agent .sa-input span.is-typing { color: var(--sl-text); }
+.A-salon-agent .sa-input i { display: grid; place-items: center; width: 1.7em; height: 1.7em; background: var(--sl-grad); border-radius: 50%; }
+.A-salon-agent .sa-input svg { width: .9em; height: .9em; }
+.A-salon-agent .sa-powered { margin-top: .3em; text-align: center; font-size: .8em; color: var(--sl-text-3); }
+.A-salon-agent .sa-powered b { color: #8a6a1c; }
+
+/* 窄或直的畫面:週曆在上、手機在下 */
+@container (max-aspect-ratio: 5 / 4) {
+  .A-salon-agent .sa-wrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .A-salon-agent .sa-panel { padding: .6em; }
+  .A-salon-agent .sa-src pre { font-size: .7em; }
+}

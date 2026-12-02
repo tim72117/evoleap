@@ -27,6 +27,8 @@ export const home: Messages['home'] = {
     ladderLabel: 'Course order',
     learnTitle: 'What you’ll learn',
     moreTopics: 'More topics',
+    filterLabel: 'Filter courses by category',
+    categories: { all: 'All', build: 'Build software', ship: 'Launch & earn', kids: 'Kids & making', tools: 'Tools & data' },
   },
 
   themeCard: {

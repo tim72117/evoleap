@@ -69,6 +69,34 @@ export const courses: Messages['courses'] = {
     listError: 'Course information could not be loaded. Please try again later.',
   },
 
+  // ---------- 合作課程 onagent 的總覽頁 ----------
+  onagent: {
+    partner: 'Partner course',
+    firstLesson: 'Start lesson one',
+    seeMap: 'See the course map',
+    mockLabel: 'Illustration: a customer asks in the support chat whether Amy is free on Wednesday, has the AI assistant book it, and that slot on the salon calendar is marked as booked',
+    mockSim: 'Illustration',
+    mockCalendar: 'Acme Salon Booking',
+    mockChat: 'Support',
+    mockAsk: 'Is Amy free on Wednesday?',
+    mockOpen: 'Yes, 11am is open. Shall I book it?',
+    mockBook: 'Book it',
+    mockDone: 'Booked: Wed, 11am, Amy',
+    rolesTitle: 'Who decides, who executes',
+    rolesLead: 'One sentence from a customer, three roles behind it.',
+    roles: [
+      { who: 'Developer', title: 'Defines the tools', text: 'A name, a description and parameters say what each tool can do.', code: 'check_availability' },
+      { who: 'AI model', title: 'Decides which to call', text: 'It reads what the customer wrote, picks a tool and fills in the parameters.', code: '{ stylist: "Amy" }' },
+      { who: 'Your web page', title: 'Executes', text: 'A front-end handler looks up data, updates the calendar and returns the result to the model.', code: 'defineTool' },
+    ],
+    mapLead: 'See the finished product first, then look behind the scenes.',
+    points: {
+      '1.1': ['Watch a customer check openings and book by typing', 'Be the customer yourself and watch the calendar change'],
+      '1.2': ['Look behind the scenes at each tool call and its result', 'Meet the tool definition, the front-end handler and the onagent steps', 'Two questions on who decides and who executes'],
+    } as Record<string, string[]>,
+    open: 'Open lesson',
+  },
+
   plannedPages: {
     chapterGoal: 'Goal of this chapter',
     unitSummary: (course, unit) => `One of the planned topics of ${course}: ${unit}. Details are still being planned.`,

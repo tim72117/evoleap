@@ -56,6 +56,34 @@ export const courses = {
     listError: '無法讀取課程資訊，請稍後再試。',
   },
 
+  // ---------- 合作課程 onagent 的總覽頁(OnagentOverviewPage);只寫兩課腳本裡真的有的內容 ----------
+  onagent: {
+    partner: '合作課程',
+    firstLesson: '開始第一課',
+    seeMap: '看課程地圖',
+    mockLabel: '示意畫面：客人在客服框問「Amy 星期三有空嗎？」並請 AI 助理訂位，沙龍週曆的那一格標上預約',
+    mockSim: '示意畫面',
+    mockCalendar: 'Acme 沙龍預約',
+    mockChat: '客服',
+    mockAsk: 'Amy 星期三有空嗎？',
+    mockOpen: '有的，11am 有空檔。要幫你訂嗎？',
+    mockBook: '幫我訂',
+    mockDone: '訂好了：Wed, 11am, Amy',
+    rolesTitle: '看懂誰決定、誰執行',
+    rolesLead: '客人打一句話，背後是三個分工。',
+    roles: [
+      { who: '開發者', title: '定義工具', text: '用名稱、描述與參數，說清楚工具能做什麼。', code: 'check_availability' },
+      { who: 'AI 模型', title: '決定呼叫哪一個', text: '看客人的話，選工具、填參數。', code: '{ stylist: "Amy" }' },
+      { who: '你的網頁', title: '執行', text: '前端 handler 查資料、改週曆，再把結果交回模型。', code: 'defineTool' },
+    ],
+    mapLead: '先看完成品，再打開幕後。',
+    points: {
+      '1.1': ['看客人打字查空檔、完成預約', '自己當客人試一次，看週曆怎麼變'],
+      '1.2': ['打開幕後，看每次工具呼叫的參數與回傳', '認識工具定義、前端 handler 與 onagent 步驟', '用兩題確認誰決定、誰執行'],
+    } as Record<string, string[]>,
+    open: '進入這一課',
+  },
+
   // ---------- 規劃中的課程與章節(PlannedPages) ----------
   plannedPages: {
     chapterGoal: '這一章的目標',

@@ -20,10 +20,10 @@ describe('課程相關頁面(內容由 server 讀資料庫填,server/cmd/server/
   it('主題頁與全部課程也由 server 讀資料庫:清單只寫讀哪個主題、列哪些課與網址', () => {
     expect(coursePage('/topics/software')).toMatchObject({ kind: 'topic', topic: 'software', items: [{ course: 'software', path: '/courses/software' }], sitemapPriority: 0.9 })
     const aiApps = coursePage('/topics/ai-apps')
-    expect(aiApps.items!.map((i) => i.path)).toEqual(['/topics/ai-apps', '/courses/advanced'])
+    expect(aiApps.items!.map((i) => i.path)).toEqual(['/courses/onagent', '/topics/ai-apps', '/courses/advanced'])
     // AI Agent 中階課沒有自己的頁面:課程資訊併進主題頁的結構化資料
     expect(aiApps.courseLd!.course).toBe('ai-agent')
-    expect(coursePage('/courses')).toMatchObject({ kind: 'list', items: [{ course: 'software' }, { course: 'ai-agent' }, { course: 'advanced' }] })
+    expect(coursePage('/courses')).toMatchObject({ kind: 'list', items: [{ course: 'software' }, { course: 'onagent' }, { course: 'ai-agent' }, { course: 'advanced' }] })
     expect(coursePage('/courses').description!.length).toBeLessThanOrEqual(160)
     expect(PAGES.some((p) => p.path.startsWith('/courses/ai-agent'))).toBe(false)
     expect(sitemapPages()).toContainEqual({ loc: absoluteUrl('/topics/software'), priority: 0.9 })
@@ -45,6 +45,7 @@ describe('課程相關頁面(內容由 server 讀資料庫填,server/cmd/server/
       ['kids', '/courses/kids', 'kids'],
       ['claude-code', '/courses/claude-code', 'topic'],
       ['print3d', '/courses/print3d', 'topic'],
+      ['onagent', '/courses/onagent', 'topic'],
     ])
     // 任何單課網址都算課程頁(有沒有這一課由 server 看資料庫);規劃中的進階課沒有單課頁
     expect(['/courses/web/0-1', '/courses/launch/99-9', '/courses/software/intro'].filter((p) => !isCoursePage(p))).toEqual([])

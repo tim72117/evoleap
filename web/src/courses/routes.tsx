@@ -5,6 +5,7 @@ import { useCourseMap, useCourseName, useLessonTitle } from '../content/courseMa
 import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { CourseListPage } from './CourseListPage'
 import { CourseOverviewPage } from './CourseOverviewPage'
+import { OnagentOverviewPage } from './OnagentOverviewPage'
 import { CLAUDE_CODE_ANCHORS, COURSE_LIST, TOPIC_PATHS } from '../content/topics'
 import { stageAnchor } from '../content/levels'
 import { useKidsMode } from '../kidsMode/KidsModeContext'
@@ -212,6 +213,9 @@ export const courseRoutes: { path: string; element: JSX.Element }[] = [
           // 課頁在別處的課(網頁怎麼運作、從做好到上線、Claude Code 工作術)原本是主題頁,訪客打開時照樣記一筆 page:<網址>(後台「從首頁進來的路徑」)
           element: PAGE_VIEW_COURSES.has(course.slug) ? (
             <PageView>{course.slug === 'claude-code' ? <ClaudeCodeOverview course={course} /> : course.slug === 'kids' ? <KidsOverview course={course} /> : <CourseOverviewPage course={course} />}</PageView>
+          ) : course.slug === 'onagent' ? (
+            // 合作課程有自己的版面,其他課共用 CourseOverviewPage
+            <OnagentOverviewPage course={course} />
           ) : (
             <CourseOverviewPage course={course} />
           ),
