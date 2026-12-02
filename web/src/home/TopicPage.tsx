@@ -76,6 +76,8 @@ function courseLevels(section: PageSection, maps: Record<string, CourseMapState>
         link: overview === false ? `${path}#units` : `/courses/${id}`,
         prerequisite: b.note,
         topics: texts(b.children) ?? units.filter((u) => !u.hidden).map((u) => u.title),
+        // 有開放的課就標「已開放 N 課」,不標規劃中
+        lessons: units.filter((u) => !u.hidden).flatMap((u) => u.lessons),
       },
     ]
   })
