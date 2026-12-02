@@ -27,6 +27,8 @@ type SceneConfig = {
   markDraft: boolean
   /** 打開就播,不出現開始播放(InteractiveScenePage 的 autoStart) */
   autoStart?: (id: string) => boolean
+  /** 直式舞台鋪滿兩側(InteractiveScenePage 的 fillWidth) */
+  fillWidth?: (id: string) => boolean
 }
 
 type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent'
@@ -39,6 +41,7 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     markDraft: true,
     // 單元 2 的課(畫繪圖軟體):一打開就是互動畫面、旁白同步
     autoStart: (id) => id.startsWith('2.'),
+    fillWidth: (id) => id.startsWith('2.'),
   },
   // 在產品裡放進 AI 功能:模擬畫面直接在演員上操作(靜態互動);「課程地圖」回這門課的總覽頁
   onagent: {
@@ -103,6 +106,7 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
       pageTitle={heading}
       interaction={cfg.interaction(lesson.id)}
       autoStart={cfg.autoStart?.(lesson.id)}
+      fillWidth={cfg.fillWidth?.(lesson.id)}
       course={{
         docTitle: documentTitle(docTitle),
         heading,

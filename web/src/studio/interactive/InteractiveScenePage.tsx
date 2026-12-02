@@ -81,6 +81,8 @@ type Props = {
   shrinkSlot?: HTMLElement | null
   /** 打開就播(畫面與旁白同步),中央不放大播放鍵;瀏覽器擋下有聲自動播放時停在開頭,學員第一次點頁面就開始播 */
   autoStart?: boolean
+  /** 直式舞台在比 9:16 寬的視窗(手機直拿、瀏覽器工具列佔掉一截高度)時,舞台往兩側加寬到鋪滿,演員的位置(百分比)跟著變寬,不留空白邊 */
+  fillWidth?: boolean
 }
 
 /** 視窗符不符合這個媒體查詢(轉向、改變大小時跟著變) */
@@ -96,7 +98,7 @@ function useMedia(query: string): boolean {
   return on
 }
 
-export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart }: Props) {
+export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, fillWidth }: Props) {
   const [params] = useSearchParams()
   const t = useT()
   const L = t.player.scene
@@ -419,6 +421,28 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale])
+
+  // fillWidth:直式舞台的寬度跟著播放區的長寬比(1920 高固定,寬最多加到 1500),兩側不留空白
+  useEffect(() => {
+    const page = pageRef.current
+    if (!fillWidth || !page) return
+    const apply = (): void => {
+      const vp = page.querySelector<HTMLElement>('.vp')
+      const area = vp?.querySelector<HTMLElement>('.vp-stage')
+      if (!vp || !area?.clientHeight || !vp.classList.contains('vp-portrait')) return
+      const w = Math.min(1500, Math.max(1080, Math.round((1920 * area.clientWidth) / area.clientHeight)))
+      if (vp.style.getPropertyValue('--vp-w') !== `${w}px`) vp.style.setProperty('--vp-w', `${w}px`)
+      // 舞台元素本身的寬度是舞台程式寫在內嵌樣式的,也要一起改
+      for (const el of vp.querySelectorAll<HTMLElement>('.live-stage')) if (el.style.width !== `${w}px`) el.style.width = `${w}px`
+    }
+    const timer = window.setInterval(apply, 300)
+    window.addEventListener('resize', apply)
+    apply()
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('resize', apply)
+    }
+  }, [fillWidth])
 
   // autoStart 被瀏覽器擋下時:第一次點頁面(有使用者操作了)就開始播,旁白和畫面從停住的地方一起走
   useEffect(() => {

@@ -283,6 +283,7 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
   const ro = new ResizeObserver(fit)
   ro.observe(root)
   ro.observe($('.vp-stage')) // 版面改變時可能只有舞台區變大小
+  ro.observe(o.stage) // 外層改 --vp-w 讓直式舞台變寬(鋪滿兩側)時,只有舞台內容變大小
   // 控制列出現時字幕會滑動:滑完再量一次
   $('.vp-caption').addEventListener('transitionend', () => placeVoiceOrb($('.vp-voice'), $('.vp-caption')))
 
