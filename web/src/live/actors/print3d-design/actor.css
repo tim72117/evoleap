@@ -10,6 +10,12 @@
   width: 100%; height: 100%;
   font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   color: #14181d;
+  position: relative;
+  isolation: isolate;
+}
+/* 底部的格子:畫在演員後面,往四周延伸出去(2400 是 48 的倍數,格線和演員裡的對得上),外層裁掉多的,整個顯示空間都是格子 */
+.A-print3d-design::before {
+  content: ""; position: absolute; inset: -2400px; z-index: -1; pointer-events: none;
   background-image:
     linear-gradient(rgba(92, 76, 48, .125) 2px, transparent 2px),
     linear-gradient(90deg, rgba(92, 76, 48, .125) 2px, transparent 2px);
@@ -17,8 +23,8 @@
 }
 .A-print3d-design.pd-tallscreen {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "bar" "shapes" "scene" "panel";
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "bar" "scene" "shapes" "panel";
 }
 .A-print3d-design *, .A-print3d-design *::before, .A-print3d-design *::after { box-sizing: border-box; }
 
@@ -107,11 +113,13 @@
 
 /* 直式:工具列分兩排、形狀橫排、屬性在下面 */
 .A-print3d-design.pd-tallscreen .pd-bar { display: grid; grid-template-columns: 1fr 1fr; }
-.A-print3d-design.pd-tallscreen .pd-views { grid-column: 1 / -1; }
 .A-print3d-design.pd-tallscreen .pd-group { border-radius: 40px; }
 .A-print3d-design.pd-tallscreen .pd-tool { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 20px; }
 .A-print3d-design.pd-tallscreen .pd-shapes { flex-direction: row; }
 .A-print3d-design.pd-tallscreen .pd-shape { min-width: 0; height: 112px; }
+/* 直式:屬性面板的空位(「繼續看」按鈕會放在它的位置上,只用它的位置)不佔面板的高度,改蓋在工作區下緣,工作區才夠大 */
+.A-print3d-design.pd-tallscreen .pd-panel { position: relative; }
+.A-print3d-design.pd-tallscreen .pd-panel > .pd-slot { position: absolute; left: 0; right: 0; bottom: calc(100% + 16px); min-height: 96px; height: 96px; pointer-events: none; }
 
 /* 可以點的時候:滑過、按下、鍵盤焦點 */
 .A-print3d-design.pd-pressable .pd-btn { pointer-events: auto; cursor: pointer; transition: transform .12s ease, filter .12s ease; -webkit-tap-highlight-color: transparent; }
@@ -198,4 +206,20 @@
 .A-print3d-design .pd-progrow .pd-btn { min-height: 56px; padding: 0 20px; font-size: 22px; }
 .A-print3d-design .pd-printpage, .A-print3d-design .pd-pickpage { gap: 8px; }
 /* 直式:互動點的按鈕放在這個空位裡,留夠高才不會蓋住下面的操作 */
-.A-print3d-design.pd-tallscreen .pd-panel > .pd-slot { flex: 0 0 auto; min-height: 150px; }
+
+/* 視角下拉:一顆膠囊,不顯示瀏覽器預設的外觀 */
+.A-print3d-design .pd-select { flex: 1 1 0; min-width: 260px; padding: 0 56px 0 28px; text-align: center; text-align-last: center; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2314181d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 0 0, right 20px center; background-size: auto, 30px; }
+div.A-print3d-design .pd-select, .A-print3d-design div.pd-select { cursor: default; }
+.A-print3d-design.pd-tallscreen .pd-select { min-width: 0; font-size: 22px; }
+.A-print3d-design.pd-tallscreen .pd-views .pd-tool { flex: 0 0 auto; min-width: 0; padding: 0 18px; }
+
+/* 復原、重做、重新開始放在下面的調整區,跟著滑桿一起用(只有設計分頁看得到,見上面的 data-mode 規則) */
+.A-print3d-design .pd-history { display: flex; gap: 8px; padding: 6px 0 0; }
+.A-print3d-design .pd-history .pd-tool { flex: 1 1 0; flex-direction: row; gap: 8px; min-width: 0; min-height: 64px; padding: 0 10px; font-size: 22px; }
+.A-print3d-design .pd-history .pd-tool svg { width: 26px; height: 26px; }
+.A-print3d-design.pd-tallscreen .pd-modes { grid-column: 1 / -1; }
+/* 直式:選形狀的那一排在調整區正上方,面板裡就不再寫一次形狀的名字 */
+.A-print3d-design.pd-tallscreen .pd-name { display: none; }

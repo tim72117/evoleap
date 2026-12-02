@@ -102,13 +102,16 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     const tool = (name: keyof typeof ICONS, label: string, data: string = name) => btn(data, `${ICONS[name]}<span>${label}</span>`, 'pd-tool')
     // 檔案按鈕不標 data-t:點擊由 files.ts 直接處理
     const file = (name: 'stl', label: string) => `<${tag} class="pd-btn pd-tool" data-file="${name}">${ICONS[name]}<span>${label}</span></${end}>`
+    // 視角合併成一個下拉(可以操作時用原生選單,手機會跳出系統的選擇器);播放中只是顯示目前的視角
+    const viewPick = pressable
+      ? `<select class="pd-btn pd-select" aria-label="視角"><option value="" disabled hidden>視角:自訂</option>${VIEW_NAMES.map((n) => `<option value="${n}">視角:${VIEWS[n].label}</option>`).join('')}</select>`
+      : '<div class="pd-btn pd-select"><span>視角:立體</span></div>'
     root.innerHTML = `
       <div class="pd-shapes">${first.shapes.map((k) => btn(`shape:${k}`, `<canvas width="112" height="112" data-icon="${k}" aria-hidden="true"></canvas><span>${SHAPE_NAMES[k]}</span>`, 'pd-shape')).join('')}</div>
       <div class="pd-bar">
         ${first.print ? `<div class="pd-group pd-modes">${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'pd-tab')).join('')}</div>` : ''}
-        <div class="pd-group pd-history">${tool('undo', '復原')}${tool('redo', '重做')}${tool('reset', '重新開始')}</div>
         <div class="pd-group pd-files">${file('stl', '匯出 STL')}</div>
-        <div class="pd-group pd-views">${VIEW_NAMES.map((n) => tool(n, VIEWS[n].label, `view:${n}`)).join('')}${tool('wire', '線框')}</div>
+        <div class="pd-group pd-views">${viewPick}${tool('wire', '線框')}</div>
       </div>
       <div class="pd-scene">
         <canvas class="pd-gl" aria-hidden="true"></canvas>
@@ -128,6 +131,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         <div class="pd-sizes"></div>
         <div class="pd-hollowing">${btn('hollow', '挖空', 'pd-hollow')}${row(WALL)}</div>
         <div class="pd-scaling">${row(SCALE)}</div>
+        <div class="pd-history">${tool('undo', '復原')}${tool('redo', '重做')}${tool('reset', '重新開始')}</div>
         <div class="pd-printpage">
           <h3>列印前先看一下</h3>
           <p class="pd-summary"></p>
@@ -166,6 +170,8 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     /** 檔名(不含 .stl);列印分頁的檔案夾和匯出共用 */
     const baseName = (p: ShapeParams) => `${first.print === 'coaster' ? `杯墊-${Math.round(p.sides)}邊` : `3D作品-${SHAPE_NAMES[p.kind]}`}-${sizeOf(boxOf(p)).map(mm).join('x')}mm`
     let latest: DesignState | null = null
+    /** 目前畫面上的視角(給視角下拉對照用;自己拖出來的角度是空字串) */
+    let shownView = 'iso'
     let sizesFor = ''
 
     // 滑桿:拖的時候把值寫在 data-t 上並送出 click,走和按鈕一樣的點擊流程;放開(change)算一次拖曳
@@ -181,6 +187,18 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
       })
       root.addEventListener('change', (e) => {
         if (rangeOf(e)) gesture++
+      })
+      // 視角下拉:選了就和按視角鈕一樣走點擊流程(data-t 只在送出的當下有,免得打開選單時被當成按了一次)
+      root.addEventListener('change', (e) => {
+        const pick = e.target
+        if (!(pick instanceof HTMLSelectElement) || !pick.classList.contains('pd-select') || !pick.value) return
+        pick.dataset.t = `view:${pick.value}`
+        pick.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        delete pick.dataset.t
+        // 這次選擇沒被接受(鏡頭沒動)時,選單要回到目前真正的視角
+        setTimeout(() => {
+          if (pick.value !== shownView) pick.value = shownView
+        }, 300)
       })
     }
 
@@ -378,11 +396,11 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         const yaw = kit.lerp(from.yaw, to.yaw, t) + offset.yaw
         const pitch = Math.min(PITCH_LIMIT[1], Math.max(PITCH_LIMIT[0], scriptPitch + offset.pitch))
         const current = offset.yaw || offset.pitch ? null : viewOf(to.yaw, to.pitch)
-        for (const n of VIEW_NAMES) {
-          const el = q(`[data-t="view:${n}"]`)
-          el.classList.toggle('is-on', current === n)
-          if (pressable) el.setAttribute('aria-pressed', String(current === n))
-        }
+        shownView = current ?? ''
+        const pick = q('.pd-select')
+        if (pick instanceof HTMLSelectElement) {
+          if (pick.value !== shownView) pick.value = shownView
+        } else kit.setIf(pick.firstElementChild as HTMLElement, 'text', `視角:${current ? VIEWS[current].label : '自訂'}`)
         kit.setIf(cubeBox as unknown as HTMLElement, 'html', cube(yaw, pitch))
         const [cw, ch] = [scene.clientWidth, scene.clientHeight]
         if (!cw || !ch) return
@@ -419,6 +437,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         if (name.startsWith('check:') || name === 'estimate' || name === 'progress' || name === 'temp') return root.querySelector<HTMLElement>(`[data-name="${name}"]`)
         if (name.startsWith('field:')) return root.querySelector<HTMLElement>(`.pd-row[data-key="${name.slice(6)}"]`)
         if (name === 'stl') return q(`[data-file="${name}"]`)
+        if (name.startsWith('view:')) return q('.pd-select')
         return root.querySelector<HTMLElement>(`[data-t="${name}"]`)
       },
     }

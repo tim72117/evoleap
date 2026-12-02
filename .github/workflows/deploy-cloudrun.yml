@@ -37,8 +37,10 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
-  deploy:
-    needs: test
+  # 建置映像和測試同時進行(約省下 build 的時間)。測試沒過 deploy 就不會跑,所以不會上線;
+  # 但映像已經推出去了,:latest 會指到這一版(「只部署不 build」用的就是 :latest;測試沒過的那次,別用它)。
+  build:
+    if: github.event.inputs.skip_build != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,13 +59,11 @@ jobs:
           service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
 
       - name: Configure Docker for Artifact Registry
-        if: github.event.inputs.skip_build != 'true'
         run: gcloud auth configure-docker asia-east1-docker.pkg.dev --quiet
 
       # GA_MEASUREMENT_ID 為 GitHub repo variable(Settings → Variables);未設定時為空字串,
       # 前端即不載入 Google Analytics。ADSENSE_CLIENT、ADSENSE_SLOT 同樣是 repo variable,未設定時不載入 AdSense。
       - name: Build Docker image
-        if: github.event.inputs.skip_build != 'true'
         run: |
           docker build \
             --build-arg VITE_FEATURES=${{ vars.FEATURES }} \
@@ -79,12 +79,30 @@ jobs:
             .
 
       - name: Push image
-        if: github.event.inputs.skip_build != 'true'
         run: |
           docker push ${{ env.IMAGE }}:${{ github.sha }}
           docker push ${{ env.IMAGE }}:latest
           docker push ${{ env.SYNC_IMAGE }}:${{ github.sha }}
           docker push ${{ env.SYNC_IMAGE }}:latest
+
+  deploy:
+    needs: [test, build]
+    # build 被跳過(只部署不 build)時也要部署;測試或 build 失敗就不部署
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
 
       # 先同步資料庫結構,再部署網站:新版網站上線時資料表已經是新的;失敗就停止部署(網站維持舊版)。
       # 課程內容與腳本用 evoleap CLI 改(線上資料庫是唯一來源);只想同步結構時用 sync-courses.yml(手動執行)。

@@ -2,8 +2,8 @@ name: Test
 
 # 每次 push 與 PR 都跑完整測試,確保修改(包含 AI 產生的修改)沒有改壞既有功能。分成兩組同時跑:
 #   checks:Go 單元測試 → Go API 測試(Postgres)→ 前端型別檢查 → vitest 單元測試
-#   e2e   :正式 build(含 SEO 產生)→ Playwright E2E,切成 4 份(shard)各用一台機器同時跑
-# (GitHub 的 ubuntu-latest 只有 2 核心,E2E 一台跑要 5 分多鐘;分 4 份後約 1.5 到 2 分鐘,整體約 3 分鐘。)
+#   e2e   :正式 build(含 SEO 產生)→ Playwright E2E,切成 6 份(shard)各用一台機器同時跑
+# (GitHub 的 ubuntu-latest 只有 2 核心,E2E 一台跑要 5 分多鐘;份數越多,最慢那份越短(前面分 4 份時,最慢的一份約 2 分鐘,另外兩份只要半分鐘,分得不平均)。)
 # 只要有一個工作失敗,整份測試就算失敗;部署流程(deploy-cloudrun.yml)等全部通過才部署。
 on:
   push:
@@ -72,9 +72,9 @@ jobs:
       # 一份失敗不取消其他份:一次看到全部失敗的測試
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
-      SHARD_COUNT: 4
+      SHARD_COUNT: 6
     steps:
       - uses: actions/checkout@v4
 
