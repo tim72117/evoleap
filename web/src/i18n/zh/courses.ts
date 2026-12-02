@@ -52,6 +52,7 @@ export const courses = {
     freePreview: '試看',
     signInToLearn: '登入後學習',
     interactive: '互動',
+    mcp: 'MCP',
     listLoading: '正在讀取課程資訊…',
     listError: '無法讀取課程資訊，請稍後再試。',
   },

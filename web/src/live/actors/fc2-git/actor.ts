@@ -34,6 +34,9 @@
 //   { "merge": "feature/contact" }    把那個分支合併進目前分支:多一個合併點;有開啟中的 Pull Request 時標成「已合併」
 //   { "tag": "v0.1.0" }               在目前的 commit 插上版本標籤
 //   { "view": "graph" }               切換顯示:both、areas、graph
+//   { "term": "git status" }          (要 play + terminal)切到終端機分頁,打這行指令並印出輸出(照這一步演完時的狀態算,和學員自己打的同一份輸出);
+//                                     只能放不改狀態的指令:git status、git log、git check-ignore、ls、cat;印在終端機最上面,學員之後打的接在後面
+//   { "pane": "screen" }              切到畫面分頁(也可以 "term" 只切過去不打指令);學員自己按分頁不受影響,只有狀態變了才會被這一步切換
 //   舞台的 show / hide 也可以順便帶一個動作。
 //
 // 目標(腳本裡寫成「演員代號:目標」):
@@ -44,8 +47,8 @@ import { defineActor, type CommonStepFields, type ScriptStep } from '../../types
 import { historyStep, runTerminal, WELCOME, type Line } from '../../../gitPractice/terminal'
 import './actor.css'
 
-type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view'
-const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'reset', 'branch', 'switch', 'pr', 'merge', 'tag', 'view']
+type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view' | 'term' | 'pane'
+const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'reset', 'branch', 'switch', 'pr', 'merge', 'tag', 'view', 'term', 'pane']
 type GitStep = CommonStepFields & {
   change?: string
   create?: string
@@ -64,9 +67,12 @@ type GitStep = CommonStepFields & {
   merge?: string
   tag?: string
   view?: View
+  term?: string
+  pane?: Pane
 }
 type Status = 'M' | 'U' | 'D'
 type View = 'both' | 'areas' | 'graph'
+type Pane = 'screen' | 'term'
 interface GitProps {
   commits?: string[]
   work?: Record<string, Status>
@@ -109,13 +115,17 @@ interface GitState {
   view: View
   /** 存進版控過的檔名:練習面板再「新增」它時當成修改 */
   tracked: string[]
+  /** 現在在哪個分頁(練習面板有終端機時):腳本的 term、pane 動作會改它 */
+  pane: Pane
+  /** 腳本在終端機打過的指令與當時的輸出(依序;學員自己打的不在這裡) */
+  script: { cmd: string; lines: Line[] }[]
 }
 type GitTarget = 'window' | 'work' | 'stage' | 'repo' | 'ignored' | 'graph' | 'head' | 'pr' | `file:${string}` | `commit:${string}` | `branch:${string}` | `tag:${string}`
 
 const ST_LABEL: Record<Status, string> = { M: '修改', U: '新檔', D: '刪除' }
 const DUR: Record<GitKind, number> = {
   change: 900, create: 900, remove: 900, add: 1100, unstage: 1000, commit: 1500, restore: 1200, ignore: 1300, unignore: 1200,
-  revert: 1500, reset: 1600, branch: 1200, switch: 1100, pr: 1300, merge: 1600, tag: 1100, view: 700,
+  revert: 1500, reset: 1600, branch: 1200, switch: 1100, pr: 1300, merge: 1600, tag: 1100, view: 700, term: 2400, pane: 400,
 }
 
 /** 依序號產生固定的短雜湊(不用亂數) */
@@ -255,7 +265,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
   init(props) {
     const st: GitState = {
       work: [], stage: [], ignored: [], rules: [...(props.ignore ?? [])], savedRules: [...(props.ignore ?? [])], commits: [],
-      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both', tracked: [],
+      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both', tracked: [], pane: 'screen', script: [],
     }
     if (!['both', 'areas', 'graph'].includes(st.view)) throw new Error(`fc2-git:view 只能是 both、areas、graph`)
     let s = st
@@ -377,6 +387,19 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         if (!['both', 'areas', 'graph'].includes(String(v))) throw new Error('view 只能是 both、areas、graph')
         return { ...st, view: v as View }
       }
+      case 'term': {
+        // 照這一步演到這裡的狀態算輸出;只能放讀取的指令(會改狀態的要用上面的動作演)
+        const cmd = str()
+        const r = runTerminal(cmd, st, hashOf)
+        if (r.presses.length) throw new Error(`term:「${cmd}」會改變狀態,終端機這一步只能放 git status、git log、git check-ignore、ls、cat;要改請用 add、commit、ignore 這些動作`)
+        const bad = r.lines.find((l) => l.tone === 'err')
+        if (bad) throw new Error(`term:「${cmd}」${bad.text}`)
+        return { ...st, pane: 'term', script: r.clear ? [] : [...st.script, { cmd, lines: r.lines }] }
+      }
+      case 'pane': {
+        if (v !== 'screen' && v !== 'term') throw new Error('pane 只能是 screen 或 term')
+        return { ...st, pane: v }
+      }
     }
     return st
   },
@@ -468,8 +491,12 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     }
 
     // ---------- 模擬終端機(props.terminal) ----------
-    let tab: 'screen' | 'term' = 'screen'
+    let tab: Pane = 'screen'
     let ps: HTMLElement | null = null
+    let setPane: ((next: Pane) => void) | null = null
+    let scriptEl: HTMLElement | null = null
+    let lastPane: Pane = 'screen'
+    let lastRuns = 0
     if (terminalOn) {
       const out = root.querySelector<HTMLElement>('.gt-out')!
       const cmd = root.querySelector<HTMLInputElement>('.gt-cmd')!
@@ -488,20 +515,29 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         }
         out.scrollTop = out.scrollHeight
       }
+      // clear 只清學員打的,腳本印的那段留著(它跟著狀態重畫)
+      const clearOut = (): void => {
+        for (const n of [...out.children]) if (n !== scriptEl) n.remove()
+      }
       print(WELCOME)
-      const setTab = (next: 'screen' | 'term'): void => {
+      // 腳本在終端機打的指令與輸出放這裡(接在歡迎詞後面、學員打的前面);由 render 依狀態重畫
+      scriptEl = document.createElement('div')
+      out.append(scriptEl)
+      const setTab = (next: Pane, focus = true): void => {
         tab = next
         frame.dataset.pane = next
         for (const b of root.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === next))
         if (next === 'term') {
           out.scrollTop = out.scrollHeight
-          cmd.focus()
+          if (focus) cmd.focus()
         }
       }
+      // 腳本切分頁不搶輸入框的焦點(手機上會跳出鍵盤)
+      setPane = (next) => setTab(next, false)
       for (const b of root.querySelectorAll<HTMLElement>('[data-tab]'))
         b.addEventListener('click', (e) => {
           e.stopPropagation()
-          setTab(b.dataset.tab as 'screen' | 'term')
+          setTab(b.dataset.tab as Pane)
         })
       root.querySelector<HTMLElement>('.gt-term')!.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -519,7 +555,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         if (history[history.length - 1] !== line) history.push(line)
         at = history.length
         const result = runTerminal(line, latest, hashOf)
-        if (result.clear) out.replaceChildren()
+        if (result.clear) clearOut()
         print(result.lines)
         // 和點按鈕走同一條路:寫在代理元素的 data-t 上送出 click
         for (const name of result.presses) {
@@ -541,7 +577,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
           cmd.value = step.text
         } else if (e.key === 'l' && e.ctrlKey) {
           e.preventDefault()
-          out.replaceChildren()
+          clearOut()
         }
       })
       cmd.addEventListener('keyup', (e) => e.stopPropagation())
@@ -619,6 +655,27 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
 
         latest = st
         if (ps) kit.setIf(ps, 'text', `my-site (${st.head}) $`)
+        // 腳本的 term / pane 動作切分頁:只有狀態裡的分頁變了才切,學員自己按分頁不會被每一格畫面蓋回去
+        // 新打了一行指令(script 變長)時也切一次:學員手動點過分頁後,狀態裡的分頁沒變,腳本的下一個指令仍要把畫面帶到終端機
+        if (setPane && (st.pane !== lastPane || st.script.length > lastRuns)) {
+          lastPane = st.pane
+          setPane(st.pane)
+        }
+        lastRuns = st.script.length
+        if (scriptEl) {
+          // 最新一次的指令邊演邊打字(前 45%),打完才印輸出;其他次直接全部印出
+          const lastRun = st.script.length - 1
+          const prompt = `my-site (${st.head}) $`
+          const html = st.script
+            .map((r, i) => {
+              const t = i === lastRun && kind === 'term' ? p : 1
+              const typed = r.cmd.slice(0, Math.ceil(r.cmd.length * kit.clamp(t / 0.45)))
+              const body = t < 0.45 ? '' : r.lines.map((l) => `<div class="gt-ln"${l.tone ? ` data-tone="${l.tone}"` : ''}>${kit.esc(l.text) || ' '}</div>`).join('')
+              return `<div class="gt-ln gt-echo"><span class="gt-ps">${kit.esc(prompt)}</span> ${kit.esc(typed)}</div>${body}`
+            })
+            .join('')
+          kit.setIf(scriptEl, 'html', html)
+        }
         // ---------- 版面 ----------
         frame.dataset.view = st.view
         if (kind === 'view') {

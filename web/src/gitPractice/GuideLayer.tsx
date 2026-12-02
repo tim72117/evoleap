@@ -3,7 +3,7 @@ import type { Shell } from '../live/shell'
 import type { ScriptStep } from '../live/types'
 import { actionsOf, locate, type DemoPlan } from '../studio/interactive/demoEngine'
 import { stateAfter } from '../live/actors/fc2-git/actor'
-import { panelContent, taskDone } from './courseGuide'
+import { isViewStep, panelContent, taskDone, viewSteps } from './courseGuide'
 import styles from './GuideLayer.module.css'
 
 // 帶著做的 git 課疊在練習面板上的一層:照播放位置讓腳本操作面板(做不到的步驟就跳過,學員做過的結果不重置)、
@@ -49,10 +49,15 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
   const latest = useRef({ history, act, props, shell })
   latest.current = { history, act, props, shell }
   const last = useRef<number | null>(null)
+  /** 終端機分頁與指令(term、pane)已經演到第幾個:它們跟著播放位置走,往回拖也要回去(其他動作是學員的結果,不倒退) */
+  const viewApplied = useRef(0)
 
   useEffect(() => {
     if (!ready) return
     let raf = 0
+    const timed = plan.items.flatMap((item, i) => actionsOf(item).map((a) => ({ ...a, at: plan.starts[i] + a.at }))).sort((x, y) => x.at - y.at)
+    const views = timed.filter((a) => isViewStep(a.step as Record<string, unknown>))
+    const doing = timed.filter((a) => !isViewStep(a.step as Record<string, unknown>))
     const frame = (): void => {
       raf = requestAnimationFrame(frame)
       const player = latest.current.shell()
@@ -62,9 +67,11 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
       last.current = t
       setIndex(locate(plan, t).index)
       if (player.playing) setWaiting(null)
+      const view = viewSteps(views as { at: number; step: Record<string, unknown> }[], viewApplied.current, t)
+      viewApplied.current = view.applied
+      for (const step of view.steps) latest.current.act(step as ScriptStep)
       if (t <= from) return
-      const due = plan.items.flatMap((item, i) => actionsOf(item).map((a) => ({ ...a, at: plan.starts[i] + a.at }))).filter((a) => a.at > from && a.at <= t)
-      for (const a of due.sort((x, y) => x.at - y.at)) latest.current.act(a.step)
+      for (const a of doing.filter((x) => x.at > from && x.at <= t)) latest.current.act(a.step)
       if (!player.playing || t - from > JUMP_MS) return
       plan.items.forEach((item, i) => {
         const end = plan.starts[i] + plan.lengths[i] - HOLD_MS

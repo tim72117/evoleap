@@ -65,6 +65,7 @@ export const courses: Messages['courses'] = {
     freePreview: 'Try it',
     signInToLearn: 'Sign in to watch',
     interactive: 'Interactive',
+    mcp: 'MCP',
     listLoading: 'Loading course information…',
     listError: 'Course information could not be loaded. Please try again later.',
   },

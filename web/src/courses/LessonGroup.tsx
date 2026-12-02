@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import type { MapLesson } from '../content/courseMap'
 import { useT } from '../i18n/I18nProvider'
 import { LockIcon } from '../site/LockIcon'
+import { hasMcp, MCP_ICON } from './mcpLessons'
+import { useMcpAvailable } from './useMcpAvailable'
 import { INTERACTIVE_ICON } from '../studio/interactive/scene'
 import styles from './LessonGroup.module.css'
 
@@ -59,7 +61,10 @@ export function LessonGroup({
   guest,
   open = true,
   id,
+  course,
 }: {
+  /** 課程 id(哪幾課接 MCP 要用它判斷;不給就都標「互動」) */
+  course?: string
   /** 頁內位置(#stage-… 這類錨點) */
   id?: string
   title: string
@@ -74,6 +79,7 @@ export function LessonGroup({
 }) {
   const t = useT()
   const c = t.courses
+  const mcpOn = useMcpAvailable()
   return (
     <details className={styles.group} open={open} id={id}>
       <summary>
@@ -117,8 +123,8 @@ export function LessonGroup({
                 {guest && ready && (l.access === 'free' ? <span className={`${styles.badge} ${styles.badgePreview}`}>{c.overview.freePreview}</span> : <LockIcon label={c.overview.signInToLearn} />)}
                 {(ready || draft) && l.script && (
                   <span className={styles.chip}>
-                    <Icon d={INTERACTIVE_ICON} size={16} />
-                    {c.overview.interactive}
+                    <Icon d={mcpOn && course && hasMcp(course, l.id) ? MCP_ICON : INTERACTIVE_ICON} size={16} />
+                    {mcpOn && course && hasMcp(course, l.id) ? c.overview.mcp : c.overview.interactive}
                   </span>
                 )}
                 {minutes > 0 && (

@@ -169,6 +169,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/git-sandbox/ops", s.requireUser(s.handleGitOp))
 	mux.HandleFunc("GET /api/git-sandbox/events", s.requireUser(s.handleGitEvents))
 	// 使用者目前在哪一課(遠端 MCP 依它列工具,見 mcplocation.go)
+	// 這個站有沒有開遠端 MCP(不用登入:課程清單依它決定要不要標 MCP)
+	mux.HandleFunc("GET /api/mcp/status", s.handleMCPStatus)
 	mux.HandleFunc("GET /api/mcp/presence", s.requireUser(s.handlePresenceGet))
 	mux.HandleFunc("POST /api/mcp/presence", s.requireUser(s.handlePresencePost))
 	// 遠端 MCP 的同意頁與授權管理(oauth.go;/mcp、/oauth/ 在 MCPRoutes)

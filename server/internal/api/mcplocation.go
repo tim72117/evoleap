@@ -233,6 +233,11 @@ func (s *Server) hasMCPGrant(ctx context.Context, userID string) (bool, error) {
 	return len(list) > 0, err
 }
 
+// handleMCPStatus 回報這個站有沒有開遠端 MCP(Cloud Run 上沒開),不用登入、不含任何個人資料。
+func (s *Server) handleMCPStatus(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]bool{"mcp": s.cfg.LocalMCP})
+}
+
 func (s *Server) handlePresenceGet(w http.ResponseWriter, r *http.Request, user store.User) {
 	track, err := s.hasMCPGrant(r.Context(), user.ID)
 	if err != nil {

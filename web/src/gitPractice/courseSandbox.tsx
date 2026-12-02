@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
+import { MCP_ICON } from '../courses/mcpLessons'
 import { remoteNote, stateAfter } from '../live/actors/fc2-git/actor'
 import type { Stage } from '../live/stage'
 import type { ScriptStep } from '../live/types'
@@ -212,17 +213,27 @@ export function useCourseSandbox(options: Options): { press: (steps: ScriptStep[
 
 const CONN_TEXT: Record<Conn, string> = { off: '連線中…', connecting: '連線中…', live: '已連線', retrying: '連線中斷,重新連線中…', failed: '連不上練習場,這裡先用點按練習' }
 
+/** 膠囊裡的 MCP 圖示(插頭) */
+function McpIcon() {
+  return (
+    <svg className={styles.mcp} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={MCP_ICON} />
+    </svg>
+  )
+}
+
 function Bar({ url, email, conn, operator, onReset }: { url: string; email: string | undefined; conn: Conn; operator: string | null; onReset: () => void }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const { state, copy } = useCopy()
-  const command = `claude mcp add --transport http evoleap-git ${url}`
+  const command = `claude mcp add --transport http evoleap ${url}`
   if (!email)
     return (
       <div className={styles.bar} data-testid="git-link">
-        <span className={styles.login}>
-          <Link to={loginHref(pathname)}>登入</Link>後也可以用你的 Claude 操作
-        </span>
+        <Link className={styles.login} to={loginHref(pathname)}>
+          <McpIcon />
+          登入後也可以用你的 Claude 操作
+        </Link>
       </div>
     )
   return (
@@ -237,6 +248,7 @@ function Bar({ url, email, conn, operator, onReset }: { url: string; email: stri
       </span>
       {conn !== 'failed' && (
         <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <McpIcon />
           也可以用你的 Claude 操作 {open ? '▴' : '▾'}
         </button>
       )}
@@ -256,7 +268,7 @@ function Bar({ url, email, conn, operator, onReset }: { url: string; email: stri
               </button>
             </li>
             <li>
-              在 Claude Code 輸入 <kbd>/mcp</kbd>,選 evoleap-git 授權,用 {email} 登入並按「同意」。
+              在 Claude Code 輸入 <kbd>/mcp</kbd>,選 evoleap 授權,用 {email} 登入並按「同意」。
             </li>
             <li>停在這個互動區,跟 Claude 說:「先看 current_lesson,再用 Git 練習場看 git status,只把該存的檔 commit。」</li>
           </ol>

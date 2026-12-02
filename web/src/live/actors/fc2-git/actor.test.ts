@@ -52,3 +52,29 @@ describe('fc2-git 取消忽略', () => {
     expect(stateAfter(props, [...saved, { ignore: 'index.html' }, { unignore: 'index.html' }]).work.map((f) => f.name)).toEqual(['index.html'])
   })
 })
+
+describe('fc2-git 腳本在終端機打指令(term、pane)', () => {
+  const props = { play: true, terminal: true, commits: ['建立專案'], work: { 'index.html': 'U', '.env': 'U' } }
+
+  it('term 切到終端機並記下指令與輸出;輸出照打指令當下的狀態', () => {
+    const st = stateAfter(props, [{ term: 'git status' }, { ignore: '.env' }, { term: 'git status' }])
+    expect(st.pane).toBe('term')
+    expect(st.script.map((r) => r.cmd)).toEqual(['git status', 'git status'])
+    const text = (i: number) => st.script[i].lines.map((l) => l.text).join('\n')
+    expect(text(0)).toContain('\t.env')
+    expect(text(1)).not.toContain('\t.env')
+    expect(text(1)).toContain('\tindex.html')
+  })
+
+  it('pane 切回畫面;只認 screen、term', () => {
+    const st = stateAfter(props, [{ term: 'git log --oneline' }, { pane: 'screen' }])
+    expect([st.pane, st.script.length]).toEqual(['screen', 1])
+    expect(() => stateAfter(props, [{ pane: 'graph' }])).toThrow('pane 只能是 screen 或 term')
+  })
+
+  it('會改狀態、會出錯的指令在載入時就報錯,指出原因', () => {
+    expect(() => stateAfter(props, [{ term: 'git add .' }])).toThrow('會改變狀態')
+    expect(() => stateAfter({ ...props, commits: [] }, [{ term: 'git log' }])).toThrow('does not have any commits')
+    expect(() => stateAfter(props, [{ term: 'rm -rf x' }])).toThrow('command not found')
+  })
+})

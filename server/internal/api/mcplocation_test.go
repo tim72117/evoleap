@@ -14,6 +14,18 @@ func (e oauthEnv) presence(t *testing.T, who *http.Cookie, body string) map[stri
 	return jsonOf(t, e.do(req{method: "POST", path: "/api/mcp/presence", body: body, contentType: "application/json", cookie: who}), http.StatusOK)
 }
 
+// /api/mcp/status:不用登入;遠端 MCP 開著才是 true(預設沒開)
+func TestMCPStatusPublic(t *testing.T) {
+	on := newOAuthEnv(t, Config{LocalMCP: true})
+	if m := jsonOf(t, on.do(req{method: "GET", path: "/api/mcp/status"}), http.StatusOK); m["mcp"] != true {
+		t.Errorf("開著: %v", m)
+	}
+	off := newOAuthEnv(t, Config{})
+	if m := jsonOf(t, off.do(req{method: "GET", path: "/api/mcp/status"}), http.StatusOK); m["mcp"] != false {
+		t.Errorf("沒開: %v", m)
+	}
+}
+
 func TestMCPLocationTools(t *testing.T) {
 	e := newOAuthEnv(t, Config{LocalMCP: true})
 	amy := e.member(t, "amy@example.com")

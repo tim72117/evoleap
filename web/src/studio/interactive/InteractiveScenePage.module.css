@@ -699,6 +699,19 @@
   outline: none;
 }
 
+/* 標題不顯示在畫面上,只留給螢幕閱讀器 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .staticHint .skip {
   margin: 0;
   padding: 0;

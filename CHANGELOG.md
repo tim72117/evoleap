@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-02
+
+沒有資料庫變更、沒有破壞性變更(遠端 MCP 改名 `evoleap-git` → `evoleap`:舊名字加過的人要在 Claude Code 移除再重加)。新增公開的 `GET /api/mcp/status`。
+
+### 新增
+
+- `fc2-git` 演員的腳本動作 `term`(切到終端機分頁、打一行唯讀指令並印出輸出,只放 `git status`、`git log`、`git check-ignore`、`ls`、`cat`)與 `pane`(切回畫面或終端機);終端機多支援 `git status --short`、`git check-ignore -v`、`git log -- <檔>`。「從做好到上線」0.3 的草稿用它在終端機示範 `git status` 等指令。
+- 互動點的選項 `hideTitle: true`:標題不顯示在畫面上(只留給螢幕閱讀器),用在不想顯示標題的互動畫面(目前只套用在靜態演員的提示標題)。
+- 課程 Git 互動區上方的「也可以用你的 Claude 操作」膠囊加上 MCP 圖示,登入前的膠囊整顆可點(去登入)。
+
+### 修正
+
+- 帶著做的 git 課(「從做好到上線」0.3 草稿)往回拖時間軸時,終端機分頁和裡面的指令不會跟著回去(停在後面的畫面、拖來拖去指令還會重複);改成終端機這一層(`term`、`pane`)只看播放位置,往回拖會清掉重演,學員自己操作的結果仍保留。
+
+### 變更
+
+- 遠端 MCP 的名稱從 `evoleap-git` 改成 `evoleap`(伺服器名稱與標題,課程頁教的 `claude mcp add --transport http evoleap …` 和授權時選的名字也跟著改),之後其他課程也用同一個連接器。已經用舊名字加過的人,在 Claude Code 移除舊的再照課程頁重加一次。
+- 新增 `GET /api/mcp/status`(不用登入,回 `{"mcp": true|false}`):這個站有沒有開遠端 MCP。課程清單依它決定要不要標「MCP」,Cloud Run 上沒開就維持「互動」。
+- 課程清單:接了 MCP 的課(目前是「從做好到上線」0.3,且這個站有開遠端 MCP 時)右側標籤從「互動」改成「MCP」,圖示是插頭;哪幾課接 MCP 記在 `web/src/courses/mcpLessons.ts`(新增接 MCP 的課時要和伺服器的 `gitScenes` 一起加)。
+
 ## [0.68.0] - 2026-12-02
 
 沒有破壞性變更。資料庫多三張表(OAuth 用的 `oauth_clients`、`oauth_codes`、`oauth_grants`),伺服器啟動時自動建立,不用手動轉換;既有資料不動。遠端 MCP 與它的 OAuth 只在本機啟用,Cloud Run 上回 404。

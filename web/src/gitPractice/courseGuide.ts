@@ -1,6 +1,7 @@
 // 「帶著做」的 git 課(互動點寫 "keep": true,live/README.md):旁白進行時腳本直接操作同一個練習面板,學員的結果保留。
 // 這裡是純函式:依目前狀態判斷小任務做到沒、算出面板小區塊要顯示的內容。指令輸出一律照目前的模擬狀態算,不寫死。
 import { riskOf, stateAfter } from '../live/actors/fc2-git/actor'
+import { checkIgnoreVerbose, gitignoreLines, statusShort } from './terminal'
 
 export type GitState = ReturnType<typeof stateAfter>
 
@@ -8,9 +9,6 @@ export type GitState = ReturnType<typeof stateAfter>
 export type GuideTask = { task: string; until?: 'ignored-one' | 'ignored-all' | 'committed' }
 /** 面板小區塊:kind 是照狀態算的內容,其他是腳本寫好的文字 */
 export type GuidePanel = { kind?: 'reasons' | 'gitignore' | 'status' | 'check-ignore' | 'log-env'; title?: string; text?: string }
-
-const matches = (rule: string, name: string): boolean =>
-  rule.endsWith('/') ? name.startsWith(rule) || name === rule.slice(0, -1) : rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule || name.endsWith(`/${rule}`)
 
 /** 起始時工作區裡不該存的檔 */
 export const riskyFiles = (props: Record<string, unknown>): string[] => Object.keys((props.work as Record<string, string> | undefined) ?? {}).filter((n) => riskOf(n))
@@ -22,41 +20,9 @@ export function taskDone(until: GuideTask['until'], props: Record<string, unknow
   return false
 }
 
-const COMMENTS: [(rule: string) => boolean, string][] = [
-  [(r) => /\.env|\.pem|\.key/.test(r), '# 密碼與金鑰：絕對不能進版控'],
-  [(r) => /node_modules/.test(r), '# 套件：可以重新安裝'],
-  [(r) => /^(data\/|.*\.(db|sqlite3?))/.test(r), '# 資料庫：本機資料，可能有個資'],
-  [(r) => /^(dist|build)\//.test(r), '# build 產物：可以重新產生'],
-  [(r) => /\.log$/.test(r), '# 執行紀錄檔'],
-  [(r) => /DS_Store|Thumbs/.test(r), '# 系統自動產生的檔案'],
-]
-/** 目前的規則排成 .gitignore 的內容:同一類放一起,上面一行註解 */
-export function gitignoreLines(rules: string[]): string[] {
-  const groups = new Map<string, string[]>()
-  for (const rule of rules) {
-    const comment = COMMENTS.find(([is]) => is(rule))?.[1] ?? '# 其他'
-    groups.set(comment, [...(groups.get(comment) ?? []), rule])
-  }
-  return [...groups].flatMap(([comment, list], i) => [...(i ? [''] : []), comment, ...list])
-}
-
-/** git status --short */
-export function statusShort(st: GitState): string {
-  const staged = st.stage.map((f) => `${f.st === 'U' ? 'A' : f.st}  ${f.name}`)
-  // 沒存過的 .gitignore 是新檔(演員只標「修改」)
-  const work = st.work.map((f) => `${f.st === 'U' || (f.name === '.gitignore' && !st.tracked.includes(f.name)) ? '??' : ` ${f.st}`} ${f.name}`)
-  return [...staged, ...work].join('\n') || '(沒有變更)'
-}
-
-/** git check-ignore -v:行號照上面那份 .gitignore */
-export function checkIgnore(st: GitState): string {
-  const lines = gitignoreLines(st.rules)
-  const out = st.ignored.flatMap((name) => {
-    const rule = st.rules.find((r) => matches(r, name))
-    return rule ? [`.gitignore:${lines.indexOf(rule) + 1}:${rule}\t${name}`] : []
-  })
-  return out.join('\n') || '(沒有輸出:目前沒有檔案被擋住)'
-}
+export { gitignoreLines, statusShort }
+/** git check-ignore -v:行號照 .gitignore 的內容(寫法在 terminal.ts,終端機和面板用同一份) */
+export const checkIgnore = checkIgnoreVerbose
 
 /** git log --all --oneline -- .env:照做過的步驟找出把 .env 存進去的 commit */
 export function logOf(props: Record<string, unknown>, steps: Record<string, unknown>[], file: string): string[] {
@@ -91,6 +57,20 @@ export function panelContent(panel: GuidePanel, props: Record<string, unknown>, 
     default:
       return { title: panel.title ?? '', body: panel.text ?? '' }
   }
+}
+
+/** 終端機分頁與裡面打的指令(term、pane)是「播放位置」的結果,不是學員做過的東西:往回拖要跟著回去 */
+export const isViewStep = (step: Record<string, unknown>): boolean => 'term' in step || 'pane' in step
+
+/**
+ * 播放位置在 t 時,終端機這一層要補演哪些步驟。applied 是已經演到第幾個 term/pane 動作(views 依時間排好)。
+ * 往前:把還沒演的補上(一次跳過去也一樣);往回:清掉終端機、回到畫面,再從頭演到 t(其他動作是學員的結果,不倒退)。
+ */
+export function viewSteps(views: { at: number; step: Record<string, unknown> }[], applied: number, t: number): { steps: Record<string, unknown>[]; applied: number } {
+  const n = views.filter((v) => v.at <= t).length
+  if (n === applied) return { steps: [], applied }
+  if (n > applied) return { steps: views.slice(applied, n).map((v) => v.step), applied: n }
+  return { steps: [{ term: 'clear' }, { pane: 'screen' }, ...views.slice(0, n).map((v) => v.step)], applied: n }
 }
 
 /** 目前的狀態做不做得了這一步(腳本示範前先看,學員做過的就跳過) */

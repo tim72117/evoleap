@@ -791,7 +791,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
   const choicesRect = choicesRef ? rects[choicesRef] : undefined
   const hint = interactive && withHint && (
     <div className={styles.staticHint}>
-      <h2 ref={headRef} tabIndex={-1}>
+      <h2 ref={headRef} tabIndex={-1} className={moment.hideTitle ? styles.srOnly : undefined}>
         {moment.title}
       </h2>
       {!choicesRect && chips.length > 0 && <div className={styles.pushChips}>{chips}</div>}

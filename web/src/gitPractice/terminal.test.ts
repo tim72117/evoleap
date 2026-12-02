@@ -45,3 +45,20 @@ describe('模擬終端機', () => {
     expect(historyStep(['a', 'b'], 1, 1)).toEqual({ index: 2, text: '' })
   })
 })
+
+describe('模擬終端機:課程帶著做用的讀取指令', () => {
+  it('git status --short、git check-ignore -v 照面板的格式(行號照 .gitignore)', () => {
+    const st = actor.apply!(actor.apply!(start(), 'ignore', { ignore: '.env' }), 'ignore', { ignore: '*.log' })
+    expect(text(runTerminal('git status --short', st))).toBe('?? index.html\n?? .gitignore')
+    const rows = text(runTerminal('git check-ignore -v .env debug.log index.html', st)).split('\n')
+    expect(rows.map((r) => r.split(String.fromCharCode(9)))).toEqual([['.gitignore:2:.env', '.env'], ['.gitignore:5:*.log', 'debug.log']])
+  })
+
+  it('git log -- <檔>:從來沒存進版控過的檔沒有輸出;存過的才列 commit', () => {
+    const st = start()
+    expect(runTerminal('git log --all --oneline -- .env', st).lines).toEqual([])
+    const saved = actor.apply!(actor.apply!(st, 'add', { add: 'index.html' }), 'commit', { commit: '加首頁' })
+    expect(text(runTerminal('git log --oneline -- index.html', saved))).toContain('加首頁')
+    expect(runTerminal('git log --oneline -- .env', saved).lines).toEqual([])
+  })
+})

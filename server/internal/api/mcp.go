@@ -132,7 +132,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		reply(map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
-			"serverInfo":      map[string]any{"name": "evoleap-git", "title": "evoleap Git 練習場", "version": "1"},
+			"serverInfo":      map[string]any{"name": "evoleap", "title": "evoleap", "version": "1"},
 			"instructions": "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 current_lesson 看位置和可用的工具。\n" +
 				gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page,
 		})

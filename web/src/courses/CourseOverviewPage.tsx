@@ -185,6 +185,7 @@ export function CourseOverviewPage({ course }: { course: Course }) {
                 lessons={g.lessons}
                 pathOf={(l) => rowLink(course, g, l)}
                 guest={guest}
+                course={course.slug}
               />
             ))}
           </LessonGroups>

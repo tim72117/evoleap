@@ -80,6 +80,42 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 /** 沒存過的 .gitignore 對 git 來說是新檔(演員只標「修改」) */
 const isNew = (st: TermState, f: { name: string; st: Status }): boolean => f.st === 'U' || (f.name === '.gitignore' && !st.tracked.includes(f.name))
 
+const COMMENTS: [(rule: string) => boolean, string][] = [
+  [(r) => /\.env|\.pem|\.key/.test(r), '# 密碼與金鑰：絕對不能進版控'],
+  [(r) => /node_modules/.test(r), '# 套件：可以重新安裝'],
+  [(r) => /^(data\/|.*\.(db|sqlite3?))/.test(r), '# 資料庫：本機資料，可能有個資'],
+  [(r) => /^(dist|build)\//.test(r), '# build 產物：可以重新產生'],
+  [(r) => /\.log$/.test(r), '# 執行紀錄檔'],
+  [(r) => /DS_Store|Thumbs/.test(r), '# 系統自動產生的檔案'],
+]
+/** 目前的規則排成 .gitignore 的內容:同一類放一起,上面一行註解(課程帶著做時 cat .gitignore、check-ignore -v 的行號都照這份) */
+export function gitignoreLines(rules: string[]): string[] {
+  const groups = new Map<string, string[]>()
+  for (const rule of rules) {
+    const comment = COMMENTS.find(([is]) => is(rule))?.[1] ?? '# 其他'
+    groups.set(comment, [...(groups.get(comment) ?? []), rule])
+  }
+  return [...groups].flatMap(([comment, list], i) => [...(i ? [''] : []), comment, ...list])
+}
+
+/** git status --short */
+export function statusShort(st: TermState): string {
+  const staged = st.stage.map((f) => `${f.st === 'U' ? 'A' : f.st}  ${f.name}`)
+  // 沒存過的 .gitignore 是新檔(演員只標「修改」)
+  const work = st.work.map((f) => `${f.st === 'U' || (f.name === '.gitignore' && !st.tracked.includes(f.name)) ? '??' : ` ${f.st}`} ${f.name}`)
+  return [...staged, ...work].join('\n') || '(沒有變更)'
+}
+
+/** git check-ignore -v:被擋住的檔各一行「.gitignore:行號:規則<tab>檔名」,行號照 gitignoreLines */
+export function checkIgnoreVerbose(st: TermState): string {
+  const lines = gitignoreLines(st.rules)
+  const out = st.ignored.flatMap((name) => {
+    const rule = st.rules.find((r) => matchRule(r, name))
+    return rule ? [`.gitignore:${lines.indexOf(rule) + 1}:${rule}	${name}`] : []
+  })
+  return out.join('\n') || '(沒有輸出:目前沒有檔案被擋住)'
+}
+
 export function statusLines(st: TermState): Line[] {
   const out: Line[] = [{ text: `On branch ${st.head}` }]
   if (!st.branches[st.head]) out.push({ text: '' }, { text: 'No commits yet' })
@@ -225,6 +261,14 @@ function gitRestore(st: TermState, args: string[]): TermResult {
 function gitCheckIgnore(st: TermState, args: string[]): TermResult {
   const paths = args.filter((a) => !a.startsWith('-'))
   if (!paths.length) return err('fatal: no path specified')
+  if (args.includes('-v') || args.includes('--verbose')) {
+    const rows = paths.flatMap((p) => {
+      const name = p.replace(/^\.\//, '')
+      const rule = isIgnored(st, name) ? st.rules.find((r) => matchRule(r, name)) : undefined
+      return rule ? [`.gitignore:${gitignoreLines(st.rules).indexOf(rule) + 1}:${rule}	${name}`] : []
+    })
+    return say(...rows.map((text) => ({ text })))
+  }
   return say(...paths.filter((p) => isIgnored(st, p.replace(/^\.\//, ''))).map((p) => ({ text: p })))
 }
 
@@ -264,11 +308,17 @@ export function runTerminal(input: string, st: TermState, hash: (n: number, msg:
   if (cmd === 'git') {
     const sub = words[1]
     const rest = words.slice(2)
-    if (sub === 'status') return say(...statusLines(st))
+    if (sub === 'status') return rest.some((a) => a === '-s' || a === '--short') ? say(...statusShort(st).split('\n').map((text) => ({ text }))) : say(...statusLines(st))
     if (sub === 'add') return gitAdd(st, rest)
     if (sub === 'commit') return gitCommit(st, rest, hash)
     if (sub === 'restore') return gitRestore(st, rest)
-    if (sub === 'log') return say(...logLines(st, rest.includes('--oneline')))
+    if (sub === 'log') {
+      // git log [--all] [--oneline] -- <檔>:這個練習不記每次 commit 有哪些檔,只知道「存進版控過的檔」(tracked);查的檔從來沒存過就沒有輸出
+      const dash = rest.indexOf('--')
+      const paths = dash >= 0 ? rest.slice(dash + 1) : []
+      if (paths.length && !paths.some((p) => st.tracked.includes(p.replace(/^\.\//, '')))) return say()
+      return say(...logLines(st, rest.includes('--oneline')))
+    }
     if (sub === 'check-ignore') return gitCheckIgnore(st, rest)
     return err(`${sub ? `git ${sub}` : 'git'} 在這個練習裡還不能用。目前支援:${SUPPORTED.join('、')}`)
   }
