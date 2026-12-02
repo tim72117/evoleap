@@ -100,17 +100,20 @@ export function LessonGroup({
                 </svg>
               </span>
               <span className={styles.rowText}>
-                <span className={styles.rowTitle}>{l.title}</span>
+                {/* 規劃中、草稿的標籤和標題同一行、靠右 */}
+                <span className={styles.rowTitle}>
+                  <span className={styles.rowName}>{l.title}</span>
+                  {draft && <span className={`${styles.badge} ${styles.badgeEnd}`}>{t.home.map.draft}</span>}
+                  {!ready && !draft && (
+                    <span className={`${styles.badge} ${styles.badgeEnd}`}>
+                      <span aria-hidden="true">🌱 </span>
+                      {c.planned}
+                    </span>
+                  )}
+                </span>
                 {l.summary && <span className={styles.rowGoal}>{l.summary}</span>}
               </span>
               <span className={styles.rowMeta}>
-                {draft && <span className={styles.badge}>{t.home.map.draft}</span>}
-                {!ready && !draft && (
-                  <span className={styles.badge}>
-                    <span aria-hidden="true">🌱 </span>
-                    {c.planned}
-                  </span>
-                )}
                 {guest && ready && (l.access === 'free' ? <span className={`${styles.badge} ${styles.badgePreview}`}>{c.overview.freePreview}</span> : <LockIcon label={c.overview.signInToLearn} />)}
                 {(ready || draft) && l.script && (
                   <span className={styles.chip}>

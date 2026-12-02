@@ -31,15 +31,18 @@ function CourseCard({ course }: { course: CourseListItem }) {
       <p className={styles.badges}>
         {level && <span className={styles.level}>{level}</span>}
         {access && <span className={styles.badge}>{t.courses.accessName(access)}</span>}
-        {open === null ? null : open > 0 ? (
-          <span className={`${styles.badge} ${styles.badgeOpen}`}>{t.courses.list.openN(open)}</span>
-        ) : (
-          <span className={`${styles.badge} ${styles.badgePlanned}`}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>
-        )}
       </p>
-      <h3>
-        <Link to={to}>{course.title}</Link>
-      </h3>
+      {/* 開放幾課、規劃中的標籤和標題同一行、靠右 */}
+      <div className={styles.titleRow}>
+        <h3>
+          <Link to={to}>{course.title}</Link>
+        </h3>
+        {open === null ? null : open > 0 ? (
+          <span className={`${styles.badge} ${styles.badgeOpen} ${styles.badgeEnd}`}>{t.courses.list.openN(open)}</span>
+        ) : (
+          <span className={`${styles.badge} ${styles.badgePlanned} ${styles.badgeEnd}`}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>
+        )}
+      </div>
       {course.summary && <p className={styles.summary}>{course.summary}</p>}
     </li>
   )

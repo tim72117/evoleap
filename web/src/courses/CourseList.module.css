@@ -105,10 +105,26 @@
   color: var(--site-accent-contrast);
 }
 
-.card h3 {
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 10px;
   margin: 10px 0 6px;
+}
+
+.card h3 {
+  margin: 0;
+  min-width: 0;
   font-size: 18px;
   line-height: 1.45;
+}
+
+/* 狀態標籤固定在標題那一行的右側,標題太長時只有標題換行 */
+.badgeEnd {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .card h3 a {
