@@ -298,8 +298,13 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		if l.Title == "" {
 			return invalid("title 不能是空的")
 		}
+		// 第一次變成 open 就記下開放時間;已經有的不改(改回草稿再開也一樣)
+		if l.Status == LessonOpen && l.OpenedAt == nil {
+			t := now()
+			l.OpenedAt = &t
+		}
 		if err := tx.Model(&lessonRow{}).Where("course_id = ? AND id = ?", courseID, lessonID).
-			Select("status", "access", "minutes", "title", "summary", "script").Updates(&l).Error; err != nil {
+			Select("status", "access", "minutes", "title", "summary", "script", "opened_at").Updates(&l).Error; err != nil {
 			return err
 		}
 		if err := syncI18nSources(tx); err != nil {

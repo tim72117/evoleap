@@ -5,7 +5,7 @@ import { useCourseMap } from '../content/courseMap'
 import { LessonListStatus } from '../courses/LessonGroup'
 import { findTopic, topicStartLabel, TOPIC_PATHS, useTopics, type Topic } from '../content/topics'
 import { useT } from '../i18n/I18nProvider'
-import { sortByViews, useTopicViews } from './useTopicViews'
+import { rankTopics, useTopicOpened, useTopicViews } from './useTopicViews'
 import { SiteLayout } from '../site/SiteLayout'
 import type { CourseArt } from '../content/levels'
 import { LevelArt } from './LevelArt'
@@ -33,9 +33,9 @@ const CARD_ART: Record<string, CardArt> = {
 }
 const cardArt = (id: string): CardArt => CARD_ART[id] ?? { art: level('advanced') }
 
-/** 首頁上另外安排位置的主題:最上面的主打、接在後面的兩個;其他的照資料庫順序列在「更多主題」 */
+/** 首頁上另外安排位置的主題:最上面的主打;接在後面的兩個是排名最前的(新上線的先,再來已開放的依觀看次數),其他列在「更多主題」 */
+const SECOND_COUNT = 2
 const FEATURED = 'software'
-const SECOND_ROW = ['launch', 'kids']
 
 const TOPIC_ICONS = {
   terminal: (
@@ -68,6 +68,7 @@ export function HomePage() {
   const topicsState = useTopics()
   const softwareState = useCourseMap('software')
   const topicViews = useTopicViews()
+  const topicOpened = useTopicOpened()
   // 選到的分類放在網址(?cat=):可以分享、上一頁會回到原本的篩選
   const [params, setParams] = useSearchParams()
   const category = categoryOf(params.get('cat'))
@@ -87,8 +88,9 @@ export function HomePage() {
     : []
   const topics = topicsState.status === 'ready' ? topicsState.topics : []
   const shown = topics.filter((p) => inCategory(category, p.id))
-  const second = SECOND_ROW.flatMap((id) => shown.filter((p) => p.id === id))
-  const others = shown.filter((p) => p.id !== FEATURED && !SECOND_ROW.includes(p.id))
+  const ranked = rankTopics(shown.filter((p) => p.id !== FEATURED), topicViews, topicOpened)
+  const second = ranked.slice(0, SECOND_COUNT)
+  const others = ranked.slice(SECOND_COUNT)
   // 沒有任何主題的分類不列(例如主題還沒建)
   const categories = (Object.keys(CATEGORIES) as CategoryId[]).filter((id) => topics.some((p) => inCategory(id, p.id)))
   const facts = [t.home.home.facts.free, t.home.home.facts.noCode]
@@ -189,8 +191,8 @@ export function HomePage() {
         )}
 
         {/* 接在「做出自己的軟體」後面:做好之後的下一步 */}
-        {/* 觀看次數多的主題排前面(還沒讀到次數時照原本的順序:上線、兒童課) */}
-        {sortByViews(second, (p) => p.id, topicViews).map((p) => (
+        {/* 新上線的先排,接著已開放的依觀看次數(還沒讀到次數時照原本的順序) */}
+        {second.map((p) => (
           <section key={p.id} className={styles.kids} aria-label={p.name}>
             <ThemeCard t={p} art={cardArt(p.id)} />
           </section>

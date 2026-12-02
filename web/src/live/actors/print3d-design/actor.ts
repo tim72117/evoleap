@@ -10,6 +10,8 @@
 //   wall     壁厚 mm(0 = 實心,預設);scale 整體縮放(1 = 100%)
 //   view     一開始的視角:iso(立體,預設)、top(上面)、front(前面)、side(側面);也可以用 yaw、pitch 寫角度(pitch 0–90)
 //   wire     一開始就開線框
+//   print    用途;有寫就多「列印」分頁(上面三個分頁:設計、列印、取件),滑桿範圍也照用途。目前有 coaster(杯墊,2.1):
+//            多邊形柱邊數 3–64、半徑 10–40、厚度 2–12 mm,隱藏挖空與整體縮放。沒寫的課照舊
 //
 // 動作(依序操作;對不上狀態時載入就報錯):
 //   { "shape": "vase" }                    換形狀(放不下的尺寸移到最近的一格)
@@ -19,6 +21,11 @@
 //   { "reset": true }                      回到登場時的設計(也可以再 undo;不改視角和線框)
 //   { "view": "top" }                      轉到 iso、top、front、side
 //   { "wire": true } / { "wire": false }   線框開、關
+//   (有 print 時)列印分頁,做法和 print3d-nametag 一樣,印表機畫面沿用 print3d-layers:
+//   { "mode": "print" }                    換分頁:make、print、pickup
+//   { "load": true } → { "browse": true } → { "file": true } → { "start": true }   裝料、打開檔案夾、選檔(選的是目前的設計)、開始(一層層印,可用 ms 調快慢)
+//   { "again": true }、{ "cool": true } / { "cool": "all" }、{ "take": true }、{ "close": true }   重印、熱床降溫、拿起來(30°C 以下才拿得起來)、關檔案夾
+//   列印分頁開始前會列出檢查提示(底面平、大小、厚度、邊數),是簡化的模擬,不是真的切片結果;改了設計,選好的檔和印好的就作廢
 //   { "turn": 30 }、{ "tilt": 10 }          視角往右轉 30 度、再往下俯看 10 度
 //
 // 學員直接操作(selfPress + press):形狀工具、滑桿、挖空、復原／重做／重新開始、視角、線框;沒在播放時也能在影片舞台上操作,
@@ -28,7 +35,8 @@
 //
 // 目標:stl、window、view(工作區)、panel(屬性面板)、toolbar、cube(視角方塊)、shapes、shape:形狀、field:欄位(例如 field:height)、
 //       hollow、undo、redo、reset、view:iso|top|front|side、wire、size(做出來的大小)、slot(屬性面板的空位)
-// 區塊(parts):shapes、sizes、hollow、scale、history、files、views、size
+//       (有 print 時)tabs、mode:make|print|pickup、check:flat|size|thick|sides、load、file、pick(檔案夾裡的檔)、folder、start、again、progress、temp、cool、take
+// 區塊(parts):shapes、sizes、hollow、scale、history、files、views、size、tabs
 import { toStl, type ShapeParams } from '../../../shapes/mesh'
 import { kit } from '../../kit'
 import { defineActor } from '../../types'
@@ -36,12 +44,14 @@ import './actor.css'
 import { fileTools, safeName } from './files'
 import { drawDesign } from './gl'
 import { drawIcon } from './icons'
+import { drawPrintMachine } from './machine'
 import { cube, mm, overlay } from './overlay'
+import { MODES, MODE_NAMES, SAFE, TEMPS, checksOf, hasBad, layersOf, minutesOf } from './print'
 import { boxOf, sizeOf, viewFor } from './scene'
 import { solidMesh } from './solid'
-import { KINDS, PITCH_LIMIT, SCALE, SHAPE_NAMES, SLIDERS, VIEWS, VIEW_NAMES, WALL, applyStep, initState, pressSteps, valueText, viewOf, type DesignProps, type DesignState, type Key, type Kind, type Slider, type Step } from './shape'
+import { KINDS, PITCH_LIMIT, SCALE, SHAPE_NAMES, VIEWS, VIEW_NAMES, WALL, applyStep, initState, pressSteps, slidersOf, valueText, viewOf, type DesignProps, type DesignState, type Key, type Kind, type Slider, type Step } from './shape'
 
-const DURATION: Record<Kind, number> = { shape: 700, adjust: 700, hollow: 800, undo: 600, redo: 600, reset: 700, turn: 800, tilt: 800, view: 800, wire: 400 }
+const DURATION: Record<Kind, number> = { shape: 700, adjust: 700, hollow: 800, undo: 600, redo: 600, reset: 700, turn: 800, tilt: 800, view: 800, wire: 400, mode: 400, load: 800, browse: 600, file: 600, close: 400, start: 6000, again: 500, cool: 1500, take: 1000 }
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 const ICONS = {
@@ -70,7 +80,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
   fixedSize: true,
   selfPress: true,
   kinds: [...KINDS],
-  parts: { shapes: '.pd-shapes', sizes: '.pd-sizes', hollow: '.pd-hollowing', scale: '.pd-scaling', history: '.pd-history', files: '.pd-files', views: '.pd-views', size: '.pd-size' },
+  parts: { shapes: '.pd-shapes', sizes: '.pd-sizes', hollow: '.pd-hollowing', scale: '.pd-scaling', history: '.pd-history', files: '.pd-files', views: '.pd-views', size: '.pd-size', tabs: '.pd-modes' },
 
   duration: (kind) => DURATION[kind],
   autoFocus: () => false,
@@ -95,15 +105,22 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     root.innerHTML = `
       <div class="pd-shapes">${first.shapes.map((k) => btn(`shape:${k}`, `<canvas width="112" height="112" data-icon="${k}" aria-hidden="true"></canvas><span>${SHAPE_NAMES[k]}</span>`, 'pd-shape')).join('')}</div>
       <div class="pd-bar">
+        ${first.print ? `<div class="pd-group pd-modes">${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'pd-tab')).join('')}</div>` : ''}
         <div class="pd-group pd-history">${tool('undo', '復原')}${tool('redo', '重做')}${tool('reset', '重新開始')}</div>
         <div class="pd-group pd-files">${file('stl', '匯出 STL')}</div>
         <div class="pd-group pd-views">${VIEW_NAMES.map((n) => tool(n, VIEWS[n].label, `view:${n}`)).join('')}${tool('wire', '線框')}</div>
       </div>
       <div class="pd-scene">
         <canvas class="pd-gl" aria-hidden="true"></canvas>
+        <canvas class="pd-gl pd-machine" aria-hidden="true"></canvas>
         <svg class="pd-over" aria-hidden="true"></svg>
         <svg class="pd-cube" viewBox="-64 -64 128 128" aria-hidden="true"></svg>
         <p class="pd-note" role="status" hidden></p>
+        <div class="pd-folder" data-name="folder" hidden>
+          <div class="pd-folder-head"><b>我的檔案夾</b>${btn('close', '關閉')}</div>
+          <p>點一個檔案來列印</p>
+          <${tag} class="pd-file" data-t="pick"><i></i><b></b><small></small></${end}>
+        </div>
         <p class="pd-nogl" hidden>這個瀏覽器無法顯示 3D 畫面（WebGL 不可用）。換一個瀏覽器，或開啟硬體加速後重新整理。</p>
       </div>
       <div class="pd-panel">
@@ -111,6 +128,22 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         <div class="pd-sizes"></div>
         <div class="pd-hollowing">${btn('hollow', '挖空', 'pd-hollow')}${row(WALL)}</div>
         <div class="pd-scaling">${row(SCALE)}</div>
+        <div class="pd-printpage">
+          <h3>列印前先看一下</h3>
+          <p class="pd-summary"></p>
+          <div class="pd-checks">${['flat', 'size', 'thick', 'sides'].map((k) => `<div class="pd-card" data-name="check:${k}"><b></b><p></p></div>`).join('')}</div>
+          <p class="pd-hint">模擬檢查，不是真的切片結果。噴頭很燙，請大人幫忙。</p>
+          <div class="pd-stat" data-name="estimate"><span>列印時間（估計）</span><b></b></div>
+          <div class="pd-steps">${btn('load', '<i>1</i>裝料')}${btn('file', '<i>2</i>選檔')}${btn('start', '<i>3</i>開始')}</div>
+          <div class="pd-progrow"><div class="pd-progress" data-name="progress"><p></p><div><i></i></div></div>${btn('again', '再印一次')}</div>
+          <p class="pd-hint pd-remind"></p>
+        </div>
+        <div class="pd-pickpage">
+          <h3>現在可以拿嗎？</h3>
+          <div class="pd-temp" data-name="temp"><span>熱床</span><b></b></div>
+          <div class="pd-card pd-verdict"><b></b><p></p></div>
+          <div class="pd-twin">${btn('cool', '再等一下')}${btn('take', '拿起來')}</div>
+        </div>
         <div class="pd-slot"></div>
         <div class="pd-size"><span>做出來的大小</span><b></b></div>
       </div>`
@@ -123,7 +156,15 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     const cubeBox = q<SVGSVGElement>('.pd-cube')
     const sizes = q('.pd-sizes')
     const sizeText = q('.pd-size b')
+    const machine = q<HTMLCanvasElement>('.pd-machine')
+    const folder = q('.pd-folder')
+    const text = (sel: string, value: string) => kit.setIf(q(sel), 'text', value)
+    if (first.print) root.classList.add(`pd-${first.print}`)
+    /** 列印動畫還沒演完 */
+    let busy = false
     const isTall = kit.tallWatch(root)
+    /** 檔名(不含 .stl);列印分頁的檔案夾和匯出共用 */
+    const baseName = (p: ShapeParams) => `${first.print === 'coaster' ? `杯墊-${Math.round(p.sides)}邊` : `3D作品-${SHAPE_NAMES[p.kind]}`}-${sizeOf(boxOf(p)).map(mm).join('x')}mm`
     let latest: DesignState | null = null
     let sizesFor = ''
 
@@ -144,7 +185,6 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     }
 
     if (pressable) {
-      const baseName = (p: ShapeParams) => `3D作品-${SHAPE_NAMES[p.kind]}-${sizeOf(boxOf(p)).map(mm).join('x')}mm`
       fileTools(root, q('.pd-note'), {
         stl: () => (latest ? { name: safeName(baseName(latest.p), 'stl'), data: toStl(solidMesh(latest.p)) } : null),
       })
@@ -169,6 +209,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
       ro.observe(box)
     }
     scene.addEventListener('pointerdown', (e) => {
+      if (e.target instanceof Element && e.target.closest('.pd-folder')) return
       from0 = { x: e.clientX, y: e.clientY, at: offset }
       moved = false
     })
@@ -211,9 +252,9 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
 
         // 面板:停在這一步的結果
         const { p } = to
-        if (sizesFor !== p.kind) {
-          sizesFor = p.kind
-          sizes.innerHTML = SLIDERS[p.kind].map(row).join('')
+        if (sizesFor !== `${p.kind}/${to.print}`) {
+          sizesFor = `${p.kind}/${to.print}`
+          sizes.innerHTML = slidersOf(p.kind, to.print).map(row).join('')
         }
         for (const input of root.querySelectorAll<HTMLInputElement>('.pd-range')) {
           const key = input.dataset.key as Key
@@ -239,6 +280,95 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         }
         const size = sizeOf(boxOf(p)).map(mm)
         kit.setIf(sizeText, 'text', `${size[0]} × ${size[1]} × ${size[2]} mm`)
+
+        // 列印分頁:設計、列印、取件
+        const mode = to.print ? to.mode : 'make'
+        root.dataset.mode = mode
+        for (const m of MODES) root.querySelector(`[data-t="mode:${m}"]`)?.classList.toggle('is-on', mode === m)
+        if (to.print) {
+          const checks = checksOf(p)
+          for (const c of checks) {
+            const el = q(`[data-name="check:${c.key}"]`)
+            el.classList.toggle('is-bad', c.level === 'bad')
+            el.classList.toggle('is-note', c.level === 'note')
+            text(`[data-name="check:${c.key}"] b`, c.title)
+            text(`[data-name="check:${c.key}"] p`, c.message)
+          }
+          const printing = kind === 'start' && view.ev!.p < 1
+          busy = printing
+          const layers = layersOf(p)
+          const done = printing ? Math.floor(view.ev!.p * layers) : to.printed ? layers : 0
+          const [bw, bd] = sizeOf(boxOf(p))
+          text('.pd-summary', `${SHAPE_NAMES[p.kind]}・${Math.round(p.sides)} 邊・直徑 ${p.radius * 2} mm・厚 ${p.height} mm`)
+          text('[data-name="estimate"] b', `約 ${minutesOf(p)} 分鐘`)
+          const able = (name: string, can: boolean, on = false) => {
+            const el = q(`.pd-panel [data-t="${name}"]`)
+            el.classList.toggle('is-off', !can && !on)
+            el.classList.toggle('is-on', on)
+            if (pressable) el.setAttribute('aria-disabled', String(!can))
+          }
+          able('load', !to.loaded, to.loaded)
+          able('file', to.loaded && !to.printed, to.filed)
+          able('start', to.filed && !to.printed, to.printed)
+          able('again', to.printed && !printing)
+          text('.pd-progress p', printing ? `列印中：第 ${done} / ${layers} 層` : to.printed ? `印好了！共 ${layers} 層` : to.filed ? '準備好了，按「開始」' : to.loaded ? '按「選檔」，打開要印的檔案' : '照 1 → 2 → 3 的順序')
+          q('.pd-progress i').style.width = `${((printing ? view.ev!.p : to.printed ? 1 : 0) * 100).toFixed(1)}%`
+          const red = hasBad(checks)
+          text('.pd-remind', to.filed ? `檔案：${baseName(p)}.stl${red ? '（檢查還有紅色的地方）' : ''}` : red ? '檢查還有紅色的地方，建議先改好再印。' : '')
+          const temp = Math.round(kind === 'cool' ? kit.lerp(TEMPS[from.cooled], TEMPS[to.cooled], t) : to.printed ? TEMPS[to.cooled] : 25)
+          text('.pd-temp b', `${temp}°C`)
+          q('.pd-temp').classList.toggle('is-hot', temp > SAFE)
+          const verdict = (ok: boolean, title: string, message: string) => {
+            q('.pd-verdict').classList.toggle('is-bad', !ok)
+            text('.pd-verdict b', title)
+            text('.pd-verdict p', message)
+          }
+          if (!to.printed) verdict(true, '還沒印好', '先到「列印」分頁印出杯墊。')
+          else if (to.taken) verdict(true, '拿到了！', '放上杯子，就是你的杯墊。')
+          else if (to.tooHot) verdict(false, '還很燙，先不要拿！', `熱床降到 ${SAFE}°C 以下才能拿。`)
+          else verdict(temp <= SAFE, temp <= SAFE ? '涼了' : '熱床還熱熱的', temp <= SAFE ? '可以請大人幫忙拿下來了。' : '你覺得現在能拿嗎？')
+          able('cool', to.printed && !printing && !to.taken && to.cooled < TEMPS.length - 1)
+          able('take', to.printed && !printing && !to.taken)
+          // 虛擬檔案夾:只放目前的設計
+          folder.hidden = !to.folder || mode !== 'print'
+          text('.pd-file b', `${baseName(p)}.stl`)
+          text('.pd-file small', `${SHAPE_NAMES[p.kind]}・${Math.round(p.sides)} 邊・${bw} × ${bd} × ${p.height} mm`)
+          const pick = q('.pd-file')
+          if (to.folder) pick.dataset.t = 'pick'
+          else delete pick.dataset.t
+
+          if (mode !== 'make') {
+            const [cw, ch] = [scene.clientWidth, scene.clientHeight]
+            if (!cw || !ch) return
+            const ratio = Math.min(2, Math.max(0.1, (window.devicePixelRatio || 1) * (stageScale() || 1)))
+            const [pw, ph] = [Math.round(cw * ratio), Math.round(ch * ratio)]
+            if (machine.width !== pw || machine.height !== ph) Object.assign(machine, { width: pw, height: ph })
+            const height = p.height * (p.scale || 1)
+            const upto = printing ? view.ev!.p * height : to.printed ? height : 0
+            const swing = printing ? kit.clamp(Math.min(view.ev!.p, 1 - view.ev!.p) * 12) : 0
+            const phase = printing ? view.ev!.local / 150 : 0
+            const heat = mode === 'pickup' ? kit.clamp((temp - 25) / 35) : printing ? 1 : 0
+            const lift = to.taken ? (kind === 'take' ? t : 1) * 34 : 0
+            const ok = drawPrintMachine(
+              machine,
+              {
+                yaw: kit.lerp(from.yaw, to.yaw, t) + offset.yaw,
+                pitch: kit.clamp(kit.lerp(from.pitch, to.pitch, t) + offset.pitch, 12, 65),
+                p,
+                upto,
+                lift,
+                nozzle: printing ? { x: Math.cos(phase) * (bw / 2) * swing, z: upto + 0.5, hot: true } : { x: 36, z: 30, hot: false },
+                bedY: printing ? -Math.sin(phase * 0.37) * (bd / 2) * swing : 0,
+                spin: printing ? view.ev!.local : 0,
+                heat,
+                lcd: printing ? `列印中 ${Math.round(view.ev!.p * 100)}%` : `熱床 ${temp}°C`,
+              },
+              () => redraw(),
+            )
+            if (ok !== null) nogl.hidden = ok
+            return
+          }
+        }
 
         // 工作區:換形狀時前半舊的淡出、後半新的淡入;其他動作尺寸平順變過去
         const swap = from.p.kind !== to.p.kind && t < 1
@@ -270,6 +400,8 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         if (ok !== null) nogl.hidden = ok
       },
       press(name) {
+        // 還在印:不能清掉、降溫或拿起來
+        if (busy && (name === 'again' || name === 'cool' || name === 'take' || name.startsWith('mode:'))) return null
         // 按視角鈕:自己拖出來的角度歸零,才會正好是那個視角
         if (name.startsWith('view:')) offset = { yaw: 0, pitch: 0 }
         return latest ? pressSteps(latest, name) : null
@@ -281,6 +413,10 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         if (name === 'toolbar') return q('.pd-bar')
         if (name === 'cube') return cubeBox as unknown as HTMLElement
         if (name === 'shapes' || name === 'size' || name === 'slot') return q(`.pd-${name}`)
+        if (name === 'tabs') return q('.pd-modes')
+        if (name === 'folder') return q('.pd-folder')
+        if (name === 'pick') return q('.pd-file')
+        if (name.startsWith('check:') || name === 'estimate' || name === 'progress' || name === 'temp') return root.querySelector<HTMLElement>(`[data-name="${name}"]`)
         if (name.startsWith('field:')) return root.querySelector<HTMLElement>(`.pd-row[data-key="${name.slice(6)}"]`)
         if (name === 'stl') return q(`[data-file="${name}"]`)
         return root.querySelector<HTMLElement>(`[data-t="${name}"]`)

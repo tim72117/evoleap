@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import actor from './actor'
 import { cubeFaces, dimensions, boxOf, viewFor } from './scene'
+import { checksOf } from './print'
 import { pressSteps, viewOf, type DesignProps, type DesignState, type Kind, type Step } from './shape'
 
 const start = (props: DesignProps = {}) => actor.init!(props) as DesignState
@@ -77,5 +78,23 @@ describe('print3d-design', () => {
     expect(cubeFaces(0, 90, 10).map((f) => f.name)).toEqual(['上'])
     expect(cubeFaces(0, 0, 10).map((f) => f.name)).toEqual(['前'])
     expect(cubeFaces(-90, 0, 10).map((f) => f.name)).toEqual(['右'])
+  })
+
+  it('杯墊用途:邊數到 64、列印分頁檢查與流程', () => {
+    const a = start({ print: 'coaster', shape: 'prism', shapes: ['prism'], sides: 4, radius: 35, height: 5 })
+    expect(run(a, 'adjust', { adjust: { sides: 64, height: 3 } }).p.sides).toBe(64)
+    expect(() => run(a, 'adjust', { adjust: { sides: 65 } })).toThrow()
+    expect(() => start({ shape: 'prism', sides: 40 })).toThrow()
+    expect(checksOf(a.p).map((c) => c.level)).toEqual(['ok', 'ok', 'ok', 'note'])
+    expect(checksOf({ ...a.p, height: 3, radius: 20 }).filter((c) => c.level === 'bad').length).toBe(2)
+    let st = run(a, 'mode', { mode: 'print' })
+    expect(() => run(st, 'file', { file: true })).toThrow()
+    expect(press(st, 'start')).toBeNull()
+    st = press(press(press(st, 'load')!, 'file')!, 'pick')!
+    st = run(st, 'start', { start: true })
+    expect(st.printed).toBe(true)
+    expect(run(st, 'take', { take: true }).tooHot).toBe(true)
+    // 改了設計,印好的就作廢
+    expect(run(st, 'adjust', { adjust: { sides: 8 } }).printed).toBe(false)
   })
 })

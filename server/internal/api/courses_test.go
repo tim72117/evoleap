@@ -206,7 +206,7 @@ func TestTopicListNoStore(t *testing.T) {
 // 首頁主題卡片的觀看次數:公開、帶快取、只有次數
 func TestTopicViewsAPI(t *testing.T) {
 	rec := call(newTestServer(t), http.MethodGet, "/api/topics/views", "", nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"views"`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"views"`) || !strings.Contains(rec.Body.String(), `"opened"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=300" {

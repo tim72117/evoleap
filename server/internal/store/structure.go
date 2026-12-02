@@ -309,7 +309,12 @@ func (s *Store) CreateLesson(ctx context.Context, user, courseID string, l NewLe
 		if err := tx.Model(&lessonRow{}).Where("course_id = ?", courseID).Select("COALESCE(MAX(position), -1)").Scan(&last).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&lessonRow{CourseID: courseID, ID: l.ID, UnitID: l.UnitID, Title: l.Title, Summary: l.Summary, Position: last + 1, Access: l.Access, Status: l.Status, Minutes: l.Minutes, Key: newLessonKey()}).Error; err != nil {
+		row := lessonRow{CourseID: courseID, ID: l.ID, UnitID: l.UnitID, Title: l.Title, Summary: l.Summary, Position: last + 1, Access: l.Access, Status: l.Status, Minutes: l.Minutes, Key: newLessonKey()}
+		if row.Status == LessonOpen {
+			t := now()
+			row.OpenedAt = &t
+		}
+		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
 		if err := renumberLessons(tx, courseID); err != nil {

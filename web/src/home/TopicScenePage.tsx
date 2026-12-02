@@ -37,6 +37,8 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     topic: { path: TOPIC_PATHS.print3d },
     interaction: () => 'static',
     markDraft: true,
+    // 單元 2 的課(畫繪圖軟體):一打開就是互動畫面、旁白同步
+    autoStart: (id) => id.startsWith('2.'),
   },
   // 在產品裡放進 AI 功能:模擬畫面直接在演員上操作(靜態互動);「課程地圖」回這門課的總覽頁
   onagent: {

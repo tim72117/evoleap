@@ -530,7 +530,8 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     const fixed = !split && !!def?.fixedSize
     // matchVideo 的頁面(onagent),其他可以直接操作的演員:和播放時一樣 —— 照腳本的位置換算到影片畫面上(版面大小與倍率都和影片相同),互動時不會變大或跳動。
     // 影片舞台上的這位演員互動時已經拿掉(stage.detach),所以不量它,量影片舞台本身
-    const zoomed = matchVideo && !beside && !fixed && !asPage && !!def?.selfPress
+    // 固定尺寸的演員(3D 列印的繪圖軟體)也一樣:版面照腳本的位置(place)大小,不放大成 1920×1080
+    const zoomed = matchVideo && !beside && !asPage && !!def?.selfPress
     const videoStage = (): HTMLElement | undefined => {
       const layer = host.parentElement
       return [...(layer?.parentElement?.querySelectorAll<HTMLElement>('.live-stage') ?? [])].find((el) => !layer?.contains(el))
@@ -571,7 +572,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
           width: `${at.w}px`, height: `${at.h}px`, transformOrigin: '0 0', transform: `scale(${k.toFixed(4)})`,
         })
       }
-      if (!fixed) return
+      if (!fixed || zoomed) return
       Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' })
       const w = canvas.offsetWidth || 1
       const h = canvas.offsetHeight || 1

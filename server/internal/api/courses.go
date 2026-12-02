@@ -95,7 +95,8 @@ func (s *Server) handleTopicList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"topics": topics})
 }
 
-// handleTopicViews 回傳每個主題的觀看次數(GET /api/topics/views,首頁主題卡片顯示);公開、不用登入,只有次數沒有任何個人資料。
+// handleTopicViews 回傳每個主題的觀看次數 views,與開放時間 opened(主題 id → 底下已開放的課最近一次開放的時間,RFC3339;沒有紀錄的主題不出現)
+// (GET /api/topics/views,首頁主題卡片顯示與排序);公開、不用登入,只有次數與時間,沒有任何個人資料。
 func (s *Server) handleTopicViews(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Store == nil {
 		writeError(w, http.StatusServiceUnavailable, "no_store", "課程資料庫尚未設定")
@@ -106,6 +107,11 @@ func (s *Server) handleTopicViews(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	opened, err := s.cfg.Store.TopicOpened(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	writeJSON(w, http.StatusOK, map[string]any{"views": views})
+	writeJSON(w, http.StatusOK, map[string]any{"views": views, "opened": opened})
 }

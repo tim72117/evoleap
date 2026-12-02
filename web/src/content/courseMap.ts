@@ -22,6 +22,8 @@ export type MapLesson = {
   minutes?: number
   /** 這一課的唯一識別(改課號、換腳本都不變);追蹤紀錄記成 lesson:<key>,伺服器會把舊格式 live:/kids:<腳本> 換成它 */
   key?: string
+  /** 第一次開放的時間(RFC3339);只有已開放、且有紀錄的課才有 */
+  openedAt?: string
 }
 export type MapUnit = {
   id: string

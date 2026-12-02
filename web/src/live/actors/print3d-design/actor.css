@@ -133,3 +133,69 @@
 .A-print3d-design .pd-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 16px 28px; font-size: 26px; line-height: 1.4; color: #0b655e; background: rgba(255, 255, 255, .96); border-radius: 32px; box-shadow: inset 0 0 0 3px rgba(18, 133, 123, .5), 0 10px 24px -10px rgba(76, 62, 36, .4); pointer-events: auto; cursor: pointer; }
 .A-print3d-design .pd-note.is-bad { color: #a3241a; box-shadow: inset 0 0 0 3px rgba(185, 45, 32, .6), 0 10px 24px -10px rgba(76, 62, 36, .4); }
 .A-print3d-design .pd-note[hidden] { display: none; }
+
+/* 列印用途(prop print):設計、列印、取件三個分頁。非「設計」時整個畫面讓給印表機 */
+.A-print3d-design .pd-modes { flex: none; }
+.A-print3d-design .pd-tab { min-width: 150px; padding: 0 22px; font-size: 26px; }
+.A-print3d-design .pd-tab i { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-right: 4px; font-style: normal; font-size: 22px; border-radius: 50%; background: rgba(255, 255, 255, .7); color: #0b655e; }
+.A-print3d-design .pd-tab.is-on i { background: #fff; }
+.A-print3d-design .pd-machine { display: none; }
+.A-print3d-design .pd-printpage, .A-print3d-design .pd-pickpage { display: none; }
+.A-print3d-design.pd-coaster .pd-hollowing, .A-print3d-design.pd-coaster .pd-scaling { display: none; }
+.A-print3d-design[data-mode="print"] .pd-printpage, .A-print3d-design[data-mode="pickup"] .pd-pickpage { display: flex; flex-direction: column; }
+.A-print3d-design[data-mode="print"] .pd-printpage > *, .A-print3d-design[data-mode="pickup"] .pd-pickpage > * { flex: none; }
+.A-print3d-design:not([data-mode="make"]) { grid-template-columns: minmax(0, 1fr) 580px; grid-template-areas: "bar bar" "scene panel"; }
+.A-print3d-design.pd-tallscreen:not([data-mode="make"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar" "scene" "panel"; }
+.A-print3d-design:not([data-mode="make"]) .pd-shapes, .A-print3d-design:not([data-mode="make"]) .pd-history, .A-print3d-design:not([data-mode="make"]) .pd-files,
+.A-print3d-design:not([data-mode="make"]) .pd-views, .A-print3d-design:not([data-mode="make"]) .pd-name, .A-print3d-design:not([data-mode="make"]) .pd-sizes,
+.A-print3d-design:not([data-mode="make"]) .pd-hollowing, .A-print3d-design:not([data-mode="make"]) .pd-scaling, .A-print3d-design:not([data-mode="make"]) .pd-size,
+.A-print3d-design:not([data-mode="make"]) .pd-over, .A-print3d-design:not([data-mode="make"]) .pd-cube,
+.A-print3d-design:not([data-mode="make"]) .pd-gl:not(.pd-machine) { display: none; }
+.A-print3d-design:not([data-mode="make"]) .pd-machine { display: block; }
+.A-print3d-design:not([data-mode="make"]) .pd-bar { justify-content: flex-start; }
+.A-print3d-design .pd-printpage h3, .A-print3d-design .pd-pickpage h3 { margin: 0; padding: 0 6px; font-size: 28px; }
+.A-print3d-design .pd-summary { margin: 0; padding: 0 6px; font-size: 24px; color: #33414f; }
+.A-print3d-design .pd-checks { display: flex; flex-direction: column; gap: 8px; }
+.A-print3d-design .pd-card { padding: 6px 18px; border-radius: 24px; background: rgba(224, 245, 238, .8); box-shadow: inset 0 0 0 2px rgba(18, 133, 123, .4); }
+.A-print3d-design .pd-card b { display: block; font-size: 23px; color: #0b655e; }
+.A-print3d-design .pd-card p { margin: 0; font-size: 20px; line-height: 1.3; color: #33414f; }
+.A-print3d-design .pd-card.is-note { background: rgba(255, 244, 214, .9); box-shadow: inset 0 0 0 3px rgba(217, 140, 10, .55); }
+.A-print3d-design .pd-card.is-note b { color: #8a5300; }
+.A-print3d-design .pd-card.is-bad { background: rgba(255, 232, 228, .85); box-shadow: inset 0 0 0 3px rgba(185, 45, 32, .55); }
+.A-print3d-design .pd-card.is-bad b { color: #a3241a; }
+.A-print3d-design .pd-hint { margin: 0; padding: 0 6px; font-size: 19px; line-height: 1.35; color: #525a65; }
+.A-print3d-design .pd-hint:empty { display: none; }
+.A-print3d-design .pd-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 6px; }
+.A-print3d-design .pd-stat span { font-size: 22px; color: #525a65; }
+.A-print3d-design .pd-stat b { font-size: 28px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.A-print3d-design .pd-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.A-print3d-design .pd-steps .pd-btn { min-height: 64px; font-size: 25px; padding: 0 6px; }
+.A-print3d-design .pd-steps i { display: inline-grid; place-items: center; width: 34px; height: 34px; font-style: normal; font-size: 21px; border-radius: 50%; background: rgba(255, 255, 255, .7); color: #0b655e; }
+.A-print3d-design .pd-progress { padding: 0 6px; font-size: 22px; }
+.A-print3d-design .pd-progress p { margin: 0; }
+.A-print3d-design .pd-progress div { height: 16px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .6); box-shadow: inset 0 1px 4px rgba(76, 62, 36, .25); }
+.A-print3d-design .pd-progress i { display: block; height: 100%; background: #12857b; }
+.A-print3d-design .pd-temp { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 10px; color: #0b655e; }
+.A-print3d-design .pd-temp span { font-size: 26px; color: #525a65; }
+.A-print3d-design .pd-temp b { font-size: 80px; font-variant-numeric: tabular-nums; }
+.A-print3d-design .pd-temp.is-hot { color: #b42318; }
+.A-print3d-design .pd-twin { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.A-print3d-design .pd-folder { position: absolute; inset: 40px 60px auto; z-index: 3; display: flex; flex-direction: column; gap: 14px; padding: 22px 28px; background: rgba(255, 255, 255, .97); border-radius: 24px; box-shadow: inset 0 0 0 3px rgba(18, 133, 123, .45), 0 18px 40px -14px rgba(76, 62, 36, .45); pointer-events: auto; cursor: default; }
+.A-print3d-design .pd-folder[hidden] { display: none; }
+.A-print3d-design .pd-folder-head { display: flex; align-items: center; justify-content: space-between; font-size: 32px; color: #0b655e; }
+.A-print3d-design .pd-folder-head .pd-btn { min-height: 60px; padding: 0 24px; font-size: 24px; }
+.A-print3d-design .pd-folder p { margin: 0; font-size: 24px; color: #4d5a58; }
+.A-print3d-design .pd-file { display: grid; grid-template-columns: 52px 1fr; column-gap: 14px; align-items: center; padding: 16px; font: inherit; text-align: left; color: #233; background: #f3faf8; border: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(18, 133, 123, .25); }
+.A-print3d-design button.pd-file { cursor: pointer; }
+.A-print3d-design button.pd-file:hover { box-shadow: inset 0 0 0 3px #12857b; }
+.A-print3d-design .pd-file i { grid-row: span 2; width: 44px; height: 54px; border-radius: 6px 16px 6px 6px; background: #2b968a; }
+.A-print3d-design .pd-file b { font-size: 24px; overflow-wrap: anywhere; }
+.A-print3d-design .pd-file small { font-size: 20px; color: #5b6b68; }
+.A-print3d-design.pd-tallscreen .pd-tab { flex: 1 1 0; flex-direction: row; min-width: 0; padding: 0 6px; font-size: 24px; }
+.A-print3d-design.pd-tallscreen .pd-modes { flex: 1 1 auto; }
+
+.A-print3d-design .pd-progrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.A-print3d-design .pd-progrow .pd-btn { min-height: 56px; padding: 0 20px; font-size: 22px; }
+.A-print3d-design .pd-printpage, .A-print3d-design .pd-pickpage { gap: 8px; }
+/* 直式:互動點的按鈕放在這個空位裡,留夠高才不會蓋住下面的操作 */
+.A-print3d-design.pd-tallscreen .pd-panel > .pd-slot { flex: 0 0 auto; min-height: 150px; }

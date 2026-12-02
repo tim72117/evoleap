@@ -67,6 +67,10 @@ func Connect(dsn string) (*Store, error) {
 	if err := migrateLessonKeys(db); err != nil {
 		return nil, fmt.Errorf("lesson keys: %w", err)
 	}
+	// 開放時間:已開放但還沒有 opened_at 的課,從修改紀錄補(可重複執行,不覆蓋已有的值,見 opened.go)
+	if err := backfillOpenedAt(db); err != nil {
+		return nil, fmt.Errorf("opened_at: %w", err)
+	}
 	// 主題內容的一次性轉換(可重複執行);放在連線時,新版伺服器上線就讀得到,不用等同步工作
 	err = db.Transaction(func(tx *gorm.DB) error {
 		n, err := structureTopics(tx, nil)

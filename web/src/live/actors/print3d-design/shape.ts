@@ -2,6 +2,7 @@
 // 幾何在 shapes/mesh.ts(和研發基地的繪圖工具共用)。
 import { DEFAULTS, type ShapeKind, type ShapeParams } from '../../../shapes/mesh'
 import type { CommonStepFields, ScriptStep } from '../../types'
+import { PRINT_KINDS, applyPrint, isPrintName, pressPrint, type Mode, type PrintKind } from './print'
 
 export const SHAPES = ['box', 'prism', 'cone', 'sphere', 'vase', 'twist', 'star'] as const satisfies readonly ShapeKind[]
 export const SHAPE_NAMES: Record<ShapeKind, string> = { box: '方塊', prism: '多邊形柱', cone: '錐台', sphere: '球', vase: '花瓶', twist: '扭轉柱', star: '星星柱' }
@@ -20,6 +21,13 @@ export const SLIDERS: Record<ShapeKind, Slider[]> = {
   twist: [s('sides', '邊數', 3, 12, 1), s('radius', '半徑', 5, 40, 5), s('height', '高', 10, 100, 5), s('twist', '扭轉', 0, 360, 30)],
   star: [s('sides', '尖角數', 3, 12, 1), s('radius', '半徑', 5, 40, 5), s('inner', '內圈大小', 0.2, 0.9, 0.1), s('height', '高', 5, 80, 5), s('twist', '扭轉', 0, 360, 30)],
 }
+/** 設計用途(prop print):換掉某些形狀的滑桿範圍。coaster = 杯墊(2.1):邊數 3–64、半徑 10–40、厚度 2–12 mm */
+export const PRINT_PROFILES = ['coaster'] as const
+export type Profile = (typeof PRINT_PROFILES)[number]
+const PROFILE_SLIDERS: Record<Profile, Partial<Record<ShapeKind, Slider[]>>> = {
+  coaster: { prism: [s('sides', '邊數', 3, 64, 1), s('radius', '半徑', 10, 40, 5), s('height', '厚度', 2, 12, 1)] },
+}
+export const slidersOf = (kind: ShapeKind, profile: Profile | null | undefined): Slider[] => (profile && PROFILE_SLIDERS[profile][kind]) || SLIDERS[kind]
 export const WALL = s('wall', '壁厚', 1, 5, 0.5)
 export const SCALE = s('scale', '整體縮放', 0.5, 2, 0.25)
 /** 打開挖空時的預設壁厚 mm */
@@ -66,6 +74,8 @@ export type DesignProps = Partial<Record<Key, number>> & {
   pitch?: number
   /** 一開始就開線框 */
   wire?: boolean
+  /** 用途:有寫就多一個「列印」分頁(設計 → 列印 → 取件),滑桿範圍照用途(見 PRINT_PROFILES) */
+  print?: Profile
 }
 
 export type DesignState = {
@@ -82,9 +92,20 @@ export type DesignState = {
   yaw: number
   pitch: number
   wire: boolean
+  print: Profile | null
+  /** 列印分頁的狀態(沒有 print 用途時都不會動) */
+  mode: Mode
+  loaded: boolean
+  filed: boolean
+  printed: boolean
+  cooled: number
+  tooHot: boolean
+  taken: boolean
+  /** 選檔的檔案夾開著 */
+  folder: boolean
 }
 
-export const KINDS = ['shape', 'adjust', 'hollow', 'undo', 'redo', 'reset', 'turn', 'tilt', 'view', 'wire'] as const
+export const KINDS = ['shape', 'adjust', 'hollow', 'undo', 'redo', 'reset', 'turn', 'tilt', 'view', 'wire', ...PRINT_KINDS] as const
 export type Kind = (typeof KINDS)[number]
 export type Step = CommonStepFields & {
   shape?: ShapeKind
@@ -99,23 +120,33 @@ export type Step = CommonStepFields & {
   tilt?: number
   view?: ViewName
   wire?: boolean
+  mode?: Mode
+  load?: boolean
+  browse?: boolean
+  file?: boolean
+  close?: boolean
+  start?: boolean
+  again?: boolean
+  cool?: boolean | 'all'
+  take?: boolean
 }
 
-export const sliderOf = (kind: ShapeKind, key: string): Slider | null => (key === 'wall' ? WALL : key === 'scale' ? SCALE : (SLIDERS[kind].find((r) => r.key === key) ?? null))
+export const sliderOf = (kind: ShapeKind, key: string, profile?: Profile | null): Slider | null =>
+  key === 'wall' ? WALL : key === 'scale' ? SCALE : (slidersOf(kind, profile).find((r) => r.key === key) ?? null)
 
 /** 這個形狀可以設定這個值嗎;不行就丟錯 */
-function checked(kind: ShapeKind, key: string, value: number): number {
-  const r = sliderOf(kind, key)
-  if (!r) throw new Error(`${SHAPE_NAMES[kind]}沒有「${key}」,可以調整:${[...SLIDERS[kind].map((x) => x.key), 'wall', 'scale'].join('、')}`)
+function checked(kind: ShapeKind, key: string, value: number, profile: Profile | null): number {
+  const r = sliderOf(kind, key, profile)
+  if (!r) throw new Error(`${SHAPE_NAMES[kind]}沒有「${key}」,可以調整:${[...slidersOf(kind, profile).map((x) => x.key), 'wall', 'scale'].join('、')}`)
   if (key === 'wall' && value === 0) return 0
   if (!(value >= r.min && value <= r.max) || Math.abs(snap(value, r) - value) > 1e-6) throw new Error(`${key} 要在 ${r.min} 到 ${r.max}、每格 ${r.step}${key === 'wall' ? '(0 是實心)' : ''},現在是 ${value}`)
   return snap(value, r)
 }
 
 /** 換形狀:新形狀的滑桿放不下的值,移到最近的一格 */
-function reshape(p: ShapeParams, kind: ShapeKind): ShapeParams {
+function reshape(p: ShapeParams, kind: ShapeKind, profile: Profile | null): ShapeParams {
   const next = { ...p, kind }
-  for (const r of SLIDERS[kind]) next[r.key] = snap(next[r.key], r)
+  for (const r of slidersOf(kind, profile)) next[r.key] = snap(next[r.key], r)
   return next
 }
 
@@ -139,13 +170,15 @@ export function initState(props: DesignProps): DesignState {
   const shapes = props.shapes ?? SHAPES
   const kind = props.shape ?? shapes[0]
   for (const k of [...shapes, kind]) if (!SHAPES.includes(k)) throw new Error(`形狀要是 ${SHAPES.join('、')}`)
-  const p = reshape({ ...DEFAULTS }, kind)
-  for (const r of [...SLIDERS[kind], WALL, SCALE]) {
+  const print = props.print ?? null
+  if (print && !PRINT_PROFILES.includes(print)) throw new Error(`print 要是 ${PRINT_PROFILES.join('、')}`)
+  const p = reshape({ ...DEFAULTS }, kind, print)
+  for (const r of [...slidersOf(kind, print), WALL, SCALE]) {
     const v = props[r.key]
-    if (v !== undefined) p[r.key] = checked(kind, r.key, v)
+    if (v !== undefined) p[r.key] = checked(kind, r.key, v, print)
   }
   const at = VIEWS[viewName(props.view ?? 'iso')]
-  return { p, first: p, shapes, wall: p.wall || FIRST_WALL, past: [], future: [], drag: null, yaw: finite(props.yaw ?? at.yaw, 'yaw'), pitch: pitchOk(props.pitch ?? at.pitch), wire: !!props.wire }
+  return { p, first: p, shapes, wall: p.wall || FIRST_WALL, past: [], future: [], drag: null, yaw: finite(props.yaw ?? at.yaw, 'yaw'), pitch: pitchOk(props.pitch ?? at.pitch), wire: !!props.wire, print, ...FRESH }
 }
 
 /** 設計改成 p:記一步復原(沒有變就不記) */
@@ -155,7 +188,17 @@ function edit(st: DesignState, p: ShapeParams, drag: string | null = null): Desi
   return { ...st, p, wall: p.wall || st.wall, drag, future: [], past: merged ? st.past : [...st.past.slice(-49), st.p] }
 }
 
+/** 還沒印過的列印狀態(裝好的料不清) */
+const FRESH = { mode: 'make', loaded: false, filed: false, printed: false, cooled: 0, tooHot: false, taken: false, folder: false } as const
+
 export function applyStep(st: DesignState, kind: Kind, step: Step): DesignState {
+  const next = applyOne(st, kind, step)
+  // 設計一改,選好的檔和印好的東西就作廢
+  return next.p !== st.p && st.print ? { ...next, filed: false, printed: false, cooled: 0, tooHot: false, taken: false, folder: false } : next
+}
+
+function applyOne(st: DesignState, kind: Kind, step: Step): DesignState {
+  if ((PRINT_KINDS as readonly string[]).includes(kind)) return applyPrint(st, kind as PrintKind, step)
   if (kind === 'turn') return { ...st, yaw: finite(st.yaw + Number(step.turn), 'turn') }
   if (kind === 'tilt') return { ...st, pitch: pitchOk(st.pitch + Number(step.tilt)) }
   if (kind === 'view') {
@@ -165,13 +208,13 @@ export function applyStep(st: DesignState, kind: Kind, step: Step): DesignState 
   if (kind === 'wire') return { ...st, wire: step.wire !== false }
   if (kind === 'shape') {
     if (!SHAPES.includes(step.shape as ShapeKind)) throw new Error(`shape 要是 ${SHAPES.join('、')}`)
-    return edit(st, reshape(st.p, step.shape as ShapeKind))
+    return edit(st, reshape(st.p, step.shape as ShapeKind, st.print))
   }
   if (kind === 'adjust') {
     const entries = Object.entries(step.adjust ?? {})
     if (!entries.length) throw new Error('adjust 要寫改哪個尺寸,例如 { "height": 40 }')
     const p = { ...st.p }
-    for (const [key, v] of entries) p[key as Key] = checked(st.p.kind, key, Number(v))
+    for (const [key, v] of entries) p[key as Key] = checked(st.p.kind, key, Number(v), st.print)
     return edit(st, p, step.gesture ?? null)
   }
   if (kind === 'hollow') return edit(st, { ...st.p, wall: step.hollow === false ? 0 : st.p.wall || st.wall })
@@ -194,13 +237,14 @@ export function pressSteps(st: DesignState, name: string): ScriptStep[] | null {
   if (name.startsWith('set:')) {
     // set:<欄位>=<值>#<第幾次拖曳>
     const [, key, value, drag] = /^set:(\w+)=([\d.]+)#(\d+)$/.exec(name) ?? []
-    if (!key || !sliderOf(st.p.kind, key) || st.p[key as Key] === Number(value)) return null
+    if (!key || !sliderOf(st.p.kind, key, st.print) || st.p[key as Key] === Number(value)) return null
     return one({ adjust: { [key]: Number(value) }, gesture: `${key}#${drag}`, ms: 200 })
   }
   if (name.startsWith('view:')) {
     const view = name.slice(5) as ViewName
     return VIEW_NAMES.includes(view) ? one({ view }) : null
   }
+  if (st.print && isPrintName(name)) return pressPrint(st, name)
   if (name === 'wire') return one({ wire: !st.wire })
   if (name === 'hollow') return one({ hollow: !st.p.wall })
   if (name === 'undo') return st.past.length ? one({ undo: true }) : null

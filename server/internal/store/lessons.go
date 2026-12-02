@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -49,6 +50,8 @@ type lessonRow struct {
 	Minutes int `gorm:"not null;default:0"`
 	// Key 是這一課的唯一識別(見 lessonkeys.go):新增時產生、永遠不變,改課號、換腳本都不影響;追蹤紀錄一律用它
 	Key string `gorm:"column:lesson_key;size:16;uniqueIndex:idx_lessons_key"`
+	// OpenedAt 是這一課第一次變成 open 的時間(之後改回草稿再開也不變);沒有紀錄可補的舊課是空的(見 opened.go)
+	OpenedAt *time.Time `gorm:"column:opened_at"`
 }
 
 func (lessonRow) TableName() string { return "lessons" }
@@ -155,8 +158,18 @@ func upsertUnits(tx *gorm.DB, courseID string, units []unitSeed) error {
 		}
 	}
 	if len(ls) > 0 {
+		// 已經有、但還不是 open 的課,這次匯入若變成 open,就是它第一次開放(新增的課不填,見 opened.go)
+		var notOpen []string
+		if err := tx.Model(&lessonRow{}).Where("course_id = ? AND status <> ?", courseID, LessonOpen).Pluck("id", &notOpen).Error; err != nil {
+			return err
+		}
 		if err := tx.Clauses(clause.OnConflict{Columns: key, DoUpdates: clause.AssignmentColumns([]string{"unit_id", "title", "summary", "position", "access", "status", "script", "minutes"})}).Create(&ls).Error; err != nil {
 			return err
+		}
+		if len(notOpen) > 0 {
+			if err := tx.Model(&lessonRow{}).Where("course_id = ? AND id IN ? AND status = ? AND opened_at IS NULL", courseID, notOpen, LessonOpen).Update("opened_at", now()).Error; err != nil {
+				return err
+			}
 		}
 	}
 	unitIDs := make([]string, len(us))
@@ -229,6 +242,8 @@ type MapLesson struct {
 	Minutes int `json:"minutes,omitempty"`
 	// Key 是這一課的唯一識別;追蹤紀錄記成 lesson:<key>
 	Key string `json:"key,omitempty"`
+	// OpenedAt 是第一次開放的時間(RFC3339);只有已開放(open)的課、而且有紀錄時才有
+	OpenedAt string `json:"openedAt,omitempty"`
 }
 
 // CourseMapOf 回傳一門課的課程地圖;課程不存在時回 ErrCourseNotFound。
@@ -284,7 +299,11 @@ func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (Course
 		if status == LessonDraft && !drafts {
 			status, script = LessonPlanned, ""
 		}
-		m.Units[i].Lessons = append(m.Units[i].Lessons, MapLesson{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes, Key: l.Key})
+		ml := MapLesson{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes, Key: l.Key}
+		if status == LessonOpen && l.OpenedAt != nil {
+			ml.OpenedAt = l.OpenedAt.UTC().Format(time.RFC3339)
+		}
+		m.Units[i].Lessons = append(m.Units[i].Lessons, ml)
 	}
 	return m, nil
 }
