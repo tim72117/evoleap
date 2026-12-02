@@ -4,12 +4,26 @@
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-02
+
+沒有破壞性變更。資料庫多三張表(OAuth 用的 `oauth_clients`、`oauth_codes`、`oauth_grants`),伺服器啟動時自動建立,不用手動轉換;既有資料不動。遠端 MCP 與它的 OAuth 只在本機啟用,Cloud Run 上回 404。
+
+### 變更
+
+- `/api/cli-auth/start` 接受的回呼網址(`deploy-cloudrun.yml` 的 `CLI_AUTH_REDIRECT_ALLOWLIST`)多兩項,給 omixor 的網頁登入用:`https://omixor.io/api/auth/web/evoleap/callback` 與測試機 `https://omixor-tst.e-gps.tw/api/auth/web/evoleap/callback`。程式沒改,仍是逐字比對。
+
 ### 新增
+
+- 即時腳本(管理員):`evoleap mcp`(stdio MCP)讓 AI 工具改一份臨時腳本,研發基地 `/studio/live-script` 即時照著演並回報載入結果;API 在 `/api/live-script`。臨時腳本只放伺服器記憶體,正式站多台執行個體不共用,主要給本機開發用。
 
 - onagent 課切成兩課(1.1 範例、1.2 工具與做法);onagent 與「從做好到上線」0.3 打開就是互動畫面、旁白同步,互動時元件和播放時一樣大;git 練習面板改用點選忽略、字放大。
 - git 練習場 `/practice/git`(原型,登入會員):遠端 MCP `/mcp` 用 OAuth 授權(僅本機,Cloud Run 上關閉),AI 工具模擬 git,頁面用 `fc2-git` 即時演出;不碰電腦上的檔案。管理員的 `evoleap mcp` 照舊。
 - 「從做好到上線」0.3 多一段自己操作 Git:新增檔案、`.gitignore`、`git add`、`git commit`(`fc2-git` 的 `play`)。
 - Git 練習面板多「畫面／終端機」切換(`fc2-git` 的 `terminal: true`,0.3 的互動區):模擬終端機可打 `git status`、`add`、`commit -m`、`restore --staged`、`log`、`check-ignore`、`echo … >> .gitignore`、`cat`、`ls`,輸出照真的 git(英文),和畫面共用同一份狀態,AI 工具的操作也會印出來。
+
+### 修正
+
+- E2E:`/connect`、`/practice` 的頁面算內部頁(不進 sitemap、noindex),SEO 測試不再誤判;展示頁播放版面的測試改成重複量到排好為止,CI 較慢時不會量到一半。上一次推送(76d83e7)的測試因為這兩個沒過,所以沒有部署,這一版一起發佈。
 
 ## [0.67.4] - 2026-12-02
 

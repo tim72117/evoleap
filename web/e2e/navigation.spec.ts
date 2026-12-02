@@ -259,11 +259,15 @@ test('展示頁:播序章、從頭開始;開始播放後播放器和卡片同寬
   await page.locator('.vp-big').click()
   await expect(shrink).toBeVisible()
   await expect.poll(async () => (await page.locator('.vp').boundingBox())!.width).toBeGreaterThan(small.width * 1.3)
-  const c = (await card.boundingBox())!
-  const v = (await page.locator('.vp').boundingBox())!
-  const h2 = (await card.getByRole('heading', { name: '測試主題甲' }).boundingBox())!
-  expect(c.width - v.width).toBeLessThan(80) // 只差卡片的內距
-  expect(h2.y).toBeGreaterThanOrEqual(v.y + v.height)
+  // 版面是慢慢排好的(播放器變寬、標題往下移),每次重新量,等到排好再比;CI 比較慢時一次量會量到一半
+  await expect
+    .poll(async () => {
+      const c = (await card.boundingBox())!
+      const v = (await page.locator('.vp').boundingBox())!
+      const h2 = (await card.getByRole('heading', { name: '測試主題甲' }).boundingBox())!
+      return { narrow: c.width - v.width < 80, titleBelow: h2.y >= v.y + v.height } // 只差卡片的內距;標題在播放器下面
+    })
+    .toEqual({ narrow: true, titleBelow: true })
   await expect(lede).toBeHidden()
 
   // 縮小:回到原本的大小,次要內容回來
