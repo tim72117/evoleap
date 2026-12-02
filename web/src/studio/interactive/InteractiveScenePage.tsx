@@ -433,7 +433,9 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const w = Math.min(1500, Math.max(1080, Math.round((1920 * area.clientWidth) / area.clientHeight)))
       if (vp.style.getPropertyValue('--vp-w') !== `${w}px`) vp.style.setProperty('--vp-w', `${w}px`)
       // 舞台元素本身的寬度是舞台程式寫在內嵌樣式的,也要一起改
-      for (const el of vp.querySelectorAll<HTMLElement>('.live-stage')) if (el.style.width !== `${w}px`) el.style.width = `${w}px`
+      let changed = false
+      for (const el of vp.querySelectorAll<HTMLElement>('.live-stage')) if (el.style.width !== `${w}px`) { el.style.width = `${w}px`; changed = true }
+      if (changed) ctrl.current?.shell.refit()
     }
     const timer = window.setInterval(apply, 300)
     window.addEventListener('resize', apply)
