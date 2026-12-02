@@ -1,0 +1,209 @@
+{
+  "title": "一層一層長出來",
+  "lesson": "兒童 3D 列印課 · 1.1",
+  "cast": {
+    "kid": {
+      "actor": "print3d-layers",
+      "props": {
+        "shape": "dome",
+        "height": 30,
+        "layer": 5,
+        "choices": [
+          5,
+          3,
+          1,
+          0.2
+        ]
+      },
+      "place": {
+        "landscape": {
+          "x": 60,
+          "y": 40,
+          "w": 1800,
+          "h": 840
+        },
+        "portrait": {
+          "x": 40,
+          "y": 200,
+          "w": 1000,
+          "h": 1400
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "wait": 400,
+      "narration": "這是一台三D印表機。我們要印一個高三十毫米的小圓頂。先認識這台機器。",
+      "chapter": "認識印表機"
+    },
+    {
+      "callout": "kid:spool",
+      "text": "線材:印表機的材料",
+      "narration": "上面這捲是線材，是印表機用的塑膠。"
+    },
+    {
+      "callout": "kid:nozzle",
+      "text": "噴頭:把塑膠加熱後擠出來",
+      "narration": "噴頭把線材加熱到大約兩百度，融化後擠出來。"
+    },
+    {
+      "callout": "kid:xaxis",
+      "text": "X 軸:左右",
+      "narration": "噴頭沿著橫桿左右移動，這是 X 軸。"
+    },
+    {
+      "callout": "kid:yaxis",
+      "text": "Y 軸:前後",
+      "narration": "熱床前後移動，這是 Y 軸。"
+    },
+    {
+      "callout": "kid:zaxis",
+      "text": "Z 軸:上下",
+      "narration": "兩邊的螺旋桿讓噴頭上下移動，這是 Z 軸。每印完一層，就往上升一層。"
+    },
+    {
+      "callout": "kid:bed",
+      "text": "熱床:讓第一層黏住",
+      "narration": "下面的熱床也會加熱，讓第一層黏得住。"
+    },
+    {
+      "print": 1,
+      "narration": "噴頭先鋪好第一層。",
+      "chapter": "一層一層"
+    },
+    {
+      "print": "all",
+      "narration": "再一層、一層往上疊。圓頂就長出來了！"
+    },
+    {
+      "peek": 3,
+      "chapter": "看一層",
+      "narration": "把第三層拿起來看看。它是一片薄薄的圓。"
+    },
+    {
+      "peek": 5,
+      "narration": "第五層的圓比較小。每一層大小不一樣，疊起來就變成圓頂。"
+    },
+    {
+      "peek": false
+    },
+    {
+      "callout": "kid:layer",
+      "text": "層高:一層有多厚",
+      "narration": "一層有多厚，叫做層高。現在層高是五毫米，三十毫米高，疊了六層。",
+      "chapter": "層高"
+    },
+    {
+      "slice": 1,
+      "narration": "把層高改成一毫米，重新印一次。"
+    },
+    {
+      "print": "all",
+      "narration": "這次疊了三十層，邊邊的階梯變小了，看起來比較平滑。"
+    },
+    {
+      "slice": 0.2,
+      "chapter": "真的印表機",
+      "narration": "真的印表機，層高大約零點二毫米。一毫米放得下五層，三十毫米就要一百五十層。"
+    },
+    {
+      "print": "all",
+      "narration": "看，幾乎看不出階梯了。"
+    },
+    {
+      "wait": 400,
+      "narration": "層越薄越平滑，可是層數變多，噴頭要走更多次，所以印得比較久。"
+    },
+    {
+      "wait": 400,
+      "narration": "換你動手。點層高按鈕，噴頭就會印給你看。看夠了，按繼續看。",
+      "chapter": "動手試:印印看"
+    },
+    {
+      "checkpoint": "換層高,印印看",
+      "body": "點層高按鈕,看圓頂印出來有什麼不一樣。看夠了按「繼續看」。",
+      "id": "try-layers",
+      "skip": false,
+      "stage": {
+        "focus": "kid:panel",
+        "choices": "kid:slot",
+        "panel": false
+      },
+      "interact": {
+        "cast": [
+          "kid"
+        ],
+        "spots": [
+          {
+            "target": "kid:choice:5",
+            "id": "h5",
+            "label": "層高 5 毫米",
+            "steps": [
+              {
+                "slice": 5
+              },
+              {
+                "print": "all",
+                "narration": "層高五毫米：只要六層，階梯很明顯。"
+              }
+            ]
+          },
+          {
+            "target": "kid:choice:3",
+            "id": "h3",
+            "label": "層高 3 毫米",
+            "steps": [
+              {
+                "slice": 3
+              },
+              {
+                "print": "all",
+                "narration": "層高三毫米：十層。"
+              }
+            ]
+          },
+          {
+            "target": "kid:choice:1",
+            "id": "h1",
+            "label": "層高 1 毫米",
+            "steps": [
+              {
+                "slice": 1
+              },
+              {
+                "print": "all",
+                "narration": "層高一毫米：三十層，平滑多了。"
+              }
+            ]
+          },
+          {
+            "target": "kid:choice:0.2",
+            "id": "h0.2",
+            "label": "層高 0.2 毫米",
+            "steps": [
+              {
+                "slice": 0.2
+              },
+              {
+                "print": "all",
+                "narration": "層高零點二毫米：一百五十層，最平滑。"
+              }
+            ]
+          }
+        ]
+      },
+      "options": [
+        {
+          "label": "繼續看",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "wait": 400,
+      "narration": "今天學到三個名詞：層，層高，還有切片。把模型分成一層一層，就叫做切片。",
+      "chapter": "學會"
+    }
+  ]
+}

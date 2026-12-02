@@ -1,0 +1,258 @@
+{
+ "title": "第一次列印",
+ "lesson": "兒童 3D 列印課 · 1.2",
+ "cast": {
+  "kid": {
+   "actor": "print3d-nametag",
+   "place": {
+    "landscape": {
+     "x": 60,
+     "y": 40,
+     "w": 1800,
+     "h": 840
+    },
+    "portrait": {
+     "x": 40,
+     "y": 200,
+     "w": 1000,
+     "h": 1400
+    }
+   }
+  }
+ },
+ "steps": [
+  {
+   "wait": 400,
+   "chapter": "開場",
+   "narration": "嗨，我是 Lena。今天要來印一個有你名字的吊牌。"
+  },
+  {
+   "wait": 400,
+   "narration": "從做吊牌、檢查、切片、列印到取件，我們走一遍。"
+  },
+  {
+   "name": "小明",
+   "chapter": "做吊牌",
+   "narration": "先打上名字。我打「小明」。中文最多三個字。"
+  },
+  {
+   "tag": "circle",
+   "narration": "形狀可以選長方、圓角，或是圓形。"
+  },
+  {
+   "tag": "round",
+   "narration": "我選圓角。"
+  },
+  {
+   "callout": "kid:hole:left",
+   "text": "掛繩孔:穿繩子用",
+   "narration": "這個小洞是掛繩孔，之後可以穿繩子。"
+  },
+  {
+   "mode": "check",
+   "chapter": "檢查",
+   "narration": "印之前先檢查。字太小，筆畫太細，會印不清楚。"
+  },
+  {
+   "size": 6
+  },
+  {
+   "inset": 1,
+   "narration": "孔太靠邊，一拉就會斷。"
+  },
+  {
+   "size": 9,
+   "narration": "把字調大。"
+  },
+  {
+   "inset": 3,
+   "narration": "把孔往裡面移。兩個都變綠色了。"
+  },
+  {
+   "mode": "slice",
+   "chapter": "切片",
+   "narration": "印表機是一層一層印的。先把吊牌切成薄片。"
+  },
+  {
+   "layer": 10,
+   "narration": "下面這幾層是底板。"
+  },
+  {
+   "layer": "all",
+   "narration": "最上面幾層只印名字，所以字會凸起來。一共二十三層。"
+  },
+  {
+   "mode": "make",
+   "chapter": "存檔",
+   "narration": "做好了要存起來。我們存成 STL 檔，這是 3D 列印常用的檔案。"
+  },
+  {
+   "callout": "kid:save",
+   "text": "存成 STL",
+   "narration": "等一下列印的時候，要打開這個檔案。"
+  },
+  {
+   "naming": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "save": true
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "close": true
+  },
+  {
+   "wait": 400,
+   "narration": "換你了。打上你的名字，調好以後按「存成 STL」，再按繼續看。"
+  },
+  {
+   "checkpoint": "換你做吊牌",
+   "body": "打上你的名字，按「存成 STL」存好檔案，再按「繼續看」。",
+   "id": "make-save",
+   "skip": false,
+   "stage": {
+    "focus": "kid:panel",
+    "choices": "kid:slot",
+    "panel": false
+   },
+   "options": [
+    {
+     "label": "繼續看",
+     "steps": []
+    }
+   ]
+  },
+  {
+   "mode": "print",
+   "chapter": "列印",
+   "narration": "接下來列印。噴頭很燙，要請大人幫忙。"
+  },
+  {
+   "callout": "kid:load",
+   "text": "1 裝料",
+   "narration": "第一步，裝上線材。"
+  },
+  {
+   "callout": "kid:file",
+   "text": "2 選檔",
+   "narration": "第二步，選檔。打開剛剛存的 STL。"
+  },
+  {
+   "callout": "kid:start",
+   "text": "3 開始",
+   "narration": "第三步，按開始。"
+  },
+  {
+   "wait": 400,
+   "narration": "換你操作。三個步驟照順序按，印出你自己的吊牌。"
+  },
+  {
+   "checkpoint": "換你列印",
+   "body": "按「1 裝料」，再按「2 選檔」打開你存的 STL，最後按「3 開始」。還沒存檔就回「做吊牌」存一次。",
+   "id": "load-print",
+   "skip": false,
+   "stage": {
+    "focus": "kid:panel",
+    "choices": "kid:slot",
+    "panel": false
+   },
+   "options": [
+    {
+     "label": "繼續看",
+     "steps": []
+    }
+   ]
+  },
+  {
+   "load": true,
+   "chapter": "看一次",
+   "narration": "再看一次。裝料。"
+  },
+  {
+   "browse": true
+  },
+  {
+   "file": true,
+   "narration": "選好檔案。"
+  },
+  {
+   "start": true,
+   "narration": "開始。底板先一層層長高，最後印上名字。"
+  },
+  {
+   "mode": "pickup",
+   "chapter": "取件",
+   "narration": "印好了。可是熱床還很熱。"
+  },
+  {
+   "take": true,
+   "narration": "現在拿，會燙到手。"
+  },
+  {
+   "cool": "all",
+   "narration": "等它降到三十度以下。"
+  },
+  {
+   "take": true,
+   "narration": "涼了，請大人幫忙拿下來。"
+  },
+  {
+   "checkpoint": "選檔的時候，要打開哪一個檔案？",
+   "id": "which-file",
+   "options": [
+    {
+     "label": "剛剛存的 STL",
+     "steps": [
+      {
+       "wait": 400,
+       "narration": "答對了。印表機照檔案裡的形狀印。"
+      }
+     ]
+    },
+    {
+     "label": "不用選，印表機自己知道",
+     "steps": [
+      {
+       "wait": 400,
+       "narration": "再想想看。印表機要讀到檔案，才知道要印什麼。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "checkpoint": "改了名字以後，要怎麼印出新的名字？",
+   "id": "after-edit",
+   "options": [
+    {
+     "label": "重新存檔，再選一次",
+     "steps": [
+      {
+       "wait": 400,
+       "narration": "沒錯。檔案不會自己跟著改，要重新存。"
+      }
+     ]
+    },
+    {
+     "label": "直接按開始",
+     "steps": [
+      {
+       "wait": 400,
+       "narration": "舊檔案裡還是舊的名字。要重新存檔，再選一次。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 400,
+   "chapter": "學會",
+   "narration": "今天做吊牌、檢查、切片，存成檔案，再列印、取件。下一課見。"
+  }
+ ]
+}

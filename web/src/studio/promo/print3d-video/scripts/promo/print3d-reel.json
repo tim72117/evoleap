@@ -1,0 +1,270 @@
+{
+ "title": "3D列印宣傳",
+ "cast": {
+  "a": {
+   "actor": "print3d-layers",
+   "props": {
+    "shape": "dome",
+    "height": 30,
+    "layer": 5,
+    "choices": [
+     5,
+     3,
+     1,
+     0.2
+    ]
+   },
+   "place": {
+    "portrait": {
+     "x": 20,
+     "y": 500,
+     "w": 1040,
+     "h": 1160
+    },
+    "landscape": {
+     "x": 20,
+     "y": 500,
+     "w": 1040,
+     "h": 1160
+    }
+   }
+  },
+  "b": {
+   "actor": "print3d-nametag",
+   "hidden": true,
+   "place": {
+    "portrait": {
+     "x": 20,
+     "y": 500,
+     "w": 1040,
+     "h": 1160
+    },
+    "landscape": {
+     "x": 20,
+     "y": 500,
+     "w": 1040,
+     "h": 1160
+    }
+   }
+  }
+ },
+ "steps": [
+  {
+   "wait": 400,
+   "ms": 400,
+   "pause": 0,
+   "chapter": "hook"
+  },
+  {
+   "print": "all",
+   "ms": 3700,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "mode": "parts",
+   "ms": 400,
+   "pause": 0,
+   "chapter": "parts",
+   "on": "a"
+  },
+  {
+   "inspect": "nozzle",
+   "ms": 1100,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "inspect": false,
+   "ms": 200,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "mode": "move",
+   "ms": 300,
+   "pause": 0,
+   "chapter": "move",
+   "on": "a"
+  },
+  {
+   "jog": "x+",
+   "ms": 400,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "jog": "x+",
+   "ms": 400,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "jog": "z+",
+   "ms": 500,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "mode": "layers",
+   "ms": 300,
+   "pause": 0,
+   "chapter": "layer",
+   "on": "a"
+  },
+  {
+   "slice": 1,
+   "ms": 700,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "print": "all",
+   "ms": 2400,
+   "pause": 0,
+   "on": "a"
+  },
+  {
+   "hide": "a",
+   "ms": 200,
+   "pause": 0
+  },
+  {
+   "show": "b",
+   "ms": 300,
+   "pause": 0,
+   "chapter": "name"
+  },
+  {
+   "name": "小明",
+   "ms": 1500,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "tag": "round",
+   "ms": 700,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "mode": "check",
+   "ms": 500,
+   "pause": 0,
+   "chapter": "check",
+   "on": "b"
+  },
+  {
+   "size": 9,
+   "ms": 600,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "inset": 3,
+   "ms": 900,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "mode": "slice",
+   "ms": 400,
+   "pause": 0,
+   "chapter": "slice",
+   "on": "b"
+  },
+  {
+   "layer": "all",
+   "ms": 1300,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "mode": "make",
+   "ms": 300,
+   "pause": 0,
+   "chapter": "save",
+   "on": "b"
+  },
+  {
+   "naming": true,
+   "ms": 600,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "wait": 200,
+   "ms": 200,
+   "pause": 0
+  },
+  {
+   "save": true,
+   "ms": 700,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "close": true,
+   "ms": 200,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "mode": "print",
+   "ms": 300,
+   "pause": 0,
+   "chapter": "file",
+   "on": "b"
+  },
+  {
+   "load": true,
+   "ms": 600,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "browse": true,
+   "ms": 800,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "file": true,
+   "ms": 600,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "start": true,
+   "ms": 2500,
+   "pause": 0,
+   "chapter": "print",
+   "on": "b"
+  },
+  {
+   "mode": "pickup",
+   "ms": 400,
+   "pause": 0,
+   "chapter": "pickup",
+   "on": "b"
+  },
+  {
+   "cool": "all",
+   "ms": 800,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "take": true,
+   "ms": 1300,
+   "pause": 0,
+   "on": "b"
+  },
+  {
+   "wait": 2800,
+   "ms": 2800,
+   "pause": 0,
+   "chapter": "end"
+  }
+ ]
+}
