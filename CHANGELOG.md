@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-03
+
+沒有資料庫變更、沒有破壞性變更。注意:`gitCourseFiles`(課程 0.3 練習場的起始檔案)多了 `bin/app`,正式機的 `launch/0.3.json` 腳本演員 `work` 要同步加上(已推草稿),否則網頁比對起始狀態不一致、不會連上練習場。0.69.0 沒有打過 tag,從 v0.68.0 起算的變更都含在這版。
+
+### 新增
+
+- 共通的 AI 對話框 `web/src/live/aiDock.ts`(演員只給選項與選了之後的處理,開關、選單、回覆、事件都在共通這邊;用法見 `live/README.md`「AI 對話框」)。頁面改用 `course-ai-toggle`、`course-ai-state` 事件,有 `.ai-dock` 就顯示 AI 圖示;打開時先暫停播放,選了之後選單收合 0.45 秒才動工作區。
+- `fc2-git` 的 `drop` 動作與儲存庫分頁最新 commit 的「撤銷」按鈕(像 `git reset --soft HEAD~1`:檔案放回暫存區、存進版控的規則退回);練習場後端 `gitsandbox` 同步支援(`drop` 操作,新 commit 編號把撤銷掉的算進去,和演員一致)。
+- 工作區有異動時捲動到該檔;終端機字體至少 16px(避免 iOS Safari 自動放大)。
+- 帶著做的課的圈選框改成掛在目標元素上(`data-guide-mark`,樣式在 `GuideLayer.module.css`,任何演員都能用),不再疊一層,AI 對話框永遠在它上面。
+- MCP 狀態按鈕(`McpStatusButton`、`useMcpLink`);研發基地 3D 列印宣傳片演員 `print3d-promo`。
+
+### 變更
+
+- 手機直式整頁固定(只在手機直式啟用)、播放條隱藏時也能拖曳進度、顯示區填滿畫面只留字幕空間。
+- 移除舊的 3D 列印宣傳片錄製腳本(`studio/promo/print3d-video/`),改走標準的 `record:live` 流程。
+- 課程 0.3 練習場起始檔案多 `bin/app`(見上)。
+
 ## [0.69.0] - 2026-12-02
 
 沒有資料庫變更、沒有破壞性變更(遠端 MCP 改名 `evoleap-git` → `evoleap`:舊名字加過的人要在 Claude Code 移除再重加)。新增公開的 `GET /api/mcp/status`。

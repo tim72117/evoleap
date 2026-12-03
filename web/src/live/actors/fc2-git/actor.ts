@@ -28,6 +28,7 @@
 //   { "unignore": "*.log" }           從 .gitignore 拿掉一條規則:沒有別的規則擋的檔案回到工作區(新檔);規則和上次 commit 的一樣時 .gitignore 就沒有變更
 //   { "revert": "加上自我介紹" }       git revert:新增一個「還原」commit 抵銷那一次(寫 commit 訊息裡的一段字),原本的紀錄還在
 //   { "reset": 1 }                    git reset:把目前分支最後 N 個 commit 拿掉(畫成被劃掉的虛線點),紀錄被改寫
+//   { "drop": "<最新 commit 的 id>" }  撤銷最新的 commit(像 git reset --soft HEAD~1):commit 標成 gone,檔案放回暫存區、存進版控的 .gitignore 規則退回;只能撤銷目前分支最新的一個。播放面板的儲存庫分頁,最新 commit 有「撤銷」按鈕
 //   { "branch": "feature/contact" }   開新分支並切過去(git switch -c),從目前的 commit 岔出去
 //   { "switch": "main" }              切換到另一個分支,HEAD 移過去
 //   { "pr": "加上聯絡表單" }           從目前分支對 main 開一個 Pull Request(下方出現卡片,標「開啟中」;目前分支不能是 main)
