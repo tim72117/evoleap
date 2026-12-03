@@ -24,6 +24,8 @@ import { CaptionToggle, ControlPanel, RateMenu } from './ControlPanel'
 import { parseAspect } from './portrait'
 import { ClaudePractice } from '../../courses/ClaudePractice'
 import { useFeature } from '../../site/features'
+import { useMcpLink } from '../../courses/useMcpLink'
+import { McpStatusButton } from './McpStatusButton'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動教學場景:整個視窗都是舞台,播放條是浮動的膠囊。
@@ -189,6 +191,33 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const [now, setNow] = useState<{ t: number; playing: boolean; ended?: boolean }>({ t: 0, playing: false })
   const [voiceData, setVoiceData] = useState<ScriptVoice | null>(null)
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null)
+  const mcp = useMcpLink()
+  // AI 圖示:畫面上有共通的 AI 對話框(live/aiDock.ts)才顯示;按下通知對話框(從播放器下方彈出)
+  const [gitAi, setGitAi] = useState<{ on: boolean; open: boolean }>({ on: false, open: false })
+  useEffect(() => {
+    const look = (): void => {
+      const el = document.querySelector('.ai-dock')
+      const on = !!el
+      const open = !!el && (el as HTMLElement).dataset.open === 'true'
+      setGitAi((g) => (g.on === on && g.open === open ? g : { on, open }))
+    }
+    look()
+    const timer = window.setInterval(look, 400)
+    const state = (e: Event): void => {
+      const open = !!(e as CustomEvent<boolean>).detail
+      setGitAi((g) => ({ ...g, open }))
+      // 開啟 AI 時先暫停播放,免得邊看邊被腳本推進(關閉不自動繼續,由學員按播放)
+      if (open && ctrl.current?.shell.playing) ctrl.current.shell.pause()
+    }
+    window.addEventListener('course-ai-state', state)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('course-ai-state', state)
+    }
+  }, [])
+  const toggleGitAi = (): void => {
+    window.dispatchEvent(new Event('course-ai-toggle'))
+  }
   const [error, setError] = useState<string | null>(null)
   // 載入失敗也回報(訪客紀錄用來找出打開了卻沒有播放的原因)
   useEffect(() => {
@@ -234,6 +263,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       title: pageTitle,
       progress,
       layout: 'capsule',
+      // 互動課程(live):點畫面不播放也不暫停,不會誤觸;用控制列或空白鍵
+      tapToggle: false,
       ...(embed ? { globalKeys: false } : { toolbar: tools }),
       aspect,
       autoLandscape: false,
@@ -452,7 +483,33 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     }
   }, [fillWidth])
 
-  // autoStart 被瀏覽器擋下時:第一次點頁面(有使用者操作了)就開始播,旁白和畫面從停住的地方一起走
+  // 整頁固定:手機上不讓畫面被拉動(由下往上拉會露出 Safari 的工具列蓋住播放器)。
+  // 清單、終端機這類自己會捲動的區塊照常捲,捲到底不連動整頁
+  useEffect(() => {
+    if (embed || !phonePortrait) return
+    const html = document.documentElement
+    const body = document.body
+    const saved = [html.style.overscrollBehavior, body.style.overscrollBehavior, html.style.overflow, body.style.overflow]
+    html.style.overscrollBehavior = 'none'
+    body.style.overscrollBehavior = 'none'
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    const onMove = (e: TouchEvent): void => {
+      if (e.touches.length > 1) return
+      for (let el = e.target as HTMLElement | null; el && el !== body; el = el.parentElement) {
+        const y = getComputedStyle(el).overflowY
+        if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return
+      }
+      e.preventDefault()
+    }
+    document.addEventListener('touchmove', onMove, { passive: false })
+    return () => {
+      document.removeEventListener('touchmove', onMove)
+      ;[html.style.overscrollBehavior, body.style.overscrollBehavior, html.style.overflow, body.style.overflow] = saved
+    }
+  }, [embed, phonePortrait])
+
+  // autoStart 被瀏覽器擋下時:第一次點頁面的其他地方(有使用者操作了)就開始播,旁白和畫面從停住的地方一起走;點顯示區不會開始播
   useEffect(() => {
     const page = pageRef.current
     if (!autoStart || !page) return
@@ -461,12 +518,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const el = e.target as Element
       // 連結是要離開這一頁
       if (!awaitingGesture.current || !shell || el.closest('a')) return
+      // live:點顯示區(舞台、互動的演員)不播放也不攔截,直接操作;要播放用播放鈕。靜態互動的演員是舞台旁邊的另一層,要一起算
+      if ((boxRef.current?.contains(el) && !el.closest('.vp-ui')) || el.closest('[data-testid="static-actor"]')) return
       awaitingGesture.current = false
       // 播放鈕自己會播
       if (shell.playing || el.closest(`.vp-play, .vp-big, .${styles.barePlay}`)) return
-      // 點在畫面上的這一下只用來開始播,不同時操作演員(操作會讓影片暫停,就聽不到聲音了)
-      // 靜態互動的演員是舞台旁邊的另一層,要一起算
-      if ((boxRef.current?.contains(el) && !el.closest('.vp-ui')) || el.closest('[data-testid="static-actor"]')) e.stopPropagation()
       shell.play()
     }
     page.addEventListener('click', onClick, true)
@@ -769,6 +825,12 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
               {promptsIcon}
             </button>
           )}
+          {gitAi.on && (
+            <button type="button" className={`${styles.barIcon} ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 3v4M17 5h4" /></svg>
+            </button>
+          )}
+          <McpStatusButton state={mcp} className={styles.barIcon} />
           {course?.pager?.prev && (
             <Link className={styles.barIcon} to={course.pager.prev.to} aria-label={course.pager.prev.label} title={course.pager.prev.label}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -819,6 +881,16 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           </button>,
           toolbar,
         )}
+      {!phonePortrait &&
+        toolbar &&
+        gitAi.on &&
+        createPortal(
+          <button type="button" className={`vp-btn ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 3v4M17 5h4" /></svg>
+          </button>,
+          toolbar,
+        )}
+      {!phonePortrait && toolbar && createPortal(<McpStatusButton state={mcp} className="vp-btn" />, toolbar)}
       {/* 寬視窗:上一課、下一課放在播放器控制列 */}
       {!phonePortrait &&
         course?.pager &&

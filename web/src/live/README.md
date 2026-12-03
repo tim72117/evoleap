@@ -866,3 +866,13 @@ packs/<name>/
 **帶著做的互動點**(`"keep": true`,要同時是 `live` 加 `demo`;目前是 launch 0.3 的 git 課,`gitPractice/GuideLayer.tsx`):整段都在同一個演員上上課。`do` 的動作接在目前狀態上(學員做過、做不到的就跳過,不重置),接著後端練習場時送到後端;播到結尾也留在演員上。清單項目另外可以寫 `panel`(小區塊:`{ "title", "text" }`,或照狀態計算的 `{ "kind": "reasons" | "gitignore" | "status" | "check-ignore" | "log-env" }`;`false` 收起)、`mark`(框起演員的目標)、`try`(`{ "task": "…", "until": "ignored-one" | "ignored-all" | "committed" }`:段尾暫停,做到了自動接著播,也可按「下一步」)。每個 `segment` 也是播放條的一個章節。
 
 兒童版:腳本(主腳本或子腳本)頂層寫 `"promptOnce": true`,互動時題目只念第一次,點完回到同一題不重念(`kids/KidsPlayer.tsx`)。
+
+## AI 對話框(共通,`live/aiDock.ts`)
+
+要讓課程畫面有「請 AI 幫忙」的模擬對話,演員不要自己刻,用共通的 `mountAiDock(host, { icon, ask, onAsk })`:
+
+- `host`:演員自己的畫面元素(演員根要有 `position`);對話框是蓋在底部的浮層,不預留空間,層級在演員內容之上(圈選框之類演員內的東西不會蓋到它)。
+- `ask`:`{ id, say }` 的選項;學員點一個,選單先收合 `COLLAPSE_MS`(0.45 秒)才呼叫 `onAsk(ask, { reply, later })`,所以演員改畫面的動作會在收合之後。`later(ms, fn)` 等一下再做(畫面離開就不做)、`reply(text)` 回一句話(幾秒後自己收起)。
+- 配色與縮放用變數:演員在自己的根上設 `--ai-u`(單位長度)、`--ai-text`、`--ai-surface`、`--ai-line`、`--ai-soft`、`--ai-shadow`(見 `fc2-git/actor.css` 的寫法),不用改 `aiDock.css`。
+- 頁面(`InteractiveScenePage`)偵測到 `.ai-dock` 就在播放器控制列與工具列顯示 AI 圖示,用 window 事件 `course-ai-toggle`(切換)與 `course-ai-state`(狀態,detail 是 open)溝通;打開時頁面先暫停播放。
+- 圈選框(`data-guide-mark`)掛在目標元素本身,不另疊一層,所以不會蓋到對話框。目前只有 `fc2-git` 用到。

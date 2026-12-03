@@ -1,0 +1,29 @@
+/* 共通的 AI 對話框(live/aiDock.ts)。蓋在演員畫面下方的浮層:不預留空間,演員的顯示區才能填滿;
+   放在演員自己的畫面裡(演員根元素要有 position),層級比演員內容高,圈選框之類演員內的東西不會蓋到它。
+   演員用這些變數配色與縮放:--ai-u(一個單位的長度,像 gt 的 --gt-u)、--ai-text、--ai-surface、--ai-line、--ai-soft、--ai-shadow */
+.ai-dock {
+  --u: var(--ai-u, 16px);
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: block; height: calc(3.8 * var(--u)); pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s, visibility 0s;
+}
+.ai-dock[data-open="false"] { opacity: 0; visibility: hidden; transform: translateY(calc(3.8 * var(--u) + 64px)); transition-delay: 0s, 0s, 0.3s; }
+.ai-pill {
+  position: absolute; z-index: 1; left: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; pointer-events: auto;
+  width: min(100%, calc(34 * var(--u))); height: calc(3.8 * var(--u));
+  color: #fffdf8; background: linear-gradient(180deg, #34322c, #1b1a16); border-radius: 999px; box-shadow: var(--ai-shadow, 0 6px 20px rgb(30 30 20 / 18%));
+}
+.ai-mark { flex: none; display: grid; place-items: center; width: calc(3.8 * var(--u)); height: calc(3.8 * var(--u)); color: inherit; }
+.ai-mark svg { width: calc(1.8 * var(--u)); height: calc(1.8 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ai-field { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 calc(1.2 * var(--u)) 0 calc(0.2 * var(--u)); font: inherit; font-size: max(15px, 0.9em); text-align: left; color: rgb(255 253 248 / 70%); background: transparent; border: 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-menu {
+  /* 選單的下緣延伸到膠囊的一半高(膠囊疊在上面,形狀不動),兩者連成一塊:膠囊上緣兩側的圓角露出選單的底色 */
+  position: absolute; left: 0; bottom: calc(1.9 * var(--u)); width: min(100%, calc(34 * var(--u))); display: none; flex-direction: column; gap: calc(0.25 * var(--u)); padding: calc(0.5 * var(--u)) calc(0.5 * var(--u)) calc(2.5 * var(--u));
+  color: var(--ai-text, #151713); background: var(--ai-surface, #fff); border: 1.5px solid var(--ai-line, #e3e2da); border-bottom: 0; border-radius: calc(1.9 * var(--u)) calc(1.9 * var(--u)) 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / 16%); pointer-events: auto;
+}
+.ai-dock[data-menu="true"] .ai-menu { display: flex; }
+.ai-menu button { display: block; width: 100%; min-height: calc(3.4 * var(--u)); padding: calc(0.5 * var(--u)) calc(1 * var(--u)); font: inherit; font-size: 0.9em; line-height: 1.4; text-align: left; color: inherit; background: transparent; border: 0; border-radius: calc(1 * var(--u)); cursor: pointer; }
+.ai-menu button + button { border-top: 1px solid #efeee7; border-top-left-radius: 0; border-top-right-radius: 0; }
+.ai-reply { padding: calc(0.9 * var(--u)) calc(1.1 * var(--u)) calc(2.9 * var(--u)); font-size: 0.9em; line-height: 1.5; }
+.ai-field:focus-visible, .ai-menu button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .ai-menu button:hover { background: var(--ai-soft, #f5f4ee); } }
+@media (prefers-reduced-motion: reduce) { .ai-dock { transition: none; } }

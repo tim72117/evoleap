@@ -442,6 +442,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     const base = layer.getBoundingClientRect()
     return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
   }, [actor])
+  const elementOf = useCallback((target: string) => (stageRef.current?.element(`${actor}:${target}`) as HTMLElement | null) ?? null, [actor])
   // 示範:每一格照播放器的位置(或正在看的另一段)畫演員;聲音與字幕是播放器的
   useEffect(() => {
     if (!moment.demo || moment.keep) return
@@ -907,7 +908,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
         />
       )}
       {moment.keep && demo && (
-        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} rectOf={rectOf} reset={link.live ? undefined : resetLocal} />
+        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} rectOf={rectOf} elementOf={elementOf} reset={link.live ? undefined : resetLocal} />
       )}
       {hintSlot && hint && createPortal(hint, hintSlot)}
     </div>

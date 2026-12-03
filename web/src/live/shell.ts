@@ -66,6 +66,8 @@ export type ShellOptions = {
   onStop?: (stop: ShellStop) => boolean
   /** 時間往回跳了(拖曳、跳轉、重播) */
   onRewind?: (from: number, to: number) => void
+  /** 桌機點畫面是否播放/暫停(預設 true);互動課程(live)設 false:點畫面不播放也不暫停,只用控制列與空白鍵 */
+  tapToggle?: boolean
 }
 
 /** 播放進度的存取(例如登入會員存到伺服器);load 失敗請回 null,不要丟錯 */
@@ -542,7 +544,7 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
   let tapTimer: ReturnType<typeof setTimeout> | undefined
   $('.vp-hit').addEventListener('click', (e) => {
     root.focus({ preventScroll: true })
-    if (!coarse()) return toggle()
+    if (!coarse()) return o.tapToggle === false ? undefined : toggle()
     const now = performance.now()
     const w = root.clientWidth
     const side = e.offsetX < w / 3 ? -1 : e.offsetX > (w * 2) / 3 ? 1 : 0
@@ -591,7 +593,8 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     const tip = $('.vp-tip')
     $('.vp-tip-t').textContent = fmt(ms)
     $('.vp-tip-ch').textContent = chapterAt(ms)
-    tip.style.left = `${clamp(clientX - r.left, 40, r.width - 40)}px`
+    // 用 transform 移動(不改 left):iOS Safari 拖動時改 left 會在後面留下殘影
+    tip.style.transform = `translateX(calc(${clamp(clientX - r.left, 40, r.width - 40)}px - 50%))`
     root.classList.add('tip')
   }
   let wasPlaying = false

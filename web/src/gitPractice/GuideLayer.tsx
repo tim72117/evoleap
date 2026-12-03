@@ -31,17 +31,20 @@ type Props = {
   act: (step: ScriptStep) => void
   /** 演員身上目標的位置(相對這一層) */
   rectOf: (target: string, layer: HTMLElement) => Rect | null
+  /** 演員身上目標的元素:圈選框直接掛在它身上(層級跟著元素,不會蓋住演員自己的浮層) */
+  elementOf: (target: string) => HTMLElement | null
   /** 只有沒接後端時才給:回到一開始的檔案 */
   reset?: () => void
 }
 
-export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf, reset }: Props) {
+export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf, elementOf, reset }: Props) {
   const [index, setIndex] = useState(0)
+  /** 目前掛著圈選標記的元素(只清自己掛的) */
+  const marked = useRef<HTMLElement | null>(null)
   /** 停下來等學員的那一項 */
   const [waiting, setWaiting] = useState<number | null>(null)
   // 手機直式的位置小,小區塊一開始收著
   const [open, setOpen] = useState(() => !matchMedia('(max-width: 600px)').matches)
-  const [mark, setMark] = useState<Rect | null>(null)
   /** 橫式:卡片放在儲存庫那一欄的下半部,不蓋到檔案 */
   const [dock, setDock] = useState<Rect | null>(null)
   const layerRef = useRef<HTMLDivElement>(null)
@@ -105,7 +108,10 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
   useEffect(() => {
     const measure = (): void => {
       const layer = layerRef.current
-      setMark(layer && item.mark && waiting === null ? rectOf(item.mark, layer) : null)
+      const target = item.mark && waiting === null ? elementOf(item.mark) : null
+      if (marked.current && marked.current !== target) marked.current.removeAttribute('data-guide-mark')
+      target?.setAttribute('data-guide-mark', '')
+      marked.current = target
       const repo = layer && rectOf('repo', layer)
       const work = layer && rectOf('work', layer)
       // 直式(工作區在儲存庫上面)沒有欄可以放:用樣式表的位置(底部)
@@ -117,8 +123,12 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
     }
     measure()
     const timer = window.setInterval(measure, 400)
-    return () => window.clearInterval(timer)
-  }, [item, waiting, rectOf, ready])
+    return () => {
+      window.clearInterval(timer)
+      marked.current?.removeAttribute('data-guide-mark')
+      marked.current = null
+    }
+  }, [item, waiting, rectOf, elementOf, ready])
 
   const next = (): void => {
     const player = shell()
@@ -136,7 +146,6 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
 
   return (
     <div ref={layerRef} className={styles.layer} data-testid="course-guide">
-      {mark && <div className={styles.mark} style={{ left: mark.x, top: mark.y, width: mark.w, height: mark.h }} aria-hidden="true" />}
       <section className={styles.card} aria-label="跟著做" style={dock ? { left: dock.x + 8, width: dock.w - 16, right: 'auto', bottom: 'auto', top: open && panel ? dock.y + dock.h * 0.34 : undefined, ...(open && panel ? { height: dock.h * 0.66 - 8 } : { top: dock.y + dock.h - 8, transform: 'translateY(-100%)' }) } : undefined}>
         <header>
           <b>{plan.segment[shown]}</b>

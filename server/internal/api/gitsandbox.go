@@ -48,6 +48,8 @@ type gitCommit struct {
 	ID, Msg, Branch string
 	Parents         []string
 	Tree            map[string]bool // 這個 commit 裡有哪些檔案
+	Files           []gitFile       // commit 時暫存區的檔案(撤銷時放回暫存區)
+	PrevRules       []string        // commit 前最後一次 commit 進去的規則(撤銷時退回)
 }
 
 type gitRepo struct {
@@ -55,6 +57,7 @@ type gitRepo struct {
 	ignored, rules []string
 	savedRules     []string // 最後一次 commit 進去的 .gitignore 規則(同演員的 savedRules)
 	commits        []gitCommit
+	gone           int // 撤銷掉的 commit 數:演員留著它們(標成 gone),所以新 commit 的編號要把它們算進去,id 才會和演員一樣
 	branches       map[string]string // 分支 → 最後一個 commit 的 id
 	order          []string
 	head           string
@@ -77,13 +80,13 @@ func newGitRepo() *gitRepo {
 	return r
 }
 
-// 課程「從做好到上線」0.3 開場的起始狀態:一個 commit「建立專案」、12 個還沒存的新檔。
+// 課程「從做好到上線」0.3 開場的起始狀態:一個 commit「建立專案」、13 個還沒存的新檔。
 // 要和資料庫腳本 launch/0.3.json 裡演員 play 的 props 相同(網頁會比對,不一樣就不連線)。
 const gitCourseMessage = "建立專案"
 
 var gitCourseFiles = []string{
 	"index.html", "style.css", "app.js", "README.md", "package.json", ".env",
-	"secret-key.pem", "data/app.db", "node_modules/react/index.js", "dist/bundle.js", "debug.log", ".DS_Store",
+	"secret-key.pem", "data/app.db", "node_modules/react/index.js", "dist/bundle.js", "bin/app", "debug.log", ".DS_Store",
 }
 
 func newCourseGitRepo() *gitRepo {
@@ -155,7 +158,7 @@ func (r *gitRepo) addCommit(msg string, tree map[string]bool, extraParent ...str
 		parents = append(parents, tip)
 	}
 	parents = append(parents, extraParent...)
-	c := gitCommit{ID: gitHash(len(r.commits), msg), Msg: msg, Branch: r.head, Parents: parents, Tree: tree}
+	c := gitCommit{ID: gitHash(len(r.commits)+r.gone, msg), Msg: msg, Branch: r.head, Parents: parents, Tree: tree}
 	r.commits = append(r.commits, c)
 	r.branches[r.head] = c.ID
 	return c
@@ -268,11 +271,29 @@ func (r *gitRepo) apply(kind, v string) {
 				tree[f.Name] = true
 			}
 		}
+		prev := slices.Clone(r.savedRules)
 		r.addCommit(v, tree)
+		r.commits[len(r.commits)-1].Files, r.commits[len(r.commits)-1].PrevRules = slices.Clone(r.stage), prev
 		if _, ok := gitFind(r.stage, ".gitignore"); ok {
 			r.savedRules = slices.Clone(r.rules)
 		}
 		r.stage = nil
+	case "drop":
+		// 撤銷最新的 commit,檔案放回暫存區(像 git reset --soft HEAD~1);v 是那個 commit 的 id
+		tip := r.commit(v)
+		parent := ""
+		if len(tip.Parents) > 0 {
+			parent = tip.Parents[0]
+		}
+		r.commits = slices.DeleteFunc(slices.Clone(r.commits), func(c gitCommit) bool { return c.ID == v })
+		r.gone++
+		r.branches[r.head] = parent
+		for _, f := range tip.Files {
+			if _, ok := gitFind(r.stage, f.Name); !ok {
+				r.stage = append(r.stage, f)
+			}
+		}
+		r.savedRules = slices.Clone(tip.PrevRules)
 	case "restore":
 		r.work = gitWithout(r.work, v)
 	case "ignore":
@@ -518,6 +539,18 @@ func (r *gitRepo) do(o gitOp) (steps []gitStep, command, output string, err erro
 			run(map[string]string{"M": "change", "U": "create", "D": "remove"}[want], p)
 		}
 		return steps, command, "已從暫存區拿回工作區", nil
+
+	case "drop":
+		command = "撤銷最新的 commit(像 git reset --soft HEAD~1)"
+		tip := r.commit(r.branches[r.head])
+		if tip.ID == "" {
+			return fail("drop:目前分支沒有 commit")
+		}
+		if len(tip.Parents) > 1 {
+			return fail("drop:最新的是合併 commit,這裡不能撤銷")
+		}
+		run("drop", tip.ID)
+		return steps, command, fmt.Sprintf("已撤銷「%s」,檔案放回暫存區", tip.Msg), nil
 
 	case "restore":
 		command = "git restore " + p

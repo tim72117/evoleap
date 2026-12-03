@@ -1,0 +1,23 @@
+/* 圖示:已連線用強調色加打勾,未連線淡化加斜線 */
+.on { color: var(--accent, #d97757); }
+.off { opacity: 0.55; }
+button.on, button.off { cursor: pointer; }
+
+/* 在圖示上方的對話框(portal 到 body,固定定位,不被播放器裁切) */
+.dialog {
+  position: fixed; z-index: 1000; width: min(320px, calc(100vw - 16px)); box-sizing: border-box; padding: 14px 16px;
+  color: #1f2933; background: #fff; border: 1px solid #e3e2da; border-radius: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / 22%);
+  font: 14px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+.dialog p { margin: 0; }
+.statusOn, .statusOff { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; }
+.statusOn i, .statusOff i { flex: none; width: 10px; height: 10px; margin-top: 0.5em; border-radius: 50%; background: #4a8217; }
+.statusOff i { background: #b9b4a6; }
+.statusOff { font-weight: 500; }
+.mail { margin-top: 2px; padding-left: 18px; color: #6b6a63; word-break: break-all; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+.actions a, .actions button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; font: inherit; font-weight: 600; color: #1f2933; background: #fff; border: 1px solid #e3e2da; border-radius: 999px; text-decoration: none; cursor: pointer; }
+.actions a { color: #fffdf8; background: #1b1a16; border-color: transparent; }
+.actions a:hover { background: #34322c; }
+.actions button:hover { background: #f5f4ee; }
+.dialog a:focus-visible, .dialog button:focus-visible { outline: 2px solid #2563c9; outline-offset: 2px; }

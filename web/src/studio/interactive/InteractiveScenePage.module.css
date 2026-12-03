@@ -689,6 +689,14 @@
   display: none;
 }
 
+/* 手機直拿:Git 練習的標題與連線列(已連線、帳號、用你的 Claude 操作)不顯示,舞台留給練習 */
+.phoneBare .staticHint h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.phoneBare .staticHint [data-testid="git-link"] { display: none; }
+/* 手機直拿:底部的「跟著做」指示框(章節名、展開、重置、略過這段)不顯示 */
+.phoneBare [data-testid="course-guide"] > section { display: none; }
+/* Git 練習(手機):不畫外層的圓角框和上方空的提示條,演員直接放在頁面底色上 */
+.phoneBare .staticHost:has(:global(.A-fc2-git.is-play)) { box-shadow: none; border-radius: 0; overflow: visible; }
+.phoneBare .staticHost:has(:global(.A-fc2-git.is-play)) .staticHint { display: none; }
 .staticHint h2 {
   margin: 0;
   font-size: inherit;
@@ -1309,6 +1317,12 @@
 .phoneBare :global(.vp.vp-float .vp-caption) { bottom: 32px !important; }
 /* 互動時字幕疊在展示區下半部(階段進度列上方),不另外留一條空白;程式與聊天區墊高,最新的一行不被蓋住 */
 .phoneBare.staticOn :global(.vp.vp-float .vp-caption) { bottom: 176px !important; }
+/* Git 練習:框貼在底部,字幕放在框和播放條之間,不蓋到框 */
+.phoneBare.staticOn:has(:global(.A-fc2-git.is-play)) :global(.vp.vp-float .vp-caption) { bottom: 12px !important; }
+/* git 練習:顯示區填滿到字幕上方,只留一點字幕的空間 */
+.phoneBare.staticOn:has(:global(.A-fc2-git.is-play)) .staticLayer { padding-bottom: 0; }
+/* AI 對話框(膠囊與選單)要在最上層:靜態舞台疊在播放器控制列、進度條之上,膠囊壓到進度條的部分也由膠囊接觸控(舞台層本身不接觸控,只有演員上的東西接) */
+.staticOn:has(:global(.ai-dock)) .staticLayer { z-index: 5; }
 .phoneBare :global(.A-then-now .tn-frame[data-task="write"] .tn-source),
 .phoneBare :global(.A-then-now .tn-frame[data-task="write"] .tn-cchat) { padding-bottom: 4.5em; }
 /* 播放條:貼著工具列上緣的一條細線,看起來 2px,觸控區 24px;時間與全螢幕那一列收掉 */
@@ -1335,6 +1349,7 @@
 
 /* 提示詞:控制列上的線條圖示、可關閉的小面板 */
 .page :global(.vp-btn svg[stroke]), .barIcon svg[stroke] { fill: none; }
+.aiOn { color: var(--accent); }
 button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer; }
 .promptPanel {
   position: absolute; right: 12px; bottom: calc(var(--tool-h, 0px) + 72px); z-index: 11;

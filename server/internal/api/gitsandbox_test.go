@@ -274,7 +274,7 @@ func TestGitSandboxCourseScene(t *testing.T) {
 	if s.Scene != gitCourseScene || !strings.Contains(s.Status, "課程練習場") || !strings.Contains(s.Status, "secret-key.pem") || !strings.Contains(s.Status, "建立專案") {
 		t.Fatalf("課程起始狀態: %s", s.Status)
 	}
-	// 面板會產生的忽略規則全部容得下,12 檔加上 .gitignore 之後還能建檔
+	// 面板會產生的忽略規則全部容得下,13 檔加上 .gitignore 之後還能建檔
 	for _, rule := range []string{".env", "*.pem", "data/", "node_modules/", "dist/", "*.log", ".DS_Store", "app.js", "README.md"} {
 		if code, body := post(course, `{"op":"ignore","path":"`+rule+`"}`); code != http.StatusOK {
 			t.Fatalf("ignore %s: %d %s", rule, code, body)
@@ -336,5 +336,35 @@ func TestGitUnignore(t *testing.T) {
 	do("ignore", ".env")
 	if _, ok := gitFind(r.work, ".gitignore"); !ok {
 		t.Error("ignore 仍照原本的行為標成修改")
+	}
+}
+
+// 撤銷最新的 commit:檔案放回暫存區、規則退回、再 commit 的 id 和演員一樣(演員留著 gone 的 commit)
+func TestGitDrop(t *testing.T) {
+	r := newCourseGitRepo()
+	do := func(op, arg string) {
+		t.Helper()
+		if _, _, _, err := r.do(gitOp{Op: op, Path: arg, Message: arg}); err != nil {
+			t.Fatalf("%s %s: %v", op, arg, err)
+		}
+	}
+	before := len(r.commits)
+	do("ignore", "*.log")
+	do("add", ".gitignore")
+	do("commit", "擋掉紀錄檔")
+	tip := r.branches[r.head]
+	do("drop", "")
+	if len(r.commits) != before || r.branches[r.head] == tip {
+		t.Errorf("commit 沒撤銷: %d 個, tip %s", len(r.commits), r.branches[r.head])
+	}
+	if _, ok := gitFind(r.stage, ".gitignore"); !ok {
+		t.Errorf(".gitignore 應該回到暫存區: %v", r.stage)
+	}
+	if strings.Contains(strings.Join(r.savedRules, ","), "*.log") {
+		t.Errorf("存進版控的規則要退回: %v", r.savedRules)
+	}
+	do("commit", "擋掉紀錄檔")
+	if r.branches[r.head] == tip {
+		t.Errorf("撤銷後再 commit,編號要接著算(跟演員一樣),不該和被撤銷的相同")
 	}
 }

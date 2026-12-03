@@ -11,7 +11,8 @@
 //   ai-tools-reel:「文組也能用 AI 寫工具」宣傳片(直式 FB Reels;全部用 SVG 插畫模擬人物與四個自製工具,動作 scene)
 //   sheets-reel  :Claude Sheets 三大特色宣傳片(直式 FB Reels,動作 scene)
 //   sessions-reel:Claude Code 跨 session 通訊宣傳片(直式 FB Reels;兩個終端機視窗互傳訊息,動作 scene)
-// 腳本:資料庫的 promo/claude-code-remote-reel.json、資料庫的 promo/claude-code-sessions-reel.json、claude-sheets-reel.json、ai-for-everyone-reel.json、資料庫的 promo/archify-reel.json、資料庫的 promo/trellis-reel.json、資料庫的 promo/kid-life.json、kids-free-reel.json(直式為主)
+//   print3d-promo-back / print3d-promo:「3D 列印」課程宣傳片(直式 FB Reels;背景與課程畫面彩色框在 back、排最前;字卡貼紙格子彩紙在 print3d-promo、排最後;中間是課程演員 print3d-layers、print3d-nametag)
+// 腳本:資料庫的 promo/claude-code-remote-reel.json、資料庫的 promo/claude-code-sessions-reel.json、claude-sheets-reel.json、ai-for-everyone-reel.json、資料庫的 promo/archify-reel.json、資料庫的 promo/trellis-reel.json、資料庫的 promo/print3d-reel.json、資料庫的 promo/kid-life.json、kids-free-reel.json(直式為主)
 import { ACTORS } from '../../live/actors'
 import kidDayScene from './actors/kid-day-scene/actor'
 import kidHub from './actors/kid-hub/actor'
@@ -28,8 +29,10 @@ import voiceReel from './actors/voice-reel/actor'
 import doctorReel from './actors/doctor-reel/actor'
 import medbagReel from './actors/medbag-reel/actor'
 import pickaiReel from './actors/pickai-reel/actor'
+import print3dPromo from './actors/print3d-promo/actor'
+import print3dPromoBack from './actors/print3d-promo/back'
 
-for (const def of [kidLife, kidHub, kidDayScene, kidReel, kidReelCards, archifyReel, trellisReel, sheetsReel, sessionsReel, remoteReel, aiToolsReel, voiceReel, doctorReel, medbagReel, pickaiReel]) ACTORS[def.name] = def
+for (const def of [kidLife, kidHub, kidDayScene, kidReel, kidReelCards, archifyReel, trellisReel, sheetsReel, sessionsReel, remoteReel, aiToolsReel, voiceReel, doctorReel, medbagReel, pickaiReel, print3dPromoBack, print3dPromo]) ACTORS[def.name] = def
 
 /** 宣傳片的場景(格式同 fable/registerActors.ts 的 SCENES,由那裡併進「開發 › 場景」的清單) */
 export const PROMO_SCENES: { name: string; title: string; script: string; summary: string }[] = [

@@ -1,0 +1,22 @@
+/* print3d-promo / print3d-promo-back:3D 列印宣傳片的背景層與字卡層(1080×1920,place 用 full)。版面照 v4(rec4.mjs) */
+.A-print3d-promo, .A-print3d-promo-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-family: "Noto Sans TC", "PingFang TC", sans-serif; color: #2b2140; text-align: center; }
+.A-print3d-promo *, .A-print3d-promo-back * { box-sizing: border-box; }
+.A-print3d-promo p { margin: 0; }
+.A-print3d-promo .abs, .A-print3d-promo-back .abs { position: absolute; }
+.A-print3d-promo svg { display: block; width: 62%; height: 62%; }
+.A-print3d-promo .toy { position: absolute; border-radius: 28%; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 4px 0 rgba(255,255,255,.55), inset 0 -8px 0 rgba(0,0,0,.14), 0 18px 28px -12px rgba(70,30,80,.45); }
+.A-print3d-promo .card { position: absolute; left: 70px; width: 940px; display: flex; flex-direction: column; align-items: center; }
+.A-print3d-promo .kick { display: inline-block; padding: 14px 34px; border-radius: 99px; background: #fff; font-size: 36px; font-weight: 800; color: #8a3d12; box-shadow: 0 10px 24px -10px rgba(150,60,40,.45); }
+.A-print3d-promo .pill { display: inline-block; padding: 18px 48px; border-radius: 99px; font-size: 64px; font-weight: 900; color: #fff; border: 6px solid #fff; box-shadow: 0 16px 30px -12px rgba(80,30,90,.5); white-space: nowrap; }
+.A-print3d-promo .bubble { display: inline-block; background: #fff; border-radius: 48px; padding: 30px 50px; box-shadow: 0 10px 0 rgba(43,33,64,.14), 0 26px 40px -20px rgba(80,30,90,.45); white-space: nowrap; }
+.A-print3d-promo .big { font-size: 76px; font-weight: 900; line-height: 1.25; }
+.A-print3d-promo .title { font-size: 196px; font-weight: 900; line-height: 1.1; background: linear-gradient(180deg,#ff8a2a 10%,#f5367a 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 7px 0 #fff) drop-shadow(0 18px 24px rgba(245,54,122,.3)); white-space: nowrap; }
+.A-print3d-promo .tile { position: absolute; width: 420px; height: 245px; border-radius: 44px; border: 7px solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; box-shadow: 0 22px 34px -18px rgba(60,20,80,.55); }
+.A-print3d-promo .tile .ics { display: flex; height: 104px; gap: 6px; justify-content: center; }
+.A-print3d-promo .tile .ics svg { width: 104px; height: 104px; }
+.A-print3d-promo .tile .t { font-size: 46px; font-weight: 900; white-space: nowrap; }
+.A-print3d-promo .tile .u { font-size: 30px; font-weight: 700; opacity: .95; }
+/* 有背景層(print3d-promo-back)的腳本:課程演員的直式版面(原本為 1040×1160 設計,縮小放進框裡時的高度分配) */
+.st-cast:has(.A-print3d-promo-back) .A-print3d-layers.pl-tallscreen .pl-scene { flex: 0 0 498px !important; }
+.st-cast:has(.A-print3d-promo-back) .A-print3d-layers.pl-tallscreen .pl-panel { flex: 1 1 0 !important; min-height: 0 !important; overflow: hidden !important; }
+.st-cast:has(.A-print3d-promo-back) .A-print3d-nametag.nt-tallscreen { grid-template-rows: 116px 355px minmax(0, 1fr) !important; }

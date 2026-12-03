@@ -44,7 +44,7 @@ export function stepsToPlay(shown: { run: number; keys: string[] } | null, next:
 
 const opOf = (step: Record<string, unknown>): Record<string, unknown> | null => {
   if (typeof step.commit === 'string') return { op: 'commit', message: step.commit }
-  const op = ['add', 'unstage', 'ignore', 'unignore'].find((k) => typeof step[k] === 'string')
+  const op = ['add', 'unstage', 'ignore', 'unignore', 'drop'].find((k) => typeof step[k] === 'string')
   return op ? { op, path: step[op] } : null
 }
 

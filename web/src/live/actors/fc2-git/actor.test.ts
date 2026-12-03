@@ -23,7 +23,7 @@ describe('fc2-git 練習面板', () => {
 
 describe('fc2-git 不該存的檔', () => {
   it('點「忽略」加的規則:資料夾、同類副檔名、完整檔名', () => {
-    expect(['node_modules/react/index.js', 'dist/bundle.js', 'data/app.db', 'debug.log', 'secret-key.pem', '.env'].map(ruleFor)).toEqual(['node_modules/', 'dist/', 'data/', '*.log', '*.pem', '.env'])
+    expect(['node_modules/react/index.js', 'dist/bundle.js', 'bin/app', 'data/app.db', 'debug.log', 'secret-key.pem', '.env'].map(ruleFor)).toEqual(['node_modules/', 'dist/', 'bin/', 'data/', '*.log', '*.pem', '.env'])
   })
 
   it('金鑰、套件、產物認得出來;一般檔案不提醒', async () => {
@@ -66,10 +66,10 @@ describe('fc2-git 腳本在終端機打指令(term、pane)', () => {
     expect(text(1)).toContain('\tindex.html')
   })
 
-  it('pane 切回畫面;只認 screen、term', () => {
+  it('pane 切回畫面;只認 screen、repo、term', () => {
     const st = stateAfter(props, [{ term: 'git log --oneline' }, { pane: 'screen' }])
     expect([st.pane, st.script.length]).toEqual(['screen', 1])
-    expect(() => stateAfter(props, [{ pane: 'graph' }])).toThrow('pane 只能是 screen 或 term')
+    expect(() => stateAfter(props, [{ pane: 'graph' }])).toThrow('pane 只能是 screen、repo 或 term')
   })
 
   it('會改狀態、會出錯的指令在載入時就報錯,指出原因', () => {

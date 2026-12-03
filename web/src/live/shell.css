@@ -95,6 +95,8 @@ html.vp-lock, html.vp-lock body { overflow: hidden; }
 .vp-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 16px 8px; background: var(--vp-ui-bg); }
 
 .vp-bar { position: relative; height: 18px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+/* 控制列收起時進度條仍可直接按住拖(按下會自己顯示控制列),不用先點一下喚出控制列 */
+.vp-bar { pointer-events: auto; }
 .vp.compact .vp-bar { height: 24px; }
 @media (pointer: coarse) {
   .vp-bar { height: 28px; }
@@ -110,7 +112,7 @@ html.vp-lock, html.vp-lock body { overflow: hidden; }
 }
 .vp-bar:hover .vp-knob, .vp.scrubbing .vp-knob, .vp.compact .vp-knob { transform: scale(1); }
 .vp-tip {
-  position: absolute; bottom: 26px; transform: translateX(-50%);
+  position: absolute; bottom: 26px; left: 0; transform: translateX(-50%); will-change: transform;
   display: none; flex-direction: column; align-items: center; gap: 2px;
   padding: 5px 9px; border-radius: 6px; background: rgba(20, 20, 20, 0.9);
   font-size: 12px; white-space: nowrap; pointer-events: none;
