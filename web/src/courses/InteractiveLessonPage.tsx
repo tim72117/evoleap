@@ -126,7 +126,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
       course={{
         docTitle: documentTitle(lessonDocTitle(lesson.title, courseName)),
         heading: lesson.title,
-        back: { to: coursePath(course), label: c.back },
+        back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',
         prompts: promptsOf(lesson.id),

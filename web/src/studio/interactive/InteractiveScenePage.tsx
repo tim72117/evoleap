@@ -191,7 +191,9 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const [now, setNow] = useState<{ t: number; playing: boolean; ended?: boolean }>({ t: 0, playing: false })
   const [voiceData, setVoiceData] = useState<ScriptVoice | null>(null)
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null)
-  const mcp = useMcpLink()
+  // MCP 圖示只在接了 MCP 的課(有練習場 sandbox)才放在播放器上
+  const mcpLink = useMcpLink()
+  const mcp = sandbox ? mcpLink : 'off'
   // AI 圖示:畫面上有共通的 AI 對話框(live/aiDock.ts)才顯示;按下通知對話框(從播放器下方彈出)
   const [gitAi, setGitAi] = useState<{ on: boolean; open: boolean }>({ on: false, open: false })
   useEffect(() => {

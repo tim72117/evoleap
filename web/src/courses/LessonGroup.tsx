@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import type { MapLesson } from '../content/courseMap'
 import { useT } from '../i18n/I18nProvider'
 import { LockIcon } from '../site/LockIcon'
-import { hasMcp, MCP_ICON } from './mcpLessons'
+import { McpIcon } from './McpIcon'
+import { hasMcp } from './mcpLessons'
 import { useMcpAvailable } from './useMcpAvailable'
 import { INTERACTIVE_ICON } from '../studio/interactive/scene'
 import styles from './LessonGroup.module.css'
@@ -123,7 +124,7 @@ export function LessonGroup({
                 {guest && ready && (l.access === 'free' ? <span className={`${styles.badge} ${styles.badgePreview}`}>{c.overview.freePreview}</span> : <LockIcon label={c.overview.signInToLearn} />)}
                 {(ready || draft) && l.script && (
                   <span className={styles.chip}>
-                    <Icon d={mcpOn && course && hasMcp(course, l.id) ? MCP_ICON : INTERACTIVE_ICON} size={16} />
+                    {mcpOn && course && hasMcp(course, l.id) ? <McpIcon className={styles.icon} /> : <Icon d={INTERACTIVE_ICON} size={16} />}
                     {mcpOn && course && hasMcp(course, l.id) ? c.overview.mcp : c.overview.interactive}
                   </span>
                 )}
@@ -137,7 +138,7 @@ export function LessonGroup({
             </>
           )
           return (
-            <li key={l.id}>
+            <li key={l.id} id={`lesson-${l.id}`}>
               {to ? (
                 <Link className={styles.row} to={to}>
                   {body}

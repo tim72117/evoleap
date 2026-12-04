@@ -116,7 +116,7 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
       course={{
         docTitle: documentTitle(docTitle),
         heading,
-        back: { to: cfg.topic.path, label: t.courses.lesson.backToCourseMap },
+        back: { to: `${cfg.topic.path}#lesson-${lesson.id}`, label: t.courses.lesson.backToCourseMap }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',
         pager: {

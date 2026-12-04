@@ -79,9 +79,12 @@ export function CourseOverviewPage({ course }: { course: Course }) {
   useEffect(() => {
     // 單元要等課程地圖讀到才有,讀到後再捲到 #stage-…
     if (!ready || !hash) return;
-    document
-      .getElementById(safeDecodeURIComponent(hash.slice(1)))
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById(safeDecodeURIComponent(hash.slice(1)));
+    // 從單課回來(#lesson-課號):那一課所在的單元若收合著,先展開再捲過去
+    const group = el?.closest("details");
+    if (group) group.open = true;
+    // 單元錨點對齊頂端(單元比畫面高時標題才看得到),單課才置中
+    el?.scrollIntoView({ behavior: "smooth", block: el.id.startsWith("lesson-") ? "center" : "start" });
   }, [ready, hash]);
   const start = startLesson(course.slug, groups, guest);
   const startTo = start && lessonLink(course.slug, start);
