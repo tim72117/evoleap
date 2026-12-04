@@ -1,7 +1,7 @@
 // stage.ts — 舞台(導演)。規格見 README.md「舞台與演員」。
 //
 // 舞台負責「怎麼演」:時間表、旁白長度、字幕、章節、練習點、演員的位置與出場退場,
-// 以及所有教學效果(章節卡、聚光燈與說明、鏡頭推近與平移、虛擬滑鼠)。
+// 以及所有教學效果(章節卡、圈選與說明、鏡頭推近與平移、虛擬滑鼠)。
 // 演員(actors/<名稱>/actor.ts)只負責「長什麼樣、每個動作畫成什麼樣子」,並告訴舞台目標在哪裡。
 // 所以同一個效果可以用在任何演員身上,同一個演員也可以被安排到任何場景。鏡頭的計算在 camera.ts。
 //
@@ -29,7 +29,7 @@
 //   舞台的動作:
 //     { "card": "標題", "eyebrow": "小標", "sub": "副標" }         全畫面的章節卡/片尾卡
 //       加 "fx": "rise":標題逐字由模糊浮現,[[強調]] 的字落定後畫上螢光筆(宣傳片用)
-//     { "callout": "claude:ask", "text": "說明" }                 聚光燈:其他地方變暗,框出目標並顯示說明(演員有 callout 時由演員自己標,例如標在 3D 部件上)
+//     { "callout": "claude:ask", "text": "說明" }                 圈選:在目標元素本身標上閃動的半透明底色(mark.ts)並顯示說明(演員有 callout 時由演員自己標,例如標在 3D 部件上)
 //     { "show": "finder", …其他欄位轉給演員 }                     演員出場(淡入);其他欄位會當成給演員的動作
 //     { "hide": "finder" }                                        演員退場
 //     { "move": "finder", "to": "center" }                        演員移到新位置
@@ -41,16 +41,18 @@
 //     "ms"(覆寫長度)、"pause"(之後的停頓,預設 250)、
 //     "selectable":true/false 從這一步開始,學員能不能用滑鼠選取舞台上的文字(預設不能;暫停時才選得到,播放中由外殼的手勢層接收點擊)、
 //     "focus":"claude:composer" 或 { "target": "claude:ask", "zoom": 1.8 } 鏡頭推近;false 拉回全景。
-//   頂層 "camera": "auto" 時,沒寫 focus 的步驟由演員自己建議(例如打字看輸入框),聚光燈看它的目標,其他看全景。
+//   頂層 "camera": "auto" 時,沒寫 focus 的步驟由演員自己建議(例如打字看輸入框),圈選看它的目標,其他看全景。
 //   目標寫成「演員代號:目標名稱」(目標名稱見各演員 actor.ts 開頭),只寫代號表示整個演員。
 //   頂層 "blocking": { "cast": [...], "shot": "depth" } 時,幾位演員共用一塊位置、輪流到前景(調度,見 blocking.ts);
-//   步驟可加 "foreground"、"shot"、"transition"。調度只改演員外框的 transform 與濾鏡,鏡頭、聚光燈、滑鼠量位置時會換算進去。
+//   步驟可加 "foreground"、"shot"、"transition"。調度只改演員外框的 transform 與濾鏡,鏡頭、圈選、滑鼠量位置時會換算進去。
 //
 // 有狀態的演員(SPEC 2A.5):定義了 init(props)/apply(state, kind, step) 的演員,舞台在 load 時依序推算每一步前後的狀態,
 // render 收到 { events, view: { state, prev, ev } };操作對不上狀態時 apply 丟錯,load 會指出是腳本第幾步。演員退場時清空 state.temp。
+import { webFontPx } from './webSize'
 import { blockingAt, blockingFor, blockPreroll, checkBlocking, planBlocking, scheduleBlocking, type BlockingSpec, type BlockCue, type Mark } from './blocking'
 import { cameraPoseAt, planCameraKeys, prerollOf, scheduleCameraKeys, type CameraCue } from './camera'
 import { kit, type Rect, type Styles } from './kit'
+import { clearMark, setMark } from './mark'
 import { ACTORS } from './actors'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
@@ -128,9 +130,8 @@ type Step = CommonStepFields & Record<string, unknown>
 const STAGE_HTML = `
   <div class="st-cam">
     <div class="st-cast"></div>
-    <!-- 跟著鏡頭縮放的效果:聚光燈、說明、滑鼠 -->
+    <!-- 跟著鏡頭縮放的效果:圈選、說明、滑鼠 -->
     <div class="st-fx">
-      <div class="st-spot" hidden></div>
       <div class="st-bubble" hidden></div>
       <div class="st-ripple" hidden></div>
       <div class="st-cursor" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5v17.2l4.6-4.3 3 6.6 3-1.4-3-6.4h6.3z"/></svg></div>
@@ -319,6 +320,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const place = placeOf(c.place, aspect)
       applyPlace(slot, place)
       const inst = def.mount(slot, c.props || {})
+      // 自由操作(README「自由操作」):每次載入重建的 slot 都在這裡標好
+      if (inst.press && (c.free || c.props?.look === 'card' || def.selfPress)) slot.dataset.free = ''
       cast[id] = { def, inst, slot, place, props: c.props || {}, hidden: !!c.hidden, parts: {} }
       cast[id].parts = checkParts(id, c.parts)
     }
@@ -408,7 +411,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     }
 
     // 旁白要講得完:從這一步到下一段旁白(或練習點)之前的長度不夠,就補在最後一步的停頓(最後是退場時補在退場前);
-    // 帶旁白的這一步本身是章節卡、聚光燈、出場這類畫面時,直接延長它(例如 show 之後接 hide,Finder 會留到講完才退場)
+    // 帶旁白的這一步本身是章節卡、圈選、出場這類畫面時,直接延長它(例如 show 之後接 hide,Finder 會留到講完才退場)
     const bound = (i: number): number => {
       for (let k = i + 1; k < steps.length; k++) if (steps[k].s.narration || steps[k].kind === 'checkpoint' || lineOf(steps[k])) return k
       return steps.length
@@ -751,29 +754,38 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     if (sub) kit.css(sub, kit.enter(kit.progress(e.local, landed - 150, 500), { dist: '0.8em' }))
   }
 
+  /** 目前被 callout 圈著的元素 */
+  let marked: HTMLElement | null = null
   function renderCallout(e: ActorEvent | null): void {
-    const spot = $('.st-spot')
     const bubble = $('.st-bubble')
     const step = e?.step as StageStepOf<'callout'> | undefined
     const target = e && step ? resolve(step.callout) : null
     const o = e ? Math.min(kit.progress(e.local, 0, 320), kit.progress(e.dur - e.local, 0, 320)) : 0
-    // 會自己畫標示的演員(例如標在 3D 部件上):接手了就不畫下面的聚光燈和說明框
+    // 會自己畫標示的演員(例如標在 3D 部件上):接手了就不畫下面的圈選和說明框
     const [owner, name] = step ? step.callout.split(':') : []
     let handled = false
     for (const id in cast) {
       const on = id === owner && target && step ? { target: name, text: step.text || '', opacity: o } : null
       if (cast[id].inst.callout?.(on) && on) handled = true
     }
+    // 圈選標在目標元素本身(mark.ts);演員自己畫標示時不標
+    const mark = e && step && target && !handled ? target : null
+    if (marked && marked !== mark) clearMark(marked)
+    marked = mark
     if (!e || !step || !target || handled) {
-      spot.hidden = true
       bubble.hidden = true
       return
     }
     const r = rectOf(target)
-    spot.hidden = false
-    kit.css(spot, { ...kit.spotlight(o, r, { dim: 0.55, pad: 10, radius: 12 }), outline: `3px solid rgba(217,119,87,${o.toFixed(3)})` })
+    setMark(target, o * (0.2 + 0.12 * Math.cos((e.local / 1400) * 2 * Math.PI)))
     bubble.hidden = false
     kit.setIf(bubble, 'text', step.text || '')
+    // 指到網頁大小呈現(look: card)的演員:說明框的字也用網頁大小,舞台縮小時不跟著變小
+    const web = !!target.closest('.slot.card')
+    bubble.classList.toggle('web', web)
+    const canvas = bubble.closest<HTMLElement>('.live-stage')
+    const shrink = web && canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 0
+    bubble.style.fontSize = shrink ? `${(webFontPx() / shrink).toFixed(2)}px` : ''
     // 目標下方放得下就放下方,否則放上方;水平對齊目標並夾在舞台內
     const sw = $('.st-cam').clientWidth
     const sh = $('.st-cam').clientHeight

@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-04
+
+沒有資料庫變更、沒有破壞性變更(舊腳本照舊呈現)。注意:課程腳本在資料庫裡,部署不會更新;launch 0.1 要把新版腳本推上正式機,下面的呈現才會出現在那一課。
+
+### 新增
+
+- 網頁大小呈現(演員 `props.look: "card"`,`web/src/live/webSize.ts`):`fc1-terminal`、`net-trip`(上下排,本機／雲端頁籤、送出)、`chat`、`browser`。`browser` 手機畫成手機(`live/phoneFrame.ts`)、桌機畫瀏覽器視窗,網頁照螢幕寬度排版,可直接滑動、點擊。
+- 自由操作:影片舞台上的互動畫面播放中也能點,下方「恢復播放」膠囊回到講解(`studio/interactive/freePress.ts`、`courses/ResumeButton.tsx`,互動課頁與 `LivePlayer`);演員表可寫 `"free": true`。
+- 整課都是 `look: "card"` 的互動課頁沒有中央大播放鍵;還沒開播時是「開始播放」膠囊,互動點的「繼續」與略過也在同一顆膠囊。
+- 示範網站 `content/live/launch/site/lv1`。
+
+### 變更
+
+- 舞台的 `callout` 不再把其他地方變暗:圈選掛在目標元素本身(`live/mark.ts`,和帶著做的課共用)。
+- `useIdlePress` 併入 `freePress.ts`。
+
+### 修正
+
+- 手機直拿時,示範網頁(Shadow DOM)裡的內容滑不動。
+
 ## [0.70.1] - 2026-12-04
 
 沒有資料庫變更、沒有破壞性變更。

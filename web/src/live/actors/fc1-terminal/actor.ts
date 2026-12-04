@@ -8,6 +8,9 @@
 //   user    使用者名稱(預設 you;win 的家目錄、mac 的 /Users/<user> 用它)
 //   title   視窗標題(預設 mac「終端機」、win「PowerShell」)
 //   embed   true 時不畫視窗外框與標題列(放在別的畫面裡當「內建終端機」用)
+//   look    "card":和 git 練習面板(fc2-git)的終端機同一個樣子——暖深色圓角卡片、沒有標題列、輸出由上往下,
+//           正在打的指令在底部的指令列(只是畫面,不能輸入)。呈現方式也相同:字在螢幕上維持一般網頁大小(16–18px,
+//           不跟著舞台縮小),寬畫面是置中的一欄(40em),手機鋪滿
 //
 // 動作:
 //   { "type": "ls -la", "out": "第一行\n第二行", "tone": "err" }
@@ -23,6 +26,7 @@
 //   window、screen(文字區)、prompt(目前的提示字元那一行)、cmd:last、out:last(最後一段指令/輸出)、cmd:N、out:N(第 N 個指令,1 起算)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { webSize } from '../../webSize'
 import './actor.css'
 
 type TermKind = 'type' | 'print' | 'secret' | 'clear' | 'restart'
@@ -43,6 +47,7 @@ interface TermProps {
   user?: string
   title?: string
   embed?: boolean
+  look?: 'card'
 }
 /** 畫面上的一段:cmd(打過的指令,null = 只是輸出)、當時的資料夾、輸出 */
 interface Block {
@@ -105,6 +110,7 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
 
   init(props) {
     if (props.os && props.os !== 'mac' && props.os !== 'win') throw new Error('fc1-terminal 的 props.os 要是 mac 或 win')
+    if (props.look && props.look !== 'card') throw new Error('fc1-terminal 的 props.look 只能是 card')
     return { cwd: props.cwd || '~', blocks: [] }
   },
 
@@ -154,10 +160,13 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
     root.classList.add('A-fc1-terminal')
     if (os === 'win') root.classList.add('win')
     if (props.embed) root.classList.add('embed')
-    root.innerHTML = `<div class="ft-window"><div class="ft-bar"><span class="ft-dot"></span><span class="ft-dot"></span><span class="ft-dot"></span><span class="ft-title"></span></div><div class="ft-screen"><div class="ft-log"></div></div></div>`
+    const card = props.look === 'card'
+    if (card) root.classList.add('card')
+    root.innerHTML = `<div class="ft-window"><div class="ft-bar"><span class="ft-dot"></span><span class="ft-dot"></span><span class="ft-dot"></span><span class="ft-title"></span></div><div class="ft-screen"><div class="ft-log"></div></div>${card ? '<div class="ft-cmdline"></div>' : ''}</div>`
     kit.setIf(root.querySelector<HTMLElement>('.ft-title')!, 'text', props.title || (os === 'win' ? 'PowerShell' : '終端機'))
     const screen = root.querySelector<HTMLElement>('.ft-screen')!
     const log = root.querySelector<HTMLElement>('.ft-log')!
+    const cmdline = root.querySelector<HTMLElement>('.ft-cmdline')
 
     // cd 的資料夾要用 props.user 算:apply 拿不到 props,所以在畫面上重算一次(apply 用預設 you)。
     const cwdAfter = (blocks: Block[]): string => {
@@ -183,8 +192,11 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
     const caret = (on: boolean): string => `<span class="ft-caret${on ? '' : ' off'}"></span>`
     const prompt = (cwd: string): string => `<span class="ft-prompt">${kit.esc(promptOf(os, cwd, user))}</span>`
 
+    const fit = card ? webSize(root) : null
+
     return {
       render(frame, ms) {
+        fit?.()
         const view = frame.view
         if (!view) return
         const ev = view.ev && (KINDS as readonly string[]).includes(view.ev.kind) ? view.ev : null
@@ -193,6 +205,7 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
         const last = blocks.length - 1
         let cmdN = 0
         let typingLive = false
+        let typingLine = '' // card:正在打的指令放底部指令列,打完才進上面的紀錄
         const html = blocks
           .map((b, i) => {
             const live = ev && i === last && (ev.kind === 'type' || ev.kind === 'print' || ev.kind === 'secret')
@@ -209,6 +222,10 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
               if (typing) typingLive = true
               lineHtml = `<div class="ft-line ft-cmd" data-n="${cmdN}">${prompt(cwds[i])} <span class="ft-text">${kit.esc(tw.text)}</span>${typing ? caret(kit.blink(ms)) : ''}</div>`
               afterType = kit.typeDuration(b.cmd, step.cps || 13) + ENTER
+              if (card && typing) {
+                typingLine = lineHtml
+                lineHtml = ''
+              }
             }
             if (b.secret !== null) {
               const done = local >= 1900
@@ -225,19 +242,23 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
           .join('')
         const cur = view.ev?.kind === 'hide' ? cwdAfter(view.prev.blocks) : cwdAfter(blocks)
         const tail = typingLive ? '' : `<div class="ft-line ft-now">${prompt(cur)} ${caret(kit.blink(ms))}</div>`
-        kit.setIf(log, 'html', html + tail)
+        if (cmdline) {
+          kit.setIf(log, 'html', html)
+          kit.setIf(cmdline, 'html', typingLine || tail || '<div class="ft-line">&nbsp;</div>')
+        } else kit.setIf(log, 'html', html + tail)
       },
 
       target(name) {
         if (name === 'window') return root.querySelector<HTMLElement>('.ft-window')
         if (name === 'screen') return screen
-        if (name === 'prompt') return (log.querySelector<HTMLElement>('.ft-now') ?? [...log.querySelectorAll<HTMLElement>('.ft-line')].pop()) || null
+        if (name === 'prompt') return (root.querySelector<HTMLElement>('.ft-now') ?? [...root.querySelectorAll<HTMLElement>('.ft-line')].pop()) || null
         const m = /^(cmd|out):(\d+|last)$/.exec(name)
         if (!m) return null
         const sel = m[1] === 'cmd' ? '.ft-cmd' : '.ft-out'
-        const all = [...log.querySelectorAll<HTMLElement>(sel)]
+        // 指令在 card 打字中時放在底部指令列,不在紀錄裡:整個畫面一起找(紀錄在前,指令列在後)
+        const all = [...root.querySelectorAll<HTMLElement>(sel)]
         if (m[2] === 'last') return all[all.length - 1] ?? null
-        if (m[1] === 'cmd') return log.querySelector<HTMLElement>(`.ft-cmd[data-n="${m[2]}"]`)
+        if (m[1] === 'cmd') return root.querySelector<HTMLElement>(`.ft-cmd[data-n="${m[2]}"]`)
         return log.querySelector<HTMLElement>(`.ft-out[data-n="${m[2]}"]`)
       },
     }

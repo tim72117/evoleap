@@ -21,6 +21,8 @@ export interface CastEntry {
   hidden?: boolean
   /** 哪些區塊要顯示:區塊名稱見演員的 parts,沒寫的照常顯示,例如 { "sidebar": false } */
   parts?: Record<string, boolean>
+  /** 自由操作:影片舞台上隨時可以點(演員要有 press);look: "card" 與 selfPress 的演員不用寫(README「自由操作」) */
+  free?: boolean
 }
 
 /** 目標:「演員代號:目標名稱」,只寫代號表示整個演員 */
@@ -155,7 +157,7 @@ export interface ActorInstance<St = undefined> {
    */
   press?(name: string): ScriptStep[] | null
   /**
-   * 選用:演員自己畫 callout(例如 3D 部件上的標籤)。回傳 true 表示接手了,舞台不畫聚光燈和說明框。
+   * 選用:演員自己畫 callout(例如 3D 部件上的標籤)。回傳 true 表示接手了,舞台不畫圈選和說明框。
    * 沒有 callout 或指到別的演員時傳 null,讓演員清掉
    */
   callout?(on: { target: string; text: string; opacity: number } | null): boolean

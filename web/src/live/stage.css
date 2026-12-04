@@ -1,4 +1,4 @@
-/* 舞台:背景、演員的位置、教學效果(章節卡、聚光燈與說明、虛擬滑鼠)。演員的樣式在各自的 actor.css。
+/* 舞台:背景、演員的位置、教學效果(章節卡、說明框、虛擬滑鼠)。演員的樣式在各自的 actor.css。
    舞台固定 1920×1080,由播放器外殼(shell.ts)整體縮放;選擇器都在 .live-stage 底下,不影響網站其他部分。 */
 .live-stage {
   --st-accent: #d97757;
@@ -23,11 +23,11 @@
 .live-stage .st-cam { position: absolute; inset: 0; transform-origin: 0 0; }
 .live-stage .st-cast { position: absolute; inset: 0; }
 .live-stage .slot { position: absolute; }
-/* 跟著鏡頭縮放的效果;聚光燈的陰影要能延伸到鏡頭推近後露出的地方 */
+/* 跟著鏡頭縮放的效果(說明框、滑鼠) */
 .live-stage .st-fx { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; }
 /* 不跟鏡頭縮放的疊加畫面 */
 .live-stage .st-over { position: absolute; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; }
-.live-stage .st-spot[hidden], .live-stage .st-bubble[hidden], .live-stage .st-card[hidden], .live-stage .st-cursor[hidden], .live-stage .st-ripple[hidden] { display: none; }
+.live-stage .st-bubble[hidden], .live-stage .st-card[hidden], .live-stage .st-cursor[hidden], .live-stage .st-ripple[hidden] { display: none; }
 
 .live-stage .st-bubble {
   position: absolute; max-width: 42%;
@@ -35,6 +35,8 @@
   background: var(--st-accent); color: #fff; font-weight: 600; font-size: 1.05em; line-height: 1.45;
   box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.18);
 }
+
+.live-stage .st-bubble.web, .live-stage.portrait .st-bubble.web { max-width: 80%; }
 
 .live-stage .st-card {
   position: absolute; inset: 0;
@@ -71,3 +73,6 @@
 .live-stage.portrait .st-card .card-in { max-width: 86%; }
 .live-stage.portrait .st-card h1 { font-size: 2.7em; }
 .live-stage.portrait .st-card p { font-size: 1.15em; }
+
+/* 畫面上有可以直接操作的真網頁(data-live,例如 look: card 的瀏覽器):手勢層讓開,播放中也能直接滑動、點擊(studio/interactive/freePress.ts 會停下影片) */
+.vp[data-free-press]:has(.slot:not([style*='visibility: hidden']) [data-live]) .vp-hit { pointer-events: none; }

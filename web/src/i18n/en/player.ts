@@ -28,6 +28,8 @@ export const player: Messages['player'] = {
   copyFailed: "Couldn't copy. Please select the text and copy it yourself.",
 
   scene: {
+    resume: 'Resume',
+    start: 'Play',
     playingMark: 'Playing',
     playingHere: (label: string) => `${label} (now playing, tap to resume)`,
     loadError: "Couldn't load this lesson: ",

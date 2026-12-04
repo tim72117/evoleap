@@ -11,6 +11,7 @@
   color: #1f1e1b;
 }
 .A-browser *, .A-browser *::before, .A-browser *::after { box-sizing: border-box; }
+.A-browser .bw-screen { display: contents; }
 .A-browser .bw-window {
   display: flex; flex-direction: column; height: 100%;
   background: #fff; border: 1px solid var(--bw-line); border-radius: 0.7em;
@@ -31,3 +32,18 @@
 .A-browser .bw-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .A-browser .bw-proxies { position: absolute; inset: 0; pointer-events: none; }
 .A-browser .bw-proxy { position: absolute; visibility: hidden; }
+
+/* look: card:網頁大小的瀏覽器,網頁照螢幕寬度排版,可以直接捲動、點擊(字級與上方安全區由 webSize 設定) */
+.A-browser.card { padding: 0 0.75em 1em; }
+.A-browser.card .bw-window { max-width: 64em; margin: 0 auto; border-radius: 1.1em; box-shadow: 0 0 0 1px rgba(60, 50, 35, 0.06), 0 0.4em 0.8em rgba(40, 32, 20, 0.1), 0 1.4em 2.8em -0.6em rgba(40, 32, 20, 0.28); }
+.A-browser.card .bw-bar { padding: 0.65em 0.9em; }
+.A-browser.card .bw-tab { display: none; }
+.A-browser.card .bw-view { background: #fff; }
+.A-browser.card .bw-frame { box-shadow: none; pointer-events: auto; cursor: pointer; font-size: 16px; } /* 網頁會繼承外框的字級:固定成瀏覽器預設 */
+/* 手機上:畫成手機(外框在 phoneFrame.css),網址列是手機瀏覽器那一條 */
+.A-browser.card.as-phone { display: flex; justify-content: center; padding: 0 1em 1.1em; }
+.A-browser.card.as-phone .bw-window { display: block; }
+.A-browser.card.as-phone .bw-screen { display: flex; }
+.A-browser.card.as-phone .light { display: none; }
+.A-browser.card.as-phone .bw-bar { padding: 0.35em 0.7em 0.55em; background: #fbfaf8; }
+.A-browser.card.as-phone .bw-url { margin: 0; padding: 0.35em 0.9em; background: #ece8e1; text-align: center; font-size: 0.8em; }

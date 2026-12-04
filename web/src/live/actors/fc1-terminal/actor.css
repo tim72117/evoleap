@@ -52,3 +52,22 @@
   background: #e6e8eb;
 }
 .A-fc1-terminal .ft-caret.off { opacity: 0; }
+
+/* look: card —— 和 fc2-git 練習面板的終端機同一套顏色與版面(那邊的 .gt-term) */
+.A-fc1-terminal.card { box-sizing: border-box; color: #ece9df; }
+.A-fc1-terminal.card .ft-window { width: 100%; max-width: 40em; margin: 0 auto; }
+.A-fc1-terminal.card .ft-window { background: linear-gradient(180deg, #2a2823, #1b1a16); border: 0; border-radius: 1.375em; box-shadow: 0 1px 2px rgb(30 30 20 / 6%), 0 0.625em 1.75em rgb(30 30 20 / 8%); }
+.A-fc1-terminal.card .ft-bar { display: none; }
+/* 內容少時靠上;超出時停在最新一行 */
+.A-fc1-terminal.card .ft-screen { flex-direction: column-reverse; justify-content: flex-start; padding: 1.25em 1.5em 0.5em; font-family: ui-monospace, "SF Mono", Menlo, "Noto Sans TC", monospace; line-height: 1.6; }
+.A-fc1-terminal.card .ft-log { flex: none; margin-bottom: auto; }
+.A-fc1-terminal.card .ft-cmdline { flex: none; padding: 0.75em 1.5em 1.125em; border-top: 1px solid rgb(255 255 255 / 10%); font-family: ui-monospace, "SF Mono", Menlo, "Noto Sans TC", monospace; line-height: 1.6; }
+.A-fc1-terminal.card .ft-prompt { color: #9bd16b; }
+.A-fc1-terminal.card .ft-text { color: #fffdf8; }
+.A-fc1-terminal.card .ft-out { color: #ece9df; }
+.A-fc1-terminal.card .ft-out.err { color: #ff9b8f; }
+.A-fc1-terminal.card .ft-out.ok { color: #86d99a; }
+.A-fc1-terminal.card .ft-out.dim { color: #9b988d; }
+.A-fc1-terminal.card .ft-caret { background: #9bd16b; }
+/* 指令和輸出之間留一點空,圈輸出時框線不會壓到指令那一行 */
+.A-fc1-terminal.card .ft-cmd + .ft-out { margin-top: 0.5em; }

@@ -1,0 +1,18 @@
+/* 手機外框(phoneFrame.ts):鈦色金屬邊(漸層+內外兩道亮線)包一圈黑色螢幕邊,兩側有實體鍵;維持真機比例(約 9:19),高度用滿 */
+.pf-status, .pf-home { display: none; }
+.live-stage .slot .pf-phone.pf-phone {
+  position: relative; flex: none; height: 100%; aspect-ratio: 9 / 19; max-width: 100%; margin: 0; padding: 0.2em;
+  border: 0; border-radius: 2.75em; overflow: visible;
+  background: linear-gradient(145deg, #b9b4aa 0%, #55524d 18%, #2b2a28 50%, #5d5a54 82%, #c4bfb5 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 0.4em 0.8em rgba(40, 32, 20, 0.16), 0 1.6em 3em -0.6em rgba(40, 32, 20, 0.38);
+}
+.live-stage .slot .pf-phone.pf-phone::before, .live-stage .slot .pf-phone.pf-phone::after { content: ''; position: absolute; width: 0.2em; background: linear-gradient(#8f8a81, #44423e 30%, #44423e 70%, #8f8a81); }
+.live-stage .slot .pf-phone.pf-phone::before { left: -0.17em; top: 7em; height: 3.4em; border-radius: 0.15em 0 0 0.15em; box-shadow: 0 4.2em 0 #55524d; }
+.live-stage .slot .pf-phone.pf-phone::after { right: -0.17em; top: 9em; height: 5em; border-radius: 0 0.15em 0.15em 0; }
+.live-stage .pf-screen { height: 100%; display: flex; flex-direction: column; overflow: hidden; border: 0.35em solid #0b0b0c; border-radius: 2.55em; background: #fbfaf8; }
+.live-stage .pf-screen .pf-status { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0.6em 1.1em 0.25em; background: #fbfaf8; color: #1f1e1b; }
+.live-stage .pf-status b { width: 3em; font-size: 0.78em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-stage .pf-island { width: 4.6em; height: 1.35em; border-radius: 1em; background: #0b0b0c; box-shadow: inset -0.4em 0 0 -0.12em #17181d; }
+.live-stage .pf-sys { width: 2.6em; display: flex; justify-content: flex-end; gap: 0.25em; }
+.live-stage .pf-sys svg { height: 0.6em; fill: currentColor; }
+.live-stage .pf-screen .pf-home { display: block; flex: none; align-self: center; width: 36%; height: 0.28em; margin: 0.35em 0 0.4em; border-radius: 1em; background: #1f1e1b; }

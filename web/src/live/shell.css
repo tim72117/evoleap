@@ -208,7 +208,7 @@ html.vp-lock, html.vp-lock body { overflow: hidden; }
 }
 .vp-float .vp-stage { right: var(--vp-right); bottom: var(--vp-below); }
 .vp-float .vp-canvas > * { background: none; overflow: visible; }
-/* 章節卡與聚光燈也要蓋滿視窗,不露出舞台的矩形邊界 */
+/* 章節卡也要蓋滿視窗,不露出舞台的矩形邊界 */
 .vp-float .live-stage .st-over { overflow: visible; }
 .vp-float .live-stage .st-card { inset: -100%; }
 .vp-float .vp-ui { right: var(--vp-right); bottom: var(--vp-below); }

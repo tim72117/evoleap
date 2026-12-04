@@ -10,6 +10,8 @@
 // props(登場設定,只描述起始狀態):
 //   site    一開始顯示的版本(預設第一個版本,依名稱排序)
 //   width   phone | tablet | desktop(預設 desktop;實際寬度 390 / 768 / 1280。手機、平板高度固定;桌面寬 1280 填滿視窗的寬度,高度跟著視窗比例)
+//   look    標準呈現(之後的新課一律用):"card":網頁大小呈現(live):手機上畫成手機(外框、狀態列、網址列),桌機上畫瀏覽器視窗;網頁照這塊畫面的寬度排版(RWD);
+//           學員可以直接捲動、點擊(自由操作,README「自由操作」),按播放回到講解的畫面。width 寫 phone／tablet 時寬度不超過該裝置
 //   url     網址列顯示的文字(預設 file:///Documents/practice/bakery/index.html;不要用真實使用者路徑)
 //
 // 動作:
@@ -30,6 +32,8 @@
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
+import { webSize } from '../../webSize'
+import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 // ---------- 網頁素材 ----------
 
@@ -122,6 +126,7 @@ export interface BrowserProps {
   site?: string
   width?: BrowserWidth
   url?: string
+  look?: 'card'
 }
 /** 填表單:選擇器 → 值 */
 type Fill = Record<string, string>
@@ -287,9 +292,10 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
 
   mount(root, props) {
     root.classList.add('A-browser')
-    root.innerHTML = `<div class="bw-window"><div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="bw-tab"><span class="bw-tab-title"></span></div><div class="bw-url"></div></div><div class="bw-view"><div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div></div></div>`
+    root.innerHTML = `<div class="bw-window"><div class="bw-screen">${PHONE_STATUS}<div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="bw-tab"><span class="bw-tab-title"></span></div><div class="bw-url"></div></div><div class="bw-view"><div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div></div>${PHONE_HOME}</div></div>`
     const $ = <E extends HTMLElement>(s: string): E => root.querySelector<E>(s)!
     const win = $('.bw-window')
+    const screen = $('.bw-screen')
     const tab = $('.bw-tab')
     const tabTitle = $('.bw-tab-title')
     const url = $('.bw-url')
@@ -298,14 +304,28 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const flash = $('.bw-flash')
     const proxies = $('.bw-proxies')
     let scaleNow = 1 // 目前網頁畫面相對實際尺寸的縮放(render 時更新,替身換算位置用)
+    if (props.look && props.look !== 'card') throw new Error('browser 的 props.look 只能是 card')
+    const card = props.look === 'card'
+    if (card) root.classList.add('card')
+    const fit = card ? webSize(root) : null
+    /** card:學員能直接操作的網頁(自由操作);data-held 是正在操作中 */
+    if (card) frame.dataset.live = ''
     kit.setIf(url, 'text', props.url ?? 'file:///Documents/practice/bakery/index.html')
 
     // 網頁放在 frame 的 Shadow DOM 裡:一個 <style>(依寬度算出)加上一個 .bw-doc(捲動的容器)
     frame.setAttribute('aria-hidden', 'true') // 示範畫面:對輔助技術來說只是裝飾,旁白與字幕已經說明內容
     const shadow = frame.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `<style class="bw-base">.bw-doc{position:absolute;inset:0;overflow-anchor:none;overflow-x:hidden;overflow-y:auto;background:#fff}.bw-body{min-height:100%}</style><style class="bw-site"></style><div class="bw-doc"><div class="bw-body"></div></div>`
+    shadow.innerHTML = `<style class="bw-base">.bw-doc{position:absolute;inset:0;overflow-anchor:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;overflow-x:hidden;overflow-y:auto;background:#fff}.bw-body{min-height:100%}</style><style class="bw-site"></style><div class="bw-doc"><div class="bw-body"></div></div>`
     // 示範的網頁不能真的送出表單(會讓整個課程頁離開);頁面自己的 submit 監聽照常執行
     shadow.addEventListener('submit', (e) => e.preventDefault(), true)
+    // 示範網頁的連結不能讓整個課程頁換網址:頁內的 # 連結改成在網頁裡捲過去,其他的不動作
+    shadow.addEventListener('click', (e) => {
+      const link = (e.target as Element).closest?.('a[href]')
+      if (!link) return
+      e.preventDefault()
+      const id = link.getAttribute('href')!.replace(/^#/, '')
+      if (frame.dataset.held !== undefined && link.getAttribute('href')!.startsWith('#')) shadow.querySelector<HTMLElement>('.bw-doc')!.scrollTo({ top: pxOf(id), behavior: 'smooth' })
+    })
     const CREATE = new Set(['createElement', 'createTextNode', 'createDocumentFragment'])
     const pageDoc = new Proxy(shadow, {
       get(t, key) {
@@ -354,6 +374,12 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     return {
       render(frameData, ms) {
         void ms
+        fit?.()
+        // card:手機(短邊窄)畫成手機,桌機畫瀏覽器視窗
+        const phone = card && Math.min(window.innerWidth, window.innerHeight) < 600
+        root.classList.toggle('as-phone', phone)
+        win.classList.toggle('pf-phone', phone)
+        screen.classList.toggle('pf-screen', phone)
         const v = frameData.view
         if (!v || !v.state) return
         let { state } = v
@@ -377,10 +403,15 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         const vh = view.clientHeight
         const from = dimsIn(k === 'width' ? prev.width : state.width, vw, vh)
         const to = dimsIn(state.width, vw, vh)
-        const lw = kit.lerp(from.w, to.w, wp)
-        const lh = kit.lerp(from.h, to.h, wp)
-        const m = kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)
-        const scale = vw && vh ? Math.min((vw - m) / lw, (vh - m) / lh) : 1
+        // card:網頁的寬高就是這塊畫面在螢幕上的大小(舞台縮放倍率乘回來),版面跟著真的螢幕寬度走
+        const canvas = card ? root.closest<HTMLElement>('.live-stage') : null
+        const shrink = canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 1
+        // 畫成手機時機身比較窄:網頁至少照 320 寬排版(再窄一般網頁會擠壞),整頁等比縮進螢幕
+        const across = phone ? Math.max(320, vw * shrink) : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
+        const lw = card ? across : kit.lerp(from.w, to.w, wp)
+        const lh = card ? (phone ? (vh * across) / (vw || 1) : vh * shrink) : kit.lerp(from.h, to.h, wp)
+        const m = card ? 0 : kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)
+        const scale = card ? (phone ? vw / lw || 1 : 1 / (shrink || 1)) : vw && vh ? Math.min((vw - m) / lw, (vh - m) / lh) : 1
         scaleNow = scale
         kit.css(frame, {
           width: `${lw.toFixed(1)}px`,
@@ -392,6 +423,12 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         })
         const fl = k === 'reload' ? Math.sin(Math.PI * kit.progress(local, 0, T.reload)) : 0
         kit.css(flash, { opacity: (fl * 0.9).toFixed(3) })
+
+        // 學員正在自己操作:網頁是他的,時間軸不蓋掉(放開之後重新載入,回到講解的畫面)
+        if (frame.dataset.held !== undefined) {
+          page.loads = -1
+          return
+        }
 
         // 頁面:版本或載入次數變了、或點擊比應有的多(倒轉)就重新載入(同步完成,不會閃空白)
         const nClicks = eff.clicks.length

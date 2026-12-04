@@ -177,3 +177,61 @@
 .A-net-trip .tr-packet[data-tone="ok"] .tr-plabel { background: #16a34a; }
 .A-net-trip .tr-packet[data-tone="bad"] rect, .A-net-trip .tr-packet[data-tone="bad"] path { stroke: #d64545; }
 .A-net-trip .tr-packet[data-tone="bad"] .tr-plabel { background: #d64545; }
+
+/* ---------- 包住所有節點的框(百分比位置相對它;card 的上方安全區是根元素的內距) ---------- */
+.A-net-trip .tr-inner { position: relative; width: 100%; height: 100%; }
+
+/* ---------- look: card —— 瀏覽器、DNS、伺服器由上到下;字級是網頁大小(webSize.ts),小字不低於 0.75em ---------- */
+.A-net-trip.card .tr-inner { max-width: 40em; margin: 0 auto; }
+.A-net-trip.card .tr-browser { left: 0; top: 0; width: 100%; height: 40%; border-radius: 1.375em; }
+.A-net-trip.card .tr-tag { display: none; }
+.A-net-trip.card .tr-tab { font-size: 0.75em; }
+.A-net-trip.card .tr-ipchip { font-size: 0.75em; }
+.A-net-trip.card .tr-enter, .A-net-trip.card .tr-drawing { font-size: 0.75em; }
+.A-net-trip.card .tr-url { font-size: 0.9em; }
+.A-net-trip.card .tr-site { padding: 0.5em 1em; }
+.A-net-trip.card .tr-site-nav, .A-net-trip.card .tr-site-hero p, .A-net-trip.card .tr-error p { font-size: 0.8em; }
+.A-net-trip.card .tr-site-hero { padding: 0.5em 0 0.4em; }
+.A-net-trip.card .tr-site-cards span { height: 2em; }
+.A-net-trip.card .tr-dns { left: 34%; top: 50%; width: 66%; height: auto; min-height: 17%; border-radius: 1em; }
+.A-net-trip.card .tr-head { flex-wrap: wrap; }
+.A-net-trip.card .tr-head small { font-size: 0.75em; }
+.A-net-trip.card .tr-book { font-size: 0.75em; }
+.A-net-trip.card .tr-row { flex-wrap: wrap; gap: 0 0.8em; white-space: normal; }
+.A-net-trip.card .tr-row-more { display: none; }
+.A-net-trip.card .tr-bubble { left: auto; right: 0; top: 100%; margin: 0.4em 0 0; font-size: 0.75em; z-index: 1; translate: 0 50%; transform-origin: 100% 0; }
+.A-net-trip.card .tr-bubble::before { display: none; }
+.A-net-trip.card .tr-server { left: 0; top: 76%; width: 100%; height: 24%; border-radius: 1.375em; gap: 0.4em; padding: 0.6em 1em; }
+.A-net-trip.card .tr-rack { flex-direction: row; }
+.A-net-trip.card .tr-unit { flex: 1; height: 1.2em; }
+.A-net-trip.card .tr-files { flex-direction: row; flex-wrap: wrap; font-size: 0.75em; }
+.A-net-trip.card .tr-status, .A-net-trip.card .tr-note { font-size: 0.75em; }
+.A-net-trip.card .tr-path { left: 0; top: 54%; width: 18%; height: 18%; }
+.A-net-trip.card .tr-path span { left: 50%; top: 50%; transform: translate(-50%, -50%); writing-mode: vertical-rl; }
+.A-net-trip.card .tr-plabel { font-size: 0.75em; }
+.A-net-trip.card .tr-server { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; }
+.A-net-trip.card .tr-server .tr-head, .A-net-trip.card .tr-rack { grid-column: 1 / -1; }
+
+/* 送出鈕與步驟說明只有 card 有 */
+.A-net-trip .tr-send, .A-net-trip .tr-step { display: none; }
+.A-net-trip.card .tr-enter { display: none; }
+.A-net-trip.card .tr-send { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 2.5em; padding: 0 1.1em; border-radius: 999px; background: #e4e7eb; color: #7b8794; font-weight: 700; font-size: 0.9em; white-space: nowrap; }
+.A-net-trip.card .tr-send.on { background: #2563eb; color: #fff; box-shadow: 0 0.3em 0.9em rgba(37, 99, 235, 0.35); }
+.A-net-trip.card .tr-step { display: block; flex: none; padding: 0.5em 1em; border-top: 1px solid #e4e7eb; background: #eff6ff; color: #1d4ed8; font-size: 0.85em; font-weight: 600; }
+.A-net-trip.card .tr-drawing { display: none; }
+/* 上方頁籤(和 fc2-git 練習面板的 .gt-tabs 同樣式):本機/雲端 */
+.A-net-trip.card { display: flex; flex-direction: column; gap: 0.6em; }
+.A-net-trip.card .tr-tabs { flex: none; align-self: center; display: flex; gap: 0.25em; width: 100%; max-width: 40em; padding: 0.3em; background: #f5f4ee; border: 1.5px solid #e3e2da; border-radius: 999px; }
+.A-net-trip.card .tr-tabbtn { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.5em; font-size: 0.92em; font-weight: 700; color: #5c6057; border-radius: 999px; }
+.A-net-trip.card .tr-tabbtn[aria-selected="true"] { color: #151713; background: #fff; box-shadow: 0 1px 2px rgb(30 30 20 / 10%), 0 0.25em 0.75em rgb(30 30 20 / 8%); }
+.A-net-trip.card .tr-inner { flex: 1; min-height: 0; width: 100%; height: auto; }
+/* 本機:沒有 DNS,下面那張是自己的電腦 */
+.A-net-trip.card.local .tr-dns, .A-net-trip.card.local .tr-line-dns { display: none; }
+.A-net-trip.card.local .tr-server { background: #2a2823; }
+
+/* 自由操作中:頁籤與送出鈕可以點 */
+[data-free] .A-net-trip [data-t], [data-free].A-net-trip [data-t] { cursor: pointer; }
+
+/* card:畫出來的網頁放不下時可以捲 */
+.A-net-trip.card .tr-view { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; }
+.A-net-trip.card .tr-page { position: relative; inset: auto; min-height: 100%; }

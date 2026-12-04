@@ -3,6 +3,7 @@
 //
 // props(登場設定,只描述起始狀態):
 //   title   聊天室名稱,例如「小森烘焙」
+//   look    "card":網頁大小呈現(手機外框照畫,放大到鋪滿畫面,字維持網頁大小、上方留安全區),和 fc1-terminal、net-trip 的 card 一致
 //
 // 動作:
 //   { "receive": "我要訂一個生日蛋糕,明天拿", "from": "客人甲" }   收到一則訊息:先顯示「輸入中」,再彈出泡泡
@@ -13,11 +14,14 @@
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
 import './actor.css'
+import { webSize } from '../../webSize'
+import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 type ChatKind = 'receive' | 'reply'
 type ChatStep = CommonStepFields & { receive?: string; from?: string; reply?: string }
 interface ChatProps {
   title?: string
+  look?: 'card'
 }
 interface Msg {
   text: string
@@ -66,7 +70,15 @@ const actor = defineActor<ChatKind, ChatStep, ChatProps, ChatState, ChatTarget>(
 
   mount(root, props) {
     root.classList.add('A-chat')
-    root.innerHTML = `<div class="ch-phone"><div class="ch-bar"><span class="ch-back">‹</span><span class="ch-title"></span></div><div class="ch-log"></div></div>`
+    if (props.look && props.look !== 'card') throw new Error('chat 的 props.look 只能是 card')
+    if (props.look === 'card') root.classList.add('card')
+    const fit = props.look === 'card' ? webSize(root) : null
+    const talk = `<div class="ch-bar"><span class="ch-back">‹</span><span class="ch-title"></span></div><div class="ch-log"></div>`
+    // card:放大看得清楚,手機畫得細一點(金屬邊框、螢幕、狀態列、輸入列、橫條);輸入列只是畫面,不能打字
+    root.innerHTML = fit
+      ? `<div class="ch-phone pf-phone"><div class="ch-screen pf-screen">${PHONE_STATUS}${talk}` +
+        `<div class="ch-input" aria-hidden="true"><i class="ch-plus">+</i><span>訊息</span><i class="ch-send">↑</i></div>${PHONE_HOME}</div></div>`
+      : `<div class="ch-phone">${talk}</div>`
     kit.setIf(root.querySelector<HTMLElement>('.ch-title')!, 'text', props.title || '聊天')
     const log = root.querySelector<HTMLElement>('.ch-log')!
 
@@ -80,6 +92,7 @@ const actor = defineActor<ChatKind, ChatStep, ChatProps, ChatState, ChatTarget>(
 
     return {
       render(frame) {
+        fit?.()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as ChatKind) ? view.ev : null

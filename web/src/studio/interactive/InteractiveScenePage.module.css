@@ -574,7 +574,7 @@
   min-height: 0;
 }
 
-/* 演員自己就是一整塊(固定尺寸、自己處理點擊):不畫外層卡片,標題列和舞台直接放在頁面底色上 */
+/* 演員自己就是一整塊(固定尺寸、自己處理點擊,或 look: card):不畫外層卡片,標題列和舞台直接放在頁面底色上 */
 .staticHost.staticBare {
   overflow: visible;
   border-radius: 0;
@@ -583,6 +583,7 @@
 .staticBare .staticHint {
   background: transparent;
 }
+.staticBare .staticRoot:global(.live-stage),
 .staticBare .staticRoot :global(.live-stage) {
   background: transparent;
 }
@@ -1129,7 +1130,7 @@
 .page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden'])), :global(.A-salon-agent:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-bottom .vp-play) {
   display: block;
 }
-/* 播放中也要能轉印表機、按面板:蓋在舞台上的手勢層不擋(點面板會先暫停,由 useIdlePress 處理) */
+/* 播放中也要能轉印表機、按面板:蓋在舞台上的手勢層不擋(點面板會先暫停,由 freePress.ts 處理) */
 .page:has(:global(.A-print3d-layers:not([style*='visibility: hidden'])), :global(.A-print3d-design:not([style*='visibility: hidden'])), :global(.A-print3d-nametag:not([style*='visibility: hidden'])), :global(.A-mangrove-mudflat:not([style*='visibility: hidden'])), :global(.A-salon-agent:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-hit) {
   pointer-events: none;
 }
@@ -1491,3 +1492,24 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   right: 6px;
   width: 56px;
 }
+
+/* 網頁大小呈現的演員(look: card,畫面看起來就是可以點的介面):中央不放大播放鍵,不擋住介面的操作;播放、暫停用控制列(手機也放回來) */
+.page:has(:global(.slot.card:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-big) {
+  display: none !important;
+}
+.page:has(:global(.slot.card:not([style*='visibility: hidden']))) :global(.vp.vp-float .vp-bottom .vp-play) {
+  display: block;
+}
+
+/* 手機:「恢復播放」膠囊貼在底部工具列的播放條上面 */
+.page.phoneBare .resumeAt { bottom: calc(var(--tool-h) + 32px); }
+/* 膠囊浮在字幕的位置:學員自己操作時先收起停住的那句字幕 */
+.page:has(.resumeAt) :global(.vp-caption) { visibility: hidden; }
+
+/* 整課都是 live:沒有中央大播放鍵,控制列的播放鈕一直在(手機也是) */
+.page.liveLesson :global(.vp.vp-float .vp-big) { display: none !important; }
+.page.liveLesson :global(.vp.vp-float .vp-bottom .vp-play) { display: block; }
+
+/* 整課 live:選擇題浮在下方「恢復播放」膠囊的上面 */
+.page.liveLesson .momentPop { bottom: calc(var(--tool-h, 0px) + 124px + env(safe-area-inset-bottom, 0px)); }
+.page.liveLesson.phoneBare .momentPop { bottom: calc(var(--tool-h) + 90px); }

@@ -13,8 +13,9 @@ import '../../live/shell.css'
 import { useCopy } from '../../site/useCopy'
 import { useLocale, useT } from '../../i18n/I18nProvider'
 import { ActorPush } from './ActorPush'
-import { StaticActor } from './StaticActor'
-import { useIdlePress } from './useIdlePress'
+import { StaticActor, type Dock } from './StaticActor'
+import { useFreePress } from './freePress'
+import { ResumeButton } from '../../courses/ResumeButton'
 import type { DemoPlan } from './demoEngine'
 import { checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
 import { captionAt, captionChars, splitTimedCaption } from './captionSplit'
@@ -498,7 +499,10 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     body.style.overflow = 'hidden'
     const onMove = (e: TouchEvent): void => {
       if (e.touches.length > 1) return
-      for (let el = e.target as HTMLElement | null; el && el !== body; el = el.parentElement) {
+      // 用 composedPath:示範網頁在 Shadow DOM 裡,e.target 只看得到外框,裡面會捲的容器要沿完整路徑找
+      for (const el of e.composedPath()) {
+        if (el === body) break
+        if (!(el instanceof Element)) continue
         const y = getComputedStyle(el).overflowY
         if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return
       }
@@ -586,16 +590,25 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   // 自動示範要等開場旁白:倒回開頭(又變成要等)或放行時重新掛一次演員,示範從頭演;學員自己操作過就不再重掛
   const holdAuto = !current?.demo && !!current?.live && now.t < (timeline.talkEnd?.[current.id] ?? 0) - TALK_END_LEAD_MS
   const pressed = useRef<string | undefined>(undefined)
+  /** 互動點的「繼續」選項:和「恢復播放」共用下方膠囊 */
+  const [dock, setDock] = useState<Dock | null>(null)
+  /** 學員在哪個互動點動過手;開始播放就清掉(畫面回到播放進度) */
+  const [touchedAt, setTouchedAt] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    if (now.playing) setTouchedAt(undefined)
+  }, [now.playing])
   const actorGen = useRef('run')
   if (current?.demo) actorGen.current = 'demo'
   else if (current && pressed.current !== current.id) actorGen.current = holdAuto ? 'hold' : 'run'
   const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
   /** 這個互動點是 git 練習面板:接上後端的練習場 */
   const linked = !embed && focused?.actor === 'fc2-git' && focused.props?.play ? sandbox : undefined
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} onDock={embed ? undefined : setDock} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   const [shellOf] = useState(() => () => ctrl.current?.shell)
-  useIdlePress(pushHost, loaded, shellOf, interaction === 'static' && !current)
+  const freeHeld = useFreePress(pushHost, shellOf, interaction === 'static' && !current && !!timeline.loaded)
+  const docked = dock && current && staticActor && dock.moment === current.id ? dock : undefined
+  const canResume = !now.playing && !now.ended && (freeHeld || (!!current && touchedAt === current.id))
   // 靜態演員上場時,影片舞台的同一位演員從 DOM 拿掉:畫面上只有一份(播放器重建或重載舞台後照樣有效)
   const standIns = staticActor && current ? (current.interact?.cast ?? [(current.stage?.focus ?? '').split(':')[0]]).join(' ') : ''
   useLayoutEffect(() => {
@@ -723,8 +736,13 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     )
   }
 
+  // 整課都是 live(每位演員都是網頁大小呈現 look: card):中央不放大播放鍵,暫停與否用控制列。
+  // 腳本還沒載好、還不知道是哪一種時也先不放,live 的課開頭才不會閃一下
+  const liveLesson = !loaded || Object.values(loaded.cast).every((c) => c.props?.look === 'card')
+
   const classes = [
     styles.page,
+    liveLesson && styles.liveLesson,
     aspect === 'portrait' && styles.portrait,
     phonePortrait && styles.phoneBare,
     current && styles.atMoment,
@@ -782,8 +800,20 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       {/* 要在面板裡回答的互動點直接浮出題目與選項;推到主畫面的互動,緊湊版面的題目也在這裡 */}
       {current && !onActor && (compact || !pushed) && (
         <div className={styles.momentPop}>
-          <MomentForm key={current.id} moment={current} headRef={momentHeadRef} onAnswer={(a) => answer(current, a)} />
+          <MomentForm key={current.id} moment={current} headRef={momentHeadRef} hideSkip={liveLesson} onAnswer={(a) => answer(current, a)} />
         </div>
+      )}
+      {/* 下方膠囊只有一顆:互動點做到了是它的「繼續」;還沒做到、動過手是「恢復播放」;沒動手時「繼續」先不能按 */}
+      {docked && (!docked.locked || !canResume) ? (
+        <ResumeButton className={styles.resumeAt} label={docked.label} disabled={docked.locked} onClick={() => current && answer(current, { option: docked.option })} />
+      ) : liveLesson && current && !onActor && !current.noSkip && !now.playing && timeline.loaded ? (
+        // 選擇題:不想答就按「恢復播放」,接著演答案
+        <ResumeButton className={styles.resumeAt} onClick={() => answer(current, { skipped: true })} />
+      ) : canResume ? (
+        <ResumeButton className={styles.resumeAt} onClick={() => ctrl.current?.shell.play()} />
+      ) : (
+        // 沒有中央大播放鍵:還沒開始播(例如瀏覽器擋自動播放)時,下方膠囊就是開始鈕
+        liveLesson && !now.playing && !now.ended && now.t < 500 && !!timeline.loaded && <ResumeButton start className={styles.resumeAt} onClick={() => ctrl.current?.shell.play()} />
       )}
       {phonePortrait && (
         <div className={styles.bareBar}>
@@ -932,7 +962,7 @@ function PromptCopy({ prompt }: { prompt: string }) {
 }
 
 /** 互動點的題目、選項、自由輸入與略過 */
-function MomentForm({ moment, headRef, onAnswer }: { moment: Moment; headRef: RefObject<HTMLHeadingElement | null>; onAnswer: (a: Answer) => void }) {
+function MomentForm({ moment, headRef, onAnswer, hideSkip }: { moment: Moment; headRef: RefObject<HTMLHeadingElement | null>; onAnswer: (a: Answer) => void; /** 略過改用下方的「恢復播放」膠囊(整課 live) */ hideSkip?: boolean }) {
   const [text, setText] = useState('')
   const L = useT().player.scene
   const typed = text.trim()
@@ -975,7 +1005,7 @@ function MomentForm({ moment, headRef, onAnswer }: { moment: Moment; headRef: Re
         </div>
       )}
       {freeForm}
-      {!moment.noSkip && (
+      {!moment.noSkip && !hideSkip && (
         <button type="button" className={styles.skip} onClick={() => onAnswer({ skipped: true })}>
           {moment.skip?.label ?? L.skip}
         </button>

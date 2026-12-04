@@ -31,3 +31,19 @@
 .A-chat .ch-bubble { white-space: pre-wrap; padding: 0.5em 0.8em; background: #ffffff; border-radius: 0.3em 1.1em 1.1em 1.1em; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .A-chat .ch-row.mine .ch-bubble { background: #d7f0c9; border-radius: 1.1em 0.3em 1.1em 1.1em; }
 .A-chat .ch-typing { color: #8a8f96; }
+
+/* look: card:放大成網頁大小,手機照樣畫出來(外框在 phoneFrame.css;字級與上方安全區由 webSize 設定) */
+.A-chat.card { display: flex; justify-content: center; padding: 0 1em 1.1em; }
+.A-chat.card .ch-bar { justify-content: flex-start; padding: 0.45em 0.9em 0.55em; background: #fbfaf8; border-bottom: 1px solid rgba(60, 50, 35, 0.1); box-shadow: 0 0.2em 0.8em rgba(60, 50, 35, 0.05); letter-spacing: 0.02em; }
+.A-chat.card .ch-back { color: #c4633f; font-weight: 400; }
+.A-chat.card .ch-log { gap: 0.85em; padding: 0.8em 0.6em 0.7em; background: linear-gradient(180deg, #f4f1eb 0%, #e9e4dc 100%); }
+.A-chat.card .ch-col { max-width: 84%; }
+.A-chat.card .ch-avatar { width: 1.8em; height: 1.8em; font-size: 0.9em; background: linear-gradient(145deg, hsl(var(--h) 48% 66%), hsl(var(--h) 48% 48%)); box-shadow: 0 0.15em 0.4em rgba(60, 50, 35, 0.2); }
+.A-chat.card .ch-name { padding-left: 0.3em; }
+.A-chat.card .ch-bubble { padding: 0.45em 0.7em; font-size: 0.95em; overflow-wrap: anywhere; border-radius: 0.35em 1.15em 1.15em 1.15em; box-shadow: 0 0 0 1px rgba(60, 50, 35, 0.05), 0 0.2em 0.6em rgba(60, 50, 35, 0.09); }
+.A-chat.card .ch-row.mine .ch-bubble { border-radius: 1.15em 0.35em 1.15em 1.15em; background: linear-gradient(160deg, #dcf3cc, #c8e8b4); }
+.A-chat.card .ch-input { display: flex; align-items: center; gap: 0.45em; padding: 0.45em 0.6em 0.2em; background: #fbfaf8; border-top: 1px solid rgba(60, 50, 35, 0.1); }
+.A-chat.card .ch-input i { flex: none; display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; font-style: normal; }
+.A-chat.card .ch-plus { background: #ece8e1; color: #6f6a61; }
+.A-chat.card .ch-send { background: #c4633f; color: #fff; font-weight: 700; }
+.A-chat.card .ch-input span { flex: 1; padding: 0.3em 0.9em; border-radius: 1.2em; background: #fff; box-shadow: inset 0 0 0 1px rgba(60, 50, 35, 0.14); color: #a29d93; font-size: 0.9em; }

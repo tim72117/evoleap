@@ -24,7 +24,7 @@ web/scripts/lib/liveScripts.mjs      本機工具取得、上傳腳本(第 2.0 �
 ┌──────────────────── 外殼 Shell(shell.ts) ─────────────────────┐
 │ 時間軸 · 播放控制 · 舞台縮放 · 字幕 · 練習點暫停 · 全螢幕          │
 │  ┌──────────── 舞台 Stage(stage.ts) ──────────────┐   ← kit   │
-│  │ 章節卡 · 聚光燈 · 鏡頭 · 虛擬滑鼠 · 演員出場退場   │            │
+│  │ 章節卡 · 圈選 · 鏡頭 · 虛擬滑鼠 · 演員出場退場   │            │
 │  │   演員 actors/<名稱>/:claude-desktop、finder…   │            │
 │  └─────────────────────────────────────────────────┘           │
 └────────────────────────────────────────────────────────────────┘
@@ -137,7 +137,7 @@ vp.time / vp.playing
 示範畫面拆成兩種角色：
 
 - **演員**（`actors/<名稱>/`）：一個可以重複使用的示範元件，例如 Claude 桌面版、Finder。只負責「長什麼樣、每個動作畫成什麼樣子」，並告訴舞台各個目標在哪裡。
-- **舞台**（`stage.ts`；`createStage(root)` 回傳 `load(script, { voice })`、`renderAt(ms)`、`duration`、`chapters`、`captions`、`stops`、`narrations`、`cameraKeys`，型別是同一個檔案裡的 `Stage`）：負責「怎麼演」。包括時間表、旁白長度、字幕、章節、練習點、演員的位置與出場退場，以及所有教學效果：章節卡、聚光燈與說明、鏡頭推近與平移、虛擬滑鼠。
+- **舞台**（`stage.ts`；`createStage(root)` 回傳 `load(script, { voice })`、`renderAt(ms)`、`duration`、`chapters`、`captions`、`stops`、`narrations`、`cameraKeys`，型別是同一個檔案裡的 `Stage`）：負責「怎麼演」。包括時間表、旁白長度、字幕、章節、練習點、演員的位置與出場退場，以及所有教學效果：章節卡、圈選與說明、鏡頭推近與平移、虛擬滑鼠。
 
 效果寫在舞台，所以任何演員都能用；演員遵守同一份規格，所以可以抽換，也能安排到任何場景。
 
@@ -175,7 +175,7 @@ export default defineActor({
   mount(root, props) {                               // 登場:在舞台給的位置(root)裡建立畫面
     return {
       render({ events, view }, ms) { … },            // 必要:畫出 ms 時的樣子(view 只有有狀態的演員才有)
-      target(name, view) { return element | null; }, // 必要:目標名稱 → 元素,給鏡頭、聚光燈、滑鼠用
+      target(name, view) { return element | null; }, // 必要:目標名稱 → 元素,給鏡頭、圈選、滑鼠用
     };
   },
 });
@@ -206,7 +206,7 @@ export default defineActor({
 | `lt10-magic` | press、snap、edit、fill、reload、guess、check（有狀態；兒童網頁課單元 3「JavaScript：讓網頁動起來」：網頁加上「什麼時候 → 就做什麼」的魔法積木，孩子把積木放進格子再按按鈕看結果；props：title、buttons、things、box 等） | window、page、code、drawer、title、note、button:id、thing:id、box、num、dice、bubble、reload、rule:id、when:id、do:id、if:id |
 | `lt11-helper` | ask、pick、unpick、clear、send、make、reply、deal、mark、compare、check、sketch、draw、split、press、cheer（有狀態；兒童網頁課單元 4「請 AI 幫忙做」的 AI 小幫手，模擬、不接真的 AI：孩子點名詞卡、句子卡跟它說，它照卡片的 ops 改網頁；卡片的做法對不上當時的網頁時不算做到，不給星星；props：page、goal 或 sketch、cards、starsOf） | window、helper、chat、page、part:id、paper、goal:id、box:id、tray、card:id、compose、send、tpl:id、tool:kind、stars |
 | `box-size` | pick、type、erase、record（有狀態；兒童 3D 列印 1.2「尺寸要說清楚」：點寬／深／高、打數字，立體盒子跟著變，記到量測紀錄；`page`＋`press`，靜態互動直接操作，不用寫 interact；試看頁 `/studio/box-size`） | window、view、panel、field:欄位、key:0–9、erase、record、records |
-| `print3d-layers` | print、slice、peek、turn、tilt，部位操作 mode、inspect、jog（`x+` 移一格，`x=12` 指定位置）、dot、feed、color、heat（沒在播放時也能直接在影片舞台上操作；舞台的 callout 指到部位時標在 3D 部件上，不畫聚光燈和框；認識部位、移動三方向、送料換色、加熱；`selfPress`＋`press`，靜態互動直接操作，互動點不寫 interact；介紹文字在 `parts.ts`；列印機用 Three.js 畫，`gl.ts` 全模組共用一個 WebGL context，只有用到這位演員才下載；可拖曳整圈轉視角；WebGL 不可用時顯示訊息；有狀態；兒童 3D 列印課的分層動畫：平台上的模型一層層疊起來、噴頭跟著走，面板顯示層高、層數與高度；props：shape、height、layer、printed、choices） | window、model、nozzle、spool、bed、screen、xaxis、yaxis、zaxis、panel、slot、layer、count、choice:層高 |
+| `print3d-layers` | print、slice、peek、turn、tilt，部位操作 mode、inspect、jog（`x+` 移一格，`x=12` 指定位置）、dot、feed、color、heat（沒在播放時也能直接在影片舞台上操作；舞台的 callout 指到部位時標在 3D 部件上，不畫圈選和說明框；認識部位、移動三方向、送料換色、加熱；`selfPress`＋`press`，靜態互動直接操作，互動點不寫 interact；介紹文字在 `parts.ts`；列印機用 Three.js 畫，`gl.ts` 全模組共用一個 WebGL context，只有用到這位演員才下載；可拖曳整圈轉視角；WebGL 不可用時顯示訊息；有狀態；兒童 3D 列印課的分層動畫：平台上的模型一層層疊起來、噴頭跟著走，面板顯示層高、層數與高度；props：shape、height、layer、printed、choices） | window、model、nozzle、spool、bed、screen、xaxis、yaxis、zaxis、panel、slot、layer、count、choice:層高 |
 | `print3d-design` | shape、adjust、hollow、undo、redo、reset、view、wire、turn、tilt，以及有 `print` 時的 mode、load、browse、file、close、start、again、cool、take（有狀態；兒童 3D 列印課的「自己設計」，畫面像入門 3D 建模軟體：左邊形狀工具、中間工作區（工作平面、X/Y/Z 軸、選取外框、寬深高尺寸線、視角方塊；可拖曳轉視角）、右邊屬性面板（尺寸滑桿分段停靠、挖空與壁厚、整體縮放）、上面工具列（復原／重做／重新開始、立體／上面／前面／側面、線框）；幾何用 `shapes/mesh.ts`，滑桿範圍在 `shape.ts`；`selfPress`＋`press`，靜態互動不用寫 interact；props：shape、shapes、各尺寸、wall、scale、view、yaw、pitch、wire、`print`（用途;寫了就多「列印」分頁:設計／列印／取件，列印前先列檢查提示（簡化模擬，不是真切片），再裝料→選檔（檔案夾只有目前的設計）→開始（逐層列印，沿用 `print3d-layers` 的印表機畫面，檔頭 `print.ts`、`machine.ts`）→取件（30°C 以下才拿得起來）；目前只有 `coaster` 杯墊（2.1）：多邊形柱邊數 3–64、半徑 10–40、厚度 2–12 mm，隱藏挖空與縮放；沒寫 `print` 的課不變）；區塊 shapes、sizes、hollow、scale、history、files、views、size、tabs；工具列可匯出 STL，只有真人點得動） | stl、window、view、panel、toolbar、cube、shapes、shape:形狀、field:欄位、hollow、undo、redo、reset、view:iso\|top\|front\|side、wire、size、slot；有 print 時：tabs、mode:make\|print\|pickup、check:flat\|size\|thick\|sides、estimate、load、file、pick、folder、start、again、progress、temp、cool、take |
 | `print3d-nametag` | mode、name、tag、size、hole、inset、layer、load、file、start、again、cool、take、view、turn、tilt、naming、save、browse、close（有狀態；兒童 3D 列印 1.2「第一次列印」的名牌吊飾：分頁做吊牌（打名字，系統字型取格子擠成凸字；長方／圓角／圓；掛繩孔）、檢查（字太細、孔太靠邊變紅，模擬）、切片（23 層、估計時間）、列印（裝料→選檔→開始，沿用 `print3d-layers` 的印表機畫面）、取件（熱床降到 30°C 以下才拿得起來）；`selfPress`＋`press`，靜態互動不用寫 interact；props：name、tag、size、side、inset、mode、layer、yaw、pitch；區塊 tabs、views、files；做吊牌分頁「存成 STL」打檔名存進畫面裡的虛擬檔案夾（可存多個、同名蓋掉），列印分頁「選檔」從檔案夾挑檔；不碰裝置上的檔案） | save、confirm、folder、pick、window、view、panel、tabs、mode:分頁、name、tag:形狀、size、hole:left\|top、inset、result:text\|hole、layer、count、estimate、load、file、start、again、warning、progress、temp、cool、take、view:iso\|top、cube、slot |
 | `mangrove-mudflat` | 泥灘清水筆仔小苗(有狀態;動作見 `actors/mangrove-mudflat/mud.ts`;學員按住小苗往上拖拔起;`selfPress`＋`press`;props:seeds 一開始幾株 0–24) | window、field、hud、seed、seed:編號、crabs、bird、creek、keep、count、tide、again、slot |
@@ -240,7 +240,7 @@ export default defineActor({
 - 靜態互動時依舞台大小收合：演員用 `collapsible` 宣告可以收合的區塊與寬度門檻（`claude-desktop` 是 `{ sidebar: 900, composer: 900, titlebar: 480, head: 480 }`），舞台比門檻窄時收合。互動點用 `stage.zone` 傳入互動區，例如要學員點側欄時寫 `"zone": ["sidebar"]`、選項放在輸入框時寫 `"zone": ["composer"]`，列出的區塊就不會收合。
 - 尺寸固定的演員（`fixedSize: true`，例如 `kid-tree`：尺寸照 1920 寬的舞台設計，不跟著寬度重新排版）：靜態互動時放進一般大小的舞台，再整個等比例縮放到畫面裡。
 - 靜態互動的拖曳：互動點寫 `"stage": { "focus": "<演員>:tree", "drag": true }`，學員可以拖演員身上的東西，放下去就在靜態舞台上多演一步並播出動畫（拖放的計畫見 `kids/drag.ts`，目前支援 `kid-tree` 的節點；拖曳層 `kids/DragLayer.tsx` 和兒童版播放器共用）。`kid-tree` 的 `look: "clean"` 是成人版樣式（節點寫 `tag`，任務多了 `parent`），網頁怎麼運作 1.1、1.2 用；成人版另有 `anatomy`（拆開標示開頭標籤／內容／結尾標籤，容器多一列結尾標籤）、`wrap`／`unwrap`（相鄰節點包進新容器、拆掉容器），`fade`（節點標成藏起來：虛線、變淡，再做一次恢復）、`mark`（節點亮起來，可以同時好幾個，再做一次取消），目標多了 `open:id`、`text:id`、`close:id`；`only: "tree"` 只顯示樹，外框和瀏覽器演員一樣。
-- 名稱打錯時載入就報錯，並列出可用的區塊。關掉的區塊量不到位置，鏡頭、聚光燈、滑鼠不要再指向它。
+- 名稱打錯時載入就報錯，並列出可用的區塊。關掉的區塊量不到位置，鏡頭、圈選、滑鼠不要再指向它。
 - 每位演員有哪些區塊、關掉後長怎樣：`/studio/actor-interaction/showcase`（演員展示：動態展示照示範腳本播放，靜態展示只有舞台、按操作才演出；示範腳本在 `資料庫的 lab/actors/<演員>.json`）。
 
 **演員的可點區（`hotspots`）**：選用。`hotspots(state, props)` 回傳目前可以點什麼：`{ target, label, step }`，或要先打字的 `{ target, label, input: { placeholder, step(text) } }`。演員不處理點擊事件，互動層（目前只有 `/studio/actor-interaction/showcase` 的靜態展示）量出目標位置、疊上透明按鈕，點下去就接一步、重新載入，畫面仍只由時間決定。和腳本的關係還沒設計，見構想頁 `/studio/actor-interaction`。
@@ -727,7 +727,7 @@ packs/<name>/
 | 階段 | 內容 | 狀態 |
 |---|---|---|
 | 1 | 繪製工具 kit 與測試 | 完成 |
-| 2 | 舞台與演員（2A）：`claude-desktop`、`finder`、`browser` 演員，章節卡、聚光燈、鏡頭、滑鼠、練習點 | 完成；`claude-code`（終端機版）演員待做 |
+| 2 | 舞台與演員（2A）：`claude-desktop`、`finder`、`browser` 演員，章節卡、圈選、鏡頭、滑鼠、練習點 | 完成；`claude-code`（終端機版）演員待做 |
 | 2B | 鏡頭規劃 `camera.ts`（提示點 → 關鍵點 → 連續姿態、不閃動、鏡頭到位後演員才開始演）；引擎全部改寫成 TypeScript，演員用 `defineActor` 宣告並受介面約束；開發時改程式整頁重新載入 | 完成 |
 | 3 | 外殼 `shell.ts`、課程頁直接掛載（`LivePlayer`，章節對應課程步驟；研發基地頁也用同一個播放器）；登入的會員才記住播放進度（外殼只管何時讀存，存哪裡由外層決定） | 完成，L0 第 0、1、2 課已上線 |
 | 3B | 旁白語音（Gemini TTS 分段產生、GCS `shuttle-voice`、外殼同步播放；每段完成就寫入清單、旁白沒改的段落不重新產生） | 完成；L0 第 0、1 課已全部產生，第 2 課已產生前 10 段 |
@@ -758,7 +758,7 @@ packs/<name>/
 
 - 畫布:橫式 1920×1080(預設,行為與原本逐像素相同)、直式 1080×1920。`createStage(root, { aspect: 'portrait' })` 或 `stage.load(script, { aspect })`;外殼 `mountShell(box, { aspect: 'portrait', … })`(外框 9:16,縮放用同一組寬高;可搭配 `layout: "capsule"`,互動課程頁就是這樣用)。尺寸與位置換算在 `place.ts`(`stageSize`、`PLACES`、`placeOf`,有單元測試)。
 - `place`(與 `move.to`)可以寫成 `{ "landscape": <原本的寫法>, "portrait": <原本的寫法> }`;沒有指定方向的值兩種方向共用,只寫一個方向時另一個方向沿用它。語意名稱在直式自動換算:window = 留邊的滿版(1000×1560)、full = 滿版、left = 上半部、right = 下半部、center = 垂直置中;百分比相對於該方向的畫布。
-- 字卡、說明框、聚光燈、滑鼠:`.live-stage.portrait`(stage.css)調整基準字級 `--u`(24px)、字卡寬度與字級、說明框最大寬度;橫式不受影響。字幕在直式可折行(shell.css 的 `.vp-portrait`)。
+- 字卡、說明框、圈選、滑鼠:`.live-stage.portrait`(stage.css)調整基準字級 `--u`(24px)、字卡寬度與字級、說明框最大寬度;橫式不受影響。字幕在直式可折行(shell.css 的 `.vp-portrait`)。
 - 鏡頭(camera.ts):演算法不變,只把「目標下緣的安全線」依舞台寬高決定(`safeBottomOf`:橫式 68%、直式 84%);其餘(倍率上限、不露出空白)本來就用舞台實際寬高。
 - 手機直拿的互動課程頁(`InteractiveScenePage`,`phonePortrait`):上方是 4:5 的播放窗,直式畫布用 CSS 壓成 1080×1350(演員位置是畫布高度的百分比,跟著等比壓矮;字與元件大小不變),外殼照舞台實際大小縮放;最下面是固定的工具列(播放、靜音、提示詞、上一課、下一課)。按全螢幕換成橫式舞台,縮小或把手機轉回直的就回到直式。
 - 手機直拿(視窗寬度 ≤600px 且直拿,`site/useAutoAspect.ts`)時,互動課程頁、首頁的嵌入播放器與一般課程頁的 `LivePlayer` 都自動用直式;網址的 `?aspect=portrait|landscape` 優先,「橫/直」切換鈕在手機上選橫式會寫成 `?aspect=landscape`。兒童課的 `KidsPlayer` 也一樣(舞台尺寸依方向,轉向時重建、主腳本從原本的時間接著;子腳本會收起來)。兒童課腳本的直式位置避開上方指引與下方大按鈕(`{ x: 40, y: 260, w: 1000, h: 1260 }`);`kid-web` 在直的外框裡加寬、分開時改成上下排,`kid-tree` 用容器查詢改成網頁在上、樹在下。
@@ -801,7 +801,7 @@ packs/<name>/
 - `auto`(預設 true):演員動作與 `show` 的那位自動換到前景,順序像視窗一樣「最近用過的在前」。步驟可加 `"foreground": "代號"`(手動指定)、`"shot"`(換構圖)、`"transition": "cut"`(切;預設 `rack` 轉焦,約 0.9 秒)。
 - 輪替和鏡頭一樣在動作開始前完成(演員動作預留 `BLOCK_MS`,與鏡頭的預留取大的、同時進行);舞台自己的動作(章節卡、`wait`)不預留。
 - 用詞依電影與轉播的說法:調度 blocking、演員表 cast、構圖 shot、前景 foreground、轉焦 rack、切 cut、預捲 preroll;舞台每個時間點的站位叫 mark(`markOf`、`blockingAt`),排好時間的提示點叫 cue(`BlockCue`,和鏡頭的 `CameraCue` 對應)。
-- 調度只改演員外框的 `transform`(以左上角為原點的位移與縮放)、`filter`(亮度、失焦、陰影)、`z-index` 與透明度,演員程式不用改、內容等比例縮小而不重排。鏡頭、聚光燈、虛擬滑鼠量位置時(`rectOf`)會把外框的位移與縮放換算進去。
+- 調度只改演員外框的 `transform`(以左上角為原點的位移與縮放)、`filter`(亮度、失焦、陰影)、`z-index` 與透明度,演員程式不用改、內容等比例縮小而不重排。鏡頭、圈選、虛擬滑鼠量位置時(`rectOf`)會把外框的位移與縮放換算進去。
 - 兩種方向可以分開寫 `"blocking": { "portrait": { … } }`,沒寫的方向不調度。課程腳本兩種方向都用調度,參與調度的演員都放在 `window`:`l0/0.intro.json`、`l0/0.0-tools.json`(claude、finder)、`l0/0.1-project.json`(claude、finder)、`l0/0.2-site.json`(claude、browser)、`web/0.2.json`(editor、web)。原本橫式的左右並排與 `move` 都拿掉了。只有一位演員的課(`web/0.1.json`、兒童課)不需要調度。
 - 退場的演員排到最後,前後順序只算看得到的演員,所以一份 `cast` 可以放好幾段場景的演員(序章五段場景共用一份)。加了調度的腳本,時間軸會因為輪替預留的時間變長一點(旁白與字幕跟著排)。
 - 已知問題:`pip` 的小畫面固定在右下角,會蓋住前景的右下角(claude-desktop 的送出鈕、瀏覽器的內容);小畫面裡的字太小看不清,只是讓學員知道它還在。三位以上演員只做了簡單的往後疊。
@@ -828,6 +828,27 @@ packs/<name>/
 - 安全區:直式是 FB Reels(`promo/actors/kid-reel/layout.ts` 的 `SAFE`),橫式是四邊各 5%。
 - 輸出(版本紀錄、拼圖、放大圖)在 `CANVAS_OUT`,預設 `web/node_modules/.cache/canvas/`。
 - 速度(本機實測):瀏覽器冷啟動約 0.5–1 秒;之後 SVG 全圖 1600×1000 約 150 ms、放大 60–130 ms、inspect 10–40 ms、compare 約 0.5 秒;舞台單格(1080×1920)約 0.3 秒、36 格縮圖約 3.5 秒。
+
+## 瀏覽器的標準呈現
+
+新課要給學員看網頁時,`browser` 演員一律寫 `"look": "card"`、`place: "window"`,呈現規則在演員裡,腳本不用分手機和桌機:
+
+- 手機(短邊小於 600px):畫成手機(`live/phoneFrame.ts` 的機身、狀態列、橫條,和 `chat` 共用),網址列是手機瀏覽器那一條,網頁至少照 320 寬排版。
+- 桌機:畫成瀏覽器視窗,網頁照視窗的實際寬度排版。
+- 網頁要自己做 RWD(`@media` 的寬度條件);學員可以直接捲動、點擊(下面的自由操作)。
+- 沒寫 `look` 的是舊的呈現(整個舞台縮放),只留給既有課程。
+- 同一種網頁大小呈現(字維持 16–18px、頂端讓開標題列,`live/webSize.ts`)的還有 `fc1-terminal`、`chat`(畫成手機)、`net-trip`(瀏覽器、DNS、伺服器由上到下);指到它們的說明框字級也跟著放大。
+
+整課都是 live(演員表每一位都寫 `look: "card"`)時,互動課頁沒有中央大播放鍵:播放、暫停用控制列;還沒開始播時下方是「開始播放」膠囊,學員操作過是「恢復播放」;還有選擇題時,略過也是這顆「恢復播放」(接著演腳本 `skip` 的內容),不另外放文字連結。
+
+## 自由操作(共通模式)
+
+影片舞台上的互動畫面隨時可以點,播放中也一樣,不用寫互動點:點了就暫停影片,演員從畫面目前的狀態演學員的操作;下方出現「恢復播放」膠囊,按它(或播放、拖時間軸)回到講解的畫面,學員的操作不寫進時間軸。
+
+- 適用的演員:實例有 `press`(學員點了標著 `data-t` 的元素,依目前狀態回傳要演的步驟),而且演員宣告 `selfPress`、演員表寫 `"free": true`,或用網頁大小呈現(`props.look: "card"`)。
+- 新演員要支援:身上可以點的元素標 `data-t`、實作 `press`。目前 `look: "card"` 的有 `net-trip`(本機／雲端頁籤、送出)。
+- 真網頁:`look: "card"` 的 `browser` 是照螢幕寬度排版(RWD)的網頁,元素標 `data-live`,學員直接捲動、點擊,不用 `press`;操作中(`data-held`)時間軸不蓋掉畫面,放開後網頁重新載入。
+- 播放器接法:`studio/interactive/freePress.ts`(`useFreePress`／`attachFreePress`)與 `courses/ResumeButton.tsx`;互動課頁與 `LivePlayer` 已接,嵌入的小播放器沒有。
 
 ## 互動示範時間線(互動點的 `demo`)
 
@@ -875,4 +896,4 @@ packs/<name>/
 - `ask`:`{ id, say }` 的選項;學員點一個,選單先收合 `COLLAPSE_MS`(0.45 秒)才呼叫 `onAsk(ask, { reply, later })`,所以演員改畫面的動作會在收合之後。`later(ms, fn)` 等一下再做(畫面離開就不做)、`reply(text)` 回一句話(幾秒後自己收起)。
 - 配色與縮放用變數:演員在自己的根上設 `--ai-u`(單位長度)、`--ai-text`、`--ai-surface`、`--ai-line`、`--ai-soft`、`--ai-shadow`(見 `fc2-git/actor.css` 的寫法),不用改 `aiDock.css`。
 - 頁面(`InteractiveScenePage`)偵測到 `.ai-dock` 就在播放器控制列與工具列顯示 AI 圖示,用 window 事件 `course-ai-toggle`(切換)與 `course-ai-state`(狀態,detail 是 open)溝通;打開時頁面先暫停播放。
-- 圈選框(`data-guide-mark`)掛在目標元素本身,不另疊一層,所以不會蓋到對話框。目前只有 `fc2-git` 用到。
+- 圈選(`mark.ts`,`data-guide-mark`)掛在目標元素本身,不另疊一層,所以不會蓋到對話框;舞台的 `callout` 與帶著做的互動點都用它(半透明底色閃動,舞台依時間決定濃淡),不再把其他地方壓暗。

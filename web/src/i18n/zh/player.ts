@@ -31,6 +31,8 @@ export const player = {
 
   // ---------- 互動版上課頁(studio/interactive/InteractiveScenePage.tsx 等) ----------
   scene: {
+    resume: '恢復播放',
+    start: '開始播放',
     playingMark: '播放中',
     playingHere: (label: string) => `${label}(正在播放,點回來繼續)`,
     loadError: '無法載入場景：',

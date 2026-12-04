@@ -12,6 +12,8 @@ import { useGuestView } from './guestActivity'
 import '../live/shell.css'
 import type { PlayerHandle } from './playerHandle'
 import { ClaudePractice } from './ClaudePractice'
+import { ResumeButton } from './ResumeButton'
+import { attachFreePress } from '../studio/interactive/freePress'
 import { useFeature } from '../site/features'
 import styles from './LivePlayer.module.css'
 
@@ -52,6 +54,8 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
   const [practiceData, setPractice] = useState<{ props?: Record<string, unknown> } | null>(null)
   const practice = useFeature('practice') ? practiceData : null
   const [practiceOpen, setPracticeOpen] = useState(false)
+  /** 學員正在畫面上自由操作(影片停著) */
+  const [held, setHeld] = useState(false)
   const t = useT()
   // 換語言時重建播放器(控制列的文字在建立時決定),從原本的時間接著播
   const { locale } = useLocale()
@@ -88,6 +92,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
     setError(null)
     setPractice(null)
 
+    let detachFree = (): void => {}
     // 語音是選用的:讀不到(例如部署後舊頁面找不到檔案)就只顯示字幕,不影響播放
     Promise.all([loadScript(script), loadVoice(script).catch(() => null), loadMix(script).catch(() => null)])
       .then(async ([data, voice, mix]) => {
@@ -109,6 +114,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
           clips: narrationClips(stage.narrations, voice, mix),
         })
         setPractice(data.practice ?? null)
+        detachFree = attachFreePress(stage, stageEl, () => shellRef.current ?? undefined, setHeld)
         guest.ready()
         onSettledRef.current?.()
         if (carry.current > 0) {
@@ -136,6 +142,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      detachFree()
       carry.current = vp.time
       vp.destroy()
       shellRef.current = null
@@ -148,6 +155,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
 
   return (
     <div ref={boxRef} className={styles.box} data-aspect={aspect}>
+      {held && <ResumeButton onClick={() => shellRef.current?.play()} />}
       {practice && !error && !practiceOpen && (
         <button
           type="button"

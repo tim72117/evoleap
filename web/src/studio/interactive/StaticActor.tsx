@@ -217,6 +217,10 @@ type Props = {
   sandbox?: string
   /** 學員自己按了演員身上的東西 */
   onPress?: () => void
+  /** 學員動手操作了演員(畫面可能和播放進度不同步):播放頁據此顯示「恢復播放」 */
+  onTouch?: () => void
+  /** 互動腳本只有一個「繼續」選項時,交給播放頁畫在下方膠囊(和「恢復播放」同一個位置);沒給就照舊放在上方提示裡 */
+  onDock?: (dock: Dock | null) => void
   headRef: RefObject<HTMLHeadingElement | null>
   /** 題目與略過鈕放在演員旁邊(示範的互動點不放) */
   hint?: boolean
@@ -228,7 +232,9 @@ type Props = {
 /** 互動點上可以直接按演員的操作(data-t 冒號前):換看的東西,以及虛擬檔案夾的存檔、選檔(不會讓後面的回應演不出來) */
 const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'file', 'pick']
 
-export function StaticActor({ script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, onPress, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
+export type Dock = { moment: string; option: number; label: string; locked: boolean }
+
+export function StaticActor({ script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, onPress, onTouch, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
   const L = useT().player.scene
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -304,6 +310,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     if (interact && !VIEW_ONLY.includes(name.split(':')[0])) return
     touched.current = true
     onPress?.()
+    onTouch?.()
     // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。
     // 例外是宣告 selfPress 的演員:隨時可以動手,影片先暫停讓學員自己玩,按播放(或拖時間軸)回到講解的畫面
     if (moment.demo && !moment.keep) {
@@ -559,6 +566,8 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     const n = countsRef.current[id] ?? 0
     // 演得出來才記這一次(舞台還在載入時點的不算,之後的 again 才不會顛倒)
     if (!trigger(spot.again && n % 2 === 1 ? spot.again : spot.steps)) return
+    onPress?.()
+    onTouch?.()
     countsRef.current = { ...countsRef.current, [id]: n + 1 }
     setCounts(countsRef.current)
     // 達成 until:接著演 done(只演一次)
@@ -656,7 +665,8 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     // 要在載入前標好:演員掛上去時依它決定畫不畫成按鈕
     if (selfHandled) canvas.dataset.pressable = '1'
     // 固定尺寸、宣告 selfPress 的演員自己就是一整塊:外面不再畫卡片(寫了 interact 的互動點也一樣)
-    host.classList.toggle(styles.staticBare, !asPage && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
+    // 網頁大小呈現(look: card)的演員也一樣:自己就有卡片,和播放時看到的一致
+    host.classList.toggle(styles.staticBare, !asPage && (!!ACTORS[script.cast[actor]?.actor]?.selfPress || script.cast[actor]?.props?.look === 'card'))
     const stage = createStage(canvas)
     stageRef.current = stage
     // 沒有互動腳本時,自由點過的東西在網頁重新載入後補點一次(互動腳本的回應記在舞台上,重畫時照樣帶著)
@@ -790,12 +800,18 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     </button>
   ))
   const choicesRect = choicesRef ? rects[choicesRef] : undefined
+  const docked = onDock && interactive && interact && !choicesRect && loose.length === 1 ? loose[0] : undefined
+  useEffect(() => {
+    onDock?.(docked ? { moment: moment.id, option: docked.option, label: docked.label, locked } : null)
+    // onDock 是播放頁的 setState:只在內容變了才回報
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moment.id, docked?.option, docked?.label, locked])
   const hint = interactive && withHint && (
     <div className={styles.staticHint}>
       <h2 ref={headRef} tabIndex={-1} className={moment.hideTitle ? styles.srOnly : undefined}>
         {moment.title}
       </h2>
-      {!choicesRect && chips.length > 0 && <div className={styles.pushChips}>{chips}</div>}
+      {!choicesRect && !docked && chips.length > 0 && <div className={styles.pushChips}>{chips}</div>}
       {link.bar}
       {!moment.noSkip && (
         <button type="button" className={styles.skip} onClick={() => onAnswer({ skipped: true })}>
@@ -870,7 +886,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
               <DragLayer
                 classes={{ grab: styles.dragGrab, dropZone: styles.dropZone, dropDot: styles.dropDot, ghost: styles.dragGhost }}
                 minZone={{ w: 120, h: 36 }}
-                drag={{ plan, drop: (step) => setDrops((d) => [...d, step]) }}
+                drag={{ plan, drop: (step) => { onTouch?.(); setDrops((d) => [...d, step]) } }}
                 rects={rects}
                 elementOf={(target) => stageRef.current?.element(target) ?? null}
                 toStage={(cx, cy) => {

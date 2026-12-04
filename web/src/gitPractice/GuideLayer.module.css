@@ -22,13 +22,3 @@
   .card header { padding: 8px 10px; gap: 6px; }
   .task { padding: 0 10px 8px; }
 }
-
-/* 圈選目標(任何演員):半透明底色閃動,直接掛在目標元素上(GuideLayer 設 data-guide-mark),層級跟著元素,
-   所以演員自己的浮層(例如 AI 對話框,z-index 3)永遠在它上面 */
-:global([data-guide-mark]) { position: relative; }
-:global([data-guide-mark])::after {
-  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
-  background: rgb(245 158 11 / 22%); animation: guide-pulse 1.4s ease-in-out infinite;
-}
-@keyframes guide-pulse { 50% { background: rgb(245 158 11 / 6%); } }
-@media (prefers-reduced-motion: reduce) { :global([data-guide-mark])::after { animation: none; } }

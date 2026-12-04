@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { clearMark, setMark } from '../live/mark'
 import type { Shell } from '../live/shell'
 import type { ScriptStep } from '../live/types'
 import { actionsOf, locate, type DemoPlan } from '../studio/interactive/demoEngine'
@@ -109,8 +110,8 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
     const measure = (): void => {
       const layer = layerRef.current
       const target = item.mark && waiting === null ? elementOf(item.mark) : null
-      if (marked.current && marked.current !== target) marked.current.removeAttribute('data-guide-mark')
-      target?.setAttribute('data-guide-mark', '')
+      if (marked.current && marked.current !== target) clearMark(marked.current)
+      if (target) setMark(target)
       marked.current = target
       const repo = layer && rectOf('repo', layer)
       const work = layer && rectOf('work', layer)
@@ -125,7 +126,7 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, rectOf
     const timer = window.setInterval(measure, 400)
     return () => {
       window.clearInterval(timer)
-      marked.current?.removeAttribute('data-guide-mark')
+      if (marked.current) clearMark(marked.current)
       marked.current = null
     }
   }, [item, waiting, rectOf, elementOf, ready])

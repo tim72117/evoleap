@@ -1,0 +1,16 @@
+/* 圈選(mark.ts):半透明底色閃動,掛在目標元素本身,演員自己的浮層(例如 AI 對話框,z-index 3)永遠在它上面 */
+[data-guide-mark-rel] { position: relative; }
+[data-guide-mark]:not([data-guide-mark-alt])::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+  background: rgb(245 158 11 / 22%); animation: guide-pulse 1.4s ease-in-out infinite;
+}
+[data-guide-mark='timed']:not([data-guide-mark-alt])::after { background: rgb(245 158 11 / var(--guide-mark-a, 0.22)); animation: none; }
+/* 輸入框、圖片畫不出 ::after:改用外框 */
+:is(input, textarea, select, img, canvas, video, iframe)[data-guide-mark] { outline: 3px solid rgb(245 158 11 / 80%); outline-offset: 2px; }
+@keyframes guide-pulse { 50% { background: rgb(245 158 11 / 6%); } }
+@media (prefers-reduced-motion: reduce) { [data-guide-mark]:not([data-guide-mark-alt])::after { animation: none; } }
+/* 演員用隱形的定位框代表量不到的目標(例如網頁裡的元素):框本身隱形,圈選要看得到 */
+[class*='-proxy'][data-guide-mark]::after { visibility: visible; }
+/* 自己用了 ::after 的元素:不碰它的 ::after,改用外框;向量圖形改用光暈 */
+[data-guide-mark-alt='line'] { outline: 3px solid rgb(245 158 11 / 80%); outline-offset: 3px; }
+[data-guide-mark-alt='svg'] { filter: drop-shadow(0 0 6px rgb(245 158 11)) drop-shadow(0 0 2px rgb(245 158 11)); }
