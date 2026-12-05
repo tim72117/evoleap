@@ -103,7 +103,6 @@ export const home: Messages['home'] = {
   map: {
     signInToLearn: 'Sign in to learn',
     start: 'Start',
-    freePreview: 'Try it',
     planned: 'Coming soon',
     draft: 'Draft',
   },

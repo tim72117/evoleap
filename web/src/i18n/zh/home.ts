@@ -105,7 +105,6 @@ export const home = {
   map: {
     signInToLearn: '登入後學習',
     start: '開始學習',
-    freePreview: '試看',
     planned: '規劃中',
     draft: '草稿',
   },

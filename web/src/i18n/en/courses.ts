@@ -62,7 +62,6 @@ export const courses: Messages['courses'] = {
     content: 'Course content',
     intro: 'Course introduction',
     about: 'About this course',
-    freePreview: 'Try it',
     signInToLearn: 'Sign in to watch',
     interactive: 'Interactive',
     mcp: 'MCP',

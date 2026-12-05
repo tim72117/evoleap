@@ -49,7 +49,6 @@ export const courses = {
     content: '課程內容',
     intro: '課程簡介',
     about: '課程說明',
-    freePreview: '試看',
     signInToLearn: '登入後學習',
     interactive: '互動',
     mcp: 'MCP',

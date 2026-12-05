@@ -224,10 +224,10 @@ test('網頁怎麼運作:首頁卡片連到主題,課程清單的標示依資料
   await expect(page.getByRole('heading', { name: '課程說明' })).toBeVisible()
   await expect(page.locator('details#stage-0, details#stage-4')).toHaveCount(2)
   const row = (title: string) => page.locator('#map li').filter({ hasText: title })
-  // 每一課的標示(免費預覽、登入後學習、規劃中)依資料庫的課程地圖
+  // 每一課的標示(登入後學習、規劃中;不用登入的課不標)依資料庫的課程地圖
   const lessons = await mapLessons(page.request, 'web')
   for (const l of lessons) await expectLabel(row(l.title), l)
-  expect(lessons[0]).toMatchObject({ id: '0.1', label: '試看' })
+  expect(lessons[0]).toMatchObject({ id: '0.1', label: '' })
 
   // 第一課不用登入:直接進到互動舞台,有下一課
   await row('測試單課 web/0.1').getByRole('link').click()

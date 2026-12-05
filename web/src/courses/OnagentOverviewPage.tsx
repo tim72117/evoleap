@@ -130,7 +130,7 @@ function LessonStep({ lesson, to, guest }: { lesson: MapLesson; to: string | nul
       <span className={styles.stepHead}>
         {draft && <span className={styles.status}>{t.home.map.draft}</span>}
         {!ready && !draft && <span className={styles.status}>{c.planned}</span>}
-        {guest && ready && (lesson.access === "free" ? <span className={styles.badge}>{c.overview.freePreview}</span> : <LockIcon label={c.overview.signInToLearn} />)}
+        {guest && ready && lesson.access !== "free" && <LockIcon label={c.overview.signInToLearn} />}
         {(ready || draft) && lesson.script && <span className={styles.badge}>{c.overview.interactive}</span>}
         {!!lesson.minutes && (
           <span className={styles.badge}>

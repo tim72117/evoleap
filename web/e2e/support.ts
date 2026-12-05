@@ -177,12 +177,12 @@ export interface MapLesson {
   script?: string
   /** 這一課實際的存取方式:課沒寫就照整門課 */
   access: string
-  label: '試看' | '登入後學習' | '規劃中' | '草稿'
+  label: '' | '登入後學習' | '規劃中' | '草稿'
 }
 
 /**
  * 讀課程地圖(GET /api/courses/{id}/map),依順序回傳每一課。標示由資料決定,不寫死課號或「前幾課」:
- * 開放的課 access 是 free 標「試看」,其他標「登入後學習」;還沒開放的標「規劃中」(管理員看到草稿標「草稿」)。
+ * 開放的課 access 是 free 不標示,其他標「登入後學習」;還沒開放的標「規劃中」(管理員看到草稿標「草稿」)。
  * base 是要測的 server(預設測試的 server;訪客的畫面用 GATED)。
  */
 /** units:只取這幾個單元的課(「做出自己的軟體」的單元是階段:tools、ai-tools、vibe-coding-basics) */
@@ -193,7 +193,7 @@ export async function mapLessons(request: APIRequestContext, courseId: string, b
   return map.units.filter((u) => !units || units.includes(u.id)).flatMap((u) =>
     u.lessons.map((l) => {
       const access = l.access || map.access
-      const label = l.status === 'open' ? (access === 'free' ? '試看' : '登入後學習') : l.status === 'draft' ? '草稿' : '規劃中'
+      const label = l.status === 'open' ? (access === 'free' ? '' : '登入後學習') : l.status === 'draft' ? '草稿' : '規劃中'
       return { id: l.id, title: l.title, status: l.status, script: l.script, access, label, hidden: u.hidden } as MapLesson
     }),
   )
@@ -202,7 +202,11 @@ export async function mapLessons(request: APIRequestContext, courseId: string, b
 /** 課程清單裡的這一列標示和資料算出來的一樣(開放的課有標示、還沒開放的沒有連結) */
 export async function expectLabel(row: Locator, lesson: MapLesson): Promise<void> {
   if (lesson.label === '登入後學習') await expect(row.getByRole('img', { name: '登入後學習' }), lesson.id).toBeVisible()
-  else await expect(row, lesson.id).toContainText(lesson.label)
+  else if (lesson.label) await expect(row, lesson.id).toContainText(lesson.label)
+  else {
+    await expect(row.getByText('試看', { exact: true }), lesson.id).toHaveCount(0)
+    await expect(row.getByRole('img', { name: '登入後學習' }), lesson.id).toHaveCount(0)
+  }
   if (lesson.status !== 'open' && lesson.label === '規劃中') await expect(row.getByRole('link'), lesson.id).toHaveCount(0)
 }
 

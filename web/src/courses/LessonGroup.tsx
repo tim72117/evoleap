@@ -121,7 +121,7 @@ export function LessonGroup({
                 {l.summary && <span className={styles.rowGoal}>{l.summary}</span>}
               </span>
               <span className={styles.rowMeta}>
-                {guest && ready && (l.access === 'free' ? <span className={`${styles.badge} ${styles.badgePreview}`}>{c.overview.freePreview}</span> : <LockIcon label={c.overview.signInToLearn} />)}
+                {guest && ready && l.access !== 'free' && <LockIcon label={c.overview.signInToLearn} />}
                 {(ready || draft) && l.script && (
                   <span className={styles.chip}>
                     {mcpOn && course && hasMcp(course, l.id) ? <McpIcon className={styles.icon} /> : <Icon d={INTERACTIVE_ICON} size={16} />}

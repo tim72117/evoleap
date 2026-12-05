@@ -192,7 +192,7 @@ test('登入後免費的課程:未登入彈出小登入視窗,登入後在同一
   const rows = page.locator('#stage-tools li')
   // 清單每一列用課名當標題(不顯示第幾課),所以用課名(完整比對)找那一列
   for (const l of lessons) await expectLabel(rows.filter({ has: page.getByText(l.title, { exact: true }) }), l)
-  await expect(page.getByText('試看', { exact: true })).toHaveCount(lessons.filter((l) => l.label === '試看').length)
+  await expect(page.getByText('試看', { exact: true })).toHaveCount(0)
   // 「開始學習」連到序章(不用登入就能看)
   await expect(page.getByRole('link', { name: '開始學習' })).toHaveAttribute('href', '/courses/software/intro')
 
