@@ -45,6 +45,29 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     if (!e.target.classList.contains('vp-hit')) return null
     return document.elementsFromPoint(e.clientX, e.clientY).map((x) => live.find((l) => l === x)).find(Boolean) ?? null
   }
+  /** 點到的切換頁籤(演員表的 tab):直接點到,或隔著手勢層點到 */
+  const tabAt = (e: MouseEvent): HTMLElement | null => {
+    if (!(e.target instanceof Element)) return null
+    if (root.contains(e.target)) return e.target.closest<HTMLElement>('[data-stage-tab]')
+    if (!e.target.classList.contains('vp-hit')) return null
+    const under = document.elementsFromPoint(e.clientX, e.clientY).find((x) => root.contains(x))
+    return under?.closest<HTMLElement>('[data-stage-tab]') ?? null
+  }
+  /** 停下影片改看另一個畫面;按播放或換位置就回到腳本的畫面 */
+  const switchTab = (id: string) => {
+    const s = shell()
+    if (!s) return
+    if (s.playing) s.pause()
+    cancelAnimationFrame(raf)
+    stage.peek(id)
+    heldAt = s.time
+    onHeld(true)
+    const watch = () => {
+      if (s.playing || s.time !== heldAt) return release()
+      raf = requestAnimationFrame(watch)
+    }
+    raf = requestAnimationFrame(watch)
+  }
   const hold = (el: HTMLElement) => {
     const s = shell()
     if (!s) return
@@ -71,6 +94,13 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     hit.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }))
   }
   const onClick = (e: MouseEvent) => {
+    const tab = tabAt(e)
+    if (tab) {
+      e.stopPropagation()
+      e.preventDefault()
+      switchTab(tab.dataset.stageTab!)
+      return
+    }
     const page = liveAt(e)
     if (page) {
       hold(page)

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import { lessonUrl, PREVIEW_LESSON_ID } from '../content/catalog'
+import { introPathOf } from '../content/catalog'
 import { useCourseMap } from '../content/courseMap'
 import { LessonListStatus } from '../courses/LessonGroup'
 import { findTopic, topicStartLabel, TOPIC_PATHS, useTopics, type Topic } from '../content/topics'
@@ -15,9 +15,6 @@ import styles from './HomePage.module.css'
 
 // 首頁:先列出主題,再進入各主題。有內容的主題佔整排,列出各等級能學到什麼(首頁不放影片預覽);
 // 規劃中的主題縮小,只寫預計做出的成果。主題(名稱、標語、卡片內容)讀資料庫(content/topics.ts 的 useTopics):讀取中顯示佔位卡、讀不到顯示「無法讀取」。
-
-// 「開始第一課」從序章開始(不用登入就能看)
-const introPath = lessonUrl('software', PREVIEW_LESSON_ID)
 
 /** 首頁卡片的插圖(純裝飾,沿用主題頁的插圖);tone 是插圖面板的主色。沒列到的主題用預設圖 */
 type CardArt = { art: ReactNode; tone?: 'sky' | 'warm' }
@@ -67,6 +64,8 @@ export function HomePage() {
   const t = useT()
   const topicsState = useTopics()
   const softwareState = useCourseMap('software')
+  // 「開始第一課」從序章開始(不用登入就能看)
+  const introPath = introPathOf(softwareState.status === 'ready' ? softwareState.map : undefined)
   const topicViews = useTopicViews()
   const topicOpened = useTopicOpened()
   // 選到的分類放在網址(?cat=):可以分享、上一頁會回到原本的篩選

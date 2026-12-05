@@ -4,6 +4,8 @@
 
 /** 面板頂端和畫面上緣至少隔多少螢幕 px(播放頁標題列高約 48) */
 const SAFE_TOP = 64
+/** 有切換頁籤的演員,頂端再讓出的高度(頁籤加間距,螢幕 px) */
+const TABS_SPACE = 60
 
 /** 這個畫面寬度下網頁大小的字級(螢幕 px) */
 export const webFontPx = (): number => Math.min(18, Math.max(16, 13 + window.innerWidth * 0.004))
@@ -24,7 +26,15 @@ export function webSize(root: HTMLElement): () => void {
     const full = box ? Math.abs(box.top) < 2 && box.height >= window.innerHeight * 0.9 : window.scrollY < 2
     const top = canvas.getBoundingClientRect().top + root.offsetTop * scale
     const pad = full ? `max(0px, calc((env(safe-area-inset-top, 0px) + ${SAFE_TOP}px - ${top.toFixed(1)}px) / ${scale.toFixed(4)}))` : '0px'
-    if (root.dataset.pad !== pad) root.style.paddingTop = root.dataset.pad = pad
+    // 有切換頁籤(演員表的 tab,舞台標 data-tabbed):頁籤放在讓開的位置下面,演員再往下讓
+    const tabs = root.dataset.tabbed === undefined ? null : canvas.querySelector<HTMLElement>('.st-tabs')
+    if (tabs) {
+      const at = `calc(${root.offsetTop}px + ${pad})`
+      if (tabs.dataset.at !== at) tabs.style.top = tabs.dataset.at = at
+      if (tabs.style.fontSize !== size) tabs.style.fontSize = size
+    }
+    const all = tabs ? `calc(${pad} + ${(TABS_SPACE / scale).toFixed(2)}px)` : pad
+    if (root.dataset.pad !== all) root.style.paddingTop = root.dataset.pad = all
     // 暫停時改視窗大小不會重畫:自己盯著畫布外層
     if (!watched && canvas.parentElement && typeof ResizeObserver !== 'undefined') {
       watched = canvas.parentElement

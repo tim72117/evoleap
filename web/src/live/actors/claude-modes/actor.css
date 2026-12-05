@@ -1,0 +1,105 @@
+/* 演員 claude-modes:對話區塊沿用 claude-desktop(card);這裡是可以點的控制項。手機(.ios)照 iOS 版 Claude,桌機(.mac)照 macOS 版。--u 由 webSize 設定 */
+.A-claude-modes .cd-window { position: relative; height: 100%; font-size: var(--u); }
+.A-claude-modes button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.A-claude-modes .cd-body { min-height: 0; }
+.A-claude-modes .cd-main { min-height: 0; }
+.A-claude-modes .cd-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.A-claude-modes.card .cd-log { position: static; width: auto; max-width: none; margin: 0; padding: 1em 0.9em; }
+.A-claude-modes .cd-log > * { flex: none; }
+.A-claude-modes .cm-dock { flex: none; }
+.A-claude-modes button.cd-input { display: block; width: 100%; border: 0; background: none; text-align: left; line-height: 1.5; }
+.A-claude-modes button.cd-input:focus-visible { outline: none; }
+.A-claude-modes .cm-text.typing::after { content: ""; display: inline-block; width: 2px; height: 1.15em; margin-left: 2px; border-radius: 1px; background: var(--claude); vertical-align: text-bottom; }
+.A-claude-modes .cm-ic { flex: none; width: 1.3em; height: 1.3em; }
+.A-claude-modes .cm-plus, .A-claude-modes .cm-mic, .A-claude-modes .cm-navbtn { display: inline-grid; flex: none; place-items: center; }
+.A-claude-modes .cd-bar .cd-folder { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
+.A-claude-modes .cm-model { color: var(--faint); white-space: nowrap; }
+.A-claude-modes .cd-bar button.cd-mode { display: inline-flex; align-items: center; gap: 0.45em; box-shadow: none; color: var(--fg); font-weight: 600; white-space: nowrap; }
+.A-claude-modes .cm-dot { width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--faint); }
+.A-claude-modes .cd-mode.accept .cm-dot { background: #7a5fd0; }
+.A-claude-modes .cd-mode.plan .cm-dot { background: #2f8f81; }
+.A-claude-modes .cd-mode.auto .cm-dot { background: #d99a1e; }
+.A-claude-modes .cm-chev { width: 1.05em; height: 1.05em; color: var(--faint); }
+.A-claude-modes button.cd-send { display: inline-grid; flex: none; place-items: center; padding: 0; border: 0; background: var(--claude); color: #fff; transition: transform 0.12s; }
+.A-claude-modes button.cd-send:active { transform: scale(0.92); }
+.A-claude-modes button.cd-send .cm-ic { stroke-width: 2.3; }
+.A-claude-modes button:focus-visible:not(.cd-input) { outline: 2px solid var(--claude); outline-offset: 2px; }
+.A-claude-modes .cm-menu { position: absolute; z-index: 4; display: flex; flex-direction: column; text-align: left; }
+.A-claude-modes .cm-menu .item { display: grid; grid-template-columns: 1fr 1.4em; align-items: center; column-gap: 0.6em; border: 0; background: none; text-align: left; }
+.A-claude-modes .cm-menu .item b { grid-column: 1; }
+.A-claude-modes .cm-menu .item span { grid-column: 1; color: var(--faint); font-size: 0.86em; }
+.A-claude-modes .cm-menu .item i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-weight: 700; color: var(--claude); text-align: center; }
+.A-claude-modes .cm-menu.tasks .item i { grid-row: 1; }
+.A-claude-modes .ask .opt { cursor: pointer; }
+.A-claude-modes .ask .where { padding: 0 0.9em; color: var(--faint); font-size: 0.9em; }
+.A-claude-modes .ask .note { padding: 0 0.9em; color: var(--del-fg); font-size: 0.92em; }
+
+/* ---------- iOS ---------- */
+.A-claude-modes.card.ios .cd-window { border-radius: 2em; }
+.A-claude-modes.ios .cd-titlebar, .A-claude-modes.ios .cd-sidebar, .A-claude-modes.ios .cm-model, .A-claude-modes.ios .cd-folder { display: none; }
+.A-claude-modes.card.ios .cd-head { display: flex; align-items: center; gap: 0.6em; padding: 0.75em 0.75em 0.6em; border-bottom: 0; }
+.A-claude-modes.ios .cm-title { flex: 1; min-width: 0; text-align: center; line-height: 1.3; }
+.A-claude-modes.ios .cd-sessTitle { font-size: 0.95em; font-weight: 600; }
+.A-claude-modes.card.ios .cd-sessMeta { display: block; font-size: 0.68em; color: var(--faint); }
+.A-claude-modes.ios .cm-navbtn { width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 0.5px rgb(60 50 35 / 12%), 0 0.2em 0.8em rgb(40 30 15 / 10%); }
+/* 輸入框:貼著底部的一整塊,上緣大圓角;下排是圓鈕 */
+.A-claude-modes.card.ios .cd-composer { width: auto; margin: 0; padding: 0.95em 0.75em 0.8em; border: 0; border-radius: 1.75em; background: var(--card); box-shadow: 0 0 0 0.5px rgb(60 50 35 / 14%), 0 -0.2em 1.4em rgb(40 30 15 / 9%); }
+.A-claude-modes.ios .cm-dock { padding: 0 0.4em 0.4em; }
+.A-claude-modes.ios button.cd-input { min-height: 2.8em; padding: 0 0.35em 0.7em; letter-spacing: -0.005em; }
+.A-claude-modes.ios .cd-bar { gap: 0.45em; font-size: 0.82em; }
+.A-claude-modes.ios .cm-plus, .A-claude-modes.ios .cm-mic { width: 2.75em; height: 2.75em; border-radius: 50%; background: var(--side); color: var(--fg); }
+.A-claude-modes.ios .cd-bar button.cd-mode { min-height: 2.75em; padding: 0 0.7em 0 0.85em; border: 0; border-radius: 999px; background: var(--side); }
+.A-claude-modes.ios button.cd-send { width: 2.75em; height: 2.75em; border-radius: 50%; }
+.A-claude-modes.ios button.cd-send .cm-ic { width: 1.5em; height: 1.5em; }
+/* 底部面板:背景壓暗,從下面升起 */
+.A-claude-modes.ios .cm-backdrop { position: absolute; z-index: 3; inset: 0; border-radius: inherit; background: rgb(20 16 10 / 28%); }
+.A-claude-modes.ios .cm-menu { left: 0; right: 0; bottom: 0; padding: 0.5em 0.75em 1em; border-radius: 1.8em 1.8em 2em 2em; background: var(--bg); box-shadow: 0 -0.5em 2em rgb(30 25 15 / 20%); animation: cm-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.A-claude-modes.ios .cm-menu::before { content: ""; align-self: center; width: 2.4em; height: 0.32em; border-radius: 1em; background: var(--faint); opacity: 0.45; }
+.A-claude-modes.ios .cm-sheet-title { padding: 0.7em 0 0.75em; text-align: center; font-size: 0.95em; font-weight: 600; }
+.A-claude-modes.ios .cm-menu .item { min-height: 3.5em; padding: 0.65em 0.95em; border-radius: 0; background: var(--card); font-size: 0.95em; }
+.A-claude-modes.ios .cm-menu .item + .item { border-top: 0.5px solid var(--line); }
+.A-claude-modes.ios .cm-menu .item:nth-of-type(1) { border-radius: 1em 1em 0 0; }
+.A-claude-modes.ios .cm-menu .item:last-of-type { border-radius: 0 0 1em 1em; }
+.A-claude-modes.ios .cm-menu .item:active, .A-claude-modes.ios .cm-menu .item.hov { background: var(--user-bg); }
+.A-claude-modes.ios .cm-menu .item b { font-weight: 500; }
+/* 確認卡:整列的膠囊按鈕,允許在上 */
+.A-claude-modes.ios .card.ask { border: 0; border-radius: 1.3em; box-shadow: 0 0 0 0.5px rgb(60 50 35 / 14%), 0 0.4em 1.4em rgb(40 30 15 / 10%); }
+.A-claude-modes.ios .ask .opts { flex-direction: column-reverse; gap: 0.5em; padding: 0.7em 0.7em 0.75em; }
+.A-claude-modes.ios .ask .opt { width: 100%; min-height: 3em; border: 0; border-radius: 999px; background: var(--side); color: var(--fg); font-weight: 600; }
+.A-claude-modes.ios .ask .opt[data-answer="1"] { background: var(--fg); color: var(--bg); }
+.A-claude-modes.ios .ask .opt:active { opacity: 0.75; }
+
+/* ---------- macOS ---------- */
+.A-claude-modes.mac .cm-navbtn, .A-claude-modes.mac .cm-mic, .A-claude-modes.mac .cm-sheet-title, .A-claude-modes.mac .cm-backdrop { display: none; }
+.A-claude-modes.mac .cm-title { display: flex; align-items: baseline; gap: 1em; min-width: 0; }
+.A-claude-modes.card.mac.wide .cd-window { max-width: 62em; }
+.A-claude-modes.card.mac.wide .cd-sidebar { display: flex; width: 13em; flex: none; font-size: 0.85em; }
+.A-claude-modes.card.mac .cd-tabs { display: flex; }
+.A-claude-modes.card.mac .cd-sessMeta { display: block; }
+.A-claude-modes.mac .cm-dock { position: relative; }
+.A-claude-modes.card.mac .cd-composer { width: auto; max-width: none; margin: 0 0 1em; padding: 0.75em 0.6em 0.5em; border: 1px solid rgb(60 50 35 / 13%); border-radius: 0.95em; background: var(--card); box-shadow: 0 1px 2px rgb(40 30 15 / 5%), 0 0.35em 1.1em -0.35em rgb(40 30 15 / 14%); }
+.A-claude-modes.mac .cm-dock { padding: 0 0.9em; }
+.A-claude-modes.card.mac .cd-composer:has([aria-expanded="true"]), .A-claude-modes.card.mac .cd-composer:focus-within { border-color: rgb(60 50 35 / 26%); }
+.A-claude-modes.mac button.cd-input { min-height: 2.5em; padding: 0 0.35em 0.65em; }
+.A-claude-modes.mac .cd-bar { gap: 0.3em; font-size: 0.76em; }
+.A-claude-modes.mac .cm-plus { width: 2.3em; height: 2.3em; border-radius: 0.5em; color: var(--dim); }
+.A-claude-modes.mac .cd-bar .cd-folder { height: 2.3em; padding: 0 0.65em; border: 1px solid var(--line); border-radius: 0.5em; color: var(--dim); }
+.A-claude-modes.mac .cm-model { padding: 0 0.5em; }
+.A-claude-modes.mac .cd-bar button.cd-mode { height: 2.3em; padding: 0 0.45em 0 0.65em; border: 0; border-radius: 0.5em; background: none; font-weight: 500; }
+.A-claude-modes.mac .cd-bar button.cd-mode:hover, .A-claude-modes.mac .cd-bar button.cd-mode[aria-expanded="true"] { background: var(--side); }
+.A-claude-modes.mac button.cd-send { width: 2.3em; height: 2.3em; border-radius: 0.55em; }
+.A-claude-modes.mac button.cd-send:hover { filter: brightness(1.06); }
+/* 浮出選單:緊湊、半透明 */
+.A-claude-modes.mac .cm-menu { right: 1.4em; bottom: calc(100% - 1.4em); width: min(21em, calc(100% - 2.8em)); padding: 0.3em; border: 0.5px solid rgb(60 50 35 / 18%); border-radius: 0.7em; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 0.15em 0.5em rgb(30 25 15 / 9%), 0 0.8em 2.2em -0.4em rgb(30 25 15 / 26%); font-size: 0.82em; }
+.A-claude-modes.mac .cm-menu.tasks { right: auto; left: 1.4em; }
+.A-claude-modes.mac .cm-menu .item { padding: 0.4em 0.65em; border-radius: 0.45em; }
+.A-claude-modes.mac .cm-menu .item:hover, .A-claude-modes.mac .cm-menu .item.hov { background: rgb(60 50 35 / 8%); }
+.A-claude-modes.mac .cm-menu .item b { font-weight: 500; }
+.A-claude-modes.mac .ask .opts { gap: 0.45em; }
+.A-claude-modes.mac .ask .opt { display: inline-flex; align-items: center; gap: 0.55em; height: 2.3em; padding: 0 0.75em; border: 1px solid rgb(60 50 35 / 16%); border-radius: 0.5em; background: var(--card); color: var(--fg); box-shadow: 0 1px 1px rgb(40 30 15 / 6%); }
+.A-claude-modes.mac .ask .opt::after { content: "esc"; font-size: 0.82em; opacity: 0.55; }
+.A-claude-modes.mac .ask .opt[data-answer="1"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.A-claude-modes.mac .ask .opt[data-answer="1"]::after { content: "⏎"; }
+
+@keyframes cm-up { from { transform: translateY(40%); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .A-claude-modes .cm-menu { animation: none; } .A-claude-modes button { transition: none; } }

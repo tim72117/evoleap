@@ -6,13 +6,14 @@
 //   title、folder、branch(null 不顯示)、model、mode(auto|ask|plan|accept)、
 //   sessions(側欄其他項目)、lang(介面語言,預設 zh-TW;文字檔在 lang/<語言>.json,加一個檔案就多一種語言)、
 //   labels(個別覆寫介面文字)、cps({ user, say } 打字/回覆速度)、dark、noframe
+//   look("card":網頁大小呈現,和 fc1-terminal、chat 的 card 一致:不畫側欄、窗欄與分頁,對話佔滿寬度,字維持網頁大小、上方留安全區)、
 //   側欄左下角的帳號固定是 evoleap(標誌與名稱),不用設定。
 //
 // 動作(腳本 steps 裡,鍵名就是動作種類):
 //   { "user": "幫我…" }                         在輸入框打字後送出
 //   { "thinking": true | "Thinking", "ms": 1500 } 對話最新內容下方的思考中狀態(跟著對話走,不固定在輸入框上方)
 //   { "say": "回覆,支援 `程式碼` 與 **粗體**" }    逐字出現
-//   { "tool": "Read", "arg": "…", "result": "…", "out": "…" }
+//   { "tool": "Read", "arg": "…", "result": "…", "out": "…", "tone": "err" }   tone: "err" 表示失敗,結果字樣變紅
 //   { "edit": "檔名", "lines": [[行號, "+"|"-"|" ", "內容"], …] }
 //   { "todos": [["內容", "pending"|"doing"|"done"], …] }
 //   { "ask": "hello.txt", "q": "…", "where": "~/…", "preview": "…", "note": "…", "options": [...], "select": 1 }
@@ -44,6 +45,7 @@
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
 import './actor.css'
+import { webSize } from '../../webSize'
 import LOGO_SVG from '../../../../public/favicon.svg?raw'
 
 // ---------- 介面文字(lang/<語言>.json) ----------
@@ -96,7 +98,7 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { user: string }
     | { thinking: true | string }
     | { say: string }
-    | { tool: string; arg?: string; result?: string; out?: string }
+    | { tool: string; arg?: string; result?: string; out?: string; tone?: 'err' }
     | { edit: string; lines: DiffLine[] }
     | { todos: [text: string, state: TodoState][] }
     | { ask: string; q?: string; where?: string; preview?: string; note?: string; options?: string[]; select?: number }
@@ -417,6 +419,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
   mount(root, props) {
     const c = conf(props)
     root.classList.add('A-claude-desktop')
+    const look = (props as { look?: string }).look
+    if (look && look !== 'card') throw new Error('claude-desktop 的 props.look 只能是 card')
+    if (look === 'card') root.classList.add('card')
+    const fit = look === 'card' ? webSize(root) : null
     if (c.dark) root.classList.add('dark')
     if (c.noframe) root.classList.add('noframe')
     root.innerHTML = `
@@ -499,7 +505,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     function toolHtml(s: StepOf<'tool'>, p: number, ms: number): string {
       const done = p >= 1
       const state = done
-        ? `<span class="state ok">${esc(s.result || c.ui.done)}</span>`
+        ? `<span class="state ${s.tone === 'err' ? 'err' : 'ok'}">${esc(s.result || c.ui.done)}</span>`
         : `<span class="state"><span class="spin" style="--r:${kit.spin(ms, 100).toFixed(1)}deg"></span></span>`
       const out = done && s.out ? `<div class="out">${esc(s.out)}</div>` : ''
       return `<div class="tool"><div class="row"><span class="icon">${esc(ICONS[s.tool] || '•')}</span><span class="verb">${esc(c.ui.tools[s.tool] || s.tool)}</span><span class="arg">${esc(s.arg || '')}</span>${state}</div>${out}</div>`
@@ -559,6 +565,11 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     let lastLog = ''
     return {
       render(frame, ms) {
+        // card:版面的尺寸都照 --u 算,跟著網頁大小的字級走
+        if (fit) {
+          fit()
+          root.style.setProperty('--u', root.style.fontSize || '18px')
+        }
         const events = frame.events as Ev[]
         const logs: SessionLog[] = [c.title, ...c.sessions].map((n) => emptyLog(n, c.branch, c.mode))
         const logOf = (name: string): SessionLog => logs.find((l) => l.title === name) as SessionLog

@@ -111,8 +111,10 @@ export interface Stage {
   react(steps: Step[], opts?: { fromFrame?: boolean }): { id: number; duration: number }
   /** 畫出回應 id 的第 ms 毫秒(從觸發那一刻算起),舞台本身停在上一次 renderAt 的時間 */
   reactAt(id: number, ms: number): void
-  /** 清掉演過的回應:下一段回應從時間軸結尾的狀態演起(畫面在下次 reactAt 或 renderAt 時更新) */
+  /** 清掉演過的回應與自己切的頁籤:下一段回應從時間軸結尾的狀態演起(畫面在下次 reactAt 或 renderAt 時更新) */
   unreact(): void
+  /** 切換頁籤(演員表的 tab):改看這一位並重畫;null 回到腳本的畫面 */
+  peek(id: string | null): void
   readonly duration: number
   readonly captions: StageCaption[]
   readonly chapters: StageChapter[]
@@ -244,6 +246,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   let reactClock: Record<number, number> = {}
   let reactSeq = 0
   let lastMs = 0
+  // 切換頁籤(演員表的 tab):學員點頁籤時改看哪一位(null 照腳本)
+  let tabIds: string[] = []
+  let peeked: string | null = null
 
   // ---------- 演員(actors/index.ts 登記的演員) ----------
   function loadActor(name: string): AnyActor {
@@ -272,6 +277,32 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     if (css === partsCss) return
     partsCss = css
     $('.st-parts').textContent = css
+  }
+
+  /** 兩位以上寫了 tab 的演員:在他們上方畫一組切換頁籤(位置與字級由 webSize 在演員 render 時設定) */
+  function mountTabs(castEl: HTMLElement, entries: StageScript['cast']): void {
+    peeked = null
+    tabIds = castOrder.filter((id) => entries[id].tab)
+    if (tabIds.length < 2) {
+      tabIds = []
+      return
+    }
+    const bar = document.createElement('div')
+    bar.className = 'st-tabs'
+    bar.setAttribute('role', 'tablist')
+    const first = cast[tabIds[0]].place
+    bar.style.left = `${(first.x / W) * 100}%`
+    bar.style.right = `${((W - first.x - first.w) / W) * 100}%`
+    for (const id of tabIds) {
+      cast[id].slot.dataset.tabbed = ''
+      const button = document.createElement('span')
+      button.className = 'st-tab'
+      button.setAttribute('role', 'tab')
+      button.dataset.stageTab = id
+      button.textContent = entries[id].tab!
+      bar.appendChild(button)
+    }
+    castEl.appendChild(bar)
   }
 
   const stageKindOf = (s: Step): StageKind | undefined => STAGE_KINDS.find((k) => k in s)
@@ -325,6 +356,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       cast[id] = { def, inst, slot, place, props: c.props || {}, hidden: !!c.hidden, parts: {} }
       cast[id].parts = checkParts(id, c.parts)
     }
+    mountTabs(castEl, script.cast)
 
     // 每一步交給誰:舞台的動作,或演員表中會這個動作的演員
     const steps: PlannedStep[] = []
@@ -654,6 +686,21 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const going = t - e.at < e.dur
       views[e.actor] = { state: e.state, prev: e.prev, ev: going ? { kind: e.kind, step: e.s, start: 0, dur: full, local, p: kit.clamp(local / full) } : null }
     }
+    if (tabIds.length) {
+      // 目前的頁籤:學員點的;沒點就是腳本最後讓誰出場(換人中間兩位都不在時停在前一位)
+      let active = tabIds.find((id) => !cast[id].hidden) ?? tabIds[0]
+      for (const ev of timeline) {
+        if (ms < ev.start) break
+        if (ev.kind === 'show' && tabIds.includes(ev.actor as string)) active = ev.actor as string
+      }
+      if (peeked) {
+        active = peeked
+        for (const id of tabIds) vis[id] = { ...vis[id], shown: id === peeked, ev: null, move: null }
+        // 說明框和虛擬滑鼠指的是腳本的畫面,自己切頁籤時不畫
+        fx.callout = fx.cursor = null
+      }
+      for (const el of root.querySelectorAll<HTMLElement>('[data-stage-tab]')) el.setAttribute('aria-selected', String(el.dataset.stageTab === active))
+    }
     const marks: Record<string, Mark> = blocking ? blockingAt(blockCues, ms, aspect) : {}
     for (const id of castOrder) {
       const c = cast[id]
@@ -882,7 +929,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     load,
     renderAt,
     react,
+    peek(id) {
+      peeked = id && tabIds.includes(id) ? id : null
+      renderAt(lastMs)
+    },
     unreact() {
+      peeked = null
       reactLog = []
       reactClock = {}
     },

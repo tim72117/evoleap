@@ -56,8 +56,16 @@ export function coursePath(course: Course): string {
 
 /** 不用登入就能預覽的單課(序章):做出自己的軟體的 0.intro */
 export const PREVIEW_LESSON_ID = '0.intro'
-export function isPreviewLesson(lesson: { id: string }): boolean {
-  return lesson.id === PREVIEW_LESSON_ID
+/** 序章的腳本:課號重排後(例如 1.1)靠它認出序章 */
+export const INTRO_SCRIPT = 'l0/0.intro.json'
+export function isPreviewLesson(lesson: { id: string; script?: string }): boolean {
+  return lesson.id === PREVIEW_LESSON_ID || lesson.script === INTRO_SCRIPT
+}
+
+/** 序章的網址:照軟體課地圖裡的序章(課號可能重排過);地圖還沒讀到時用舊課號 */
+export function introPathOf(map: { units: { lessons: { id: string; script?: string }[] }[] } | undefined): string {
+  const found = map?.units.flatMap((u) => u.lessons).find(isPreviewLesson)
+  return lessonUrl('software', found?.id ?? PREVIEW_LESSON_ID)
 }
 
 /** 課程地圖 API 用的課程 id:就是網址的 slug */
@@ -71,13 +79,13 @@ export function lessonNumber(lesson: { id: string }): string {
 /** 顯示用名稱(目前語言)：序章(0.intro)是「序章」，否則「第 N 課」 */
 export function lessonLabel(lesson: { id: string }): string {
   const t = messages().courses
-  return isPreviewLesson(lesson) ? t.lessonName('序章') : t.lessonN(lessonNumber(lesson))
+  return lesson.id === PREVIEW_LESSON_ID ? t.lessonName('序章') : t.lessonN(lessonNumber(lesson))
 }
 
 /**
  * 任何一門課的一課的網址(課程總覽依資料庫的課列出連結,用這條規則):網址不用小數點（會被伺服器當成靜態檔副檔名）。
  * 課號 1.2 → /courses/web/1-2、3 → /courses/claude-code/3、0.1 → /courses/launch/0-1;
- * 只有「做出自己的軟體」的起步階段(課號 0.N)網址去掉 0. 前綴(lessonNumber):/courses/software/1、/courses/software/intro,零基礎是 /courses/software/1-0
+ * 只有「做出自己的軟體」的起步階段(課號 0.N)網址去掉 0. 前綴(lessonNumber):/courses/software/1、/courses/software/intro。軟體課的課號已重排成從 1.1 起,舊的起步網址由 server 轉址(cmd/server/starterredirect.go)
  */
 export function lessonUrl(courseSlug: string, id: string): string {
   const num = courseSlug === 'software' ? lessonNumber({ id }) : id

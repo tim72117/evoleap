@@ -17,7 +17,8 @@
 //        在提示字元後逐字打出指令、按 Enter,接著一行行印出 out(選用)。tone:err(紅)、ok(綠)、dim(灰);預設一般顏色。
 //        指令是 cd <路徑> 時,提示字元的資料夾自動跟著換(支援 ..、~、/ 開頭的絕對路徑、a/b);tone 是 err 時當作失敗,不換資料夾。cps 可調打字速度(預設 13)。
 //   { "print": "文字", "tone": "ok" }   不打指令,直接印出一段輸出(例如安裝程式跑出來的進度、AI 在旁邊執行的結果)
-//   { "secret": "Password:" }           出現要輸入密碼的提示:打字時畫面上不會顯示任何字(一律由學員自己輸入),按 Enter 後換行
+//   { "secret": "Password:" }           出現要輸入密碼的提示:打字時畫面上不會顯示任何字(一律由學員自己輸入);
+//        停在這一行等輸入,到下一個動作(例如 print 安裝結果)才算按了 Enter
 //   { "clear": true }                   清除畫面(像 clear 指令),只留提示字元
 //   { "restart": true }                 關掉終端機再打開:畫面清空、回到 props.cwd,顯示一行「新的視窗」提示(PATH 重新讀取的時機)
 //   操作對不上(type 沒給指令…)時載入就報錯,並指出第幾步。
@@ -228,7 +229,8 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
               }
             }
             if (b.secret !== null) {
-              const done = local >= 1900
+              // 後面還沒有別的動作:一直停在等輸入,不先冒出新的提示字元
+              const done = i !== last
               lineHtml = `<div class="ft-line ft-secret"><span class="ft-text">${kit.esc(b.secret)}</span> ${done ? '' : `<span class="ft-key">🔑 你自己輸入(畫面不會顯示)</span>${caret(kit.blink(ms))}`}</div>`
               if (!done) typingLive = true
             }

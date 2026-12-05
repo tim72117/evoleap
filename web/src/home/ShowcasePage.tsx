@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { lessonUrl, PREVIEW_LESSON_ID } from '../content/catalog'
-import { mapLessonOf, useCourseMap } from '../content/courseMap'
+import { introPathOf, isPreviewLesson } from '../content/catalog'
+import { useCourseMap } from '../content/courseMap'
 import { findTopic, TOPIC_PATHS, useTopics } from '../content/topics'
 import { LessonListStatus } from '../courses/LessonGroup'
 import { KidsPlayer } from '../kids/KidsPlayer'
@@ -29,7 +29,7 @@ export function ShowcasePage() {
   const software = findTopic(topics, 'software')
   const kids = findTopic(topics, 'kids')
   const preview = kids?.content?.preview
-  const introLesson = mapLessonOf(softwareMap.status === 'ready' ? softwareMap.map : undefined, PREVIEW_LESSON_ID)
+  const introLesson = (softwareMap.status === 'ready' ? softwareMap.map.units : []).flatMap((u) => u.lessons).find(isPreviewLesson)
 
   return (
     <SiteLayout title={t.home.showcase.title}>
@@ -49,7 +49,7 @@ export function ShowcasePage() {
               <p className={styles.slogan}>{software.slogan}</p>
               <p className={styles.lede}>{software.content?.lede}</p>
               <div className={styles.ctas}>
-                <Link className={styles.primary} to={lessonUrl('software', PREVIEW_LESSON_ID)}>
+                <Link className={styles.primary} to={introPathOf(softwareMap.status === 'ready' ? softwareMap.map : undefined)}>
                   {t.home.startFirstLesson}
                 </Link>
                 <Link className={styles.secondary} to={TOPIC_PATHS.software}>

@@ -145,6 +145,10 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 				redirect(w, r, to)
 				return
 			}
+			if to, ok := courses.starterTarget(r.Context(), name); ok {
+				redirect(w, r, to)
+				return
+			}
 			// route 是實際提供內容的路由(沒有英文版的 /en/... 頁是對應的中文頁)
 			route := name
 			// 固定網址的頁是 build 產生的檔案;單課網址用該課程的樣板,那一課存不存在下面看資料庫

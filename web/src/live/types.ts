@@ -23,6 +23,8 @@ export interface CastEntry {
   parts?: Record<string, boolean>
   /** 自由操作:影片舞台上隨時可以點(演員要有 press);look: "card" 與 selfPress 的演員不用寫(README「自由操作」) */
   free?: boolean
+  /** 頁籤名稱:寫了的演員(兩位以上、look: "card"、同一個位置)上方出現切換頁籤,學員隨時可以切(README「自由操作」) */
+  tab?: string
 }
 
 /** 目標:「演員代號:目標名稱」,只寫代號表示整個演員 */

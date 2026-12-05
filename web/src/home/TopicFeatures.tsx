@@ -1,5 +1,5 @@
 import { Link, type To } from 'react-router-dom'
-import { PREVIEW_LESSON_ID } from '../content/catalog'
+import { isPreviewLesson } from '../content/catalog'
 import type { CourseMap } from '../content/courseMap'
 import type { PageSection } from '../content/topicPage'
 import { useT } from '../i18n/I18nProvider'
@@ -33,7 +33,7 @@ export function FeaturesSection({ section, map }: { section: PageSection; map?: 
   // 不到兩小時用分鐘,以上用小時(無條件捨去,免得誇大)
   const long = !!stats && stats.minutes >= 120
   // variant 是 intro-demo 的段落:放序章的互動畫面;展示不了(沒有課程地圖或腳本、腳本沒有可示範的演員、讀不到)時放插圖
-  const intro = map?.units.flatMap((u) => u.lessons).find((l) => l.id === PREVIEW_LESSON_ID)?.script
+  const intro = map?.units.flatMap((u) => u.lessons).find(isPreviewLesson)?.script
   return (
     <section className={styles.features} id={section.id}>
       <div className={styles.container}>

@@ -9,7 +9,7 @@ import type { CourseMap } from '../content/courseMap'
  * 這一堂課可以放廣告嗎:序章與第一堂正課以外。第一堂正課照課程地圖(資料庫,執行時讀 API,CLI 改狀態立即生效)找:序章以外第一個 open 的課。
  * 草稿只有管理員看得到(管理員不看廣告),還沒開放的課沒有人在上,所以都不算第一堂正課。地圖還沒讀到時不放廣告
  */
-export function lessonAllowsAds(map: CourseMap | undefined, lesson: { id: string }): boolean {
+export function lessonAllowsAds(map: CourseMap | undefined, lesson: { id: string; script?: string }): boolean {
   if (isPreviewLesson(lesson) || !map) return false
   const first = map.units.flatMap((u) => u.lessons).find((l) => !isPreviewLesson(l) && l.status === 'open')
   return !!first && first.id !== lesson.id

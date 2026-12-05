@@ -371,7 +371,7 @@ export default {
 
 **把演員推到主畫面**（`/studio/actor-interaction/push`，同一份腳本，頁面加 `interaction="stage"`）：互動點寫了 `stage: { focus: "claude:composer" }` 時，舞台推近目標、其他地方變暗，學員直接操作演員：`stage.choices` 指定固定選項要放在哪裡（例如 `claude:input`，選項就出現在 Claude 的輸入框裡，點了直接送出），選項的 `target` 放可以點的熱區（`ActorPush.tsx`）。控制項用舞台座標疊在舞台上，只在暫停於互動點時存在，不屬於時間軸。要重新回答就把時間軸拖回互動點之前。
 
-**正式課程頁**（序章、第 0、1、2 課，由 `courses/InteractiveLessonPage.tsx` 的 `INTERACTIVE_LESSONS` 決定，跟著上課頁用到才下載）：`prepare` 把互動點加進課程原本的腳本（`l0-intro.ts`、`l0-0.0.ts`、`l0-0.1.ts`、`l0-0.2.ts`），腳本本身不變，首頁的預覽播放器也照舊用它。每個選項最後都要回到原本的演員狀態，後面的演出才接得上。原本的示範寫成互動點的 `skip`，學員沒回答直接播放時就演原本的內容，旁白語音照常；選其他選項時新寫的旁白還沒有語音，只顯示字幕。序章只看不操作，互動點是「選一選、想一想」：沒有要操作的演員，`stage.focus` 放在當時看得到的演員目標上（選項顯示在提問卡裡），選項的回應用章節卡（`card`），不動演員，所以每個選項演完都不用還原狀態；`skip` 的步驟是空的，原本的內容就接在互動點後面。
+**正式課程頁**（軟體課的序章與起步三課，由 `courses/InteractiveLessonPage.tsx` 的 `INTERACTIVE_LESSONS` 依腳本路徑決定（課號重排不影響），跟著上課頁用到才下載）：`prepare` 把互動點加進課程原本的腳本（`l0-intro.ts`、`l0-0.0.ts`、`l0-0.1.ts`、`l0-0.2.ts`），腳本本身不變，首頁的預覽播放器也照舊用它。每個選項最後都要回到原本的演員狀態，後面的演出才接得上。原本的示範寫成互動點的 `skip`，學員沒回答直接播放時就演原本的內容，旁白語音照常；選其他選項時新寫的旁白還沒有語音，只顯示字幕。序章只看不操作，互動點是「選一選、想一想」：沒有要操作的演員，`stage.focus` 放在當時看得到的演員目標上（選項顯示在提問卡裡），選項的回應用章節卡（`card`），不動演員，所以每個選項演完都不用還原狀態；`skip` 的步驟是空的，原本的內容就接在互動點後面。
 
 學員回答後，`scene.ts` 的 `expandAnswers` 把對應的步驟插到互動點後面，重新 `stage.load`：回答就是時間軸的一部分，畫面仍是時間的純函式（第 1 節），拖曳、倒轉、演員狀態都不用另外處理。第 2 課的互動點是響應式設計（`device`）：學員選手機、平板或桌面，瀏覽器演員用 `width` 動作（`phone` 390、`tablet` 768、`desktop` 1280，切換時內插）重新排版，再用 `callout` 說明；說明文字以當時載入的網站版本（`site/v3`）實際的 CSS 為準，選項最後還原成桌面寬度與頁面頂端。`skip` 的步驟是空的，原本步驟 4 的「手機 → 桌面」示範就接在後面。
 
@@ -762,7 +762,7 @@ packs/<name>/
 - 鏡頭(camera.ts):演算法不變,只把「目標下緣的安全線」依舞台寬高決定(`safeBottomOf`:橫式 68%、直式 84%);其餘(倍率上限、不露出空白)本來就用舞台實際寬高。
 - 手機直拿的互動課程頁(`InteractiveScenePage`,`phonePortrait`):上方是 4:5 的播放窗,直式畫布用 CSS 壓成 1080×1350(演員位置是畫布高度的百分比,跟著等比壓矮;字與元件大小不變),外殼照舞台實際大小縮放;最下面是固定的工具列(播放、靜音、提示詞、上一課、下一課)。按全螢幕換成橫式舞台,縮小或把手機轉回直的就回到直式。
 - 手機直拿(視窗寬度 ≤600px 且直拿,`site/useAutoAspect.ts`)時,互動課程頁、首頁的嵌入播放器與一般課程頁的 `LivePlayer` 都自動用直式;網址的 `?aspect=portrait|landscape` 優先,「橫/直」切換鈕在手機上選橫式會寫成 `?aspect=landscape`。兒童課的 `KidsPlayer` 也一樣(舞台尺寸依方向,轉向時重建、主腳本從原本的時間接著;子腳本會收起來)。兒童課腳本的直式位置避開上方指引與下方大按鈕(`{ x: 40, y: 260, w: 1000, h: 1260 }`);`kid-web` 在直的外框裡加寬、分開時改成上下排,`kid-tree` 用容器查詢改成網頁在上、樹在下。
-- 直式互動課程頁:`/courses/software/intro?aspect=portrait`(第 0、1、2 課同理,`?aspect=` 由 `studio/interactive/portrait.ts` 解析)。互動點的提問與選項浮在控制列上方,回答後收起。序章的 `0.intro.json` 改用調度(見「調度」一節);第 0、1、2 課還沒補,直式下沿用橫式位置,版面不佳。
+- 直式互動課程頁:`/courses/software/1-1?aspect=portrait`(第 0、1、2 課同理,`?aspect=` 由 `studio/interactive/portrait.ts` 解析)。互動點的提問與選項浮在控制列上方,回答後收起。序章的 `0.intro.json` 改用調度(見「調度」一節);第 0、1、2 課還沒補,直式下沿用橫式位置,版面不佳。
 - 看直式:`/materials/promo?script=promo/portrait-demo.json&aspect=portrait`;`script` 可以是 `src/content/live/` 底下任何腳本(例如 `l0/0.2-site.json`);`&record=1` 輸出舞台、`npm run record:live -- promo/portrait-demo.json --aspect portrait` 輸出 1080×1920 的 mp4。
 
 **逐演員觀察**(各演員原樣放進直式槽,槽尺寸 1000×1400、1000×700、500×700;演員程式這次沒有改):
@@ -849,6 +849,22 @@ packs/<name>/
 - 新演員要支援:身上可以點的元素標 `data-t`、實作 `press`。目前 `look: "card"` 的有 `net-trip`(本機／雲端頁籤、送出)。
 - 真網頁:`look: "card"` 的 `browser` 是照螢幕寬度排版(RWD)的網頁,元素標 `data-live`,學員直接捲動、點擊,不用 `press`;操作中(`data-held`)時間軸不蓋掉畫面,放開後網頁重新載入。
 - 播放器接法:`studio/interactive/freePress.ts`(`useFreePress`／`attachFreePress`)與 `courses/ResumeButton.tsx`;互動課頁與 `LivePlayer` 已接,嵌入的小播放器沒有。
+
+### 試模式(claude-modes)
+
+`claude-modes` 演員是擬真的 Claude 桌面版:學員在真的位置操作(右下角的模式鈕開選單、點輸入框挑任務、按 ↑ 送出、確認卡按允許或拒絕),比較四種模式的差別。腳本用 `{"pick": "ask"}`、`{"send": "site"}`、`{"answer": "allow"}`、`{"menu": true}` 示範。整個視窗是 `data-live`,點了就暫停講解,按播放回到腳本的畫面。
+
+### 切換頁籤
+
+同一個位置輪流出場的演員(例如 Claude 和自己的終端機),在演員表各寫一個 `tab`,上方就有頁籤可以切換:
+
+```json
+"claude": { "actor": "claude-desktop", "props": { "look": "card" }, "place": "window", "tab": "Claude" },
+"term": { "actor": "fc1-terminal", "props": { "look": "card" }, "place": "window", "hidden": true, "tab": "終端機" }
+```
+
+- 要兩位以上、都是 `look: "card"`、同一個 `place`。
+- 播放中頁籤跟著腳本的 `show`／`hide`;學員點另一個頁籤就暫停影片看那一位目前的畫面,按播放(或「恢復播放」、拖時間軸)回到講解的畫面。
 
 ## 互動示範時間線(互動點的 `demo`)
 
