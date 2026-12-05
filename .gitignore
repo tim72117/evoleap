@@ -46,3 +46,5 @@ web/recordings/
 
 # 本機預覽設定(每台電腦的路徑與旗標不同)
 .claude/launch.json
+# 本機試做的旁白音檔
+web/public/voice-local/

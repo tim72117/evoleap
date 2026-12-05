@@ -33,6 +33,7 @@ import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
 import { webSize } from '../../webSize'
+import { markLive, takeOver, watchSurface } from '../../liveSurface'
 import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 // ---------- 網頁素材 ----------
@@ -309,7 +310,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     if (card) root.classList.add('card')
     const fit = card ? webSize(root) : null
     /** card:學員能直接操作的網頁(自由操作);data-held 是正在操作中 */
-    if (card) frame.dataset.live = ''
+    if (card) markLive(frame)
     kit.setIf(url, 'text', props.url ?? 'file:///Documents/practice/bakery/index.html')
 
     // 網頁放在 frame 的 Shadow DOM 裡:一個 <style>(依寬度算出)加上一個 .bw-doc(捲動的容器)
@@ -324,7 +325,12 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       if (!link) return
       e.preventDefault()
       const id = link.getAttribute('href')!.replace(/^#/, '')
-      if (frame.dataset.held !== undefined && link.getAttribute('href')!.startsWith('#')) shadow.querySelector<HTMLElement>('.bw-doc')!.scrollTo({ top: pxOf(id), behavior: 'smooth' })
+      // 頁內連結會捲動網頁:畫面要變了才接手
+      if (!card || !e.isTrusted || !link.getAttribute('href')!.startsWith('#')) return
+      const page = shadow.querySelector<HTMLElement>('.bw-doc')!
+      const top = Math.max(0, Math.min(pxOf(id), page.scrollHeight - page.clientHeight))
+      // 本來就在那個位置:畫面不會動,不打斷
+      if (Math.abs(top - page.scrollTop) > 1 && takeOver(frame)) page.scrollTo({ top, behavior: 'smooth' })
     })
     const CREATE = new Set(['createElement', 'createTextNode', 'createDocumentFragment'])
     const pageDoc = new Proxy(shadow, {
@@ -336,6 +342,8 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     })
     const siteStyle = shadow.querySelector<HTMLStyleElement>('.bw-site')!
     const doc = shadow.querySelector<HTMLElement>('.bw-doc')!
+    // 學員捲動、輸入、點了真的有反應才接手(live/liveSurface.ts)
+    if (card) watchSurface(frame, shadow)
     const body = shadow.querySelector<HTMLElement>('.bw-body')!
 
     // 目前頁面上載入的是哪個版本、第幾次載入、已經重播了幾次點擊

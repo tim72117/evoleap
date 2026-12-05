@@ -19,7 +19,13 @@
 //   { "ask": "hello.txt", "q": "…", "where": "~/…", "preview": "…", "note": "…", "options": [...], "select": 1 }
 //       沒有 select:提示停住,等下一個 choose
 //   { "choose": 1, "hover": [2] }               (滑鼠)先停在 hover 的選項,再按下 choose 的選項
-//   { "mode": "plan" }                          切換權限模式
+//   { "mode": "plan" }                          切換權限模式(card:先打開模式選單、選中再換)
+//   { "modeMenu": true }                        card:打開模式選單停著(給說明用;下一個動作自動關掉)
+//   ask 另有 "denied": "…"(學員自己試時按拒絕後的回覆)、"approve": "accept"(同意後換成這個模式,例如 Plan mode 的計畫確認)
+//
+// 可操作(props.try,要 look: "card"):整個視窗是 data-live,學員隨時可以接手:開模式選單、點輸入框挑任務、按送出、回答確認。
+//   props.try = { "tasks": [ { "prompt": "…", "flows": { "ask": [步驟…], "accept": […], "plan": […], "auto": […] } } ] }
+//   flows 的步驟用上面的 tool、edit、say、ask;講解的示範步驟要和 flows 一樣,接手時才接得上(try.ts)。
 //   多個 session(側欄項目是 title 加上 sessions;每個 session 有自己的對話、分支與權限模式):
 //   { "newSession": "名稱", "branch": "…" }     (滑鼠)按新增 session,切過去
 //   { "session": "名稱" }                       (滑鼠)點側欄切換 session
@@ -45,6 +51,7 @@
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
 import './actor.css'
+import { attachTry, checkTry, cardMain, NO_ANSWER, PICK, popupHtml, scriptView, type TryProps, type View } from './try'
 import { webSize } from '../../webSize'
 import LOGO_SVG from '../../../../public/favicon.svg?raw'
 
@@ -101,9 +108,10 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { tool: string; arg?: string; result?: string; out?: string; tone?: 'err' }
     | { edit: string; lines: DiffLine[] }
     | { todos: [text: string, state: TodoState][] }
-    | { ask: string; q?: string; where?: string; preview?: string; note?: string; options?: string[]; select?: number }
+    | { ask: string; q?: string; where?: string; preview?: string; note?: string; options?: string[]; select?: number; denied?: string; approve?: Mode }
     | { choose: number; hover?: number[] }
     | { mode: Mode }
+    | { modeMenu: true }
     | { newSession: string; branch?: string | null }
     | { session: string }
     | { menu: string }
@@ -113,8 +121,8 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { panel: true }
     | { remote: true }
   )
-type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote'
-const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote']
+export type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'modeMenu' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote'
+const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'modeMenu', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote']
 type StepOf<K extends ClaudeKind> = Extract<ClaudeStep, Record<K, unknown>>
 type Ev<K extends ClaudeKind = ClaudeKind> = ActorEvent<ClaudeStep, K>
 
@@ -142,6 +150,10 @@ export interface ClaudeProps {
   cps?: Partial<Cps>
   dark?: boolean
   noframe?: boolean
+  /** 網頁大小呈現 */
+  look?: 'card'
+  /** 可操作:學員自己切模式、挑任務、送出、回答確認 */
+  try?: TryProps
 }
 interface Conf {
   title: string
@@ -391,7 +403,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       case 'todos': return 350
       case 'ask': return (step as StepOf<'ask'>).select == null ? 900 : 2400
       case 'choose': return choosePlan(step as StepOf<'choose'>).dur
-      case 'mode': return 300
+      case 'mode': return (props as ClaudeProps).look === 'card' ? PICK.dur : 300
+      case 'modeMenu': return 900
       case 'tell': return 1100
       default: return 1
     }
@@ -422,7 +435,12 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     const look = (props as { look?: string }).look
     if (look && look !== 'card') throw new Error('claude-desktop 的 props.look 只能是 card')
     if (look === 'card') root.classList.add('card')
-    const fit = look === 'card' ? webSize(root) : null
+    const card = look === 'card'
+    const trial = (props as ClaudeProps).try
+    if (trial && !card) throw new Error('claude-desktop 的 props.try 要配 look: "card"')
+    if (trial) checkTry(trial)
+    if (trial) root.classList.add('try')
+    const fit = card ? webSize(root) : null
     if (c.dark) root.classList.add('dark')
     if (c.noframe) root.classList.add('noframe')
     root.innerHTML = `
@@ -439,7 +457,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               <div class="cd-me"><span class="avatar">${LOGO}</span><span>evoleap</span></div>
             </aside>
             <main class="cd-main">
-              <header class="cd-head">
+              ${card ? cardMain(c, !!trial) : `<header class="cd-head">
                 <div class="cd-sessTitle"></div>
                 <div class="cd-sessMeta"></div>
                 <span class="cd-panelBtn" hidden title="Panel">▤</span>
@@ -456,6 +474,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
                   <span class="cd-send">↑</span>
                 </div>
               </div>
+            `}
             </main>
             <aside class="cd-panel" hidden>
               <div class="pn-sec">Environment</div>
@@ -488,6 +507,9 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       placeholder: $('.cd-placeholder'),
       send: $('.cd-send'),
       mode: $('.cd-mode'),
+      modeName: card ? $('.cm-modename') : $('.cd-mode'),
+      pop: card ? $('.cm-pop') : null,
+      win: $('.cd-window'),
       sessions: $('.cd-sessions'),
       newBtn: $('.cd-new'),
       title: $('.cd-sessTitle'),
@@ -527,6 +549,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       `<div class="card todos-card"><div class="card-head"><span>${esc(c.ui.todos)}</span></div><div class="todos">${items.map(([text, st]) => `<div class="todo ${st}"><span class="box">${st === 'done' ? '✓' : ''}</span><span class="txt">${esc(text)}</span></div>`).join('')}</div></div>`
     function askHtml(s: StepOf<'ask'>, st: AskState): string {
       const options = askOptions(s, c.ui)
+      if (st.resolved && st.chosen === null) return `<div class="resolved">— ${esc(NO_ANSWER)}<span class="code">${esc(s.ask)}</span></div>`
       if (st.resolved) {
         const chosen = st.chosen ?? 0
         // 選第 0 個,或選項文字含有這個語言的「拒絕」(例如自訂的「拒絕，先不要」)就是拒絕
@@ -536,7 +559,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       const opts = options
         .map((o, i) => {
           const cls = i === st.chosen ? ' sel' + (st.press ? ' press' : '') : i === st.hover ? ' hov' : ''
-          return `<span class="opt${cls}" data-opt="${i}">${esc(o)}</span>`
+          const tag = trial ? 'button type="button"' : 'span'
+          return `<${tag} class="opt${cls}" data-opt="${i}">${esc(o)}</${trial ? 'button' : 'span'}>`
         })
         .join('')
       return `<div class="card ask pending"><div class="q">${esc(s.q || c.ui.askQuestion)}</div>${s.where ? `<div class="where">▣ ${esc(s.where)}</div>` : ''}<div class="cmd">${esc(s.ask)}</div>${s.preview ? `<div class="preview">${esc(s.preview)}</div>` : ''}${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}<div class="opts">${opts}</div></div>`
@@ -563,14 +587,17 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     }
 
     let lastLog = ''
-    return {
-      render(frame, ms) {
-        // card:版面的尺寸都照 --u 算,跟著網頁大小的字級走
+    let popHtml = ''
+    const paint = (events: Ev[], ms: number, view: View): void => {
+        // card:版面的尺寸都照 --u 算,跟著網頁大小的字級走;手機是 iOS 版,其他是 macOS 版
         if (fit) {
           fit()
           root.style.setProperty('--u', root.style.fontSize || '18px')
+          const phone = Math.min(window.innerWidth, window.innerHeight) < 600
+          root.classList.toggle('ios', phone)
+          root.classList.toggle('mac', !phone)
+          root.classList.toggle('wide', !phone && window.innerWidth >= 900)
         }
-        const events = frame.events as Ev[]
         const logs: SessionLog[] = [c.title, ...c.sessions].map((n) => emptyLog(n, c.branch, c.mode))
         const logOf = (name: string): SessionLog => logs.find((l) => l.title === name) as SessionLog
         let active = logs[0]
@@ -588,6 +615,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           const { blocks, asks } = log
           switch (kind) {
             case 'user': {
+              // 可操作時:上一個任務停在確認就送了新的,舊的確認不能再按
+              if (trial && p >= 1) for (const a of asks) if (!a.resolved) { a.resolved = true; a.chosen = null }
               const s = ev.step as StepOf<'user'>
               const chars = [...s.user]
               const n = Math.floor(kit.clamp(local / (ev.dur - 450)) * chars.length)
@@ -654,6 +683,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               if (local >= plan.dur) {
                 a.resolved = true
                 a.chosen = s.choose
+                if (a.s.approve && s.choose > 0) log.mode = a.s.approve
                 break
               }
               const at = plan.moves.filter((m) => local >= m.arrive).at(-1)
@@ -664,7 +694,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               break
             }
             case 'mode':
-              log.mode = (ev.step as StepOf<'mode'>).mode
+              if (!card || local >= PICK.done) log.mode = (ev.step as StepOf<'mode'>).mode
               break
             case 'panel':
               if (local >= CLICK.commit) panelOpen = true
@@ -740,19 +770,32 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         }
 
         const html = blocks.join('')
-        if (html !== lastLog) {
+        const changed = html !== lastLog
+        if (changed) {
           el.blocks.innerHTML = html
           lastLog = html
         }
         kit.setIf(el.status, 'html', status)
-        kit.setIf(el.typed, 'text', typed)
-        kit.setIf(el.placeholder, 'text', typed ? '' : c.labels.placeholder)
+        // 沒在打字時,可操作的輸入框放著預備送出的任務
+        const draft = typing ? '' : view.draft
+        kit.setIf(el.typed, 'text', typed || draft)
+        kit.setIf(el.placeholder, 'text', typed || draft ? '' : c.labels.placeholder)
         el.caret.className = `cd-caret${typing && kit.blink(ms) ? '' : ' off'}`
-        el.send.className = `cd-send${typed ? ' on' : ''}`
-        kit.setIf(el.mode, 'text', MODES[mode] || mode)
-        el.mode.className = `chip cd-mode ${mode}`
-        // 對話貼齊底部(像真的捲到最新)
-        el.log.style.top = `${kit.stickBottom(el.scroll.clientHeight, el.log.scrollHeight)}px`
+        el.send.classList.toggle('on', !!(typed || draft))
+        const shown = view.mode ?? mode
+        kit.setIf(el.modeName, 'text', MODES[shown] || shown)
+        el.mode.className = `chip cd-mode ${shown}`
+        if (el.pop) {
+          el.mode.setAttribute('aria-expanded', String(view.popup === 'mode'))
+          const items = popupHtml(view.popup, shown, view.draft, trial)
+          // 只有開關或內容變了才重建(重建會重播升起動畫);停在哪一項只換 class
+          if (items !== popHtml) el.pop.innerHTML = popHtml = items
+          for (const item of el.pop.querySelectorAll<HTMLElement>('[data-mode]')) item.classList.toggle('hov', item.dataset.mode === view.hover)
+        }
+        // 對話貼齊底部(像真的捲到最新);card 的對話區可以自己捲
+        if (card) {
+          if (el.win.dataset.held === undefined || changed) el.scroll.scrollTop = el.scroll.scrollHeight
+        } else el.log.style.top = `${kit.stickBottom(el.scroll.clientHeight, el.log.scrollHeight)}px`
         // 最新內容帶:貼在對話內容的底部(內容不夠高就從頂端算起)
         el.tail.style.top = `${Math.max(0, el.log.scrollHeight - el.tail.offsetHeight)}px`
 
@@ -787,6 +830,17 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
             })
             .join(''),
         )
+    }
+
+    const live = trial ? attachTry({ window: el.win, trial, props: props as ClaudeProps, duration: (kind, step) => actor.duration(kind, step, props, undefined), clickAt: (step) => choosePlan(step as StepOf<'choose'>).clickAt, draw: paint }) : null
+
+    return {
+      render(frame, ms) {
+        // 學員自己操作中:畫面由 try.ts 畫
+        if (live?.held()) return
+        const events = frame.events as Ev[]
+        const view = scriptView(events, card, trial)
+        paint(events, ms, live ? live.seen(events, ms, view) : view)
       },
 
       target(name) {
@@ -806,7 +860,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           case 'panelbtn': return el.panelBtn
           case 'remote': return el.remote
           case 'sessions': return el.sessions
-          case 'menu': return root.querySelector<HTMLElement>('.cd-menu')
+          case 'menu': return root.querySelector<HTMLElement>('.cd-menu, .cm-menu')
           case 'composer': return $('.cd-composer')
           case 'input': return $('.cd-input')
           case 'send': return $('.cd-send')

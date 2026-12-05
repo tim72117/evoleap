@@ -843,16 +843,20 @@ packs/<name>/
 
 ## 自由操作(共通模式)
 
-影片舞台上的互動畫面隨時可以點,播放中也一樣,不用寫互動點:點了就暫停影片,演員從畫面目前的狀態演學員的操作;下方出現「恢復播放」膠囊,按它(或播放、拖時間軸)回到講解的畫面,學員的操作不寫進時間軸。
+**只有操作真的會讓畫面內容產生變化時才暫停影片**;開合選單、選了本來就選著的項目不算(浮層疊在講解畫面上,影片照播)。 可以直接操作的畫面一律用 `live/liveSurface.ts`:`markLive(元素)` 標記;元件知道這一下會改畫面時呼叫 `takeOver(元素)`(回傳 false 就不要改);像一般網頁、不知道哪裡有作用的畫面用 `watchSurface(元素, 內容)`(捲動、輸入、點了內容有變才接手)。不要自己在 `pointerdown` 暫停。
+
+整課都是 `look: "card"` 的舞台在有自由操作的播放器上**不蓋手勢層**:點哪裡就是哪裡,點到空白處由 `freePress.ts` 轉給播放器(叫出控制列)。
+
+影片舞台上的互動畫面隨時可以點,播放中也一樣,不用寫互動點:操作讓畫面有變化時暫停影片,演員從畫面目前的狀態演學員的操作;下方出現「恢復播放」膠囊,按它(或播放、拖時間軸)回到講解的畫面,學員的操作不寫進時間軸。
 
 - 適用的演員:實例有 `press`(學員點了標著 `data-t` 的元素,依目前狀態回傳要演的步驟),而且演員宣告 `selfPress`、演員表寫 `"free": true`,或用網頁大小呈現(`props.look: "card"`)。
 - 新演員要支援:身上可以點的元素標 `data-t`、實作 `press`。目前 `look: "card"` 的有 `net-trip`(本機／雲端頁籤、送出)。
 - 真網頁:`look: "card"` 的 `browser` 是照螢幕寬度排版(RWD)的網頁,元素標 `data-live`,學員直接捲動、點擊,不用 `press`;操作中(`data-held`)時間軸不蓋掉畫面,放開後網頁重新載入。
 - 播放器接法:`studio/interactive/freePress.ts`(`useFreePress`／`attachFreePress`)與 `courses/ResumeButton.tsx`;互動課頁與 `LivePlayer` 已接,嵌入的小播放器沒有。
 
-### 試模式(claude-modes)
+### Claude 畫面(claude-desktop 的 card 與可操作)
 
-`claude-modes` 演員是擬真的 Claude 桌面版:學員在真的位置操作(右下角的模式鈕開選單、點輸入框挑任務、按 ↑ 送出、確認卡按允許或拒絕),比較四種模式的差別。腳本用 `{"pick": "ask"}`、`{"send": "site"}`、`{"answer": "allow"}`、`{"menu": true}` 示範。整個視窗是 `data-live`,點了就暫停講解,按播放回到腳本的畫面。
+`claude-desktop` 寫 `look: "card"` 時,手機是 iOS 版 Claude 的樣子(導覽列、底部面板)、桌機是 macOS 版。再寫 `props.try.tasks`(每個任務一句提示詞和四種模式各自的步驟)就能讓學員接手:開模式選單、挑任務、送出、回答確認;整個視窗是 `data-live`,操作改到畫面內容時暫停講解(只開關選單不暫停),按播放回到腳本的畫面。講解的示範步驟要和 `flows` 一樣,接手時才接得上。程式在 `actors/claude-desktop/try.ts`。
 
 ### 切換頁籤
 

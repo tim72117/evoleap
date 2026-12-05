@@ -34,6 +34,7 @@
 //   send(送出鈕,只有 card)、dns(DNS 電話簿)、server(伺服器)、path(瀏覽器與伺服器之間的線)、packet(正在寄送的信;沒在寄時量不到)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
+import { markLive, watchSurface } from '../../liveSurface'
 import { webSize } from '../../webSize'
 import './actor.css'
 
@@ -436,7 +437,11 @@ const actor = defineActor<NetKind, NetStep, NetTripProps, NetState, NetTarget>({
     let seen: NetState | null = null
 
     // card:畫出來的網頁放不下時可以用手指捲(自由操作)
-    if (card) $('.tr-view').dataset.live = ''
+    if (card) {
+      markLive($('.tr-view'))
+      // 示意圖的按鈕走 data-t(press);這裡只有捲動會改畫面
+      watchSurface($('.tr-view'), $('.tr-view'), { scrollOnly: true })
+    }
     const site0 = actor.init!(props).site
     kit.setIf($('.tr-row-name'), 'text', site0.domain)
     kit.setIf($('.tr-row-ip'), 'text', site0.ip)

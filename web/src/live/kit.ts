@@ -443,6 +443,11 @@ function rectIn(el: HTMLElement, root: Element): Rect {
     y += h.offsetTop
     n = h.offsetParent
   }
+  // offset 不算捲動:中間可捲的容器(例如 claude-desktop card 的對話區)捲了多少要扣掉
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+    x -= p.scrollLeft || 0
+    y -= p.scrollTop || 0
+  }
   return { x, y, w: el.offsetWidth, h: el.offsetHeight }
 }
 /** 鏡頭的姿態:平移與倍率 */

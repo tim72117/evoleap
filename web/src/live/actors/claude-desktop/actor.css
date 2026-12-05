@@ -329,19 +329,147 @@
 .A-claude-desktop .activity .act-detail p { margin: 0 0 0.35em; }
 .A-claude-desktop .activity .act-detail p:last-child { margin-bottom: 0; }
 
-/* look: card:網頁大小,手機直拿也看得清楚——只留對話與輸入框(--u 由 webSize 設定) */
+/* look: card:網頁大小。手機(.ios)照 iOS 版 Claude,桌機(.mac)照 macOS 版(--u 由 webSize 設定);class 名稱見 try.ts 的 cardMain */
 .A-claude-desktop.card { padding: 0 0.75em 1em; }
 .A-claude-desktop.card .cd-window { max-width: 46em; margin: 0 auto; border-radius: 1.1em; box-shadow: 0 0 0 1px rgba(60, 50, 35, 0.07), 0 0.4em 0.8em rgba(40, 32, 20, 0.1), 0 1.4em 2.8em -0.6em rgba(40, 32, 20, 0.26); }
 .A-claude-desktop.card .cd-sidebar, .A-claude-desktop.card .cd-panel, .A-claude-desktop.card .cd-tabs, .A-claude-desktop.card .cd-sessMeta { display: none; }
-.A-claude-desktop.card .cd-head { padding: 0.55em 1em; }
-.A-claude-desktop.card .cd-log { width: auto; left: 0.8em; right: 0.8em; }
 .A-claude-desktop.card .user { max-width: 92%; }
-.A-claude-desktop.card .cd-composer { width: auto; margin: 0 0.7em 0.8em; }
-.A-claude-desktop.card .cd-input { min-height: 1.7em; }
-.A-claude-desktop.card .chip.cd-branch, .A-claude-desktop.card .chip.cd-model { display: none; }
 /* 窄畫面:長指令與輸出換行,不裁掉 */
 .A-claude-desktop.card .tool .row { flex-wrap: wrap; }
 .A-claude-desktop.card .tool .arg, .A-claude-desktop.card .ask .cmd { min-width: 0; overflow-wrap: anywhere; }
 .A-claude-desktop.card .tool .out { margin-left: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .A-claude-desktop.card .diff .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
 .A-claude-desktop.card .ask .opts { flex-wrap: wrap; }
+.A-claude-desktop.card .chip.cd-branch { display: none; }
+.A-claude-desktop.card .cd-log { position: relative; top: auto; }
+.A-claude-desktop.card .cd-placeholder { color: var(--faint); }
+.A-claude-desktop.card .cd-window { position: relative; height: 100%; font-size: var(--u); }
+.A-claude-desktop.card button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.A-claude-desktop.card .cd-body { min-height: 0; }
+.A-claude-desktop.card .cd-main { min-height: 0; }
+.A-claude-desktop.card .cd-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.A-claude-desktop.card .cd-log { position: static; width: auto; max-width: none; margin: 0; padding: 1em 0.9em; }
+.A-claude-desktop.card .cd-log > * { flex: none; }
+.A-claude-desktop.card .cm-dock { flex: none; }
+.A-claude-desktop.card .cd-input { display: block; width: 100%; border: 0; background: none; text-align: left; line-height: 1.5; }
+.A-claude-desktop.card .cd-input:focus-visible { outline: none; }
+.A-claude-desktop.card .cm-ic { flex: none; width: 1.3em; height: 1.3em; }
+.A-claude-desktop.card .cm-plus, .A-claude-desktop.card .cm-mic, .A-claude-desktop.card .cm-navbtn { display: inline-grid; flex: none; place-items: center; }
+.A-claude-desktop.card .cd-bar .cd-folder { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
+.A-claude-desktop.card .cm-model { color: var(--faint); white-space: nowrap; }
+.A-claude-desktop.card .cd-bar .cd-mode { display: inline-flex; align-items: center; gap: 0.45em; box-shadow: none; color: var(--fg); font-weight: 600; white-space: nowrap; }
+.A-claude-desktop.card .cm-dot { width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--faint); }
+.A-claude-desktop.card .cd-mode.accept .cm-dot { background: #7a5fd0; }
+.A-claude-desktop.card .cd-mode.plan .cm-dot { background: #2f8f81; }
+.A-claude-desktop.card .cd-mode.auto .cm-dot { background: #d99a1e; }
+.A-claude-desktop.card .cm-chev { width: 1.05em; height: 1.05em; color: var(--faint); }
+.A-claude-desktop.card .cd-send { display: inline-grid; flex: none; place-items: center; padding: 0; border: 0; background: var(--claude); color: #fff; transition: transform 0.12s; }
+.A-claude-desktop.card .cd-send:active { transform: scale(0.92); }
+.A-claude-desktop.card .cd-send .cm-ic { stroke-width: 2.3; }
+.A-claude-desktop.card button:focus-visible:not(.cd-input) { outline: 2px solid var(--claude); outline-offset: 2px; }
+.A-claude-desktop.card .cm-menu { position: absolute; z-index: 4; display: flex; flex-direction: column; text-align: left; }
+.A-claude-desktop.card .cm-menu .item { flex: none; display: grid; grid-template-columns: 1fr 1.4em; align-items: center; column-gap: 0.6em; border: 0; background: none; text-align: left; }
+.A-claude-desktop.card .cm-menu .item b { grid-column: 1; }
+.A-claude-desktop.card .cm-menu .item span { grid-column: 1; color: var(--faint); font-size: 0.86em; }
+.A-claude-desktop.card .cm-menu .item i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-weight: 700; color: var(--claude); text-align: center; }
+.A-claude-desktop.card .cm-menu.tasks .item i { grid-row: 1; }
+.A-claude-desktop.card .ask .opt { cursor: pointer; }
+
+/* ---------- iOS ---------- */
+.A-claude-desktop.card.ios .cd-window { border-radius: 2em; }
+.A-claude-desktop.card.ios .cd-titlebar, .A-claude-desktop.card.ios .cd-sidebar, .A-claude-desktop.card.ios .cm-model, .A-claude-desktop.card.ios .cd-folder { display: none; }
+.A-claude-desktop.card.ios .cd-head { display: flex; align-items: center; gap: 0.6em; padding: 0.75em 0.75em 0.6em; border-bottom: 0; }
+.A-claude-desktop.card.ios .cm-title { flex: 1; min-width: 0; text-align: center; line-height: 1.3; }
+.A-claude-desktop.card.ios .cd-sessTitle { font-size: 0.95em; font-weight: 600; }
+.A-claude-desktop.card.ios .cd-sessMeta { display: block; font-size: 0.68em; color: var(--faint); }
+.A-claude-desktop.card.ios .cm-navbtn { width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 0.5px rgb(60 50 35 / 12%), 0 0.2em 0.8em rgb(40 30 15 / 10%); }
+/* 輸入框:貼著底部的一整塊,上緣大圓角;下排是圓鈕 */
+.A-claude-desktop.card.ios .cd-composer { width: auto; margin: 0; padding: 0.95em 0.75em 0.8em; border: 0; border-radius: 1.75em; background: var(--card); box-shadow: 0 0 0 0.5px rgb(60 50 35 / 14%), 0 -0.2em 1.4em rgb(40 30 15 / 9%); }
+.A-claude-desktop.card.ios .cm-dock { padding: 0 0.4em 0.4em; }
+.A-claude-desktop.card.ios .cd-input { min-height: 2.8em; padding: 0 0.35em 0.7em; letter-spacing: -0.005em; }
+.A-claude-desktop.card.ios .cd-bar { gap: 0.45em; font-size: 0.82em; }
+.A-claude-desktop.card.ios .cm-plus, .A-claude-desktop.card.ios .cm-mic { width: 2.75em; height: 2.75em; border-radius: 50%; background: var(--side); color: var(--fg); }
+.A-claude-desktop.card.ios .cd-bar .cd-mode { min-height: 2.75em; padding: 0 0.7em 0 0.85em; border: 0; border-radius: 999px; background: var(--side); }
+.A-claude-desktop.card.ios .cd-send { width: 2.75em; height: 2.75em; border-radius: 50%; }
+.A-claude-desktop.card.ios .cd-send .cm-ic { width: 1.5em; height: 1.5em; }
+/* 底部面板:背景壓暗,從下面升起 */
+.A-claude-desktop.card.ios .cm-backdrop { position: absolute; z-index: 3; inset: 0; border-radius: inherit; background: rgb(20 16 10 / 28%); }
+.A-claude-desktop.card.ios .cm-menu { left: 0; right: 0; bottom: 0; padding: 0.5em 0.75em 1em; border-radius: 1.8em 1.8em 2em 2em; background: var(--bg); box-shadow: 0 -0.5em 2em rgb(30 25 15 / 20%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+/* 升起的動畫只在學員自己開的時候(講解的畫面要只看時間) */
+.A-claude-desktop.card.ios .cd-window[data-held] .cm-menu { animation: cm-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.A-claude-desktop.card.ios .cm-menu::before { content: ""; align-self: center; width: 2.4em; height: 0.32em; border-radius: 1em; background: var(--faint); opacity: 0.45; }
+.A-claude-desktop.card.ios .cm-sheet-title { padding: 0.7em 0 0.75em; text-align: center; font-size: 0.95em; font-weight: 600; }
+.A-claude-desktop.card.ios .cm-menu .item { min-height: 3.5em; padding: 0.65em 0.95em; border-radius: 0; background: var(--card); font-size: 0.95em; }
+.A-claude-desktop.card.ios .cm-menu .item + .item { border-top: 0.5px solid var(--line); }
+.A-claude-desktop.card.ios .cm-menu .item:nth-of-type(1) { border-radius: 1em 1em 0 0; }
+.A-claude-desktop.card.ios .cm-menu .item:last-of-type { border-radius: 0 0 1em 1em; }
+.A-claude-desktop.card.ios .cm-menu .item:active, .A-claude-desktop.card.ios .cm-menu .item.hov { background: var(--user-bg); }
+.A-claude-desktop.card.ios .cm-menu .item b { font-weight: 500; }
+/* 確認卡:整列的膠囊按鈕,允許在上 */
+.A-claude-desktop.card.ios .card.ask { border: 0; border-radius: 1.3em; box-shadow: 0 0 0 0.5px rgb(60 50 35 / 14%), 0 0.4em 1.4em rgb(40 30 15 / 10%); }
+.A-claude-desktop.card.ios .ask .opts { flex-direction: column-reverse; gap: 0.5em; padding: 0.7em 0.7em 0.75em; }
+.A-claude-desktop.card.ios .ask .opt { width: 100%; min-height: 3em; border: 0; border-radius: 999px; background: var(--side); color: var(--fg); font-weight: 600; }
+.A-claude-desktop.card.ios .ask .opt[data-opt="1"] { background: var(--fg); color: var(--bg); }
+.A-claude-desktop.card.ios .ask .opt:active { opacity: 0.75; }
+
+/* ---------- macOS ---------- */
+.A-claude-desktop.card.mac .cm-navbtn, .A-claude-desktop.card.mac .cm-mic, .A-claude-desktop.card.mac .cm-sheet-title, .A-claude-desktop.card.mac .cm-backdrop { display: none; }
+.A-claude-desktop.card.mac .cm-title { display: flex; align-items: baseline; gap: 1em; min-width: 0; }
+.A-claude-desktop.card.mac.wide .cd-window { max-width: 62em; }
+.A-claude-desktop.card.mac.wide .cd-sidebar { display: flex; width: 13em; flex: none; font-size: 0.85em; }
+.A-claude-desktop.card.mac .cd-tabs { display: flex; }
+.A-claude-desktop.card.mac .cd-sessMeta { display: block; }
+.A-claude-desktop.card.mac .cm-dock { position: relative; }
+.A-claude-desktop.card.mac .cd-composer { width: auto; max-width: none; margin: 0 0 1em; padding: 0.75em 0.6em 0.5em; border: 1px solid rgb(60 50 35 / 13%); border-radius: 0.95em; background: var(--card); box-shadow: 0 1px 2px rgb(40 30 15 / 5%), 0 0.35em 1.1em -0.35em rgb(40 30 15 / 14%); }
+.A-claude-desktop.card.mac .cm-dock { padding: 0 0.9em; }
+.A-claude-desktop.card.mac .cd-composer:has([aria-expanded="true"]), .A-claude-desktop.card.mac .cd-composer:focus-within { border-color: rgb(60 50 35 / 26%); }
+.A-claude-desktop.card.mac .cd-input { min-height: 2.5em; padding: 0 0.35em 0.65em; }
+.A-claude-desktop.card.mac .cd-bar { gap: 0.3em; font-size: 0.76em; }
+.A-claude-desktop.card.mac .cm-plus { width: 2.3em; height: 2.3em; border-radius: 0.5em; color: var(--dim); }
+.A-claude-desktop.card.mac .cd-bar .cd-folder { height: 2.3em; padding: 0 0.65em; border: 1px solid var(--line); border-radius: 0.5em; color: var(--dim); }
+.A-claude-desktop.card.mac .cm-model { padding: 0 0.5em; }
+.A-claude-desktop.card.mac .cd-bar .cd-mode { height: 2.3em; padding: 0 0.45em 0 0.65em; border: 0; border-radius: 0.5em; background: none; font-weight: 500; }
+.A-claude-desktop.card.mac .cd-bar .cd-mode:hover, .A-claude-desktop.card.mac .cd-bar .cd-mode[aria-expanded="true"] { background: var(--side); }
+.A-claude-desktop.card.mac .cd-send { width: 2.3em; height: 2.3em; border-radius: 0.55em; }
+.A-claude-desktop.card.mac .cd-send:hover { filter: brightness(1.06); }
+/* 浮出選單:緊湊、半透明 */
+.A-claude-desktop.card.mac .cm-menu { right: 1.4em; bottom: calc(100% - 1.4em); width: min(21em, calc(100% - 2.8em)); padding: 0.3em; border: 0.5px solid rgb(60 50 35 / 18%); border-radius: 0.7em; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 0.15em 0.5em rgb(30 25 15 / 9%), 0 0.8em 2.2em -0.4em rgb(30 25 15 / 26%); font-size: 0.82em; }
+.A-claude-desktop.card.mac .cm-menu.tasks { right: auto; left: 1.4em; }
+.A-claude-desktop.card.mac .cm-menu .item { padding: 0.4em 0.65em; border-radius: 0.45em; }
+.A-claude-desktop.card.mac .cm-menu .item:hover, .A-claude-desktop.card.mac .cm-menu .item.hov { background: rgb(60 50 35 / 8%); }
+.A-claude-desktop.card.mac .cm-menu .item b { font-weight: 500; }
+.A-claude-desktop.card.mac .ask .opts { gap: 0.45em; }
+.A-claude-desktop.card.mac .ask .opt { display: inline-flex; align-items: center; gap: 0.55em; height: 2.3em; padding: 0 0.75em; border: 1px solid rgb(60 50 35 / 16%); border-radius: 0.5em; background: var(--card); color: var(--fg); box-shadow: 0 1px 1px rgb(40 30 15 / 6%); }
+.A-claude-desktop.card.mac .ask .opt[data-opt="1"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+
+/* 示範按下的那一顆 */
+.A-claude-desktop.card .ask .opt.sel { outline: 0.2em solid var(--claude); outline-offset: 2px; }
+.A-claude-desktop.card .ask .opt.hov { filter: brightness(0.95); }
+.A-claude-desktop.card .ask .opt.press { transform: scale(0.95); }
+/* 矮畫面(手機橫拿):確認按鈕並排、各處收緊,問題與指令才看得到 */
+@media (max-height: 500px) {
+  .A-claude-desktop.card.ios .cd-head { padding: 0.35em 0.75em 0.25em; }
+  .A-claude-desktop.card.ios .cm-navbtn { width: 2em; height: 2em; }
+  .A-claude-desktop.card.ios .cd-composer { padding: 0.5em 0.6em; }
+  .A-claude-desktop.card.ios .cd-input { min-height: 1.6em; padding-bottom: 0.35em; }
+  .A-claude-desktop.card.ios .ask .opts { flex-direction: row; flex-wrap: nowrap; padding: 0.4em; }
+  .A-claude-desktop.card.ios .ask .opt { flex: 1; width: auto; min-height: 2.5em; }
+  .A-claude-desktop.card.ios .cm-menu::before { display: none; }
+  .A-claude-desktop.card.ios .cm-sheet-title { padding: 0.3em 0; }
+  .A-claude-desktop.card.ios .cm-menu .item { min-height: 2.6em; padding: 0.35em 0.8em; }
+}
+
+@keyframes cm-up { from { transform: translateY(40%); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .A-claude-desktop.card .cm-menu { animation: none; } .A-claude-desktop.card button { transition: none; } }
+
+.A-claude-desktop.card .ask .note { color: var(--del-fg); }
+
+/* 沒開可操作(props.try)的課:輸入框只是畫面,不要看起來像能按 */
+.A-claude-desktop.card:not(.try) .cm-plus, .A-claude-desktop.card:not(.try) .cm-mic, .A-claude-desktop.card:not(.try) .cm-chev { display: none; }
+.A-claude-desktop.card:not(.try) .cd-bar .cd-mode { padding-inline: 0.2em; border: 0; background: none; color: var(--dim); font-weight: 500; }
+.A-claude-desktop.card:not(.try) .cd-send:not(.on) { background: var(--side); color: var(--faint); box-shadow: none; }
+.A-claude-desktop.card:not(.try) .cd-send, .A-claude-desktop.card:not(.try) .cd-input, .A-claude-desktop.card:not(.try) .ask .opt { cursor: default; }
+
+/* 手指好按:可操作畫面輸入框下排的按鈕外觀不變,可點範圍上下加大到約 44px */
+.A-claude-desktop.card.ios.try .cd-bar .cd-mode, .A-claude-desktop.card.ios.try .cd-bar .cd-send { position: relative; }
+.A-claude-desktop.card.ios.try .cd-bar .cd-mode::after, .A-claude-desktop.card.ios.try .cd-bar .cd-send::after { content: ""; position: absolute; inset: -0.45em -0.15em; border-radius: inherit; }

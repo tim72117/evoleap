@@ -357,6 +357,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       cast[id].parts = checkParts(id, c.parts)
     }
     mountTabs(castEl, script.cast)
+    // 整課都是網頁大小呈現(look: card):整個舞台就是可以操作的畫面,有自由操作的播放器不蓋手勢層(studio/interactive/freePress.ts)
+    if (castOrder.every((id) => script.cast[id].props?.look === 'card')) root.dataset.allLive = ''
+    else delete root.dataset.allLive
 
     // 每一步交給誰:舞台的動作,或演員表中會這個動作的演員
     const steps: PlannedStep[] = []

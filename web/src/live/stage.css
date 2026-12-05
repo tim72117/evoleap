@@ -79,5 +79,7 @@
 .live-stage.portrait .st-card h1 { font-size: 2.7em; }
 .live-stage.portrait .st-card p { font-size: 1.15em; }
 
-/* 畫面上有可以直接操作的真網頁(data-live,例如 look: card 的瀏覽器):手勢層讓開,播放中也能直接滑動、點擊(studio/interactive/freePress.ts 會停下影片) */
+/* 畫面上有可以直接操作的真網頁(data-live,例如 look: card 的瀏覽器):手勢層讓開,播放中也能直接滑動、點擊(畫面真的改變時 studio/interactive/freePress.ts 停下影片) */
+/* 整課 live 的舞台(data-all-live):一律不蓋手勢層,點哪裡就是哪裡;不靠 :has,免得瀏覽器晚一步才套用 */
+.vp[data-all-live] .vp-hit,
 .vp[data-free-press]:has(.slot:not([style*='visibility: hidden']) [data-live]) .vp-hit { pointer-events: none; }
