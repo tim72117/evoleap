@@ -7,6 +7,7 @@
 //   sessions(側欄其他項目)、lang(介面語言,預設 zh-TW;文字檔在 lang/<語言>.json,加一個檔案就多一種語言)、
 //   labels(個別覆寫介面文字)、cps({ user, say } 打字/回覆速度)、dark、noframe
 //   look("card":網頁大小呈現,和 fc1-terminal、chat 的 card 一致:不畫側欄、窗欄與分頁,對話佔滿寬度,字維持網頁大小、上方留安全區)、
+//   plain(配 card:通用的 AI 對話,不畫產品分頁;手機上也不畫模式與附件按鈕)、
 //   側欄左下角的帳號固定是 evoleap(標誌與名稱),不用設定。
 //
 // 動作(腳本 steps 裡,鍵名就是動作種類):
@@ -152,6 +153,8 @@ export interface ClaudeProps {
   noframe?: boolean
   /** 網頁大小呈現 */
   look?: 'card'
+  /** 通用的 AI 對話(配 card):不畫產品分頁 */
+  plain?: boolean
   /** 可操作:學員自己切模式、挑任務、送出、回答確認 */
   try?: TryProps
 }
@@ -440,6 +443,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     if (trial && !card) throw new Error('claude-desktop 的 props.try 要配 look: "card"')
     if (trial) checkTry(trial)
     if (trial) root.classList.add('try')
+    if ((props as ClaudeProps).plain) root.classList.add('plain')
     const fit = card ? webSize(root) : null
     if (c.dark) root.classList.add('dark')
     if (c.noframe) root.classList.add('noframe')

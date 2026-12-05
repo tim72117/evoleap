@@ -473,3 +473,11 @@
 /* 手指好按:可操作畫面輸入框下排的按鈕外觀不變,可點範圍上下加大到約 44px */
 .A-claude-desktop.card.ios.try .cd-bar .cd-mode, .A-claude-desktop.card.ios.try .cd-bar .cd-send { position: relative; }
 .A-claude-desktop.card.ios.try .cd-bar .cd-mode::after, .A-claude-desktop.card.ios.try .cd-bar .cd-send::after { content: ""; position: absolute; inset: -0.45em -0.15em; border-radius: inherit; }
+
+/* plain:通用的 AI 對話(嵌在別的演員裡)。桌機畫完整的視窗(窗欄、側欄、輸入框下排),只拿掉產品專屬的分頁;手機收成只有對話和輸入框 */
+.A-claude-desktop.card.plain.mac .cd-tabs { display: none; }
+.A-claude-desktop.card.plain.mac .cd-titlebar { min-height: 2.4em; }
+.A-claude-desktop.card.plain.mac .chip.cd-branch { display: inline-flex; align-items: center; height: 2.3em; padding: 0 0.65em; border: 1px solid var(--line); border-radius: 0.5em; color: var(--dim); }
+.A-claude-desktop.card.plain.mac:not(.try) .cm-plus { display: inline-grid; }
+.A-claude-desktop.card.plain.ios .cm-navbtn, .A-claude-desktop.card.plain.ios .cm-plus, .A-claude-desktop.card.plain.ios .cm-mic, .A-claude-desktop.card.plain.ios .cd-mode { display: none; }
+.A-claude-desktop.card.plain .cd-sidebar, .A-claude-desktop.card.plain .cd-bar, .A-claude-desktop.card.plain .cd-head { cursor: default; }

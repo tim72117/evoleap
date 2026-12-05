@@ -12,6 +12,9 @@
 //   play      true 時,可以操作的畫面多一排練習面板:git add、commit(檔案用 work 預先放好);工作區的新檔卡片上有「忽略」鈕,點了加進 .gitignore;
 //             練習面板裡被忽略的檔留在工作區原位(虛線、標「忽略」),不放到下面的忽略那一格,git add 不會帶走它
 //             (學員直接操作,selfPress+press;點工作區的卡片是 add,點暫存區的卡片是拿回來)。目標多一個 slot(面板裡放按鈕的空位)
+//   assistant { "title", "folder", "model", "sessions" }(要同時 terminal:true):分頁多一個「AI 助手」,裡面是 claude-desktop(card),對話用 chat 動作加
+//   asks      「請 AI 幫忙」的選項,照課程寫:[{ "say": "幫我存一個存檔點", "run": "save" }];沒寫是整理 .gitignore 的三個固定選項。
+//             有 AI 助手分頁時,選的話和執行過程演在那個對話裡。run:protect(先擋掉不該存的檔再存)、scan(只擋不存)、save(不該存的檔以外全部 add 再 commit,commit 訊息用 text)、changes(說還有哪些沒存)、revert(退回最新的存檔點)、tell(回 text 那句話)
 //   terminal  true 時(要同時 play:true),練習面板上方多「畫面／終端機」切換:終端機是模擬的,可以打 git status、add、commit、restore --staged、log、check-ignore、
 //             echo <規則> >> .gitignore、cat、ls、clear、help;打的指令轉成和點按鈕一樣的操作(走同一條路,接後端時也等後端回來才演),兩邊共用同一份狀態。
 //             別處(AI 工具)做的操作也會在終端機印一行「(AI) …」。解析在 web/src/gitPractice/terminal.ts。沒寫就沒有終端機
@@ -37,7 +40,8 @@
 //   { "view": "graph" }               切換顯示:both、areas、graph
 //   { "term": "git status" }          (要 play + terminal)切到終端機分頁,打這行指令並印出輸出(照這一步演完時的狀態算,和學員自己打的同一份輸出);
 //                                     只能放不改狀態的指令:git status、git log、git check-ignore、ls、cat;印在終端機最上面,學員之後打的接在後面
-//   { "pane": "screen" }              切到畫面分頁(也可以 "repo" 切到儲存庫分頁、"term" 只切過去不打指令);學員自己按分頁不受影響,只有狀態變了才會被這一步切換
+//   { "chat": { "user": "…" } }       (要 props.assistant)「AI 助手」分頁的對話多一段:內容是 claude-desktop 的步驟(user、say、tool),畫面就是那個演員(plain);"chat": "clear" 清空
+//   { "pane": "screen" }              切到畫面分頁(也可以 "ai" 切到「AI 助手」分頁、"repo" 切到儲存庫分頁、"term" 只切過去不打指令);學員自己按分頁不受影響,只有狀態變了才會被這一步切換
 //   舞台的 show / hide 也可以順便帶一個動作。
 //
 // 目標(腳本裡寫成「演員代號:目標」):
@@ -45,12 +49,13 @@
 //   commit:last、commit:<N>(第 N 個,1 起算)、branch:<名稱>、tag:<名稱>、head、pr
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
-import { historyStep, runTerminal, WELCOME, type Line } from '../../../gitPractice/terminal'
-import { mountAiDock } from '../../aiDock'
+import { historyStep, runTerminal, statusShort, WELCOME, type Line } from '../../../gitPractice/terminal'
+import { mountAiDock, type AiCtl } from '../../aiDock'
+import claudeDesktop, { type ClaudeKind, type ClaudeStep } from '../claude-desktop/actor'
 import './actor.css'
 
-type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'drop' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view' | 'term' | 'pane'
-const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'reset', 'drop', 'branch', 'switch', 'pr', 'merge', 'tag', 'view', 'term', 'pane']
+type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'drop' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view' | 'term' | 'pane' | 'chat'
+const KINDS: readonly GitKind[] = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'reset', 'drop', 'branch', 'switch', 'pr', 'merge', 'tag', 'view', 'term', 'pane', 'chat']
 type GitStep = CommonStepFields & {
   change?: string
   create?: string
@@ -72,11 +77,83 @@ type GitStep = CommonStepFields & {
   view?: View
   term?: string
   pane?: Pane
+  chat?: ClaudeStep | 'clear'
 }
 type Status = 'M' | 'U' | 'D'
 type View = 'both' | 'areas' | 'graph'
-type Pane = 'screen' | 'repo' | 'term'
+type Pane = 'screen' | 'repo' | 'term' | 'ai'
+const PANES: readonly string[] = ['screen', 'repo', 'term', 'ai']
+/** AI 助手分頁能放的步驟 */
+const chatKind = (s: ClaudeStep): ClaudeKind | undefined => (['user', 'say', 'tool'] as const).find((k) => k in s)
+export type GitAsk = { say: string; run: 'save' | 'protect' | 'scan' | 'changes' | 'revert' | 'tell'; text?: string }
+const ASK_RUNS: readonly string[] = ['save', 'protect', 'scan', 'changes', 'revert', 'tell']
+
+/** 「現在還有什麼沒存」的回答 */
+export function changesNote(st: { work: { name: string }[]; stage: { name: string }[]; commits: { msg: string; gone: boolean }[] }): string {
+  const names = (list: { name: string }[]) => list.map((f) => f.name).join('、')
+  const parts = [st.work.length ? `還沒存的:${names(st.work)}` : '', st.stage.length ? `在暫存區、還沒 commit:${names(st.stage)}` : ''].filter(Boolean)
+  if (parts.length) return `${parts.join(';')}。`
+  const tip = st.commits.filter((c) => !c.gone).at(-1)
+  return tip ? `沒有還沒存的修改,最新的存檔點是「${tip.msg}」。` : '目前沒有任何修改,也還沒有存檔點。'
+}
+
+export type AskTurn = { chat: { user?: string; say?: string; tool?: string; arg?: string; result?: string; out?: string }; press?: string[] }[]
+
+/** 選了課程的一個 AI 選項之後,對話裡依序發生什麼:每一段對話,和接著要做的操作。最後一段一定是 AI 的回覆 */
+export function askTurn(ask: GitAsk, st: GitState): AskTurn {
+  const turn: AskTurn = [{ chat: { user: ask.say } }]
+  const run = (arg: string, press?: string[], out?: string) => turn.push({ chat: { tool: 'Bash', arg, result: '完成', ...(out ? { out } : {}) }, press })
+  const status = () => run('git status --short', undefined, statusShort(st))
+  const say = (text: string): AskTurn => [...turn, { chat: { say: text } }]
+  if (ask.run === 'tell') {
+    status()
+    return say(ask.text!)
+  }
+  if (ask.run === 'changes') {
+    status()
+    return say(changesNote(st))
+  }
+  if (ask.run === 'revert') {
+    const tip = st.commits.filter((c) => !c.gone).at(-1)
+    if (!tip) return say('還沒有存檔點,沒有東西可以退回。')
+    run('git revert --no-edit HEAD', [`git:revert:${tip.msg}`])
+    return say(`退回「${tip.msg}」了:多了一個抵銷它的存檔點,原本的紀錄還在。`)
+  }
+  const safe = (f: { name: string }) => !riskOf(f.name) || f.name === '.gitignore'
+  if (ask.run === 'protect' || ask.run === 'scan') {
+    // 不該存的:已經在暫存區的拿回來,再用 .gitignore 擋掉
+    const staged = st.stage.filter((f) => !safe(f)).map((f) => f.name)
+    const risky = [...staged, ...st.work.filter((f) => !safe(f)).map((f) => f.name)]
+    const rules = [...new Set(risky.map(ruleFor))]
+    status()
+    if (staged.length) run(`git restore --staged ${staged.join(' ')}`, staged.map((f) => `git:unstage:${f}`))
+    if (rules.length) run(`.gitignore 加上 ${rules.join(' ')}`, rules.map((r) => `git:ignore:${r}`))
+    const found = risky.length ? `擋掉了 ${risky.length} 個不該存的檔。` : '沒有發現不該存的檔。'
+    if (ask.run === 'scan') return say(`${found}還沒 commit。`)
+    const keep = [...st.work, ...st.stage].filter(safe).map((f) => f.name)
+    if (rules.length && !keep.includes('.gitignore')) keep.push('.gitignore')
+    if (!keep.length) return say(`${found}目前沒有新的修改,不用存。`)
+    const add = keep.filter((n) => !st.stage.some((f) => f.name === n))
+    if (add.length) run(`git add ${add.join(' ')}`, add.map((f) => `git:add:${f}`))
+    const note = ask.text ?? '補齊 .gitignore'
+    run(`git commit -m "${note}"`, [`git:commit:${note}`])
+    return say(`${found}其他的一個一個點名 add,存檔點是「${note}」。`)
+  }
+  const files = st.work.filter(safe).map((f) => f.name)
+  if (!files.length && !st.stage.length) {
+    status()
+    return say('目前沒有新的修改,不用存。')
+  }
+  const msg = ask.text ?? 'AI 幫忙存檔'
+  status()
+  if (files.length) run(`git add ${files.join(' ')}`, files.map((f) => `git:add:${f}`))
+  run(`git commit -m "${msg}"`, [`git:commit:${msg}`])
+  return say(`存好了,存檔點是「${msg}」。`)
+}
+
 interface GitProps {
+  asks?: GitAsk[]
+  assistant?: { title?: string; folder?: string; model?: string; sessions?: string[] }
   commits?: string[]
   work?: Record<string, Status>
   ignore?: string[]
@@ -122,6 +199,12 @@ interface GitState {
   tracked: string[]
   /** 現在在哪個分頁(練習面板有終端機時):腳本的 term、pane 動作會改它 */
   pane: Pane
+  /** AI 助手分頁的對話(chat 動作依序加) */
+  chat: ClaudeStep[]
+  /** term、pane 動作的次數:學員手動點過分頁後,腳本再指定同一個分頁也要切回去 */
+  paneSeq: number
+  /** 有沒有 AI 助手分頁(沒有時 chat、pane "ai" 載入就報錯) */
+  assistant: boolean
   /** 腳本在終端機打過的指令與當時的輸出(依序;學員自己打的不在這裡) */
   script: { cmd: string; lines: Line[] }[]
 }
@@ -130,7 +213,7 @@ type GitTarget = 'window' | 'work' | 'stage' | 'repo' | 'ignored' | 'graph' | 'h
 const ST_LABEL: Record<Status, string> = { M: '修改', U: '新檔', D: '刪除' }
 const DUR: Record<GitKind, number> = {
   change: 900, create: 900, remove: 900, add: 1100, unstage: 1000, commit: 1500, restore: 1200, ignore: 1300, unignore: 1200,
-  revert: 1500, reset: 1600, drop: 1100, branch: 1200, switch: 1100, pr: 1300, merge: 1600, tag: 1100, view: 700, term: 2400, pane: 400,
+  revert: 1500, reset: 1600, drop: 1100, branch: 1200, switch: 1100, pr: 1300, merge: 1600, tag: 1100, view: 700, term: 2400, pane: 400, chat: 0,
 }
 
 /** 依序號產生固定的短雜湊(不用亂數) */
@@ -166,13 +249,29 @@ export function playStep(st: GitState, name: string): ScriptStep {
   const [, what, ...rest] = name.split(':')
   const arg = rest.join(':').trim()
   if (what === 'unignore') return playUnignore(st, arg)[0]
-  if (!['add', 'unstage', 'commit', 'ignore', 'drop'].includes(what)) throw new Error('不認得的操作')
+  // AI 助手分頁:切過去、對話加一段(chat 的內容是 JSON)
+  if (what === 'pane' || what === 'chat') {
+    const step = { [what]: what === 'chat' ? JSON.parse(arg) : arg } as GitStep
+    actor.apply!(st, what, step)
+    return step as ScriptStep
+  }
+  if (!['add', 'unstage', 'commit', 'ignore', 'drop', 'revert'].includes(what)) throw new Error('不認得的操作')
   if (!arg) throw new Error('先寫一句這次改了什麼')
   if (what === 'add' && st.ignored.includes(arg)) throw new Error(`${arg} 被 .gitignore 擋住,不會加入`)
   const kind = what as GitKind
   const step = { [kind]: arg } as GitStep
   actor.apply!(st, kind, step)
   return step as ScriptStep
+}
+
+/** 這個操作現在做不了的原因;做得了回空字串 */
+export function refusal(st: GitState, name: string): string {
+  try {
+    playStep(st, name)
+    return ''
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
 }
 
 /** 「取消忽略」一個檔:移除所有擋住它的規則(同一條規則擋的其他檔案一起恢復) */
@@ -280,9 +379,13 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
   init(props) {
     const st: GitState = {
       work: [], stage: [], ignored: [], rules: [...(props.ignore ?? [])], savedRules: [...(props.ignore ?? [])], commits: [],
-      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both', tracked: [], pane: 'screen', script: [],
+      branches: { main: null }, order: ['main'], head: 'main', tags: {}, pr: null, view: props.view ?? 'both', tracked: [], pane: 'screen', script: [], chat: [], paneSeq: 0, assistant: !!(props.assistant && props.play && props.terminal),
     }
     if (!['both', 'areas', 'graph'].includes(st.view)) throw new Error(`fc2-git:view 只能是 both、areas、graph`)
+    for (const ask of props.asks ?? []) {
+      if (!ask.say || !ASK_RUNS.includes(ask.run)) throw new Error(`fc2-git:asks 每一項要有 say,run 是 ${ASK_RUNS.join('、')}`)
+      if (ask.run === 'tell' && !ask.text) throw new Error(`fc2-git:asks「${ask.say}」的 run 是 tell,要寫 text`)
+    }
     let s = st
     for (const msg of props.commits ?? []) s = addCommit(s, newCommit(s, msg, 'normal'))
     for (const [name, v] of Object.entries(props.work ?? {})) {
@@ -426,18 +529,28 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         if (r.presses.length) throw new Error(`term:「${cmd}」會改變狀態,終端機這一步只能放 git status、git log、git check-ignore、ls、cat;要改請用 add、commit、ignore 這些動作`)
         const bad = r.lines.find((l) => l.tone === 'err')
         if (bad) throw new Error(`term:「${cmd}」${bad.text}`)
-        return { ...st, pane: 'term', script: r.clear ? [] : [...st.script, { cmd, lines: r.lines }] }
+        return { ...st, pane: 'term', paneSeq: st.paneSeq + 1, script: r.clear ? [] : [...st.script, { cmd, lines: r.lines }] }
+      }
+      case 'chat': {
+        if (!st.assistant) throw new Error('chat 要有 AI 助手分頁:props 要寫 play、terminal、assistant')
+        // 清空對話:往回拖時照播放位置重演用
+        if (v === 'clear') return { ...st, chat: [] }
+        if (!v || typeof v !== 'object' || !chatKind(v as ClaudeStep)) throw new Error('chat 要給一個 claude-desktop 的步驟:user、say 或 tool')
+        return { ...st, chat: [...st.chat, v as ClaudeStep] }
       }
       case 'pane': {
-        if (v !== 'screen' && v !== 'repo' && v !== 'term') throw new Error('pane 只能是 screen、repo 或 term')
-        return { ...st, pane: v }
+        if (!PANES.includes(String(v))) throw new Error('pane 只能是 screen、repo、term 或 ai')
+        if (v === 'ai' && !st.assistant) throw new Error('pane "ai" 要有 AI 助手分頁:props 要寫 play、terminal、assistant')
+        return { ...st, pane: v as Pane, paneSeq: st.paneSeq + 1 }
       }
     }
     return st
   },
 
-  duration(kind) {
-    return DUR[kind]
+  duration(kind, step) {
+    if (kind !== 'chat' || step.chat === ('clear' as unknown)) return DUR[kind]
+    const chat = step.chat as ClaudeStep
+    return claudeDesktop.duration(chatKind(chat)!, chat, {}, undefined)
   },
 
   autoFocus() {
@@ -452,8 +565,9 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     const terminalOn = playing && !!props.terminal
     const count = playing ? '<em class="gt-count"></em>' : ''
     const arrow = (cmd: string): string => (playing ? `<div class="gt-arrow">${icon(ICONS.arrow)}<span>${cmd}</span></div>` : `<div class="gt-arrow">${cmd} →</div>`)
+    const assistant = terminalOn ? props.assistant : undefined
     const tabs = terminalOn
-      ? `<div class="gt-tabs" role="tablist" aria-label="切換畫面、儲存庫或終端機"><button type="button" role="tab" data-tab="screen" aria-selected="true">畫面</button><button type="button" role="tab" data-tab="repo" aria-selected="false">儲存庫 <em class="gt-tabcount"></em></button><button type="button" role="tab" data-tab="term" aria-selected="false">終端機</button></div>`
+      ? `<div class="gt-tabs" role="tablist" aria-label="切換畫面、儲存庫或終端機">${assistant ? '<button type="button" role="tab" data-tab="ai" aria-selected="false">AI 助手</button>' : ''}<button type="button" role="tab" data-tab="screen" aria-selected="true">畫面</button><button type="button" role="tab" data-tab="repo" aria-selected="false">儲存庫 <em class="gt-tabcount"></em></button><button type="button" role="tab" data-tab="term" aria-selected="false">終端機</button></div>`
       : ''
     const termBox = terminalOn
       ? `<div class="gt-term" role="tabpanel" aria-label="終端機"><div class="gt-out" role="log" aria-live="polite"></div><label class="gt-cmdline"><span class="gt-ps"></span><input class="gt-cmd" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="終端機指令"></label></div>`
@@ -474,6 +588,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
           <div class="gt-pr"></div>
         </div>
         ${termBox}
+        ${assistant ? '<div class="gt-ai" role="tabpanel" aria-label="AI 助手"><div class="gt-ai-host"></div></div>' : ''}
         ${
           playing
             ? `<div class="gt-play">
@@ -519,11 +634,48 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         send.click()
         delete send.dataset.t
       }
+      // 腳本寫了 asks:選項照課程的內容;沒寫就是上面整理 .gitignore 的三個
+      const own = props.asks?.map((a, i) => ({ id: `own${i}`, ...a }))
+      // 有 AI 助手分頁:選的那句話送進對話,指令一步一步執行,回覆也在對話裡;沒有就只在對話框回一句
+      const runOwn = (ask: GitAsk, ctl: AiCtl): void => {
+        const turn = askTurn(ask, latest!)
+        if (!props.assistant || !terminalOn) {
+          turn.forEach((t) => t.press?.forEach(pressAs))
+          return ctl.reply(turn.at(-1)!.chat.say!)
+        }
+        ctl.close()
+        pressAs('git:pane:ai')
+        let at = 100
+        let failed = false
+        const talk = (chat: object): void => pressAs(`git:chat:${JSON.stringify(chat)}`)
+        turn.forEach((t) => {
+          const chat = t.chat as ClaudeStep
+          ctl.later(at, () => {
+            if (!failed) talk(chat)
+          })
+          at += claudeDesktop.duration(chatKind(chat)!, chat, {}, undefined) + 150
+          // 指令那一行出現之後才動檔案:每個操作各留一段動畫時間
+          for (const name of t.press ?? []) {
+            ctl.later(at, () => {
+              if (failed) return
+              // 示範中檔案狀態可能被別的操作改掉:做不了就照實說,後面的步驟停下來
+              const why = refusal(latest!, name)
+              if (!why) return pressAs(name)
+              failed = true
+              talk({ say: `這一步沒做成:${why}。檔案狀態和剛才不一樣了,我先停在這裡。` })
+            })
+            at += DUR[name.split(':')[1] as GitKind] + 100
+          }
+        })
+        ctl.later(at, ctl.done)
+      }
       mountAiDock(frame, {
         icon: icon(ICONS.spark, 'ai-ico'),
-        ask: AI_ASK,
-        onAsk: (ask, { reply, later }) => {
+        ask: own ?? AI_ASK,
+        onAsk: (ask, { reply, later, close, done }) => {
           if (!latest) return reply('我還沒看到檔案，等一下再試。')
+          const mine = own?.find((a) => a.id === ask.id)
+          if (mine) return runOwn(mine, { reply, later, close, done })
           const risky = latest.work.filter((f) => riskOf(f.name) && f.name !== '.gitignore').map((f) => f.name)
           const rules = [...new Set(risky.map(ruleFor))]
           if (ask.id === 'all') {
@@ -545,8 +697,9 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
             const now = latest
             if (now) for (const f of now.work) if (!riskOf(f.name) || f.name === '.gitignore') pressAs(`git:add:${f.name}`)
             later(900, () => {
+              if (refusal(latest!, 'git:commit:補齊 .gitignore 並加上註解')) return reply('目前沒有新的修改,不用 commit。')
               pressAs('git:commit:補齊 .gitignore 並加上註解')
-              reply(`好，我先擋掉 ${risky.length} 個不該存的檔，再一個一個 add，最後 commit 了。`)
+              reply(risky.length ? `好，我先擋掉 ${risky.length} 個不該存的檔，再一個一個 add，最後 commit 了。` : '好，該存的檔一個一個 add，commit 了。')
             })
           })
         },
@@ -565,6 +718,42 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
       }
     }
 
+    // AI 助手分頁:畫面就是 claude-desktop(同一個元件),對話照 chat 動作的狀態畫
+    let chatView: ReturnType<typeof claudeDesktop.mount> | null = null
+    if (assistant) {
+      const host = root.querySelector<HTMLElement>('.gt-ai-host')!
+      host.style.fontSize = '16px'
+      chatView = claudeDesktop.mount(host, { look: 'card', title: assistant.title ?? 'AI 助手', folder: assistant.folder ?? '~/projects', model: assistant.model ?? 'AI 模型', branch: 'main', mode: 'ask', sessions: assistant.sessions ?? [], plain: true,
+        ...(props.asks ? { labels: { placeholder: '點這裡，選要對 AI 說的話' } } : {}) })
+      // 有課程的 AI 選項時,點對話的輸入框就是打開那份選單(和播放列的 AI 圖示同一個)
+      const input = host.querySelector<HTMLElement>('.cd-input')
+      if (props.asks && playing && input) {
+        input.classList.add('gt-ask-input')
+        input.setAttribute('role', 'button')
+        input.setAttribute('tabindex', '0')
+        input.setAttribute('aria-label', '選要對 AI 說的話')
+        input.setAttribute('aria-haspopup', 'menu')
+        input.setAttribute('aria-expanded', 'false')
+        const state = (e: Event): void => {
+          if (!input.isConnected) return window.removeEventListener('course-ai-state', state)
+          input.setAttribute('aria-expanded', String((e as CustomEvent).detail === true))
+        }
+        window.addEventListener('course-ai-state', state)
+        const open = (e: Event): void => {
+          e.preventDefault()
+          e.stopPropagation()
+          window.dispatchEvent(new CustomEvent('course-ai-toggle'))
+          // 鍵盤打開的:焦點移進選單(Esc 由對話框收)
+          if (e.type === 'keydown') frame.querySelector<HTMLElement>('.ai-dock [role="menuitem"]')?.focus()
+        }
+        input.addEventListener('click', open)
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') open(e)
+          else if (e.key === 'Escape' && input.getAttribute('aria-expanded') === 'true') open(e)
+        })
+      }
+    }
+
     // ---------- 模擬終端機(props.terminal) ----------
     let tab: Pane = 'screen'
     let ps: HTMLElement | null = null
@@ -573,7 +762,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     let lastWork = new Map<string, string>()
     let scriptEl: HTMLElement | null = null
     let lastPane: Pane = 'screen'
-    let lastRuns = 0
+    let lastSeq = 0
     if (terminalOn) {
       const out = root.querySelector<HTMLElement>('.gt-out')!
       const cmd = root.querySelector<HTMLInputElement>('.gt-cmd')!
@@ -723,7 +912,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
     }
 
     return {
-      render(fr) {
+      render(fr, ms) {
         const view = fr.view
         if (!view) return
         const ev = view.ev && (KINDS as readonly string[]).includes(view.ev.kind) ? view.ev : null
@@ -734,13 +923,23 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
 
         latest = st
         if (ps) kit.setIf(ps, 'text', `my-site (${st.head}) $`)
-        // 腳本的 term / pane 動作切分頁:只有狀態裡的分頁變了才切,學員自己按分頁不會被每一格畫面蓋回去
-        // 新打了一行指令(script 變長)時也切一次:學員手動點過分頁後,狀態裡的分頁沒變,腳本的下一個指令仍要把畫面帶到終端機
-        if (setPane && (st.pane !== lastPane || st.script.length > lastRuns)) {
+        // 腳本的 term / pane 動作切分頁:同一格畫面不會重切,學員自己按分頁不會被蓋回去
+        // 腳本每指定一次分頁(paneSeq 變了)也切:學員手動點過分頁後,狀態裡的分頁沒變,腳本仍要把畫面帶過去
+        if (setPane && (st.pane !== lastPane || st.paneSeq !== lastSeq)) {
           lastPane = st.pane
           setPane(st.pane)
         }
-        lastRuns = st.script.length
+        lastSeq = st.paneSeq
+        if (chatView) {
+          const events = st.chat.map((step, i) => {
+            const k = chatKind(step)!
+            const dur = claudeDesktop.duration(k, step, {}, undefined)
+            // 最新一段正在演:照這一步的進度;其他的已經演完
+            const q = i === st.chat.length - 1 && kind === 'chat' ? p : 1
+            return { kind: k, step, start: 0, dur, local: q * dur, p: q }
+          })
+          chatView.render({ events, view: null } as unknown as Parameters<NonNullable<typeof chatView>['render']>[0], ms)
+        }
         if (scriptEl) {
           // 最新一次的指令邊演邊打字(前 45%),打完才印輸出;其他次直接全部印出
           const lastRun = st.script.length - 1
@@ -932,7 +1131,9 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
             return steps
           }
           const step = playStep(latest, name)
-          say.textContent = name.startsWith('git:drop:') ? '$ git reset --soft HEAD~1(檔案放回暫存區)' : `$ git ${name.split(':')[1]} ${name.split(':').slice(2).join(':')}`
+          // 切分頁、AI 對話:畫面的事,提示列不用說
+          if (/^git:(pane|chat):/.test(name)) return [step]
+          say.textContent = name.startsWith('git:revert:') ? '$ git revert HEAD' : name.startsWith('git:drop:') ? '$ git reset --soft HEAD~1(檔案放回暫存區)' : `$ git ${name.split(':')[1]} ${name.split(':').slice(2).join(':')}`
           say.classList.remove('is-bad')
           // add 到不該存的檔:照做(真的 git 也不會擋),但提醒
           const [, what, ...rest] = name.split(':')

@@ -182,7 +182,7 @@
 .A-fc2-git.is-play .gt-say.is-bad::before { content: '!'; background: #b42318; }
 
 /* 終端機(props.terminal):上方「畫面／終端機」切換,終端機用和主按鈕同色的深色底;
-   切到終端機時畫面那一半藏起來,指令列留在底部(手機叫出鍵盤時看得到)。橫式右側 36% 留給「跟著做」的卡片,不蓋到輸入列 */
+   切到終端機時畫面那一半藏起來,指令列留在底部(手機叫出鍵盤時看得到) */
 .A-fc2-git.is-play .gt-tabs { flex: none; align-self: flex-start; display: inline-flex; gap: calc(0.25 * var(--gt-u)); padding: calc(0.375 * var(--gt-u)); background: var(--gt-soft); border: 1.5px solid var(--gt-line); border-radius: 999px; }
 .A-fc2-git.is-play .gt-tabs button { min-height: calc(3.5 * var(--gt-u)); padding: 0 calc(2 * var(--gt-u)); font: inherit; font-size: 0.92em; font-weight: 700; line-height: 1; color: var(--gt-muted); background: transparent; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .A-fc2-git.is-play .gt-tabs button[aria-selected="true"] { color: var(--gt-text); background: var(--gt-surface); box-shadow: 0 1px 2px rgb(30 30 20 / 10%), 0 calc(0.25 * var(--gt-u)) calc(0.75 * var(--gt-u)) rgb(30 30 20 / 8%); }
@@ -263,3 +263,29 @@
 
 /* 按鈕裡的圖示與中文字垂直置中對齊(中文字的字框比圖示略偏上,圖示往上微調) */
 .A-fc2-git.is-play .gt-ig .gt-ico { position: relative; top: -0.5px; }
+
+/* AI 助手分頁:整塊給 claude-desktop(card) */
+.A-fc2-git .gt-ai { display: none; }
+.A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-areas, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-graph, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-play, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-term { display: none; }
+.A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-ai { display: block; flex: 1 1 0; min-height: 0; width: 100%; max-width: 46em; align-self: center; }
+.A-fc2-git .gt-ai-host { height: 100%; box-sizing: border-box; }
+.A-fc2-git .gt-ai-host.A-claude-desktop.card { padding: 0; }
+.A-fc2-git .gt-ai-host .cd-window { height: 100%; }
+/* 手機橫拿:高度很小,AI 助手分頁只留對話(標題列與輸入框收起),分頁按鈕壓低 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .A-fc2-git.is-play .gt-tabs button { min-height: calc(2.25 * var(--gt-u)); }
+  .A-fc2-git.is-play .gt-frame[data-pane="ai"] { gap: calc(0.5 * var(--gt-u)); }
+  .A-fc2-git.is-play .gt-ai-host.A-claude-desktop.card .cd-head, .A-fc2-git.is-play .gt-ai-host.A-claude-desktop.card .cm-dock { display: none; }
+}
+
+/* 桌機(寬畫面)、有 AI 助手的課:畫面分頁把工作區和儲存庫都擺出來;AI 視窗用滿寬度 */
+@container (min-width: 56em) {
+  .A-fc2-git.is-play .gt-frame:has(.gt-ai)[data-pane="screen"] .gt-repo { display: flex; }
+  .A-fc2-git.is-play .gt-frame:has(.gt-ai)[data-pane="screen"] .gt-arrow-commit { display: flex; }
+  /* 練習面板沒有暫存區:兩欄之間只留 commit 這一個箭頭 */
+  .A-fc2-git.is-play .gt-frame:has(.gt-ai)[data-pane="screen"] .gt-arrow-add { display: none; }
+  .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-ai { max-width: 70em; }
+}
+.A-fc2-git .gt-ai-host .gt-ask-input { cursor: pointer; pointer-events: auto; }
+.A-fc2-git .gt-ai-host .gt-ask-input:hover .cd-placeholder { color: var(--fg); }
+.A-fc2-git .gt-ai-host .gt-ask-input:focus-visible { outline: 2px solid var(--claude); outline-offset: 2px; }

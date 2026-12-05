@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import actor, { playStep, playUnignore, playWork, ruleFor, stateAfter, unignoreNote } from './actor'
+import actor, { refusal, askTurn, changesNote, playStep, playUnignore, playWork, ruleFor, stateAfter, unignoreNote } from './actor'
 
 describe('fc2-git 練習面板', () => {
   it('add、commit、忽略;做不到的說明原因', () => {
@@ -69,12 +69,112 @@ describe('fc2-git 腳本在終端機打指令(term、pane)', () => {
   it('pane 切回畫面;只認 screen、repo、term', () => {
     const st = stateAfter(props, [{ term: 'git log --oneline' }, { pane: 'screen' }])
     expect([st.pane, st.script.length]).toEqual(['screen', 1])
-    expect(() => stateAfter(props, [{ pane: 'graph' }])).toThrow('pane 只能是 screen、repo 或 term')
+    expect(() => stateAfter(props, [{ pane: 'graph' }])).toThrow('pane 只能是 screen、repo、term')
   })
 
   it('會改狀態、會出錯的指令在載入時就報錯,指出原因', () => {
     expect(() => stateAfter(props, [{ term: 'git add .' }])).toThrow('會改變狀態')
     expect(() => stateAfter({ ...props, commits: [] }, [{ term: 'git log' }])).toThrow('does not have any commits')
     expect(() => stateAfter(props, [{ term: 'rm -rf x' }])).toThrow('command not found')
+  })
+})
+
+describe('fc2-git 的 AI 助手分頁', () => {
+  it('chat 依序加到對話,只收 user、say、tool;pane 可以切到 ai', () => {
+    let st = actor.init!({ play: true, terminal: true, assistant: {} })
+    st = actor.apply!(st, 'chat', { chat: { user: '嗨' } })
+    st = actor.apply!(st, 'chat', { chat: { say: '好' } })
+    expect(st.chat).toHaveLength(2)
+    expect(actor.apply!(st, 'pane', { pane: 'ai' }).pane).toBe('ai')
+    expect(() => actor.apply!(st, 'chat', { chat: { mode: 'auto' } } as never)).toThrow('chat')
+    expect(actor.duration('chat', { chat: { user: '嗨' } }, {}, undefined)).toBeGreaterThan(0)
+  })
+
+  it('chat "clear" 清空對話;每次 term、pane 都記一次,同一個分頁也算', () => {
+    const base = { play: true, terminal: true, assistant: {} }
+    const st = stateAfter(base, [{ chat: { say: '好' } }, { chat: 'clear' }, { pane: 'ai' }, { pane: 'ai' }])
+    expect([st.chat.length, st.pane, st.paneSeq]).toEqual([0, 'ai', 2])
+  })
+
+  it('沒有 AI 助手分頁時,chat 和 pane "ai" 載入就報錯', () => {
+    const base = { play: true, terminal: true }
+    expect(() => stateAfter(base, [{ chat: { say: '好' } }])).toThrow('AI 助手分頁')
+    expect(() => stateAfter(base, [{ pane: 'ai' }])).toThrow('AI 助手分頁')
+  })
+})
+
+describe('fc2-git 課程自己的 AI 選項(asks)', () => {
+  it('run 要認得;tell 要有 text', () => {
+    expect(() => actor.init!({ asks: [{ say: '嗨', run: 'tell' }] })).toThrow('要寫 text')
+    expect(() => actor.init!({ asks: [{ say: '嗨', run: 'x' as never }] })).toThrow('asks')
+  })
+
+  it('revert 是可以送出的操作', () => {
+    const st = stateAfter({ commits: ['第一版'] }, [])
+    expect(playStep(st, 'git:revert:第一版')).toEqual({ revert: '第一版' })
+  })
+
+  it('changes 說出還沒存的檔,沒有就說最新的存檔點', () => {
+    expect(changesNote(stateAfter({ work: { 'a.html': 'U' } }, []))).toContain('a.html')
+    expect(changesNote(stateAfter({ commits: ['第一版'] }, []))).toContain('第一版')
+  })
+})
+
+describe('fc2-git 的 AI 選項演在對話裡', () => {
+  const props = { play: true, terminal: true, assistant: {}, work: { 'a.html': 'U', '.env': 'U' } }
+
+  it('存檔:先送出那句話,再 add(不含不該存的檔)、commit,最後回覆;照著操作做得完', () => {
+    const turn = askTurn({ say: '幫我存', run: 'save' }, stateAfter(props, []))
+    expect(turn[0].chat).toEqual({ user: '幫我存' })
+    expect(turn.flatMap((t) => t.press ?? [])).toEqual(['git:add:a.html', 'git:commit:AI 幫忙存檔'])
+    let st = stateAfter(props, [])
+    for (const t of turn) {
+      for (const name of [`git:chat:${JSON.stringify(t.chat)}`, ...(t.press ?? [])]) {
+        const step = playStep(st, name) as Record<string, unknown>
+        st = actor.apply!(st, Object.keys(step)[0] as never, step as never)
+      }
+    }
+    expect([st.commits.length, st.work.map((f) => f.name), st.chat.length]).toEqual([1, ['.env'], 5])
+    expect(turn.find((t) => t.chat.arg === 'git status --short')?.chat.out).toContain('a.html')
+  })
+
+  it('沒有存檔點時退回:只回覆,不做操作', () => {
+    const turn = askTurn({ say: '退回', run: 'revert' }, stateAfter({}, []))
+    expect(turn.flatMap((t) => t.press ?? [])).toEqual([])
+    expect(turn.at(-1)!.chat.say).toContain('沒有東西可以退回')
+  })
+})
+
+describe('fc2-git AI 示範中狀態被改掉', () => {
+  it('做不了的操作說得出原因,做得了是空字串', () => {
+    const st = stateAfter({ work: { 'a.html': 'U' } }, [])
+    expect(refusal(st, 'git:add:a.html')).toBe('')
+    expect(refusal(st, 'git:commit:x')).not.toBe('')
+  })
+})
+
+describe('fc2-git AI 選項:擋掉不該存的檔再存', () => {
+  const props = { play: true, terminal: true, assistant: {}, work: { 'a.html': 'U', '.env': 'U' } }
+  const play = (run: 'protect' | 'scan', first: unknown[] = []) => {
+    let st = stateAfter(props, first as never)
+    for (const t of askTurn({ say: 'x', run }, st))
+      for (const name of t.press ?? []) {
+        const step = playStep(st, name) as Record<string, unknown>
+        st = actor.apply!(st, Object.keys(step)[0] as never, step as never)
+      }
+    return st
+  }
+
+  it('protect 擋掉、存檔;已暫存的不該存的檔先拿回來', () => {
+    for (const first of [[], [{ add: '.env' }]]) {
+      const st = play('protect', first)
+      expect([st.commits.length, st.work, st.stage, st.ignored]).toEqual([1, [], [], ['.env']])
+    }
+  })
+
+  it('scan 只擋不存;存過之後再 protect 不會假裝 commit', () => {
+    expect(play('scan').commits).toHaveLength(0)
+    const done = [{ ignore: '.env' }, { add: 'a.html' }, { add: '.gitignore' }, { commit: 'x' }]
+    expect(askTurn({ say: 'x', run: 'protect' }, stateAfter(props, done)).at(-1)!.chat.say).toContain('不用存')
   })
 })

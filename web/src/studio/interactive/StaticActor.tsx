@@ -10,7 +10,7 @@ import { clickInPage, collapsedParts, goneInPage, spotId, staticScript, untilRea
 import { useT } from '../../i18n/I18nProvider'
 import { useCourseSandbox } from '../../gitPractice/courseSandbox'
 import { GuideLayer } from '../../gitPractice/GuideLayer'
-import { canPerform } from '../../gitPractice/courseGuide'
+import { canPerform, isViewStep } from '../../gitPractice/courseGuide'
 import { locate, screenOf, startOf, type DemoPlan, type DemoView } from './demoEngine'
 import type { Shell } from '../../live/shell'
 import styles from './InteractiveScenePage.module.css'
@@ -250,8 +250,12 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
   const [shownStage, setShownStage] = useState<Stage | null>(null)
   /** 帶著做的互動點:演員上演過的步驟(學員的、腳本的、後端傳來的),算任務與小區塊用 */
   const [history, setHistory] = useState<ScriptStep[]>([])
+  /** 同一格畫面裡可能連演好幾步:下一步要看得到上一步的結果,不能等 React 重畫 */
+  const historyRef = useRef(history)
   const record = (steps: ScriptStep[], reset = false): void => {
-    if (moment.keep) setHistory((h) => (reset ? steps : [...h, ...steps]))
+    if (!moment.keep) return
+    historyRef.current = reset ? steps : [...historyRef.current, ...steps]
+    setHistory(historyRef.current)
   }
   const demoRef = useRef(demo)
   demoRef.current = demo
@@ -421,12 +425,12 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     onLive: () => onPress?.(),
   })
   // 帶著做的互動點:腳本示範一步。接著後端就送出去;沒有就接在目前的畫面上,做不到(學員已經做過)就跳過
-  const historyRef = useRef(history)
-  historyRef.current = history
   const act = (step: ScriptStep): void => {
     const stage = stageRef.current
     // 學員已經做過、現在做不了的步驟先擋掉(不送後端)
-    if (!stage || !canPerform(script.cast[actor]?.props ?? {}, historyRef.current, step) || link.run(step)) return
+    if (!stage || !canPerform(script.cast[actor]?.props ?? {}, historyRef.current, step)) return
+    // 分頁、終端機、對話是畫面的事,接著後端也在這裡演;其他步驟送後端,等回來才演
+    if (!isViewStep(step as Record<string, unknown>) && link.run(step)) return
     try {
       selfStop.current()
       const run = { stage, ...stage.react([step] as never) }
@@ -436,19 +440,6 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       // 狀態對不上:這一步不用做
     }
   }
-  const resetLocal = (): void => {
-    selfStop.current()
-    stageRef.current?.unreact()
-    stageRef.current?.renderAt(stageRef.current.duration)
-    record([], true)
-  }
-  const rectOf = useCallback((target: string, layer: HTMLElement) => {
-    const el = stageRef.current?.element(`${actor}:${target}`)
-    if (!el) return null
-    const r = el.getBoundingClientRect()
-    const base = layer.getBoundingClientRect()
-    return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
-  }, [actor])
   const elementOf = useCallback((target: string) => (stageRef.current?.element(`${actor}:${target}`) as HTMLElement | null) ?? null, [actor])
   // 示範:每一格照播放器的位置(或正在看的另一段)畫演員;聲音與字幕是播放器的
   useEffect(() => {
@@ -924,7 +915,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
         />
       )}
       {moment.keep && demo && (
-        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} rectOf={rectOf} elementOf={elementOf} reset={link.live ? undefined : resetLocal} />
+        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} elementOf={elementOf} />
       )}
       {hintSlot && hint && createPortal(hint, hintSlot)}
     </div>

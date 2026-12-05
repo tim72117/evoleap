@@ -11,6 +11,10 @@ export type AiAsk = { id: string; say: string }
 export type AiCtl = {
   /** 回一句話(選單位置顯示,幾秒後自己收起),AI 這一輪就結束 */
   reply: (text: string) => void
+  /** 不在對話框回話(結果演在別的地方):把對話框收起來,這一輪照樣還沒結束,直到呼叫 done */
+  close: () => void
+  /** AI 這一輪結束(配 close) */
+  done: () => void
   /** 等一下再做(畫面已離開就不做) */
   later: (ms: number, fn: () => void) => void
 }
@@ -45,6 +49,16 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   field.textContent = placeholder
   let replyTimer = 0
   let busy = false
+  /** 忙不忙也寫在元素上:帶著做的課要等 AI 做完才自動接著播 */
+  const setBusy = (on: boolean): void => {
+    busy = on
+    el.dataset.busy = String(on)
+  }
+  /** 打開對話框前的焦點:按 Esc 收起時還回去 */
+  let opener: HTMLElement | null = null
+  /** 中止過幾次:中止後,先前排好的動作都不再做 */
+  let epoch = 0
+  const BUSY_TEXT = 'AI 還在處理上一件事，等它做完再選。'
   const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
   const setMenu = (open: boolean): void => {
@@ -52,12 +66,19 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
     field.setAttribute('aria-expanded', String(open))
   }
   const setOpen = (open: boolean): void => {
+    if (open && el.dataset.open !== 'true') opener = document.activeElement as HTMLElement | null
     el.dataset.open = String(open)
     if (!open) setMenu(false)
     window.dispatchEvent(new CustomEvent('course-ai-state', { detail: open }))
   }
   const showMenu = (): void => {
     window.clearTimeout(replyTimer)
+    if (busy) {
+      menu.className = 'ai-menu ai-reply'
+      menu.setAttribute('role', 'status')
+      menu.textContent = BUSY_TEXT
+      return setMenu(true)
+    }
     field.textContent = placeholder
     menu.className = 'ai-menu'
     menu.setAttribute('role', 'menu')
@@ -69,16 +90,22 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
     menu.setAttribute('role', 'status')
     menu.textContent = text
     setMenu(true)
-    busy = false
+    setBusy(false)
     window.clearTimeout(replyTimer)
     replyTimer = window.setTimeout(() => {
       if (el.isConnected) setOpen(false)
     }, REPLY_MS)
   }
   const later = (ms: number, fn: () => void): void => {
+    const at = epoch
     window.setTimeout(() => {
-      if (el.isConnected) fn()
+      if (el.isConnected && at === epoch) fn()
     }, ms)
+  }
+
+  const done = (): void => {
+    setBusy(false)
+    if (el.dataset.menu === 'true') showMenu()
   }
 
   const toggle = (): void => {
@@ -88,6 +115,16 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
     showMenu()
   }
   window.addEventListener('course-ai-toggle', toggle)
+  // 播放器往回拖或接著播:這一輪還沒做完的就不做了
+  const cancel = (): void => {
+    if (!el.isConnected) return window.removeEventListener('course-ai-cancel', cancel)
+    if (!busy) return
+    epoch++
+    setBusy(false)
+    field.textContent = placeholder
+    setOpen(false)
+  }
+  window.addEventListener('course-ai-cancel', cancel)
 
   field.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -97,16 +134,19 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   el.addEventListener('click', (e) => e.stopPropagation())
   el.addEventListener('keydown', (e) => {
     e.stopPropagation()
-    if (e.key === 'Escape') setOpen(false)
+    if (e.key === 'Escape') {
+      setOpen(false)
+      if (opener?.isConnected) opener.focus()
+    }
   })
   menu.addEventListener('click', (e) => {
     const pick = (e.target as Element).closest<HTMLElement>('[data-ask]')
     const ask = pick && opts.ask.find((a) => a.id === pick.dataset.ask)
     if (!ask || busy) return
-    busy = true
+    setBusy(true)
     setMenu(false) // 選了之後選單先收合,AI 的回覆好了再展開
     field.textContent = ask.say
-    later(COLLAPSE_MS, () => opts.onAsk(ask, { reply, later }))
+    later(COLLAPSE_MS, () => opts.onAsk(ask, { reply, later, close: () => setOpen(false), done }))
   })
   return el
 }
