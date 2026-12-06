@@ -4,6 +4,31 @@
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-06
+
+沒有資料庫結構變更。軟體課 2.5 的新版腳本與旁白清單需要這批程式才能播(2.5 在正式機仍是草稿)。
+
+### 新增
+
+- `devtools` 演員的練習面板(`props.play`):AI 助手分頁、Console 可以打字(`run`)、Styles 顯示被蓋過的宣告(`fix: "css"` 的範例)、`reset` 回到起始畫面、`pane`/`chat` 動作;寬畫面時 AI 與瀏覽器並排。
+- 共用的 AI 助手分頁 `live/aiPane.ts`(`fc2-git`、`devtools` 共用)。
+- 課程自己的 AI 選項只列目前情境相關的:`devtools` 的 `asks[].when`、`id`;`fc2-git` 沒東西可存就不列「存檔」等;`aiDock` 的 `ask` 可以給函式,空清單有說明文字。
+- 帶著做的課:小任務 `try.until` 支援 `ask:<選項代號或那句話>`、`mark: "ai-button"` 框起播放列的 AI 圖示。
+- 演員可宣告 `interrupts(step)`:單純點選觀看(切分頁、選取、展開、看細節)不停影片,產生新畫面或文字的才停(`freePress`、`StaticActor` 接上)。
+- 後端 `software-2.5` 瀏覽器練習場與 MCP 工具:`browser_console`、`browser_elements`、`browser_network`、`browser_eval`、`browser_styles`、`browser_fix`(`target: js|css`)、`browser_reload`;`reset_playground` 沿用。
+
+### 變更
+
+- **發話一律從播放列(或手機工具列)的 AI 圖示發出**:演員畫面上的對話輸入框改成只提示,不能點開選單(0.74.0 的「點對話輸入框打開選單」移除)。
+- 帶著做的瀏覽器課:學員玩過之後按播放,畫面回到目前這段說明的樣子;自動接著播不還原。
+- 帶著做的課的舞台底色與裁切在網頁排版的演員上拿掉,視窗陰影不再被切掉。
+
+### 修正
+
+- launch 0.3 登入後,點 AI 選項的切分頁與對話不再被後端丟掉(分頁、對話類步驟在瀏覽器裡演,其餘才送練習場)。
+- 小任務判斷遇到推不出的狀態當作還沒做到,不讓畫面當掉;`asks.when` 寫錯載入就報錯。
+- Elements 的展開箭頭不再是按鈕套按鈕(鍵盤改用左右方向鍵)。
+
 ## [0.74.0] - 2026-12-05
 
 沒有資料庫結構變更。launch 0.3 與軟體課 2.4 的新版腳本需要這批程式才能播。
