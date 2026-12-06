@@ -24,10 +24,6 @@ export const player = {
   /** 章節名稱:學員回答後插進時間軸的段落(腳本裡的名稱固定是「你的回答」) */
   chapterName: (label: string) => label,
 
-  // ---------- 複製提示詞 ----------
-  copy: '複製',
-  copied: '已複製 ✓',
-  copyFailed: '複製失敗，請手動選取',
 
   // ---------- 互動版上課頁(studio/interactive/InteractiveScenePage.tsx 等) ----------
   scene: {
@@ -39,7 +35,6 @@ export const player = {
     actorLoadError: '無法載入演員：',
     shrink: '縮小播放器',
     rotateBack: '把手機轉成直的，就會回到直式',
-    prompts: '提示詞',
     mcpOn: 'AI 工具已連線(點一下看設定)',
     mcpOff: '連接 AI 工具(遠端 MCP)',
     mcpDialogOn: 'AI 工具已連線',
@@ -49,7 +44,6 @@ export const player = {
     mcpManage: '查看設定',
     mcpSignIn: '登入',
     mcpClose: '關閉',
-    closePrompts: '關閉提示詞',
     submit: '送出',
     yourTurn: '換你回答',
     yourTurnHands: '換你動手',

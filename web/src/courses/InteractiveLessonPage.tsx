@@ -4,8 +4,6 @@ import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
 import { courseMapId, coursePath, lessonUrl, type Course } from '../content/catalog'
 import type { MapLesson } from '../content/courseMap'
-import { L0_LESSONS } from '../content/l0Lessons'
-import { L1_LESSONS } from '../content/l1Lessons'
 import { useCourseName } from '../content/courseMap'
 import { lessonDocTitle, lessonLabelOf } from '../content/lessonDisplay'
 import { TOPIC_PATHS } from '../content/topics'
@@ -79,23 +77,6 @@ function useSelfContained(script: string, ready: boolean): boolean | null {
   return result?.script === script ? result.value : null
 }
 
-/**
- * 每一步的提示詞(學員複製貼上的):暫時還從前端的單課資料(l0Lessons 等的 steps)取,用課號對;找不到的課沒有提示詞。
- * TODO(第二階段):提示詞併進腳本,這個 import 就能拿掉。
- */
-const STEP_LESSONS = [...L0_LESSONS, ...L1_LESSONS]
-/** 腳本路徑 → 前端單課資料裡的代號(資料庫的課號重排過,兩邊對不上) */
-const CONTENT_ID: Record<string, string> = {
-  'l0/0.intro.json': '0.intro',
-  'vibe-coding/4.2.json': '0.0',
-  'l0/0.0-tools.json': '0.1',
-  'l0/0.1-project.json': '0.2',
-  'l0/0.2-site.json': '0.3',
-  'l1/1.0-order.json': '1.0',
-}
-const promptsOf = (script: string): Record<number, string> =>
-  Object.fromEntries((STEP_LESSONS.find((l) => l.id === CONTENT_ID[script])?.steps ?? []).flatMap((s, i) => (s.prompt ? [[i + 1, s.prompt]] : [])))
-
 type Props = {
   course: Course
   /** 課程地圖上的這一課(LessonGate 給的):課號、課名、腳本 */
@@ -141,7 +122,6 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
         back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',
-        prompts: promptsOf(script),
         pager: {
           prev: prev && { to: lessonUrl(course.slug, prev.id), label: c.prev(labelOf(prev)) },
           next: next ? { to: lessonUrl(course.slug, next.id), label: c.next(labelOf(next)) } : { to: `${TOPIC_PATHS.software}#map`, label: c.courseMapNext },

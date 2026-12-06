@@ -1,0 +1,25 @@
+/* 演員 elephant-seeds:選擇器都以 .A-elephant-seeds 開頭。字級跟著演員大小(容器單位)。 */
+.A-elephant-seeds {
+  container-type: size;
+  width: 100%; height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #14181d;
+}
+.A-elephant-seeds *, .A-elephant-seeds *::before, .A-elephant-seeds *::after { box-sizing: border-box; }
+.A-elephant-seeds .es-wrap { display: flex; flex-direction: column; gap: .5em; width: 100%; height: 100%; padding: .3em; font-size: clamp(11px, 3.3cqmin, 34px); }
+.A-elephant-seeds .es-field { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 1.2em; background: #f3e6c4; box-shadow: inset 0 0 0 1px rgba(92, 76, 48, .25), 0 14px 30px -16px rgba(76, 62, 36, .4); }
+.A-elephant-seeds .es-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.A-elephant-seeds .es-mark { position: absolute; pointer-events: none; }
+.A-elephant-seeds .es-tree { position: absolute; padding: 0; border: 0; background: transparent; pointer-events: none; }
+.A-elephant-seeds .es-hud { display: flex; flex-direction: column; gap: .4em; }
+.A-elephant-seeds .es-stats { display: flex; flex-wrap: wrap; gap: .3em 1.4em; padding: 0 .6em; font-size: .86em; color: #4c4a41; }
+.A-elephant-seeds .es-stats b { color: #14181d; }
+.A-elephant-seeds .es-say { margin: 0; padding: 0 .6em; font-size: .9em; font-weight: 600; min-height: 1.4em; }
+.A-elephant-seeds .es-say.is-warn { color: #b42318; }
+.A-elephant-seeds .es-actions { display: flex; flex-wrap: wrap; gap: .5em; padding: 0 .3em; }
+.A-elephant-seeds .es-btn { min-height: 2.8em; padding: 0 1.4em; font: inherit; font-weight: 700; color: #14181d; background: #fff; border: 1.5px solid #e3e2da; border-radius: 999px; cursor: default; }
+.A-elephant-seeds.es-pressable .es-btn, .A-elephant-seeds [data-pressable] .es-btn { cursor: pointer; }
+/* 可以操作時:樹與地面可以點 */
+[data-pressable] .A-elephant-seeds .es-field, .A-elephant-seeds:is([data-pressable] *) .es-field { cursor: pointer; }
+[data-pressable] .A-elephant-seeds .es-tree { pointer-events: auto; cursor: pointer; }
+[data-pressable] .A-elephant-seeds .es-tree:focus-visible { outline: 3px solid #2563c9; outline-offset: -3px; }

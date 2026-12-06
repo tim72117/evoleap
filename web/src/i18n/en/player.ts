@@ -23,10 +23,6 @@ export const player: Messages['player'] = {
   stopGo: "Done, let's continue",
   chapterName: (label) => CHAPTERS[label] ?? label,
 
-  copy: 'Copy',
-  copied: 'Copied ✓',
-  copyFailed: "Couldn't copy. Please select the text and copy it yourself.",
-
   scene: {
     resume: 'Resume',
     start: 'Play',
@@ -36,7 +32,6 @@ export const player: Messages['player'] = {
     actorLoadError: "Couldn't load this part: ",
     shrink: 'Shrink player',
     rotateBack: 'Turn your phone upright to go back to portrait view',
-    prompts: 'Prompts',
     mcpOn: 'AI tool connected (tap to manage)',
     mcpOff: 'Connect an AI tool (remote MCP)',
     mcpDialogOn: 'AI tool connected',
@@ -46,7 +41,6 @@ export const player: Messages['player'] = {
     mcpManage: 'View settings',
     mcpSignIn: 'Sign in',
     mcpClose: 'Close',
-    closePrompts: 'Close prompts',
     submit: 'Send',
     yourTurn: 'Your turn',
     yourTurnHands: 'Your turn to try',

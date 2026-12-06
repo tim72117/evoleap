@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-06
+
+沒有資料庫結構變更、沒有後端變更。軟體課 1.4 的 live 版腳本與旁白清單需要這批程式才能播(1.4 的新腳本在正式機還是草稿,尚未發布)。
+
+### 新增
+
+- `workspace` 演員:Finder 加 AI 助手(`live/actors/workspace/`),給「認識專案」這類帶著做的課;路徑列在 Finder 視窗底部,列與路徑段的點選會發出 `ws:open:/路徑`、`ws:select:/路徑`;條件 `exists:`、`!exists:`、`cwd:`。
+- 共用的 AI 選項執行器 `live/aiAsks.ts`(`AiAsk`、`askRelevant`、`mountAsks`),`devtools` 與 `workspace` 共用。
+- 研發基地 `/studio/elephant-lesson`:大象學習課的試作小段(`elephant-seeds` 演員,試作中,畫面還是舊版造型)。
+- Blender 大象模型腳本 `web/tools/elephant-blender/`(研發用,不進網站)。
+
+### 變更
+
+- `devtools` 演員改用共用的 AI 選項執行器;`asks.when` 寫錯時的錯誤訊息會標出是哪個演員。
+- AI 示範的步驟執行時出錯,視為做不了(AI 說明後停住),不再讓 AI 圖示卡在忙碌。
+- `ask:` 小任務的判斷改為所有演員共用(`reached`)。
+
+### 移除
+
+- 播放列的「提示詞」複製鈕與面板,連同 `course.prompts`、`promptsOf`、播放器 i18n 的 `prompts`、`closePrompts`、`copy`、`copied`、`copyFailed`。
+
 ## [0.75.0] - 2026-12-06
 
 沒有資料庫結構變更。軟體課 2.5 的新版腳本與旁白清單需要這批程式才能播(2.5 在正式機仍是草稿)。

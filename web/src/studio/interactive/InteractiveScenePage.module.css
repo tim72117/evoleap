@@ -267,38 +267,6 @@
   opacity: 0.85;
 }
 
-/* ---------- 提示詞 ---------- */
-.promptCopy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 6px 46px;
-  padding: 6px 6px 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  font-size: 13.5px;
-  font-weight: 400;
-}
-
-.promptCopy code {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: inherit;
-  user-select: text;
-}
-
-.promptCopy button {
-  flex: none;
-  width: auto;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-left-width: 1px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-
 /* ---------- 互動 ---------- */
 .eyebrow {
   margin: 0;
@@ -694,13 +662,13 @@
 .phoneBare .staticHint h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .phoneBare .staticHint [data-testid="git-link"] { display: none; }
 /* Git 練習(手機):不畫外層的圓角框和上方空的提示條,演員直接放在頁面底色上 */
-.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) { box-shadow: none; border-radius: 0; overflow: visible; }
-.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticHint { display: none; }
+.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) { box-shadow: none; border-radius: 0; overflow: visible; }
+.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticHint { display: none; }
 /* 帶著做的 Git 課:任何螢幕都不畫上方的提示條(「跟著 Lena 一起做」)和外框,畫面整個留給演員;
    標題只留給螢幕閱讀器,接著練習場時的連線列照樣顯示 */
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) { box-shadow: none; border-radius: 0; overflow: visible; }
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticHint h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticHint:not(:has([data-testid="git-link"])) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) { box-shadow: none; border-radius: 0; overflow: visible; }
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticHint h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticHint:not(:has([data-testid="git-link"])) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
 .staticHint h2 {
   margin: 0;
   font-size: inherit;
@@ -1322,9 +1290,9 @@
 /* 互動時字幕疊在展示區下半部(階段進度列上方),不另外留一條空白;程式與聊天區墊高,最新的一行不被蓋住 */
 .phoneBare.staticOn :global(.vp.vp-float .vp-caption) { bottom: 176px !important; }
 /* Git 練習:框貼在底部,字幕放在框和播放條之間,不蓋到框 */
-.phoneBare.staticOn:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) :global(.vp.vp-float .vp-caption) { bottom: 12px !important; }
+.phoneBare.staticOn:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) :global(.vp.vp-float .vp-caption) { bottom: 12px !important; }
 /* git 練習:顯示區填滿到字幕上方,只留一點字幕的空間 */
-.phoneBare.staticOn:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticLayer { padding-bottom: 0; }
+.phoneBare.staticOn:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticLayer { padding-bottom: 0; }
 /* AI 對話框(膠囊與選單)要在最上層:靜態舞台疊在播放器控制列、進度條之上,膠囊壓到進度條的部分也由膠囊接觸控(舞台層本身不接觸控,只有演員上的東西接) */
 .staticOn:has(:global(.ai-dock)) .staticLayer { z-index: 5; }
 .phoneBare :global(.A-then-now .tn-frame[data-task="write"] .tn-source),
@@ -1351,19 +1319,10 @@
 .staticRail button[data-playing]::after { content: '●'; color: #e0452f; font-size: 11px; line-height: 1; }
 .staticRail button[data-playing]::after { position: absolute; top: 4px; right: 6px; }
 
-/* 提示詞:控制列上的線條圖示、可關閉的小面板 */
+/* 控制列上的線條圖示 */
 .page :global(.vp-btn svg[stroke]), .barIcon svg[stroke] { fill: none; }
 .aiOn { color: var(--accent); }
 button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer; }
-.promptPanel {
-  position: absolute; right: 12px; bottom: calc(var(--tool-h, 0px) + 72px); z-index: 11;
-  width: min(420px, calc(100% - 24px)); max-height: 60%; overflow-y: auto; padding: 10px 14px 14px; border-radius: 16px;
-  background: var(--surface); color: var(--fg); box-shadow: 0 8px 30px rgb(0 0 0 / 22%);
-}
-.promptHead { display: flex; align-items: center; justify-content: space-between; }
-.promptHead h2 { margin: 0; font-size: 15px; }
-.promptHead button { width: 36px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }.promptPanel { box-sizing: border-box; }
-.promptPanel .promptCopy { margin: 0 0 8px; }
 
 /* ---------- 「繼續看」與播完的「上一課／下一課」:同一套膠囊按鈕 ---------- */
 /* 放在演員空位上的選項:不要白色底框 */
@@ -1518,11 +1477,11 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 .page.liveLesson.phoneBare .momentPop { bottom: calc(var(--tool-h) + 90px); }
 
 /* 練習面板當一般網頁排版時(page 演員):舞台底色與裁切拿掉,瀏覽器視窗的陰影才不會被舞台邊界切掉、也不會浮在一塊不同色的底上 */
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticRoot,
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticRoot :global(.live-stage),
-.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticRoot,
-.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticRoot :global(.live-stage) {
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticRoot,
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticRoot :global(.live-stage),
+.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticRoot,
+.phoneBare .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticRoot :global(.live-stage) {
   background: transparent;
   overflow: visible;
 }
-.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools).is-play)) .staticHint { background: transparent; }
+.guided .staticHost:has(:global(:is(.A-fc2-git, .A-devtools, .A-workspace).is-play)) .staticHint { background: transparent; }

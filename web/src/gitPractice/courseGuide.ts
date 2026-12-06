@@ -2,6 +2,7 @@
 // 這裡是純函式:依目前狀態判斷小任務做到沒、哪些步驟跟著播放位置走。
 import { stateAfter as devStateAfter } from '../live/actors/devtools/actor'
 import { riskOf, stateAfter } from '../live/actors/fc2-git/actor'
+import { stateAfter as workspaceStateAfter } from '../live/actors/workspace/actor'
 
 export type GitState = ReturnType<typeof stateAfter>
 
@@ -44,9 +45,9 @@ const sayOf = (props: Record<string, unknown>, key: string): string => ((props.a
 export function reached(actor: string, until: GuideTask['until'], props: Record<string, unknown>, history: Record<string, unknown>[]): boolean {
   // 演過的步驟推不出狀態(邊角情況):當作還沒做到,不讓畫面當掉
   try {
-    if (actor !== 'devtools') return taskDone(until, props, stateAfter(props, history))
-    // 學員用 AI 圖示選了這一句(對話裡出現這句話)
+    // 學員用 AI 圖示選了這一句(對話裡出現這句話):每個有 AI 助手的演員都一樣
     if (typeof until === 'string' && until.startsWith('ask:')) return history.some((s) => (s.chat as { user?: string } | undefined)?.user === sayOf(props, until.slice(4)))
+    if (actor !== 'devtools') return taskDone(until, props, stateAfter(props, history))
     // 改過標題(之後重新整理恢復了也算)
     if (until === 'retitled') return history.some((_, i) => 'title' in devStateAfter(props, history.slice(0, i + 1)).texts)
     return until === 'found' && devStateAfter(props, history).found
@@ -58,7 +59,7 @@ export function reached(actor: string, until: GuideTask['until'], props: Record<
 /** 目前的狀態做不做得了這一步(腳本示範前先看,學員做過的就跳過) */
 export function canPerform(props: Record<string, unknown>, history: Record<string, unknown>[], step: Record<string, unknown>, actor = 'fc2-git'): boolean {
   try {
-    ;(actor === 'devtools' ? devStateAfter : stateAfter)(props, [...history, step])
+    ;(actor === 'devtools' ? devStateAfter : actor === 'workspace' ? workspaceStateAfter : stateAfter)(props, [...history, step])
     return true
   } catch {
     return false

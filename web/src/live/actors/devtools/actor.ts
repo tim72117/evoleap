@@ -48,7 +48,7 @@
 //   tab:<分頁>、el:<id>(網頁上的元素)、node:<id>(Elements 樹的行)、styles(Elements 下方的 CSS)、
 //   console(Console 分頁內容)、console:last(最後一行訊息)、clear(清除鈕)、network(Network 分頁內容)、
 //   request:<N 或名稱>(Network 的列)、detail(請求細節)
-import { mountAiDock, type AiCtl } from '../../aiDock'
+import { askRelevant as relevantAsk, mountAsks, SPARK, type AiAsk } from '../../aiAsks'
 import { chatKind, chatMs, mountAiPane, type Assistant } from '../../aiPane'
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
@@ -81,7 +81,7 @@ interface Req {
 }
 
 /** id:選項的代號(when 的 asked: 與腳本的 try.until "ask:代號" 用它對應,不用抄那句話);when:現在的情境才列出這個選項(全部符合):tab:console、selected:<元素 id>、open、cssFixed、!cssFixed、fixed、!fixed、asked:<之前問過的那句>。問過的不再列出(repeat: true 除外) */
-export type DevtoolsAsk = { id?: string; say: string; turns: { chat?: ClaudeStep; do?: DevtoolsStep }[]; when?: string[]; repeat?: boolean }
+export type DevtoolsAsk = AiAsk<DevtoolsStep>
 type Pane = 'ai' | 'screen'
 
 export interface DevtoolsProps {
@@ -839,57 +839,21 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         pressAs({ run: input.value })
         input.value = ''
       })
-      const asks = props.asks?.map((a, i) => ({ id: `own${i}`, ...a }))
-      // 選的那句話送進對話,AI 一段一段回,要動瀏覽器時(do)切過去演給你看
-      const runAsk = (ask: DevtoolsAsk, ctl: AiCtl): void => {
-        ctl.close()
-        let at = 100
-        let failed = false
-        const later = (fn: () => void): void => ctl.later(at, () => {
-          if (!failed) fn()
-        })
-        const talk = (chat: ClaudeStep): void => {
-          pressAs({ pane: 'ai' })
-          pressAs({ chat })
-        }
-        later(() => talk({ user: ask.say } as ClaudeStep))
-        at += chatMs({ user: ask.say } as ClaudeStep) + 150
-        for (const turn of ask.turns) {
-          if (turn.chat) {
-            const chat = turn.chat
-            later(() => talk(chat))
-            at += chatMs(chat) + 300
-          }
-          if (turn.do) {
-            const step = turn.do
-            later(() => pressAs({ pane: 'screen' }))
-            at += 500
-            later(() => {
-              try {
-                actor.apply!(latest!, KINDS.find((k) => k in step)!, step)
-                pressAs(step)
-              } catch {
-                failed = true
-                talk({ say: '這一步現在不用做:畫面和剛才不一樣了,我先停在這裡。' } as ClaudeStep)
-              }
-            })
-            at += 1800
-          }
-        }
-        later(() => pressAs({ pane: 'ai' }))
-        ctl.later(at + 100, ctl.done)
-      }
-      /** 目前情境相關的選項 */
-      const relevant = (): NonNullable<typeof asks> =>
-        (asks ?? []).filter((a) => !latest || askRelevant(a, latest, asks))
-      if (asks)
-        mountAiDock(frameEl, {
+      if (props.asks)
+        mountAsks<DevtoolsState>({
+          frame: frameEl,
           icon: SPARK,
-          ask: relevant,
-          onAsk: (ask, ctl) => {
-            const mine = asks.find((a) => a.id === ask.id)
-            if (!mine || !latest) return ctl.reply('畫面還沒準備好,等一下再試。')
-            runAsk(mine, ctl)
+          asks: props.asks,
+          state: () => latest,
+          cond: askCond,
+          press: (step) => pressAs(step as DevtoolsStep),
+          canDo: (st, step) => {
+            try {
+              actor.apply!(st, KINDS.find((k) => k in step)!, step as DevtoolsStep)
+              return true
+            } catch {
+              return false
+            }
           },
         })
     }
@@ -1175,29 +1139,24 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
   },
 })
 
+/** devtools 的 when 條件:tab:<分頁>、selected:<元素 id>、open、fixed、cssFixed、found(前面加 ! 是相反) */
+function askCond(w: string, st: DevtoolsState): boolean | undefined {
+  if (w.startsWith('tab:')) return st.open && st.tab === w.slice(4)
+  if (w.startsWith('selected:')) return st.open && st.tab === 'elements' && st.selected === w.slice(9)
+  const flags: Record<string, boolean> = { open: st.open, fixed: st.fixed, cssFixed: st.cssFixed, found: st.found }
+  const not = w.startsWith('!')
+  const key = not ? w.slice(1) : w
+  return key in flags ? flags[key] !== not : undefined
+}
+
 /** 選項在這個狀態下相不相關(when 的條件都符合,而且還沒問過) */
 export function askRelevant(ask: DevtoolsAsk, st: DevtoolsState, all: readonly DevtoolsAsk[] = []): boolean {
-  // when 的 asked: 可以寫選項的 id(查 all)或那句話
-  const said = (key: string): string => all.find((a) => a.id === key)?.say ?? key
-  const asked = (say: string): boolean => st.chat.some((c) => (c as { user?: string }).user === said(say))
-  if (!ask.repeat && asked(ask.say)) return false
-  return (ask.when ?? []).every((w) => {
-    if (w.startsWith('tab:')) return st.open && st.tab === w.slice(4)
-    if (w.startsWith('selected:')) return st.open && st.tab === 'elements' && st.selected === w.slice(9)
-    if (w.startsWith('asked:')) return asked(w.slice(6))
-    const flags: Record<string, boolean> = { open: st.open, fixed: st.fixed, cssFixed: st.cssFixed, found: st.found }
-    const not = w.startsWith('!')
-    const key = not ? w.slice(1) : w
-    if (!(key in flags)) throw new Error(`devtools 的 asks.when 不認得「${w}」`)
-    return flags[key] !== not
-  })
+  return relevantAsk(ask, st, all, askCond, 'devtools ')
 }
 
 /** 腳本和學員做過這些步驟之後的狀態(帶著做的課用) */
 export const stateAfter = (props: Record<string, unknown>, steps: Record<string, unknown>[]): DevtoolsState =>
   steps.reduce<DevtoolsState>((st, s) => actor.apply!(st, KINDS.find((k) => k in s)!, s as DevtoolsStep), actor.init!(props as DevtoolsProps))
-
-const SPARK = '<svg class="ai-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>'
 
 /** 商品圖片(馬克杯插畫,代替真的圖片檔) */
 const MUG = `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="48" cy="84" rx="30" ry="5" fill="#d9c9b3"/><path d="M24 30h48v38a14 14 0 0 1-14 14H38a14 14 0 0 1-14-14z" fill="#f4efe6" stroke="#8a6f52" stroke-width="3"/><path d="M72 40h6a9 9 0 0 1 0 18h-6" fill="none" stroke="#8a6f52" stroke-width="3"/><path d="M30 46h36" stroke="#6f9a7e" stroke-width="5"/><path d="M38 18c-3 4 3 6 0 10M50 16c-3 4 3 6 0 10M62 18c-3 4 3 6 0 10" fill="none" stroke="#b9a58d" stroke-width="2.5" stroke-linecap="round"/></svg>`

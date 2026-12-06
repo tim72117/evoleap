@@ -1,0 +1,46 @@
+/* 演員 workspace:AI 助手(左)＋ Finder(右),窄的時候用分頁切換。選擇器都以 .A-workspace 開頭。 */
+.A-workspace {
+  container: ws / inline-size;
+  width: 100%; height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  font-size: clamp(14px, calc(12px + 0.3vw), 17px);
+  color: #151713;
+}
+.A-workspace *, .A-workspace *::before, .A-workspace *::after { box-sizing: border-box; }
+.A-workspace .ws-frame { height: 100%; display: flex; flex-direction: column; gap: 0.8em; padding: 0.2em 0.5em 1em; min-height: 0; }
+.A-workspace .ws-body { flex: 1; min-height: 0; display: flex; }
+.A-workspace .ws-ai, .A-workspace .ws-fs { flex: 1; min-width: 0; min-height: 0; }
+.A-workspace .ws-fs { display: flex; flex-direction: column; }
+.A-workspace .ws-fs-host { flex: 1; min-height: 0; }
+.A-workspace .ws-fs-host .fd-window { height: 100%; box-shadow: 0 1px 2px rgba(40, 32, 20, 0.05), 0 0.8em 1.6em -0.7em rgba(40, 32, 20, 0.2); }
+.A-workspace .ws-fs-host .fd-window { display: flex; flex-direction: column; }
+.A-workspace .ws-fs-host .fd-body { flex: 1; min-height: 0; overflow: auto; }
+/* 路徑列:Finder 視窗最下面一排(像 macOS Finder 的路徑列),每一段前面是小資料夾圖示 */
+.A-workspace .ws-path { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 0.2em; padding: 0.45em 0.8em; font-size: 0.82em; color: var(--fd-dim); background: var(--fd-bar); border-top: 1px solid var(--fd-line); }
+.A-workspace .ws-path i { font-style: normal; opacity: 0.55; padding: 0 0.1em; }
+.A-workspace .ws-crumb { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.45em; border-radius: 0.5em; }
+.A-workspace .ws-crumb .fd-ico { width: 1em; height: 0.8em; margin-top: 0; }
+.A-workspace .ws-crumb:last-child { color: #1f1e1b; font-weight: 600; }
+.A-workspace.is-play .ws-crumb { cursor: pointer; }
+.A-workspace.is-play .ws-crumb:hover { background: #e4e0d3; }
+.A-workspace.is-play .fd-row.is-dir, .A-workspace.is-play .fd-row { cursor: pointer; }
+.A-workspace .ws-ai { display: none; }
+.A-workspace .ws-views { display: none; }
+.A-workspace.is-play .ws-views { flex: none; display: flex; gap: 0.25em; padding: 0.35em; background: #f5f4ee; border: 1.5px solid #e3e2da; border-radius: 999px; }
+.A-workspace.is-play .ws-views button { flex: 1; min-height: 2.8em; font: inherit; font-weight: 700; color: #5c6057; background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
+.A-workspace.is-play .ws-views button[aria-selected="true"] { color: #151713; background: #fff; box-shadow: 0 1px 2px rgb(30 30 20 / 10%); }
+.A-workspace.is-play .ws-views button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.A-workspace.is-play .ws-frame[data-pane="ai"] .ws-ai { display: block; }
+.A-workspace.is-play .ws-frame[data-pane="ai"] .ws-fs { display: none; }
+/* 寬畫面:AI 助手和檔案並排,不用切分頁 */
+@container ws (min-width: 52em) {
+  .A-workspace.is-play .ws-views { display: none; }
+  .A-workspace.is-play .ws-body { gap: 1em; }
+  .A-workspace.is-play .ws-ai { display: block; flex: 1.2; }
+  .A-workspace.is-play .ws-frame[data-pane="ai"] .ws-fs { display: flex; }
+  .A-workspace.is-play .ws-ai .A-claude-desktop.card.plain .cd-sidebar { display: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .A-workspace.is-play .ws-views button { min-height: 2em; }
+  .A-workspace.is-play .ws-ai .cm-dock, .A-workspace.is-play .ws-ai .cd-head { display: none; }
+}

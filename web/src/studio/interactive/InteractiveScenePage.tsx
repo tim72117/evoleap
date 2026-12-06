@@ -10,7 +10,6 @@ import { homeShowcaseKey, useGuestView } from '../../courses/guestActivity'
 import { ACTORS } from '../../live/actors'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
 import '../../live/shell.css'
-import { useCopy } from '../../site/useCopy'
 import { useLocale, useT } from '../../i18n/I18nProvider'
 import { ActorPush } from './ActorPush'
 import { StaticActor, type Dock } from './StaticActor'
@@ -69,8 +68,6 @@ type Props = {
     /** false 時先不建立播放器(例如登入狀態還沒確認) */
     ready: boolean
     footer: ReactNode
-    /** 課程第幾步(腳本的 lessonStep) → 提示詞:「提示詞」鈕打開的面板列出來,讓學員複製到自己的工具 */
-    prompts?: Record<number, string>
     /** 上一課、下一課(沒有下一課時 next 是回課程地圖):手機底部工具列用圖示顯示 */
     pager?: { prev?: { to: string; label: string }; next: { to: string; label: string } }
   }
@@ -167,7 +164,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const ownSeek = useRef(false)
   const rewindSync = useRef<Promise<unknown>>(Promise.resolve())
   const [muted, setMuted] = useState(false)
-  const [promptsOpen, setPromptsOpen] = useState(false)
   const docTitle = course?.docTitle ?? `${pageTitle} · 課程提案`
   const progress = course?.progress
   const ready = course?.ready ?? true
@@ -689,21 +685,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     setNow({ t: ms, playing: c.shell.playing })
   }
 
-  const prompts = Object.entries(course?.prompts ?? {})
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([, prompt]) => prompt)
-  useEffect(() => {
-    if (!promptsOpen) return
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setPromptsOpen(false)
-    document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
-  }, [promptsOpen])
-  const promptsIcon = (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.500h5" />
-    </svg>
-  )
-
   if (embed) {
     return (
       <div ref={pageRef} data-expanded={expanded || undefined} className={[styles.embed, interaction === 'stage' && styles.pushable, current && styles.atMoment, staticActor && styles.staticOn, aspect === 'portrait' && styles.embedPortrait].filter(Boolean).join(' ')} lang="zh-Hant">
@@ -852,11 +833,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
               </svg>
             </button>
           )}
-          {prompts.length > 0 && (
-            <button type="button" className={styles.barIcon} aria-label={L.prompts} title={L.prompts} aria-expanded={promptsOpen} onClick={() => setPromptsOpen((v) => !v)}>
-              {promptsIcon}
-            </button>
-          )}
           {gitAi.on && (
             <button type="button" data-ai-button className={`${styles.barIcon} ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 3v4M17 5h4" /></svg>
@@ -880,20 +856,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         </div>
       )}
 
-      {promptsOpen && prompts.length > 0 && (
-        <div className={styles.promptPanel} role="dialog" aria-label={L.prompts}>
-          <div className={styles.promptHead}>
-            <h2>{L.prompts}</h2>
-            <button type="button" aria-label={L.closePrompts} title={L.closePrompts} onClick={() => setPromptsOpen(false)}>
-              ×
-            </button>
-          </div>
-          {prompts.map((p, i) => (
-            <PromptCopy key={i} prompt={p} />
-          ))}
-        </div>
-      )}
-
       {rotateHint && (
         <p className={styles.rotateHint} role="status">
           {L.rotateBack}
@@ -904,15 +866,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
 
       {pushed && pushHost && <ActorPush key={pushed.id} {...pushHost} aspect={aspect} outside={compact} moment={pushed} onAnswer={(a) => answer(pushed, a)} />}
 
-      {!phonePortrait &&
-        prompts.length > 0 &&
-        toolbar &&
-        createPortal(
-          <button type="button" className="vp-btn" aria-label={L.prompts} title={L.prompts} aria-expanded={promptsOpen} onClick={() => setPromptsOpen((v) => !v)}>
-            {promptsIcon}
-          </button>,
-          toolbar,
-        )}
       {!phonePortrait &&
         toolbar &&
         gitAi.on &&
@@ -944,19 +897,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           </>,
           toolbar,
         )}
-    </div>
-  )
-}
-
-function PromptCopy({ prompt }: { prompt: string }) {
-  const { state, copy } = useCopy()
-  const t = useT().player
-  return (
-    <div className={styles.promptCopy}>
-      <code>{prompt}</code>
-      <button type="button" onClick={() => copy(prompt)} aria-live="polite">
-        {state === 'copied' ? t.copied : state === 'failed' ? t.copyFailed : t.copy}
-      </button>
     </div>
   )
 }

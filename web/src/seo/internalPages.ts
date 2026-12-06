@@ -50,6 +50,7 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/print3d', '3D 列印：數學造形'],
     ['/studio/print3d-lesson', '3D 列印課 1.1 試做'],
     ['/studio/mangrove-lesson', '清疏水筆仔試做'],
+    ['/studio/elephant-lesson', '大象的世界：種子的搬運工試作'],
     ['/studio/box-size', '3D 列印課 1.2 尺寸試做'],
     ['/studio/practice', '動手練習'],
     ['/studio/agent-studio', '虛擬開發介面'],

@@ -70,6 +70,8 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/studio/print3d-lesson', element: <InteractiveScenePage key="print3d-1-1" script="lab/print3d/1.1.json" pageTitle="3D 列印 1.1 一層一層長出來" interaction="static" back={{ to: '/studio/print3d', label: '← 3D 列印' }} /> },
   // 環境教育「清疏水筆仔」試做,腳本在 資料庫的 lab/mangrove/1.1.json
   { path: '/studio/mangrove-lesson', element: <InteractiveScenePage key="mangrove-1-1" script="lab/mangrove/1.1.json" pageTitle="清疏水筆仔 試做" interaction="static" back={{ to: '/studio/visuals', label: '← 研發基地' }} /> },
+  // 大象課程「種子的搬運工」試作,腳本在資料庫的 lab/elephant/7.json
+  { path: '/studio/elephant-lesson', element: <InteractiveScenePage key="elephant-7" script="lab/elephant/7.json" pageTitle="大象的世界 · 種子的搬運工 試作" interaction="static" back={{ to: '/studio/visuals', label: '← 研發基地' }} /> },
   { path: '/studio/visuals', element: <VisualsPage /> },
   { path: '/studio/portrait', element: <PortraitPage /> },
   { path: '/studio/picture-book', element: <PictureBookPage /> },
