@@ -602,7 +602,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   else if (current && pressed.current !== current.id) actorGen.current = holdAuto ? 'hold' : 'run'
   const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
   /** 這個互動點是 git 練習面板:接上後端的練習場 */
-  const linked = !embed && focused?.actor === 'fc2-git' && focused.props?.play ? sandbox : undefined
+  const linked = !embed && (focused?.actor === 'fc2-git' || focused?.actor === 'devtools') && focused.props?.play ? sandbox : undefined
   const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} onDock={embed ? undefined : setDock} script={loaded} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   const [shellOf] = useState(() => () => ctrl.current?.shell)
@@ -858,7 +858,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
             </button>
           )}
           {gitAi.on && (
-            <button type="button" className={`${styles.barIcon} ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
+            <button type="button" data-ai-button className={`${styles.barIcon} ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 3v4M17 5h4" /></svg>
             </button>
           )}
@@ -917,7 +917,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         toolbar &&
         gitAi.on &&
         createPortal(
-          <button type="button" className={`vp-btn ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
+          <button type="button" data-ai-button className={`vp-btn ${gitAi.open ? styles.aiOn : ''}`} aria-label="請 AI 幫忙" title="請 AI 幫忙" aria-expanded={gitAi.open} onClick={toggleGitAi}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 3v4M17 5h4" /></svg>
           </button>,
           toolbar,

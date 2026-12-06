@@ -3,6 +3,9 @@
 // 規格見 ../../README.md「演員」(2A.1)、「動作要是操作」(2A.4)、「init/apply」(2A.5)。
 //
 // props(登場設定,只描述起始狀態):
+//   play       true:可以操作時是練習面板(點分頁、元素、重新整理,Console 能打字);重新整理會恢復網頁文字,沒修好的錯誤會再出現
+//   assistant  { "title", "folder", "model", "sessions" }(要 play):多一個 AI 助手分頁(寬畫面和瀏覽器並排)
+//   asks       課程自己的 AI 選項:[{ "say": "對 AI 說的話", "turns": [{ "chat": … } | { "do": 動作 }], "when": [情境條件] }](固定流程,不是真的 AI;選單只列出目前情境相關的)
 //   url        網址列的網址(預設 https://shop.example/);第一個請求(document)的名稱取它的主機名稱
 //   title      分頁標題(預設 小森選物)
 //   open       一開始開發者工具就是開著的(預設 false)
@@ -33,6 +36,11 @@
 //   { "clear": true }           按 Console 的清除鈕(要在 Console 分頁)
 //   { "reload": true }          按重新整理:Console 清空;開發者工具開著時 Network 一筆筆記錄請求(關著時不記錄)
 //   { "request": 1 }            點 Network 的第 N 列(1 起算,也可寫名稱如 "app.js"),右邊顯示細節;{ "request": false } 關掉細節
+//   { "run": "document.querySelector('.title').textContent = '新標題'" }  在 Console 打一行(會打開並切到 Console;只認得 querySelector 的讀取與改文字)
+//   { "fix": true }             程式的錯修好了:之後重新整理不再出現起始的錯誤(要 props.play);{ "fix": "css" } 商品名稱的 CSS 修好了:`.name` 的顏色不再被 `.card h2` 蓋過(Styles 裡原本被畫掉的顏色生效,名稱變綠色)
+//   { "chat": { "user": "…" } } (要 props.assistant)AI 助手分頁的對話多一段(claude-desktop 的 user、say、tool);"chat": "clear" 清空
+//   { "reset": true }          回到起始的畫面(開發者工具、分頁、Console、網頁文字),保留對話:帶著做的課按播放時,畫面回到目前這段說明的樣子
+//   { "pane": "ai" }            切分頁:ai(AI 助手)、screen(瀏覽器)
 //   舞台的 show / hide 也可以順便帶一個動作。操作對不上目前的狀態時載入就報錯,並指出第幾步。
 //
 // 目標(腳本裡寫成「演員代號:目標」):
@@ -40,8 +48,11 @@
 //   tab:<分頁>、el:<id>(網頁上的元素)、node:<id>(Elements 樹的行)、styles(Elements 下方的 CSS)、
 //   console(Console 分頁內容)、console:last(最後一行訊息)、clear(清除鈕)、network(Network 分頁內容)、
 //   request:<N 或名稱>(Network 的列)、detail(請求細節)
+import { mountAiDock, type AiCtl } from '../../aiDock'
+import { chatKind, chatMs, mountAiPane, type Assistant } from '../../aiPane'
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
+import type { ClaudeStep } from '../claude-desktop/actor'
 import './actor.css'
 
 // ---------- 型別 ----------
@@ -50,7 +61,8 @@ type Tab = 'elements' | 'console' | 'network'
 const TABS: readonly Tab[] = ['elements', 'console', 'network']
 const TAB_LABEL: Record<Tab, string> = { elements: 'Elements', console: 'Console', network: 'Network' }
 
-type Level = 'log' | 'warn' | 'error'
+/** in、out:Console 裡打的指令與它的結果(run) */
+type Level = 'log' | 'warn' | 'error' | 'in' | 'out'
 interface Msg {
   level: Level
   text: string
@@ -68,7 +80,14 @@ interface Req {
   start: number
 }
 
+/** id:選項的代號(when 的 asked: 與腳本的 try.until "ask:代號" 用它對應,不用抄那句話);when:現在的情境才列出這個選項(全部符合):tab:console、selected:<元素 id>、open、cssFixed、!cssFixed、fixed、!fixed、asked:<之前問過的那句>。問過的不再列出(repeat: true 除外) */
+export type DevtoolsAsk = { id?: string; say: string; turns: { chat?: ClaudeStep; do?: DevtoolsStep }[]; when?: string[]; repeat?: boolean }
+type Pane = 'ai' | 'screen'
+
 export interface DevtoolsProps {
+  play?: boolean
+  assistant?: Assistant
+  asks?: DevtoolsAsk[]
   url?: string
   title?: string
   open?: boolean
@@ -95,9 +114,25 @@ export interface DevtoolsState {
   /** Network 選中的列(0 起算) */
   request: number | null
   temp: Temp
+  play: boolean
+  assistant: boolean
+  pane: Pane
+  paneSeq: number
+  chat: ClaudeStep[]
+  /** run 改過的網頁文字(元素 id → 文字);重新整理就恢復 */
+  texts: Record<string, string>
+  /** 起始的 Console 訊息:練習面板重新整理時,沒修好就再出現 */
+  boot: Msg[]
+  fixed: boolean
+  /** CSS 被蓋過的範例修好了(商品名稱的顏色):練習面板 */
+  cssFixed: boolean
+  /** 在 Console 查到過存在的元素 */
+  found: boolean
+  /** 起始狀態(reset 回到這裡) */
+  start?: Omit<DevtoolsState, 'start'>
 }
 
-const KINDS = ['open', 'close', 'tab', 'pick', 'hover', 'inspect', 'expand', 'collapse', 'click', 'log', 'warn', 'error', 'clear', 'reload', 'request'] as const
+const KINDS = ['open', 'close', 'tab', 'pick', 'hover', 'inspect', 'expand', 'collapse', 'click', 'log', 'warn', 'error', 'clear', 'reload', 'request', 'run', 'fix', 'pane', 'chat', 'reset'] as const
 type DevtoolsKind = (typeof KINDS)[number]
 export type DevtoolsStep = CommonStepFields & {
   open?: true | string
@@ -116,6 +151,11 @@ export type DevtoolsStep = CommonStepFields & {
   clear?: true
   reload?: true
   request?: number | string | false
+  run?: string
+  fix?: true | 'css'
+  pane?: Pane
+  chat?: ClaudeStep | 'clear'
+  reset?: true
 }
 type DevtoolsTarget =
   | 'window'
@@ -131,6 +171,8 @@ type DevtoolsTarget =
   | 'clear'
   | 'network'
   | 'detail'
+  | 'ai'
+  | 'cmd'
   | `tab:${string}`
   | `el:${string}`
   | `node:${string}`
@@ -208,7 +250,7 @@ const DOC: PNode = {
                 { id: 'img', tag: 'img', attrs: [['class', 'photo'], ['src', 'mug.jpg'], ['alt', '手作馬克杯']], size: [240, 240], css: ['.photo {', 'width: 240px;', 'border-radius: 8px;', '}'] },
                 { id: 'name', tag: 'h2', attrs: [['class', 'name']], text: '手作馬克杯', size: [352, 36], css: ['.name {', 'font-size: 24px;', '}'] },
                 { id: 'price', tag: 'p', attrs: [['class', 'price']], text: 'NT$ 680', size: [352, 32], css: ['.price {', 'color: #c2410c;', 'font-weight: 700;', '}'] },
-                { id: 'buy', tag: 'button', attrs: [['class', 'buy']], text: '加入購物車', size: [168, 48], css: ['.buy {', 'background: #2f4a3a;', 'color: white;', '}'] },
+                { id: 'buy', tag: 'button', attrs: [['class', 'buy'], ['id', 'cartBtn']], text: '加入購物車', size: [168, 48], css: ['.buy {', 'background: #2f4a3a;', 'color: white;', '}'] },
               ],
             },
           ],
@@ -262,7 +304,7 @@ interface Line {
   arrow: '' | 'open' | 'shut'
   html: string
 }
-function linesOf(expanded: readonly string[]): Line[] {
+function linesOf(expanded: readonly string[], texts: Record<string, string> = {}): Line[] {
   const out: Line[] = []
   const walk = (n: PNode, d: number): void => {
     if (n.kids?.length) {
@@ -271,10 +313,70 @@ function linesOf(expanded: readonly string[]): Line[] {
         for (const k of n.kids) walk(k, d + 1)
         out.push({ id: n.id, depth: d, close: true, arrow: '', html: closeTag(n) })
       } else out.push({ id: n.id, depth: d, close: false, arrow: 'shut', html: `${openTag(n)}<span class="dots">…</span>${closeTag(n)}` })
-    } else out.push({ id: n.id, depth: d, close: false, arrow: '', html: openTag(n) + (VOID.has(n.tag) ? '' : kit.esc(n.text ?? '') + closeTag(n)) })
+    } else out.push({ id: n.id, depth: d, close: false, arrow: '', html: openTag(n) + (VOID.has(n.tag) ? '' : kit.esc(texts[n.id] ?? n.text ?? '') + closeTag(n)) })
   }
   walk(DOC, 0)
   return out
+}
+
+// ---------- Styles(套用的 CSS 與被蓋過的宣告) ----------
+
+interface Decl { p: string; v: string; off?: boolean }
+interface Rule { sel: string; src: string; decls: Decl[] }
+const GREEN = '#2f8a4a'
+/** 各元素的規則在 style.css 的行號(server/internal/api/browsersandbox.go 的 browser_styles 用同一組) */
+const SRC_LINE: Record<string, number> = { title: 18, price: 16, buy: 22 }
+/** 選中的元素套用到哪些規則(優先的排前面);被更優先的規則蓋過的宣告 off(畫上刪除線),像真的開發者工具 */
+function rulesOf(n: PNode, cssFixed: boolean): Rule[] {
+  // 範例:想把商品名稱改成綠色,但 `.name`(優先權低)被 `.card h2` 蓋過,畫面沒變;把選擇器寫得更具體(.card .name)就生效
+  if (n.id === 'name')
+    return cssFixed
+      ? [
+          { sel: '.card .name', src: 'style.css:12', decls: [{ p: 'color', v: GREEN }, { p: 'font-size', v: '24px' }] },
+          { sel: '.card h2', src: 'style.css:28', decls: [{ p: 'color', v: '#2b2118', off: true }] },
+        ]
+      : [
+          { sel: '.card h2', src: 'style.css:28', decls: [{ p: 'color', v: '#2b2118' }] },
+          { sel: '.name', src: 'style.css:12', decls: [{ p: 'color', v: GREEN, off: true }, { p: 'font-size', v: '24px' }] },
+        ]
+  const rules: Rule[] = []
+  for (const line of n.css ?? []) {
+    if (line.endsWith('{')) rules.push({ sel: line.slice(0, -1).trim(), src: `style.css:${SRC_LINE[n.id] ?? ''}`.replace(/:$/, ''), decls: [] })
+    else if (line !== '}') {
+      const [p, ...rest] = line.replace(/;$/, '').split(':')
+      rules.at(-1)?.decls.push({ p: p.trim(), v: rest.join(':').trim() })
+    }
+  }
+  return rules
+}
+
+// ---------- Console 打指令 ----------
+
+const QUERY = /^document\.querySelector\(\s*(['"])(.+?)\1\s*\)(?:\.textContent(?:\s*=\s*(['"])(.*?)\3)?)?\s*;?$/
+const matches = (n: PNode, sel: string): boolean => {
+  if (sel.startsWith('#')) return !!n.attrs?.some(([k, v]) => k === 'id' && v === sel.slice(1))
+  if (sel.startsWith('.')) return !!n.attrs?.some(([k, v]) => k === 'class' && v.split(/\s+/).includes(sel.slice(1)))
+  return n.tag === sel
+}
+/** 跑一行指令:回傳要加的 Console 訊息、改到的文字、有沒有查到元素。手機打出來的彎引號當一般引號 */
+function evaluate(code: string, texts: Record<string, string>): { msgs: Msg[]; texts: Record<string, string>; found: boolean } {
+  const line = code.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim()
+  const echo: Msg = { level: 'in', text: line, src: '' }
+  const out = (level: Level, text: string, t = texts, found = false) => ({ msgs: [echo, { level, text, src: '' }], texts: t, found })
+  const m = QUERY.exec(line)
+  if (!m) return out('warn', "這個練習頁只認得 document.querySelector('…')、它的 .textContent,以及把 .textContent 設成一段文字")
+  const [, , sel, , value] = m
+  const id = IDS.find((i) => INDEX[i].page && matches(INDEX[i].node, sel))
+  const reads = /\.textContent/.test(line)
+  if (!id) return reads ? out('error', `Uncaught TypeError: Cannot ${value === undefined ? 'read' : 'set'} properties of null (${value === undefined ? 'reading' : 'setting'} 'textContent')`) : out('out', 'null')
+  const node = INDEX[id].node
+  if (value !== undefined) {
+    if (node.kids?.length) return out('warn', '這個元素裡面還有其他元素,練習頁只讓你改單一段文字')
+    return out('out', `'${value}'`, { ...texts, [id]: value }, true)
+  }
+  if (reads) return out('out', `'${texts[id] ?? node.text ?? ''}'`, texts, true)
+  const attrs = (node.attrs ?? []).map(([k, v]) => ` ${k}="${v}"`).join('')
+  return out('out', `<${node.tag}${attrs}>`, texts, true)
 }
 
 // ---------- 請求 ----------
@@ -351,6 +453,11 @@ const T: Record<DevtoolsKind, number> = {
   clear: 1000,
   reload: 0,
   request: 1000,
+  run: 900,
+  fix: 300,
+  reset: 0,
+  pane: 400,
+  chat: 0,
 }
 const OPEN_MENU = 2100 // 右鍵 → 檢查
 /** 畫面從 prev 換成 state 的時間點(多半是滑鼠點下去的時候) */
@@ -365,6 +472,11 @@ function cutOf(kind: DevtoolsKind, s: DevtoolsStep): number {
     case 'log':
     case 'warn':
     case 'error':
+    case 'run':
+    case 'fix':
+    case 'pane':
+    case 'chat':
+    case 'reset':
       return 0
     case 'reload':
       return LEAD
@@ -406,6 +518,9 @@ const calm = (st: DevtoolsState): Temp => (st.temp.picking ? { picking: true } :
 const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsState, DevtoolsTarget>({
   name: 'devtools',
   kinds: KINDS,
+  // 可以操作時(props.play)當一般網頁排版,點擊自己處理
+  page: true,
+  selfPress: true,
   parts: { bar: '.dt-bar', address: '.dt-addr', styles: '.dt-styles' },
 
   hotspots(st) {
@@ -431,8 +546,17 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
       if (typeof m?.text !== 'string' || !m.text) throw new Error(`devtools 的 props.console 第 ${i + 1} 筆要有 text`)
       return { level, text: m.text, src: m.src || 'app.js' }
     })
+    if (props.asks && !props.assistant) throw new Error('devtools 的 props.asks 要同時寫 assistant')
+    if (props.assistant && !props.play) throw new Error('devtools 的 props.assistant 要同時寫 play')
+    for (const a of props.asks ?? []) {
+      if (!a?.say || !Array.isArray(a.turns) || !a.turns.length) throw new Error('devtools 的 props.asks 每一項要有 say 和 turns')
+      // when 寫錯(不認得的條件)載入就報錯,不等學員打開選單
+      askRelevant(a, { open: false, tab: 'elements', selected: null, chat: [], fixed: false, cssFixed: false, found: false } as unknown as DevtoolsState)
+    }
     const open = !!props.open
-    return { open, tab, selected: open ? 'body' : null, expanded: INITIAL_EXPANDED, console: msgs, reqs: reqsOf(props), recorded: false, request: null, temp: {} }
+    const st0 = { open, tab, selected: open ? 'body' : null, expanded: INITIAL_EXPANDED, console: msgs, reqs: reqsOf(props), recorded: false, request: null, temp: {},
+      play: !!props.play, assistant: !!props.assistant, pane: 'screen', paneSeq: 0, chat: [], texts: {}, boot: msgs, fixed: false, cssFixed: false, found: false }
+    return { ...st0, start: st0 } as DevtoolsState
   },
 
   // 純函式:回傳新狀態
@@ -514,7 +638,32 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         if (st.tab !== 'console') throw new Error('clear:清除鈕在 Console 分頁,要先切到 Console')
         return { ...st, console: [], temp: calm(st) }
       case 'reload':
-        return { ...st, console: [], recorded: st.open, request: null, temp: {} }
+        return { ...st, console: st.play && !st.fixed ? st.boot : [], texts: {}, recorded: st.open, request: null, temp: {} }
+      case 'run': {
+        if (typeof v !== 'string' || !v.trim()) throw new Error('run 要寫一行指令')
+        const r = evaluate(v, st.texts)
+        return { ...st, open: true, tab: 'console', console: [...st.console, ...r.msgs], texts: r.texts, found: st.found || r.found, temp: {} }
+      }
+      case 'reset':
+        if (!st.start) throw new Error('reset:沒有起始狀態')
+        return { ...st.start, start: st.start, chat: st.chat, pane: st.pane, paneSeq: st.paneSeq } as DevtoolsState
+      case 'fix':
+        if (!st.play) throw new Error('fix 只用在練習面板(props.play)')
+        if (v === 'css') {
+          if (st.cssFixed) throw new Error('fix:CSS 已經修好了')
+          return { ...st, cssFixed: true }
+        }
+        if (st.fixed) throw new Error('fix:已經修好了')
+        return { ...st, fixed: true }
+      case 'pane':
+        if (v !== 'ai' && v !== 'screen') throw new Error('pane 要是 ai 或 screen')
+        if (v === 'ai' && !st.assistant) throw new Error('pane "ai" 要有 AI 助手分頁:props 要寫 play、assistant')
+        return { ...st, pane: v, paneSeq: st.paneSeq + 1 }
+      case 'chat':
+        if (!st.assistant) throw new Error('chat 要有 AI 助手分頁:props 要寫 play、assistant')
+        if (v === 'clear') return { ...st, chat: [] }
+        if (!v || typeof v !== 'object' || !chatKind(v as ClaudeStep)) throw new Error('chat 要給一個 claude-desktop 的步驟:user、say 或 tool')
+        return { ...st, chat: [...st.chat, v as ClaudeStep] }
       case 'request': {
         if (v === false) {
           if (st.request === null) throw new Error('request:目前沒有打開請求的細節')
@@ -531,14 +680,24 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     throw new Error(`devtools 不會「${kind}」`)
   },
 
+  // 切分頁、選取、展開、看請求細節只是看,不停影片;改畫面(run、reload、fix)、新對話才停
+  interrupts(step) {
+    const kind = KINDS.find((k) => k in step)
+    return !(kind && ['open', 'close', 'tab', 'pick', 'hover', 'inspect', 'expand', 'collapse', 'click', 'request', 'pane'].includes(kind))
+  },
+
   duration(kind, step, props) {
     if (kind === 'open' && typeof step.open === 'string') return OPEN_MENU
-    if (kind === 'reload') return LEAD + endOf(reqsOf(props)) * SLOW + 600
+    if (kind === 'chat') return step.chat && step.chat !== 'clear' ? chatMs(step.chat) : 0
+    if (kind === 'reload') return props.play ? 900 : LEAD + endOf(reqsOf(props)) * SLOW + 600
+    // 練習面板:點了馬上有反應
+    if (props.play) return kind === 'run' ? 500 : 300
     return T[kind]
   },
   autoFocus: () => undefined,
 
   cursor(kind, step, prev): CursorPlan | null {
+    if (prev?.play) return null
     const one = (target: string): CursorPlan => ({ moves: [{ at: 150, target }], clickAt: 700 })
     switch (kind) {
       case 'open':
@@ -571,6 +730,10 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
 
   mount(root, props) {
     root.classList.add('A-devtools')
+    // 練習面板:只在可以操作的畫面出現
+    const playing = !!props.play && !!root.closest('[data-pressable]')
+    root.classList.toggle('is-play', playing)
+    const assistant = playing ? props.assistant : undefined
     const url = props.url || 'https://shop.example/'
     const title = props.title || '小森選物'
     const reqs0 = reqsOf(props)
@@ -585,9 +748,11 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     const site = pageHtml(DOC).replace(/^<div class="dt-e s-body" data-el="body">/, '<div class="dt-site" data-el="body">')
     const menu = ['返回', '重新載入', '另存新檔…', '列印…'].map((t) => `<div class="dt-mi">${t}</div>`).join('') + `<div class="dt-msep"></div><div class="dt-mi dt-mi-inspect">檢查</div>`
     root.innerHTML =
+      `<div class="dt-frame" data-pane="screen">` +
+      (assistant ? `<div class="dt-views" role="tablist" aria-label="切換 AI 助手或瀏覽器"><button type="button" role="tab" data-t="dt:pane:ai" aria-selected="false">AI 助手</button><button type="button" role="tab" data-t="dt:pane:screen" aria-selected="true">瀏覽器</button></div><div class="dt-ai" role="tabpanel" aria-label="AI 助手"><div class="dt-ai-host"></div></div>` : '') +
       `<div class="dt-window">` +
-      `<div class="dt-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="dt-btab"><i class="dt-fav"></i><span>${kit.esc(title)}</span></div></div>` +
-      `<div class="dt-addr"><span class="dt-nav">←</span><span class="dt-nav">→</span><span class="dt-reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg></span><div class="dt-url">${kit.esc(url)}</div></div>` +
+      `<div class="dt-bar"><span class="dt-lights"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span></span><div class="dt-btab"><i class="dt-fav"></i><span class="dt-ttl">${kit.esc(title)}</span><b class="dt-x" aria-hidden="true">✕</b></div><span class="dt-newtab" aria-hidden="true">+</span></div>` +
+      `<div class="dt-addr"><span class="dt-nav">←</span><span class="dt-nav">→</span><span class="dt-reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg></span><div class="dt-url"><svg class="dt-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>${kit.esc(url)}</span></div>${playing ? '<button type="button" class="dt-f12" data-t="dt:open">開發者工具</button>' : ''}</div>` +
       `<div class="dt-body">` +
       `<div class="dt-page">${site}<div class="dt-ov"><div class="dt-ov-box"></div><div class="dt-ov-tip"></div></div><div class="dt-menu">${menu}</div><div class="dt-key">F12</div></div>` +
       `<div class="dt-panel">` +
@@ -595,9 +760,11 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
       TABS.map((t) => `<span class="dt-tab" data-tab="${t}">${TAB_LABEL[t]}<b class="dt-badge" hidden></b></span>`).join('') +
       `<span class="dt-gap"></span><span class="dt-ic dt-close">✕</span></div>` +
       `<div class="dt-pane dt-elements"><div class="dt-tree"><div class="dt-tree-in"></div></div><div class="dt-styles"></div></div>` +
-      `<div class="dt-pane dt-console"><div class="dt-tool"><span class="dt-ic dt-clear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg></span><span class="dt-ctx">top ▾</span><span class="dt-filter">Filter</span></div><div class="dt-msgs"></div></div>` +
+      `<div class="dt-pane dt-console"><div class="dt-tool"><span class="dt-ic dt-clear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg></span><span class="dt-ctx">top ▾</span><span class="dt-filter">Filter</span></div><div class="dt-msgs"></div>${playing ? '<label class="dt-cmdline"><span>›</span><input class="dt-cmd" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Console 指令" placeholder="在這裡打 JavaScript，按 Enter"></label>' : ''}</div>` +
       `<div class="dt-pane dt-network"><div class="dt-tool"><span class="dt-rec"></span><span class="dt-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg></span><span class="dt-chip on">All</span><span class="dt-chip">Doc</span><span class="dt-chip">CSS</span><span class="dt-chip">JS</span><span class="dt-chip">Img</span><span class="dt-chip">Fetch/XHR</span></div><div class="dt-net"></div><div class="dt-foot"></div></div>` +
-      `</div></div></div>`
+      `</div></div></div>` +
+      (playing ? '<i class="dt-send" hidden></i>' : '') +
+      `</div>`
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!
     const page = $('.dt-page')
     const siteEl = $('.dt-site')
@@ -621,9 +788,114 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     const pageEls = [...root.querySelectorAll<HTMLElement>('.dt-page [data-el]')]
     const elOf = (id: string): HTMLElement | null => (id === 'html' ? siteEl : (pageEls.find((e) => e.dataset.el === id) ?? null))
 
+    const frameEl = $('.dt-frame')
+    let latest: DevtoolsState | null = null
+    let lastPaneSeq = 0
+    let lastLines = 0
+    const setPane = (pane: Pane): void => {
+      frameEl.dataset.pane = pane
+      for (const b of root.querySelectorAll<HTMLElement>('.dt-views button')) b.setAttribute('aria-selected', String(b.dataset.t === `dt:pane:${pane}`))
+    }
+    /** 讓不是按鈕的元素也能用鍵盤按 */
+    const pressable = (el: HTMLElement, name: string, label?: string): void => {
+      el.dataset.t = name
+      el.setAttribute('role', 'button')
+      el.setAttribute('tabindex', '0')
+      if (label) el.setAttribute('aria-label', label)
+    }
+    const chatView = assistant ? mountAiPane($('.dt-ai-host'), assistant, !!props.asks) : null
+    if (playing) {
+      for (const t of tabEls) pressable(t, `dt:tab:${t.dataset.tab}`)
+      pressable($('.dt-close'), 'dt:close', '關掉開發者工具')
+      pressable(reloadIc, 'dt:reload', '重新整理')
+      pressable($('.dt-clear'), 'dt:clear', '清除 Console')
+      for (const e of pageEls) if (!e.querySelector('[data-el]')) pressable(e, `dt:look:${e.dataset.el}`)
+      root.addEventListener('keydown', (e) => {
+        const el = e.target as HTMLElement
+        // Elements 的一行:左右方向鍵展開、收合(箭頭本身不是獨立的按鈕,免得 Tab 停兩次)
+        if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && el.classList.contains('dt-ln')) {
+          const arrow = el.querySelector<HTMLElement>('.dt-arrow.shut, .dt-arrow.open')
+          if (arrow && arrow.classList.contains(e.key === 'ArrowRight' ? 'shut' : 'open')) {
+            e.preventDefault()
+            arrow.click()
+          }
+          return
+        }
+        if ((e.key !== 'Enter' && e.key !== ' ') || el.tagName === 'BUTTON' || !el.dataset.t) return
+        e.preventDefault()
+        el.click()
+      })
+      const send = $('.dt-send')
+      const pressAs = (step: DevtoolsStep): void => {
+        send.dataset.t = `dt:step:${JSON.stringify(step)}`
+        send.click()
+        delete send.dataset.t
+      }
+      const input = $('.dt-cmd') as HTMLInputElement
+      input.addEventListener('click', (e) => e.stopPropagation())
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation()
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !input.value.trim()) return
+        pressAs({ run: input.value })
+        input.value = ''
+      })
+      const asks = props.asks?.map((a, i) => ({ id: `own${i}`, ...a }))
+      // 選的那句話送進對話,AI 一段一段回,要動瀏覽器時(do)切過去演給你看
+      const runAsk = (ask: DevtoolsAsk, ctl: AiCtl): void => {
+        ctl.close()
+        let at = 100
+        let failed = false
+        const later = (fn: () => void): void => ctl.later(at, () => {
+          if (!failed) fn()
+        })
+        const talk = (chat: ClaudeStep): void => {
+          pressAs({ pane: 'ai' })
+          pressAs({ chat })
+        }
+        later(() => talk({ user: ask.say } as ClaudeStep))
+        at += chatMs({ user: ask.say } as ClaudeStep) + 150
+        for (const turn of ask.turns) {
+          if (turn.chat) {
+            const chat = turn.chat
+            later(() => talk(chat))
+            at += chatMs(chat) + 300
+          }
+          if (turn.do) {
+            const step = turn.do
+            later(() => pressAs({ pane: 'screen' }))
+            at += 500
+            later(() => {
+              try {
+                actor.apply!(latest!, KINDS.find((k) => k in step)!, step)
+                pressAs(step)
+              } catch {
+                failed = true
+                talk({ say: '這一步現在不用做:畫面和剛才不一樣了,我先停在這裡。' } as ClaudeStep)
+              }
+            })
+            at += 1800
+          }
+        }
+        later(() => pressAs({ pane: 'ai' }))
+        ctl.later(at + 100, ctl.done)
+      }
+      /** 目前情境相關的選項 */
+      const relevant = (): NonNullable<typeof asks> =>
+        (asks ?? []).filter((a) => !latest || askRelevant(a, latest, asks))
+      if (asks)
+        mountAiDock(frameEl, {
+          icon: SPARK,
+          ask: relevant,
+          onAsk: (ask, ctl) => {
+            const mine = asks.find((a) => a.id === ask.id)
+            if (!mine || !latest) return ctl.reply('畫面還沒準備好,等一下再試。')
+            runAsk(mine, ctl)
+          },
+        })
+    }
+
     return {
       render(frame, ms) {
-        void ms
         const v = frame.view
         if (!v || !v.state) return
         let ev = v.ev
@@ -631,13 +903,20 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         if (ev && !k) ev = null // show/hide 沒帶動作:畫面不變(hide 的過程中舞台給的仍是退場前的狀態)
         const local = ev ? ev.local : Infinity
         const step = (ev?.step ?? {}) as DevtoolsStep
-        const sh = ev && k && local < cutOf(k, step) ? v.prev : v.state
+        const sh = ev && k && local < (v.state.play && k !== 'reload' ? 0 : cutOf(k, step)) ? v.prev : v.state
+        latest = v.state
+        if (playing) {
+          if (v.state.paneSeq !== lastPaneSeq) setPane(v.state.pane)
+          lastPaneSeq = v.state.paneSeq
+          // 最新一段正在演:照這一步的進度;其他的已經演完
+          chatView?.(v.state.chat, k === 'chat' ? (ev as ActorEvent).p : 1, ms)
+        }
 
         // 開發者工具的寬度(打開、關掉時滑進滑出)
         let f = sh.open ? 1 : 0
         if (k === 'open' && !v.prev.open) f = kit.ease.inOutCubic(kit.progress(local, cutOf('open', step), 450))
         if (k === 'close') f = 1 - kit.ease.inOutCubic(kit.progress(local, 700, 450))
-        kit.css(panel, { flexBasis: `${(f * 44).toFixed(2)}%`, display: f > 0 ? 'flex' : 'none' })
+        kit.css(panel, { flexBasis: `${(f * (playing ? 58 : 44)).toFixed(2)}%`, display: f > 0 ? 'flex' : 'none' })
 
         // ---- 分頁列 ----
         const errors = sh.console.filter((m) => m.level === 'error').length
@@ -654,7 +933,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
 
         // ---- Elements ----
         const hover = sh.temp.hover ?? null
-        const lines = linesOf(sh.expanded)
+        const lines = linesOf(sh.expanded, sh.texts)
         kit.setIf(
           treeIn,
           'html',
@@ -663,45 +942,53 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
               .map((l) => {
                 const sel = !l.close && l.id === sh.selected
                 const hov = !l.close && l.id === hover
-                return `<div class="dt-ln${sel ? ' sel' : ''}${hov ? ' hov' : ''}" data-id="${l.id}"${l.close ? ' data-close' : ''} style="padding-left: ${(l.depth * 1.15 + 0.4).toFixed(2)}em"><span class="dt-arrow ${l.arrow}"></span>${l.html}${sel ? '<span class="dt-eq"> == $0</span>' : ''}</div>`
+                const press = playing && !l.close ? ` data-t="dt:inspect:${l.id}" role="button" tabindex="0"` : ''
+                const fold = playing && l.arrow ? ` data-t="dt:toggle:${l.id}" aria-hidden="true"` : ''
+                return `<div class="dt-ln${sel ? ' sel' : ''}${hov ? ' hov' : ''}" data-id="${l.id}"${l.close ? ' data-close' : ''}${press} style="padding-left: ${(l.depth * 1.15 + 0.4).toFixed(2)}em"><span class="dt-arrow ${l.arrow}"${fold}></span>${l.html}${sel ? '<span class="dt-eq"> == $0</span>' : ''}</div>`
               })
               .join(''),
         )
         // 選中(或滑鼠停著)的那一行保持在看得到的地方
         const focusLine = treeIn.querySelector<HTMLElement>('.dt-ln.hov') || treeIn.querySelector<HTMLElement>('.dt-ln.sel')
         let off = 0
-        if (focusLine && tree.clientHeight) {
+        if (!playing && focusLine && tree.clientHeight) {
           const lh = focusLine.offsetHeight
           const over = focusLine.offsetTop + lh * 2 - tree.clientHeight
           if (over > 0) off = over
         }
         kit.css(treeIn, { transform: `translateY(${(-off).toFixed(1)}px)` })
         const selNode = sh.selected ? INDEX[sh.selected].node : null
-        const cssLines = selNode?.css ?? []
+        const rules = selNode ? rulesOf(selNode, sh.cssFixed) : []
         kit.setIf(
           styles,
           'html',
           `<div class="dt-sty-h">Styles</div><div class="dt-sty"><div><span class="sel">element.style</span> {</div><div>}</div>` +
-            cssLines
-              .map((c) => {
-                if (c.endsWith('{')) return `<div><span class="sel">${kit.esc(c.slice(0, -1).trim())}</span> {</div>`
-                if (c === '}') return '<div>}</div>'
-                const [p, ...rest] = c.split(':')
-                return `<div class="dt-decl"><span class="pn">${kit.esc(p)}</span>: <span class="pv">${kit.esc(rest.join(':').trim())}</span></div>`
-              })
+            rules
+              .map(
+                (r) =>
+                  `<div class="dt-rule"><div><span class="sel">${kit.esc(r.sel)}</span> {<span class="dt-src">${kit.esc(r.src)}</span></div>` +
+                  r.decls
+                    .map((d) => `<div class="dt-decl${d.off ? ' off' : ''}"><span class="pn">${kit.esc(d.p)}</span>: <span class="pv">${kit.esc(d.v)}</span>;${d.off ? '<i class="dt-warn" title="被優先權更高的規則蓋過">!</i>' : ''}</div>`)
+                    .join('') +
+                  '<div>}</div></div>',
+              )
               .join('') +
             `</div>`,
         )
 
         // ---- Console ----
-        const icon: Record<Level, string> = { log: '', warn: '⚠', error: '✖' }
+        const icon: Record<Level, string> = { log: '', warn: '⚠', error: '✖', in: '›', out: '‹' }
         kit.setIf(
           msgs,
           'html',
           sh.console.map((m) => `<div class="dt-msg ${m.level}"><span class="dt-mico">${icon[m.level]}</span><span class="dt-mtext">${kit.esc(m.text)}</span><span class="dt-msrc">${kit.esc(m.src)}</span></div>`).join('') +
             `<div class="dt-prompt"><span>›</span><i class="dt-caret"></i></div>`,
         )
-        const newMsg = k === 'log' || k === 'warn' || k === 'error'
+        if (sh.console.length !== lastLines) {
+          lastLines = sh.console.length
+          if (playing) msgs.scrollTop = msgs.scrollHeight
+        }
+        const newMsg = k === 'run' || k === 'log' || k === 'warn' || k === 'error'
         const lastMsg = msgs.querySelectorAll<HTMLElement>('.dt-msg')
         lastMsg.forEach((m, i) => kit.css(m, { opacity: newMsg && i === lastMsg.length - 1 ? kit.progress(local, 0, 300).toFixed(3) : '1' }))
 
@@ -723,7 +1010,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
               const done = elapsed >= r.start + r.time
               const w = Math.min(1, (elapsed - r.start) / Math.max(1, r.time)) * (r.time / total)
               return (
-                `<div class="dt-tr${i === sh.request && detail ? ' sel' : ''}" data-n="${i + 1}" data-name="${kit.esc(r.name)}">` +
+                `<div class="dt-tr${i === sh.request && detail ? ' sel' : ''}"${playing ? ` data-t="dt:request:${i + 1}" role="button" tabindex="0"` : ''} data-n="${i + 1}" data-name="${kit.esc(r.name)}">` +
                 `<span class="dt-name"><i class="dt-ri ${colorOf(r)}"></i>${kit.esc(r.name)}</span>` +
                 `<span class="${done ? (r.status >= 400 ? 'bad' : '') : 'dim'}">${done ? r.status : '(pending)'}</span><span>${kit.esc(r.type)}</span>` +
                 `<span>${done ? fmtSize(r.size) : ''}</span><span>${done ? `${r.time} ms` : ''}</span>` +
@@ -747,6 +1034,16 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
           kit.setIf(foot, 'text', `${doneReqs.length} requests | ${fmtSize(kb)} transferred${doneReqs.length ? ` | Finish: ${Math.max(...doneReqs.map((r) => r.start + r.time))} ms` : ''}`)
           const d = net.querySelector<HTMLElement>('.dt-detail')
           if (d) kit.css(d, { opacity: k === 'request' ? kit.progress(local, 700, 180).toFixed(3) : '1' })
+        }
+
+        // ---- 商品名稱的顏色(CSS 範例:修好才變綠色) ----
+        const nameEl = elOf('name')
+        if (nameEl) kit.css(nameEl, { color: sh.cssFixed ? GREEN : '' })
+
+        // ---- 網頁文字(run 改過的) ----
+        for (const e of pageEls) {
+          const n = INDEX[e.dataset.el!].node
+          if (n.text !== undefined && !n.kids?.length) kit.setIf(e, 'text', sh.texts[n.id] ?? n.text)
         }
 
         // ---- 網頁:重新整理、按鈕按下 ----
@@ -808,8 +1105,36 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         kit.css(keyEl, { opacity: k === 'open' && step.open === true ? Math.sin(Math.PI * kit.progress(local, 0, 800)).toFixed(3) : '0' })
       },
 
+      press(name) {
+        if (!playing || !latest || !name.startsWith('dt:')) return null
+        const [, what, ...rest] = name.split(':')
+        const arg = rest.join(':')
+        const step: DevtoolsStep =
+          what === 'step' ? (JSON.parse(arg) as DevtoolsStep)
+          : what === 'tab' ? { tab: arg }
+          : what === 'pane' ? { pane: arg as Pane }
+          : what === 'open' ? (latest.open ? { close: true } : { open: true })
+          : what === 'look' ? { open: arg }
+          : what === 'inspect' ? { inspect: arg }
+          : what === 'toggle' ? (latest.expanded.includes(arg) ? { collapse: arg } : { expand: arg })
+          : what === 'request' ? { request: Number(arg) }
+          : ({ [what]: true } as DevtoolsStep)
+        const kind = KINDS.find((k) => k in step)
+        if (!kind) return null
+        try {
+          actor.apply!(latest, kind, step)
+          return [step]
+        } catch {
+          return null
+        }
+      },
+
       target(name) {
         switch (name) {
+          case 'ai':
+            return root.querySelector<HTMLElement>('.dt-ai')
+          case 'cmd':
+            return root.querySelector<HTMLElement>('.dt-cmdline')
           case 'window':
             return $('.dt-window')
           case 'page':
@@ -849,6 +1174,30 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     }
   },
 })
+
+/** 選項在這個狀態下相不相關(when 的條件都符合,而且還沒問過) */
+export function askRelevant(ask: DevtoolsAsk, st: DevtoolsState, all: readonly DevtoolsAsk[] = []): boolean {
+  // when 的 asked: 可以寫選項的 id(查 all)或那句話
+  const said = (key: string): string => all.find((a) => a.id === key)?.say ?? key
+  const asked = (say: string): boolean => st.chat.some((c) => (c as { user?: string }).user === said(say))
+  if (!ask.repeat && asked(ask.say)) return false
+  return (ask.when ?? []).every((w) => {
+    if (w.startsWith('tab:')) return st.open && st.tab === w.slice(4)
+    if (w.startsWith('selected:')) return st.open && st.tab === 'elements' && st.selected === w.slice(9)
+    if (w.startsWith('asked:')) return asked(w.slice(6))
+    const flags: Record<string, boolean> = { open: st.open, fixed: st.fixed, cssFixed: st.cssFixed, found: st.found }
+    const not = w.startsWith('!')
+    const key = not ? w.slice(1) : w
+    if (!(key in flags)) throw new Error(`devtools 的 asks.when 不認得「${w}」`)
+    return flags[key] !== not
+  })
+}
+
+/** 腳本和學員做過這些步驟之後的狀態(帶著做的課用) */
+export const stateAfter = (props: Record<string, unknown>, steps: Record<string, unknown>[]): DevtoolsState =>
+  steps.reduce<DevtoolsState>((st, s) => actor.apply!(st, KINDS.find((k) => k in s)!, s as DevtoolsStep), actor.init!(props as DevtoolsProps))
+
+const SPARK = '<svg class="ai-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>'
 
 /** 商品圖片(馬克杯插畫,代替真的圖片檔) */
 const MUG = `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="48" cy="84" rx="30" ry="5" fill="#d9c9b3"/><path d="M24 30h48v38a14 14 0 0 1-14 14H38a14 14 0 0 1-14-14z" fill="#f4efe6" stroke="#8a6f52" stroke-width="3"/><path d="M72 40h6a9 9 0 0 1 0 18h-6" fill="none" stroke="#8a6f52" stroke-width="3"/><path d="M30 46h36" stroke="#6f9a7e" stroke-width="5"/><path d="M38 18c-3 4 3 6 0 10M50 16c-3 4 3 6 0 10M62 18c-3 4 3 6 0 10" fill="none" stroke="#b9a58d" stroke-width="2.5" stroke-linecap="round"/></svg>`

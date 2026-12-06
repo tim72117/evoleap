@@ -134,7 +134,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "evoleap", "title": "evoleap", "version": "1"},
 			"instructions": "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 current_lesson 看位置和可用的工具。\n" +
-				gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page,
+				gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page +
+				"\n課程「軟體課」2.5 的瀏覽器練習場:" + base + gitScenes[browserScene].page,
 		})
 	case "ping":
 		reply(map[string]any{})
@@ -159,7 +160,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		}
 		caller := mcpCaller{s.mcpClients.info(user.ID, r.Header.Get("Mcp-Session-Id")), registered}
 		var text string
-		tools := gittools.Tools()
+		tools := append(gittools.Tools(), gittools.BrowserTools()...)
 		i := slices.IndexFunc(tools, func(t gittools.Tool) bool { return t.Name == p.Name })
 		switch {
 		case p.Name == currentLessonTool:
@@ -192,6 +193,10 @@ func (s *Server) callGitTool(ctx context.Context, user store.User, t gittools.To
 		return "", fmt.Errorf("%s 現在不能用 %s:使用者沒有停在 Git 互動區。\n%s\n%s\n停好之後用 %s 確認,再試一次。",
 			user.Email, t.Name, where, howToEnter(base), currentLessonTool)
 	}
+	if !slices.ContainsFunc(sceneTools(loc.scene), func(x gittools.Tool) bool { return x.Name == t.Name }) {
+		return "", fmt.Errorf("%s 現在不能用 %s:使用者停在「%s」(%s),這個工具是另一種練習場的。先用 %s 看這裡可以用哪些工具。",
+			user.Email, t.Name, gitScenes[loc.scene].labelOr("Git 練習場"), gitScenes[loc.scene].page, currentLessonTool)
+	}
 	s.git.operate(user.ID, loc.scene, caller.label()) // 網頁顯示「由某某操作中」
 	body, err := t.Body(args)
 	if err != nil {
@@ -201,7 +206,7 @@ func (s *Server) callGitTool(ctx context.Context, user store.User, t gittools.To
 		snap := s.git.get(user.ID, loc.scene)
 		return t.Text(snap.Output, snap.Status), nil
 	}
-	snap, err := s.git.do(user.ID, loc.scene, gitOp{Op: body["op"], Path: body["path"], Message: body["message"], Branch: body["branch"]}, false)
+	snap, err := s.git.do(user.ID, loc.scene, gitOp{Op: body["op"], Path: body["path"], Message: body["message"], Branch: body["branch"], Expression: body["expression"], Selector: body["selector"], Target: body["target"]}, false)
 	if err != nil {
 		return "", err
 	}

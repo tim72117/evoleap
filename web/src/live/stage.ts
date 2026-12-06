@@ -99,6 +99,8 @@ export interface Stage {
   pressable(id: string): boolean
   /** 學員點了這位演員的目標:依目前狀態要演的步驟;不能點回傳 null */
   press(id: string, name: string): Step[] | null
+  /** 學員做的這些步驟要不要停下影片(演員的 interrupts;沒寫、或任何一步要停就是 true) */
+  interrupts(id: string, steps: Step[]): boolean
   /** 這位演員要放在舞台左側的浮空按鈕;沒有回傳 null */
   controls(id: string): ActorControl[] | null
   /** 這位演員自動示範的下一步;沒有回傳 null */
@@ -955,6 +957,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     element: resolve,
     pressable: (id) => !!cast[id]?.inst.press,
     press: (id, name) => (cast[id]?.inst.press?.(name) as Step[] | null) ?? null,
+    interrupts: (id, steps) => {
+      const ask = cast[id]?.def.interrupts
+      return !ask || steps.some((s) => ask.call(cast[id].def, s as never) !== false)
+    },
     controls: (id) => cast[id]?.inst.controls?.() ?? null,
     auto: (id) => (cast[id]?.inst.auto?.() as Step[] | null) ?? null,
     get aspect() {

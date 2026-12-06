@@ -15,7 +15,7 @@ type gitReply struct {
 
 func gitTools() []mcpTool {
 	var out []mcpTool
-	for _, t := range gittools.Tools() {
+	for _, t := range append(gittools.Tools(), gittools.BrowserTools()...) {
 		out = append(out, mcpTool{
 			Name:        t.Name,
 			Description: t.Description,

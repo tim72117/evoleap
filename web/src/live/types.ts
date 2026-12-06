@@ -187,6 +187,12 @@ export interface Actor<K extends string = string, S extends object = object, P e
   readonly page?: boolean
   /** 靜態互動時照固定尺寸演出,但自己處理點擊(實例有 press);互動點寫了 interact 時不適用 */
   readonly selfPress?: boolean
+  /**
+   * 學員自己做的這一步,要不要停下影片(自由操作的共通介面,README「自由操作」)。
+   * 會產生新的畫面或文字(回應、改內容、送出)→ true,影片停下來讓學員看;單純點選觀看(切分頁、選取、展開、看細節)→ false,
+   * 照常播放,這一下的結果直接疊在畫面上。沒寫就是 true。每個動作各自決定,播放器不猜。
+   */
+  interrupts?(step: S): boolean
   /** 這個動作要多久(毫秒) */
   duration(kind: K, step: S, props: P, prev: St | undefined): number
   /** camera 為 auto 時建議看哪裡;false = 全景,undefined = 沿用上一個鏡頭 */

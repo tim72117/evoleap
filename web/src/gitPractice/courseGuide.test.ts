@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stateAfter } from '../live/actors/fc2-git/actor'
-import { isViewStep, taskDone, viewSteps } from './courseGuide'
+import { isViewStep, reached, taskDone, viewSteps } from './courseGuide'
 
 const props = { commits: ['建立專案'], work: { 'index.html': 'U', '.env': 'U', 'debug.log': 'U' } }
 
@@ -50,5 +50,31 @@ describe('往回拖', () => {
   it('沒跨過任何分頁步驟也重演(清掉學員中途的對話)', () => {
     const views = [{ at: 10, step: { chat: { say: '一' } } }]
     expect(viewSteps(views, 1, 15, true).steps).toEqual([{ term: 'clear' }, { chat: 'clear' }, { pane: 'screen' }, { chat: { say: '一' } }])
+  })
+})
+
+describe('瀏覽器課(devtools)', () => {
+  it('每一步都跟著播放位置走;往回或按播放時先 reset 再演到目前位置', () => {
+    const views = [
+      { at: 0, step: { open: true } },
+      { at: 1000, step: { tab: 'network' } },
+      { at: 5000, step: { reload: true } },
+    ]
+    expect(isViewStep({ tab: 'console' }, 'devtools')).toBe(true)
+    expect(isViewStep({ tab: 'console' })).toBe(false)
+    const back = viewSteps(views, 3, 2000, true, 'devtools')
+    expect(back.steps[0]).toEqual({ reset: true })
+    expect(back.steps.slice(-2)).toEqual([{ open: true }, { tab: 'network' }])
+    expect(back.applied).toBe(2)
+  })
+})
+
+describe('小任務 ask:代號', () => {
+  const props = { play: true, assistant: {}, asks: [{ id: 'why', say: '為什麼沒變？', turns: [{}] }] }
+  it('代號換成那句話去對照;寫整句也行', () => {
+    const history = [{ chat: { user: '為什麼沒變？' } }]
+    expect(reached('devtools', 'ask:why', props, history)).toBe(true)
+    expect(reached('devtools', 'ask:為什麼沒變？', props, history)).toBe(true)
+    expect(reached('devtools', 'ask:why', props, [])).toBe(false)
   })
 })

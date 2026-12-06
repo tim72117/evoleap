@@ -1,0 +1,4 @@
+/* 演員裡的 AI 助手分頁(aiPane.ts):claude-desktop 填滿分頁 */
+.ai-pane-host { height: 100%; box-sizing: border-box; }
+.ai-pane-host.A-claude-desktop.card { padding: 0; }
+.ai-pane-host .cd-window { height: 100%; }

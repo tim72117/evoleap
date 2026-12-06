@@ -64,7 +64,7 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
     if (item.say !== undefined && !isText(item.say)) fail('的 say 要是一句話')
     if (item.ms !== undefined && !isMs(item.ms)) fail('的 ms 要是 0 以上的毫秒數')
     if (item.try !== undefined && !isText(item.try?.task)) fail('的 try 要寫 task')
-    if (item.try?.until !== undefined && !['ignored-one', 'ignored-all', 'committed'].includes(item.try.until)) fail('的 try.until 不認得')
+    if (item.try?.until !== undefined && !(['ignored-one', 'ignored-all', 'committed', 'retitled', 'found'].includes(item.try.until) || String(item.try.until).startsWith('ask:'))) fail('的 try.until 不認得')
     if (item.mark !== undefined && !isText(item.mark)) fail('的 mark 要是目標名稱')
     if (item.panel && !item.panel.kind && !isText(item.panel.text)) fail('的 panel 要寫 kind 或 text')
     for (const a of [item.do ?? []].flat() as DemoAction[]) {

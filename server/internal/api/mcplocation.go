@@ -144,7 +144,15 @@ func (g *gitSandboxes) location(userID string) mcpLocation {
 	return loc
 }
 
-// toolsAt 是這個位置的工具清單:current_lesson 永遠在;git 工具只在 Git 互動區。
+// sceneTools 是某個練習場可以用的工具:Git 練習場是 git 工具,瀏覽器練習場是 browser_ 工具加重置。
+func sceneTools(scene string) []gittools.Tool {
+	if isBrowserScene(scene) {
+		return append(gittools.BrowserTools(), gittools.ResetTool())
+	}
+	return gittools.Tools()
+}
+
+// toolsAt 是這個位置的工具清單:current_lesson 永遠在;練習場的工具只在互動區。
 func toolsAt(loc mcpLocation) []gittools.Tool {
 	out := []gittools.Tool{{
 		Name: currentLessonTool,
@@ -153,15 +161,15 @@ func toolsAt(loc mcpLocation) []gittools.Tool {
 		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 	}}
 	if loc.interactive {
-		out = append(out, gittools.Tools()...)
+		out = append(out, sceneTools(loc.scene)...)
 	}
 	return out
 }
 
 // howToEnter 說明怎麼走到有工具的地方。
 func howToEnter(base string) string {
-	return fmt.Sprintf("要用 Git 練習的工具,請使用者用同一個帳號登入,打開下面其中一頁並讓分頁看得到:\n- %s%s:停在課程「從做好到上線」0.3 開頭的 Git 互動區(看過去了就把影片拉回開頭)\n- %s%s:Git 練習頁",
-		base, gitScenes[gitCourseScene].page, base, gitScenes[""].page)
+	return fmt.Sprintf("要用練習場的工具,請使用者用同一個帳號登入,打開下面其中一頁並讓分頁看得到:\n- %s%s:停在課程「從做好到上線」0.3 開頭的 Git 互動區(看過去了就把影片拉回開頭)\n- %s%s:Git 練習頁\n- %s%s:課程「軟體課」2.5 的瀏覽器練習場(browser_ 的工具,檢查開發者工具裡的錯誤)",
+		base, gitScenes[gitCourseScene].page, base, gitScenes[""].page, base, gitScenes[browserScene].page)
 }
 
 // describePlace 用一段文字說明位置;課名讀資料庫,讀不到只寫代號。
@@ -210,9 +218,12 @@ func (s *Server) currentLesson(ctx context.Context, user store.User, base string
 	fmt.Fprintf(&b, "帳號:%s\n%s\n%s\n\n這裡可以用的工具:\n", user.Email, where, caller.describe())
 	tools := toolsAt(loc)
 	for _, t := range tools {
-		fmt.Fprintf(&b, "- %s:%s\n", t.Name, strings.TrimPrefix(t.Description, gittools.DescriptionPrefix))
+		fmt.Fprintf(&b, "- %s:%s\n", t.Name, strings.TrimPrefix(strings.TrimPrefix(t.Description, gittools.DescriptionPrefix), gittools.BrowserDescriptionPrefix))
 	}
 	switch {
+	case loc.interactive && isBrowserScene(loc.scene):
+		b.WriteString("\n上面的 browser 工具是模擬的,只改伺服器上的練習場,不會執行真的 JavaScript。先用 browser_console 看錯誤。如果你的工具清單裡沒有它們(清單沒跟著更新)," +
+			"請使用者在 AI 工具裡重新連線這個 MCP 伺服器(Claude Code:輸入 /mcp,選這個伺服器後 Reconnect),網頁保持開著。")
 	case loc.interactive:
 		b.WriteString("\n上面的 git 工具是模擬的,只改伺服器上的練習場。如果你的工具清單裡沒有它們(清單沒跟著更新)," +
 			"請使用者在 AI 工具裡重新連線這個 MCP 伺服器(Claude Code:輸入 /mcp,選這個伺服器後 Reconnect),網頁保持開著。")

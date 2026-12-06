@@ -326,6 +326,13 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
       }
       const own = stage.press(actor, name)
       if (!own) return
+      // 單純點選觀看:不停影片(演員的 interrupts),結果疊在畫面上
+      if (!stage.interrupts(actor, own)) {
+        selfStop.current()
+        const run = { stage, ...stage.react(own as never, { fromFrame: true }) }
+        selfStop.current = play([run], () => measureRef.current())
+        return
+      }
       shell.pause()
       handsOn.current = shell.time
       runSelf(own)
@@ -333,7 +340,18 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     }
     const steps = stage.press(actor, name)
     // 接著後端時:送出去,等後端的狀態回來才演
-    if (!steps || link.press(steps)) return
+    if (!steps) return
+    // 接著後端時:分頁、對話這類畫面的事在這裡演,其餘送後端(後端不認得畫面的步驟)
+    const kind = script.cast[actor]?.actor
+    const view = steps.filter((x) => isViewStep(x as Record<string, unknown>, kind))
+    const rest = steps.filter((x) => !isViewStep(x as Record<string, unknown>, kind))
+    if (rest.length && link.press(rest)) {
+      if (view.length) {
+        record(view)
+        runSelf(view)
+      }
+      return
+    }
     light(name)
     record(steps)
     runSelf(steps)
@@ -394,9 +412,16 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     }
   }
   // 後端練習場的狀態演到舞台上:接在目前的畫面後面;reset 先回到腳本的起始狀態。不重新載入,大小位置不變
-  const showSynced = (steps: ScriptStep[], { reset, animate }: { reset: boolean; animate: boolean }): void => {
+  const showSynced = (all: ScriptStep[], { reset, animate }: { reset: boolean; animate: boolean }): void => {
     const stage = stageRef.current
     if (!stage) return
+    // 瀏覽器課:學員自己已經做過的(例如開著開發者工具)不必再演,跳過演不出來的步驟
+    let steps = all
+    if (script.cast[actor]?.actor === 'devtools') {
+      steps = []
+      const props = script.cast[actor]?.props ?? {}
+      for (const s of all) if (canPerform(props, [...(reset ? [] : historyRef.current), ...steps] as Record<string, unknown>[], s as Record<string, unknown>, 'devtools')) steps.push(s)
+    }
     selfStop.current()
     if (reset) {
       stage.unreact()
@@ -428,9 +453,9 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
   const act = (step: ScriptStep): void => {
     const stage = stageRef.current
     // 學員已經做過、現在做不了的步驟先擋掉(不送後端)
-    if (!stage || !canPerform(script.cast[actor]?.props ?? {}, historyRef.current, step)) return
+    if (!stage || !canPerform(script.cast[actor]?.props ?? {}, historyRef.current, step, script.cast[actor]?.actor)) return
     // 分頁、終端機、對話是畫面的事,接著後端也在這裡演;其他步驟送後端,等回來才演
-    if (!isViewStep(step as Record<string, unknown>) && link.run(step)) return
+    if (!isViewStep(step as Record<string, unknown>, script.cast[actor]?.actor) && link.run(step)) return
     try {
       selfStop.current()
       const run = { stage, ...stage.react([step] as never) }
@@ -915,7 +940,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
         />
       )}
       {moment.keep && demo && (
-        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} elementOf={elementOf} />
+        <GuideLayer plan={demo.plan} at={demo.at} shell={demo.shell} actor={script.cast[actor]?.actor ?? ''} props={script.cast[actor]?.props ?? {}} history={history} ready={!!self && !!shownStage} act={act} elementOf={elementOf} />
       )}
       {hintSlot && hint && createPortal(hint, hintSlot)}
     </div>

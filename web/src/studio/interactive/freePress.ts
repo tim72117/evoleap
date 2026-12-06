@@ -136,6 +136,18 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     if (!el || !s || !actor || !steps?.length) return page ? undefined : forward(e)
     e.stopPropagation()
     e.preventDefault()
+    // 單純點選觀看(演員說不用停,例如切分頁、選取):影片照常播放,這一下的結果疊在畫面上
+    if (!stage.interrupts(actor, steps.map((x) => ({ ...x, on: actor })))) {
+      const quick = stage.react(steps.map((x) => ({ ...x, on: actor })), { fromFrame: true })
+      const began = performance.now()
+      const tickQuick = (now: number) => {
+        const ms = Math.min(quick.duration, now - began)
+        stage.reactAt(quick.id, ms)
+        if (ms < quick.duration) requestAnimationFrame(tickQuick)
+      }
+      requestAnimationFrame(tickQuick)
+      return
+    }
     if (s.playing) s.pause()
     cancelAnimationFrame(raf)
     // 第一下接在畫面目前的狀態上,之後接在上一下的結果上

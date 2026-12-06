@@ -22,7 +22,9 @@ export type AiCtl = {
 type Opts = {
   /** 膠囊左邊的圖示(svg 字串) */
   icon: string
-  ask: readonly AiAsk[]
+  /** 選項。給函式時每次打開選單都重算:只列出目前情境相關的;空清單顯示 emptyText */
+  ask: readonly AiAsk[] | (() => readonly AiAsk[])
+  emptyText?: string
   /** 膠囊沒展開選單時的字 */
   placeholder?: string
   /** 選好之後,選單收合 COLLAPSE_MS 才呼叫(先收好再動畫面,學員才看得出是 AI 做的) */
@@ -82,7 +84,14 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
     field.textContent = placeholder
     menu.className = 'ai-menu'
     menu.setAttribute('role', 'menu')
-    menu.innerHTML = opts.ask.map((a) => `<button type="button" role="menuitem" data-ask="${esc(a.id)}">${esc(a.say)}</button>`).join('')
+    const list = typeof opts.ask === 'function' ? opts.ask() : opts.ask
+    if (!list.length) {
+      menu.className = 'ai-menu ai-reply'
+      menu.setAttribute('role', 'status')
+      menu.textContent = opts.emptyText ?? '現在沒有要問 AI 的事，先看看畫面。'
+      return setMenu(true)
+    }
+    menu.innerHTML = list.map((a) => `<button type="button" role="menuitem" data-ask="${esc(a.id)}">${esc(a.say)}</button>`).join('')
     setMenu(true)
   }
   const reply = (text: string): void => {
@@ -141,7 +150,8 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   })
   menu.addEventListener('click', (e) => {
     const pick = (e.target as Element).closest<HTMLElement>('[data-ask]')
-    const ask = pick && opts.ask.find((a) => a.id === pick.dataset.ask)
+    const all = typeof opts.ask === 'function' ? opts.ask() : opts.ask
+    const ask = pick && all.find((a) => a.id === pick.dataset.ask)
     if (!ask || busy) return
     setBusy(true)
     setMenu(false) // 選了之後選單先收合,AI 的回覆好了再展開

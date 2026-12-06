@@ -3,8 +3,7 @@ import { clearMark, setMark } from '../live/mark'
 import type { Shell } from '../live/shell'
 import type { ScriptStep } from '../live/types'
 import { actionsOf, locate, type DemoPlan } from '../studio/interactive/demoEngine'
-import { stateAfter } from '../live/actors/fc2-git/actor'
-import { isViewStep, taskDone, viewSteps } from './courseGuide'
+import { isViewStep, reached, viewSteps } from './courseGuide'
 
 // 帶著做的 git 課的播放控制:照播放位置讓腳本操作面板(做不到的步驟就跳過,學員做過的結果不重置)、
 // 在小任務的段尾暫停、框起重點。畫面上不另外放東西:說明交給旁白、字幕與演員,停下來時學員做完按播放繼續。
@@ -23,6 +22,8 @@ type Props = {
   /** 這份清單在時間軸上的開始 */
   at: number
   shell: () => Shell | undefined
+  /** 演員名稱(fc2-git、devtools):小任務的判斷依演員不同 */
+  actor: string
   props: Record<string, unknown>
   /** 面板上演過的步驟(學員的、腳本的、AI 工具的) */
   history: ScriptStep[]
@@ -34,7 +35,7 @@ type Props = {
   elementOf: (target: string) => HTMLElement | null
 }
 
-export function GuideLayer({ plan, at, shell, props, history, ready, act, elementOf }: Props) {
+export function GuideLayer({ plan, at, shell, actor, props, history, ready, act, elementOf }: Props) {
   const [index, setIndex] = useState(0)
   /** 目前掛著圈選標記的元素(只清自己掛的) */
   const marked = useRef<HTMLElement | null>(null)
@@ -47,13 +48,15 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, elemen
   /** 終端機分頁與指令(term、pane)已經演到第幾個:它們跟著播放位置走,往回拖也要回去(其他動作是學員的結果,不倒退) */
   const viewApplied = useRef(0)
   const wasPlaying = useRef(false)
+  /** 學員做完任務、自動接著播:畫面是他剛做出來的,不用回到說明畫面 */
+  const autoResumed = useRef(false)
 
   useEffect(() => {
     if (!ready) return
     let raf = 0
     const timed = plan.items.flatMap((item, i) => actionsOf(item).map((a) => ({ ...a, at: plan.starts[i] + a.at }))).sort((x, y) => x.at - y.at)
-    const views = timed.filter((a) => isViewStep(a.step as Record<string, unknown>))
-    const doing = timed.filter((a) => !isViewStep(a.step as Record<string, unknown>))
+    const views = timed.filter((a) => isViewStep(a.step as Record<string, unknown>, actor))
+    const doing = timed.filter((a) => !isViewStep(a.step as Record<string, unknown>, actor))
     const frame = (): void => {
       raf = requestAnimationFrame(frame)
       const player = latest.current.shell()
@@ -64,13 +67,17 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, elemen
       // 接著播、或拖了時間軸:AI 對話框正在示範的那一輪中止,免得和腳本混在一起
       const seeked = t < from || (!player.playing && Math.abs(t - from) > 50) || t - from > JUMP_MS
       if ((player.playing && !wasPlaying.current) || seeked) window.dispatchEvent(new CustomEvent('course-ai-cancel'))
+      const wasPlayingBefore = wasPlaying.current
       wasPlaying.current = player.playing
       setIndex(locate(plan, t).index)
       if (player.playing) setWaiting(null)
       const before = viewApplied.current
       // 往回拖就重演,不管有沒有跨過分頁步驟(學員中途和 AI 的對話才會一致地清掉)
-      const back = t < from - BACK_MS
-      const view = viewSteps(views as { at: number; step: Record<string, unknown> }[], before, t, back)
+      // 瀏覽器課:學員玩過之後按播放,也把畫面帶回目前這段說明的樣子
+      const resumed = actor === 'devtools' && player.playing && !wasPlayingBefore && !autoResumed.current
+      if (player.playing) autoResumed.current = false
+      const back = t < from - BACK_MS || resumed
+      const view = viewSteps(views as { at: number; step: Record<string, unknown> }[], before, t, back, actor)
       viewApplied.current = view.applied
       // 往回:先照播放位置重演分頁、終端機與對話
       const rewound = back || view.applied < before
@@ -87,18 +94,21 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, elemen
         const end = plan.starts[i] + plan.lengths[i] - HOLD_MS
         const { props: p, history: h } = latest.current
         if (!item.try || !(from < end && t >= end)) return
-        if (item.try.until && taskDone(item.try.until, p, stateAfter(p, h))) return
+        if (item.try.until && reached(actor, item.try.until, p, h)) return
         player.pause()
         setWaiting(i)
       })
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [plan, at, ready])
+  }, [plan, at, ready, actor])
 
   const item = plan.items[waiting ?? index]
+  /** 'ai-button' 是播放列上的 AI 圖示(全課共通的發話入口,不在演員身上);其他是演員身上的目標 */
+  const markTarget = (name: string): HTMLElement | null =>
+    name === 'ai-button' ? ([...document.querySelectorAll<HTMLElement>('[data-ai-button]')].find((b) => b.checkVisibility?.() ?? true) ?? null) : elementOf(name)
   const until = waiting === null ? undefined : item.try?.until
-  const done = !!until && ready && taskDone(until, props, stateAfter(props, history))
+  const done = !!until && ready && reached(actor, until, props, history)
   // 做完了(自己點或 AI 工具做的):停一下就接著播
   useEffect(() => {
     if (!done) return
@@ -106,7 +116,10 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, elemen
     let timer = 0
     const resume = (): void => {
       if (document.querySelector('.ai-dock[data-busy="true"]')) timer = window.setTimeout(resume, 300)
-      else latest.current.shell()?.play()
+      else {
+        autoResumed.current = true
+        latest.current.shell()?.play()
+      }
     }
     timer = window.setTimeout(resume, RESUME_MS)
     return () => window.clearTimeout(timer)
@@ -114,7 +127,8 @@ export function GuideLayer({ plan, at, shell, props, history, ready, act, elemen
 
   useEffect(() => {
     const update = (): void => {
-      const target = item.mark && waiting === null ? elementOf(item.mark) : null
+      // 等學員用 AI 圖示發問時,框起來的對話框一直留著提示
+      const target = item.mark && (waiting === null || item.try?.until?.startsWith('ask:')) ? markTarget(item.mark) : null
       if (marked.current && marked.current !== target) clearMark(marked.current)
       if (target) setMark(target)
       marked.current = target

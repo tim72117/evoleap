@@ -33,7 +33,8 @@ const sorted = (v: unknown): string =>
   JSON.stringify(v, (_, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x))
 /** 後端的起始狀態和腳本裡的演員一樣,步驟才接得上 */
 export const sameStart = (server: Record<string, unknown>, script: Record<string, unknown>): boolean =>
-  ['commits', 'work', 'ignore'].every((k) => sorted(server[k] ?? []) === sorted(script[k] ?? []))
+  // 瀏覽器練習場的起始狀態是 Console 裡原有的訊息
+  ('console' in server ? ['console'] : ['commits', 'work', 'ignore']).every((k) => sorted(server[k] ?? []) === sorted(script[k] ?? []))
 
 /** 畫面上演過 shown 這些步驟,收到 next:接著演哪幾步;reset 表示要回到起始狀態重來 */
 export function stepsToPlay(shown: { run: number; keys: string[] } | null, next: { run: number; steps: unknown[] }): { reset: boolean; steps: unknown[]; keys: string[] } {

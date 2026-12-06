@@ -133,6 +133,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
       script={script}
       pageTitle={lesson.title}
       interaction={selfContained ? 'static' : 'stage'}
+      sandbox={course.slug === 'software' && lesson.id === '2.5' ? 'software-2.5' : undefined}
       prepare={prepare}
       course={{
         docTitle: documentTitle(lessonDocTitle(lesson.title, courseName)),

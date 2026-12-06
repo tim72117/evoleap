@@ -268,9 +268,6 @@
 .A-fc2-git .gt-ai { display: none; }
 .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-areas, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-graph, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-play, .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-term { display: none; }
 .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-ai { display: block; flex: 1 1 0; min-height: 0; width: 100%; max-width: 46em; align-self: center; }
-.A-fc2-git .gt-ai-host { height: 100%; box-sizing: border-box; }
-.A-fc2-git .gt-ai-host.A-claude-desktop.card { padding: 0; }
-.A-fc2-git .gt-ai-host .cd-window { height: 100%; }
 /* 手機橫拿:高度很小,AI 助手分頁只留對話(標題列與輸入框收起),分頁按鈕壓低 */
 @media (max-height: 500px) and (orientation: landscape) {
   .A-fc2-git.is-play .gt-tabs button { min-height: calc(2.25 * var(--gt-u)); }
@@ -286,6 +283,3 @@
   .A-fc2-git.is-play .gt-frame:has(.gt-ai)[data-pane="screen"] .gt-arrow-add { display: none; }
   .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-ai { max-width: 70em; }
 }
-.A-fc2-git .gt-ai-host .gt-ask-input { cursor: pointer; pointer-events: auto; }
-.A-fc2-git .gt-ai-host .gt-ask-input:hover .cd-placeholder { color: var(--fg); }
-.A-fc2-git .gt-ai-host .gt-ask-input:focus-visible { outline: 2px solid var(--claude); outline-offset: 2px; }

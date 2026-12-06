@@ -915,5 +915,6 @@ packs/<name>/
 - `host`:演員自己的畫面元素(演員根要有 `position`);對話框是蓋在底部的浮層,不預留空間,層級在演員內容之上(圈選框之類演員內的東西不會蓋到它)。
 - `ask`:`{ id, say }` 的選項;學員點一個,選單先收合 `COLLAPSE_MS`(0.45 秒)才呼叫 `onAsk(ask, { reply, later })`,所以演員改畫面的動作會在收合之後。`later(ms, fn)` 等一下再做(畫面離開或被中止就不做)、`reply(text)` 回一句話(幾秒後自己收起);結果演在別處時改用 `close()` 先收起對話框,做完呼叫 `done()`(之前再打開選單只會顯示處理中)。帶著做的課在接著播放或拖時間軸時送 `course-ai-cancel`,中止這一輪。
 - 配色與縮放用變數:演員在自己的根上設 `--ai-u`(單位長度)、`--ai-text`、`--ai-surface`、`--ai-line`、`--ai-soft`、`--ai-shadow`(見 `fc2-git/actor.css` 的寫法),不用改 `aiDock.css`。
+- **發話一律從播放列(或手機工具列)的 AI 圖示發出**,演員畫面上的輸入框只是提示,不能點。要提示學員發話的小任務,`mark` 寫 `"ai-button"` 就會框起那個圖示;`try.until` 寫 `"ask:<選項那句話>"`,學員選了那句、對話演完就自動接著播(自動接著播不還原畫面)。`interrupts(step)`(演員宣告):單純點選觀看的操作不停影片,產生新畫面或文字的才停。
 - 頁面(`InteractiveScenePage`)偵測到 `.ai-dock` 就在播放器控制列與工具列顯示 AI 圖示,用 window 事件 `course-ai-toggle`(切換)與 `course-ai-state`(狀態,detail 是 open)溝通;打開時頁面先暫停播放。
 - 圈選(`mark.ts`,`data-guide-mark`)掛在目標元素本身,不另疊一層,所以不會蓋到對話框;舞台的 `callout` 與帶著做的互動點都用它(半透明底色閃動,舞台依時間決定濃淡),不再把其他地方壓暗。

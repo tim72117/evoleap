@@ -103,7 +103,8 @@ func TestMCPProtocol(t *testing.T) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
 	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,wait_live_report,"+
-		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground" {
+		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
+		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)
 	}
 	if text, isErr := textOf(t, res["3"]); isErr || !strings.Contains(text, `"version":3`) {
@@ -195,6 +196,43 @@ func TestMCPGitTools(t *testing.T) {
 		`POST /api/git-sandbox/ops {"branch":"dev","op":"switch"}`,
 		`POST /api/git-sandbox/ops {"op":"log"}`,
 		`POST /api/git-sandbox/ops {"op":"reset"}`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("送到後端的請求:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// 瀏覽器練習場的工具:送出對應的 op,回給 AI 的就是後端給的 output(不再加狀態)
+func TestMCPBrowserTools(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+string(b)))
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"output":"Console(1 則)","status":"不該出現"}`))
+	}))
+	defer srv.Close()
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	var lines []string
+	for i, x := range []string{
+		`"name":"browser_console"`,
+		`"name":"browser_eval","arguments":{"expression":"document.querySelector('#cartBtn')"}`,
+		`"name":"browser_eval","arguments":{}`,
+		`"name":"browser_fix"`,
+	} {
+		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{%s}}`, i+1, x))
+	}
+	res := runLines(t, c, lines...)
+	if text, isErr := textOf(t, res["1"]); isErr || text != "Console(1 則)" {
+		t.Errorf("browser_console: %q", text)
+	}
+	if text, isErr := textOf(t, res["3"]); !isErr || !strings.Contains(text, "要寫 expression") {
+		t.Errorf("缺參數: %q", text)
+	}
+	want := []string{
+		`POST /api/git-sandbox/ops {"op":"console"}`,
+		`POST /api/git-sandbox/ops {"expression":"document.querySelector('#cartBtn')","op":"eval"}`,
+		`POST /api/git-sandbox/ops {"op":"fix"}`,
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("送到後端的請求:\n%s", strings.Join(got, "\n"))

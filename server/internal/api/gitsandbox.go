@@ -57,7 +57,7 @@ type gitRepo struct {
 	ignored, rules []string
 	savedRules     []string // 最後一次 commit 進去的 .gitignore 規則(同演員的 savedRules)
 	commits        []gitCommit
-	gone           int // 撤銷掉的 commit 數:演員留著它們(標成 gone),所以新 commit 的編號要把它們算進去,id 才會和演員一樣
+	gone           int               // 撤銷掉的 commit 數:演員留著它們(標成 gone),所以新 commit 的編號要把它們算進去,id 才會和演員一樣
 	branches       map[string]string // 分支 → 最後一個 commit 的 id
 	order          []string
 	head           string
@@ -101,10 +101,12 @@ func newCourseGitRepo() *gitRepo {
 // gitScene 是一種練習場:對應的網頁與起始狀態。
 type gitScene struct {
 	page  string
-	place mcpPlace // 這一頁在 MCP 眼中的位置(mcplocation.go)
-	label string   // 加在回給 AI 的狀態最前面;空字串不加
-	repo  func() *gitRepo
-	props func() map[string]any // 演員 fc2-git 的起始 props
+	place mcpPlace              // 這一頁在 MCP 眼中的位置(mcplocation.go)
+	label string                // 加在回給 AI 的狀態最前面;空字串不加
+	repo  func() *gitRepo       // Git 練習場;瀏覽器練習場是 nil
+	props func() map[string]any // 演員的起始 props(Git 練習場是 fc2-git,瀏覽器練習場是 devtools)
+	// browser 不是 nil 的是瀏覽器練習場(browsersandbox.go):演員 devtools,工具是 browser_*
+	browser func() *browserPage
 }
 
 const gitCourseScene = "launch-0.3"
@@ -128,12 +130,29 @@ var gitScenes = map[string]gitScene{
 			return map[string]any{"commits": []string{gitCourseMessage}, "work": work, "ignore": []string{}}
 		},
 	},
+	browserScene: {
+		page:    "/courses/software/2-5",
+		place:   mcpPlace{"software", "2.5"},
+		label:   "2.5 瀏覽器練習場",
+		browser: newBrowserPage,
+		props:   browserProps,
+	},
+}
+
+func (c gitScene) labelOr(dflt string) string {
+	if c.label == "" {
+		return dflt
+	}
+	return c.label
 }
 
 // header 是回給 AI 的第一行,讓它知道現在操作的是哪一個練習場。
 func (c gitScene) header() string {
 	if c.label == "" {
 		return ""
+	}
+	if c.browser != nil {
+		return fmt.Sprintf("【目前是%s(%s):模擬的網頁「小森選物」和它的開發者工具,不會執行真的 JavaScript,也不碰任何檔案】\n", c.label, c.page)
 	}
 	return fmt.Sprintf("【目前操作的是%s(%s),和 %s 的練習場分開保存】\n", c.label, c.page, gitPagePath)
 }
@@ -406,6 +425,11 @@ type gitOp struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`
 	Branch  string `json:"branch"`
+	// 瀏覽器練習場:eval 的程式碼;step 是網頁上學員點按的一步(browsersandbox.go)
+	Expression string         `json:"expression"`
+	Selector   string         `json:"selector"` // browser_styles 的元素,預設 .name
+	Target     string         `json:"target"`   // browser_fix:js(預設)或 css
+	Step       map[string]any `json:"step"`
 }
 
 func gitCheckText(s, what string, max int) error {
@@ -747,8 +771,9 @@ func (r *gitRepo) log() string {
 // gitSandbox 是一位使用者在一個場景的練習場。
 type gitSandbox struct {
 	scene   string
-	seen    uint64 // 最後一次有頁面連上或在頁面上操作的順序;大的是目前使用中的
-	repo    *gitRepo
+	seen    uint64       // 最後一次有頁面連上或在頁面上操作的順序;大的是目前使用中的
+	repo    *gitRepo     // Git 練習場
+	browser *browserPage // 瀏覽器練習場(和 repo 只有一個不是 nil)
 	version int
 	run     int // 重置次數:頁面據此知道要從頭演
 	steps   []gitStep
@@ -791,9 +816,31 @@ func (d *gitSandbox) snapshot() gitSnapshot {
 		Scene:    d.scene, Version: d.version, Run: d.run,
 		Props:   gitScenes[d.scene].props(),
 		Steps:   append([]gitStep{}, d.steps...),
-		History: append([]string{}, d.history...), Status: gitScenes[d.scene].header() + d.repo.status(),
+		History: append([]string{}, d.history...), Status: gitScenes[d.scene].header() + d.status(),
 	}
 }
+
+func (d *gitSandbox) status() string {
+	if d.browser != nil {
+		return d.browser.status()
+	}
+	return d.repo.status()
+}
+
+// reset 回到場景一開始的樣子。
+func (d *gitSandbox) reset() {
+	sc := gitScenes[d.scene]
+	d.repo, d.browser, d.steps, d.history = nil, nil, nil, nil
+	if sc.browser != nil {
+		d.browser = sc.browser()
+	} else {
+		d.repo = sc.repo()
+	}
+	d.run++
+}
+
+// isBrowserScene:這個場景是不是瀏覽器練習場。
+func isBrowserScene(scene string) bool { return gitScenes[scene].browser != nil }
 
 // gitSandboxes 只放記憶體,重啟就沒了(同即時腳本)。份數有上限,沒有頁面連著又太久沒用的會清掉。
 type gitSandboxes struct {
@@ -841,7 +888,12 @@ func (g *gitSandboxes) doc(userID, scene string) *gitSandbox {
 			}
 			delete(g.docs, oldest)
 		}
-		d = &gitSandbox{scene: scene, repo: gitScenes[scene].repo(), subs: map[chan gitSnapshot]struct{}{}}
+		d = &gitSandbox{scene: scene, subs: map[chan gitSnapshot]struct{}{}}
+		if b := gitScenes[scene].browser; b != nil {
+			d.browser = b()
+		} else {
+			d.repo = gitScenes[scene].repo()
+		}
 		g.docs[key] = d
 	}
 	d.used = now
@@ -862,14 +914,41 @@ func (g *gitSandboxes) do(userID, scene string, o gitOp, fromPage bool) (gitSnap
 		g.seq++
 		d.seen = g.seq
 	}
-	switch o.Op {
-	case "log":
+	if isBrowserOp(o.Op) != (d.browser != nil) && o.Op != "reset" {
+		if d.browser != nil {
+			return gitSnapshot{}, badGit("目前連著的是%s,不能用 git 的操作。這裡的工具是 browser_console、browser_elements、browser_network、browser_styles、browser_eval、browser_fix、browser_reload", gitScenes[scene].label)
+		}
+		return gitSnapshot{}, badGit("目前連著的是 Git 練習場,不是「%s」(%s)。要用 browser_ 的工具,請使用者打開那一頁", gitScenes[browserScene].label, gitScenes[browserScene].page)
+	}
+	switch {
+	case o.Op == "log":
 		snap := d.snapshot()
 		snap.Output = gitScenes[scene].header() + d.repo.log()
 		return snap, nil
-	case "reset":
-		d.repo, d.steps, d.history = gitScenes[scene].repo(), nil, nil
-		d.run++
+	case o.Op == "reset":
+		d.reset()
+	case d.browser != nil:
+		if len(d.steps) >= gitMaxSteps {
+			return gitSnapshot{}, badGit("練習場操作太多次了,用 reset_playground 重來")
+		}
+		steps, command, output, err := d.browser.do(o)
+		if err != nil {
+			return gitSnapshot{}, err
+		}
+		output = gitScenes[scene].header() + output
+		if len(steps) == 0 && command == "" {
+			snap := d.snapshot() // 沒有任何改變(例如看不懂的指令):不用推給頁面
+			snap.Output = output
+			return snap, nil
+		}
+		d.steps = append(d.steps, steps...)
+		if command != "" {
+			d.history = append(d.history, command)
+			if len(d.history) > 30 {
+				d.history = d.history[len(d.history)-30:]
+			}
+		}
+		return g.publish(d, output), nil
 	default:
 		if len(d.steps) >= gitMaxSteps {
 			return gitSnapshot{}, badGit("練習場操作太多次了,用 reset_playground 重來")
@@ -977,8 +1056,8 @@ func (g *gitSandboxes) get(userID, scene string) gitSnapshot {
 
 // gitPageClosed 是頁面沒開時給 AI 看的訊息:要告訴使用者去開哪一頁。base 是網站網址(可以是空字串)。
 func gitPageClosed(email, base string) string {
-	return fmt.Sprintf("%s 現在沒有切在 Git 練習場:請使用者用這個帳號登入網站、打開下面其中一頁並停在那裡(課程頁要停在開頭的 Git 互動區),再試一次:\n- %s%s(練習頁)\n- %s%s(課程「從做好到上線」0.3)",
-		email, base, gitScenes[""].page, base, gitScenes[gitCourseScene].page)
+	return fmt.Sprintf("%s 現在沒有切在練習場:請使用者用這個帳號登入網站、打開下面其中一頁並停在那裡(課程頁要停在開頭的互動區),再試一次:\n- %s%s(Git 練習頁)\n- %s%s(課程「從做好到上線」0.3 的 Git 互動區)\n- %s%s(課程「軟體課」2.5 的瀏覽器練習場,用 browser_ 的工具)",
+		email, base, gitScenes[""].page, base, gitScenes[gitCourseScene].page, base, gitScenes[browserScene].page)
 }
 
 // requireGitPage 讓練習場只在這個帳號切到對應頁面時可用,回傳要用的場景:

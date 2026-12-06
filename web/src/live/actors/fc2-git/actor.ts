@@ -51,7 +51,8 @@ import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
 import { historyStep, runTerminal, statusShort, WELCOME, type Line } from '../../../gitPractice/terminal'
 import { mountAiDock, type AiCtl } from '../../aiDock'
-import claudeDesktop, { type ClaudeKind, type ClaudeStep } from '../claude-desktop/actor'
+import { chatKind, chatMs, mountAiPane } from '../../aiPane'
+import type { ClaudeStep } from '../claude-desktop/actor'
 import './actor.css'
 
 type GitKind = 'change' | 'create' | 'remove' | 'add' | 'unstage' | 'commit' | 'restore' | 'ignore' | 'unignore' | 'revert' | 'reset' | 'drop' | 'branch' | 'switch' | 'pr' | 'merge' | 'tag' | 'view' | 'term' | 'pane' | 'chat'
@@ -84,7 +85,6 @@ type View = 'both' | 'areas' | 'graph'
 type Pane = 'screen' | 'repo' | 'term' | 'ai'
 const PANES: readonly string[] = ['screen', 'repo', 'term', 'ai']
 /** AI 助手分頁能放的步驟 */
-const chatKind = (s: ClaudeStep): ClaudeKind | undefined => (['user', 'say', 'tool'] as const).find((k) => k in s)
 export type GitAsk = { say: string; run: 'save' | 'protect' | 'scan' | 'changes' | 'revert' | 'tell'; text?: string }
 const ASK_RUNS: readonly string[] = ['save', 'protect', 'scan', 'changes', 'revert', 'tell']
 
@@ -100,6 +100,26 @@ export function changesNote(st: { work: { name: string }[]; stage: { name: strin
 export type AskTurn = { chat: { user?: string; say?: string; tool?: string; arg?: string; result?: string; out?: string }; press?: string[] }[]
 
 /** 選了課程的一個 AI 選項之後,對話裡依序發生什麼:每一段對話,和接著要做的操作。最後一段一定是 AI 的回覆 */
+/** 課程的 AI 選項在這個狀態下相不相關:沒東西可存就不列「存檔」、沒有存檔點就不列「退回」 */
+export function askRelevant(ask: GitAsk, st: GitState): boolean {
+  const dirty = st.work.length > 0 || st.stage.length > 0
+  const risky = [...st.work, ...st.stage].some((f) => riskOf(f.name) && f.name !== '.gitignore')
+  const hasCommit = st.commits.some((c) => !c.gone)
+  switch (ask.run) {
+    case 'save':
+    case 'changes':
+      return dirty
+    case 'protect':
+      return dirty
+    case 'scan':
+      return risky
+    case 'revert':
+      return hasCommit
+    default:
+      return true
+  }
+}
+
 export function askTurn(ask: GitAsk, st: GitState): AskTurn {
   const turn: AskTurn = [{ chat: { user: ask.say } }]
   const run = (arg: string, press?: string[], out?: string) => turn.push({ chat: { tool: 'Bash', arg, result: '完成', ...(out ? { out } : {}) }, press })
@@ -550,11 +570,16 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
   duration(kind, step) {
     if (kind !== 'chat' || step.chat === ('clear' as unknown)) return DUR[kind]
     const chat = step.chat as ClaudeStep
-    return claudeDesktop.duration(chatKind(chat)!, chat, {}, undefined)
+    return chatMs(chat)
   },
 
   autoFocus() {
     return false
+  },
+
+  // 切分頁、看終端機只是看,不停影片;改檔案、add、commit、對話才停
+  interrupts(step) {
+    return !('pane' in step || 'view' in step)
   },
 
   mount(root, props) {
@@ -653,7 +678,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
           ctl.later(at, () => {
             if (!failed) talk(chat)
           })
-          at += claudeDesktop.duration(chatKind(chat)!, chat, {}, undefined) + 150
+          at += chatMs(chat) + 150
           // 指令那一行出現之後才動檔案:每個操作各留一段動畫時間
           for (const name of t.press ?? []) {
             ctl.later(at, () => {
@@ -671,7 +696,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
       }
       mountAiDock(frame, {
         icon: icon(ICONS.spark, 'ai-ico'),
-        ask: own ?? AI_ASK,
+        ask: own ? () => own.filter((a) => !latest || askRelevant(a, latest)) : AI_ASK,
         onAsk: (ask, { reply, later, close, done }) => {
           if (!latest) return reply('我還沒看到檔案，等一下再試。')
           const mine = own?.find((a) => a.id === ask.id)
@@ -718,41 +743,8 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
       }
     }
 
-    // AI 助手分頁:畫面就是 claude-desktop(同一個元件),對話照 chat 動作的狀態畫
-    let chatView: ReturnType<typeof claudeDesktop.mount> | null = null
-    if (assistant) {
-      const host = root.querySelector<HTMLElement>('.gt-ai-host')!
-      host.style.fontSize = '16px'
-      chatView = claudeDesktop.mount(host, { look: 'card', title: assistant.title ?? 'AI 助手', folder: assistant.folder ?? '~/projects', model: assistant.model ?? 'AI 模型', branch: 'main', mode: 'ask', sessions: assistant.sessions ?? [], plain: true,
-        ...(props.asks ? { labels: { placeholder: '點這裡，選要對 AI 說的話' } } : {}) })
-      // 有課程的 AI 選項時,點對話的輸入框就是打開那份選單(和播放列的 AI 圖示同一個)
-      const input = host.querySelector<HTMLElement>('.cd-input')
-      if (props.asks && playing && input) {
-        input.classList.add('gt-ask-input')
-        input.setAttribute('role', 'button')
-        input.setAttribute('tabindex', '0')
-        input.setAttribute('aria-label', '選要對 AI 說的話')
-        input.setAttribute('aria-haspopup', 'menu')
-        input.setAttribute('aria-expanded', 'false')
-        const state = (e: Event): void => {
-          if (!input.isConnected) return window.removeEventListener('course-ai-state', state)
-          input.setAttribute('aria-expanded', String((e as CustomEvent).detail === true))
-        }
-        window.addEventListener('course-ai-state', state)
-        const open = (e: Event): void => {
-          e.preventDefault()
-          e.stopPropagation()
-          window.dispatchEvent(new CustomEvent('course-ai-toggle'))
-          // 鍵盤打開的:焦點移進選單(Esc 由對話框收)
-          if (e.type === 'keydown') frame.querySelector<HTMLElement>('.ai-dock [role="menuitem"]')?.focus()
-        }
-        input.addEventListener('click', open)
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') open(e)
-          else if (e.key === 'Escape' && input.getAttribute('aria-expanded') === 'true') open(e)
-        })
-      }
-    }
+    // AI 助手分頁:畫面就是 claude-desktop(共用的 aiPane.ts),對話照 chat 動作的狀態畫
+    const chatView = assistant ? mountAiPane(root.querySelector<HTMLElement>('.gt-ai-host')!, assistant, !!props.asks && playing) : null
 
     // ---------- 模擬終端機(props.terminal) ----------
     let tab: Pane = 'screen'
@@ -930,16 +922,8 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
           setPane(st.pane)
         }
         lastSeq = st.paneSeq
-        if (chatView) {
-          const events = st.chat.map((step, i) => {
-            const k = chatKind(step)!
-            const dur = claudeDesktop.duration(k, step, {}, undefined)
-            // 最新一段正在演:照這一步的進度;其他的已經演完
-            const q = i === st.chat.length - 1 && kind === 'chat' ? p : 1
-            return { kind: k, step, start: 0, dur, local: q * dur, p: q }
-          })
-          chatView.render({ events, view: null } as unknown as Parameters<NonNullable<typeof chatView>['render']>[0], ms)
-        }
+        // 最新一段正在演:照這一步的進度;其他的已經演完
+        chatView?.(st.chat, kind === 'chat' ? p : 1, ms)
         if (scriptEl) {
           // 最新一次的指令邊演邊打字(前 45%),打完才印輸出;其他次直接全部印出
           const lastRun = st.script.length - 1
