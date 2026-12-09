@@ -61,8 +61,8 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     topic: { path: TOPIC_PATHS.launch },
     interaction: () => 'static',
     markDraft: true,
-    // 0.3 開場就是 git 練習面板
-    autoStart: (id) => id === '0.3',
+    // 0.3 開場就是 git 練習面板,1.1 是「AI／公開網址」分頁,2.8 是「本機／正式環境」分頁的 AI 練習面板
+    autoStart: (id) => id === '0.3' || id === '1.1' || id === '2.8',
     sandbox: (id) => (id === '0.3' ? 'launch-0.3' : undefined),
   },
 }

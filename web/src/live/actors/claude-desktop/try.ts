@@ -7,7 +7,8 @@ import type { ClaudeKind, ClaudeProps, ClaudeStep } from './actor'
 
 export type Mode = 'auto' | 'ask' | 'plan' | 'accept'
 export type TryTask = { prompt: string; flows: Record<Mode, ClaudeStep[]> }
-export type TryProps = { tasks: TryTask[] }
+/** blank:一開始輸入框是空的(學員自己從任務選單挑);預設放著第一個任務 */
+export type TryProps = { tasks: TryTask[]; blank?: boolean }
 /** 事件之外的畫面:顯示的模式(null 照事件)、輸入框裡預備的任務、開著的浮層 */
 export type View = { mode: Mode | null; draft: string; popup: 'mode' | 'tasks' | null; hover: Mode | null }
 type Ev = ActorEvent<ClaudeStep, ClaudeKind>
@@ -67,11 +68,12 @@ export function popupHtml(popup: View['popup'], mode: Mode, draft: string, trial
   return `<div class="cm-backdrop"></div><div class="cm-menu ${popup}" role="menu"><div class="cm-sheet-title">${popup === 'mode' ? '模式' : '挑一個任務'}</div>${items.join('')}</div>`
 }
 
-/** 講解時的畫面(只看事件):模式選單開合,輸入框裡放著下一個要送的任務 */
+/** 講解時的畫面(只看事件):模式選單開合;輸入框一開始放著第一個任務(blank 時是空的),送出後清空 */
 export function scriptView(events: Ev[], card: boolean, trial: TryProps | undefined): View {
-  const view: View = { mode: null, draft: trial?.tasks[0]?.prompt ?? '', popup: null, hover: null }
+  const view: View = { mode: null, draft: trial?.blank ? '' : (trial?.tasks[0]?.prompt ?? ''), popup: null, hover: null }
   if (!card) return view
-  for (const e of events) if (e.kind === 'user' && trial?.tasks.some((t) => t.prompt === (e.step as { user: string }).user)) view.draft = (e.step as { user: string }).user
+  // 送出後輸入框清空(打字打到一半的那一段由演員自己畫)
+  for (const e of events) if (e.kind === 'user' && trial?.tasks.some((t) => t.prompt === (e.step as { user: string }).user)) view.draft = ''
   const last = events.at(-1)
   // 停著開到下一個動作(旁白比動作長時,多出來的時間也開著)
   if (last?.kind === 'modeMenu') view.popup = 'mode'
@@ -126,7 +128,7 @@ export function attachTry({ window: win, trial, props, duration, clickAt, draw }
   // 捲動對話也是畫面變化(沒接手的話,講解會一直捲回最下面)
   watchSurface(win, win, { scrollOnly: true })
   /** 畫面上現在的樣子(學員接手時從這裡接) */
-  let last: { events: Ev[]; ms: number; view: View } = { events: [], ms: 0, view: { mode: null, draft: trial.tasks[0]?.prompt ?? '', popup: null, hover: null } }
+  let last: { events: Ev[]; ms: number; view: View } = { events: [], ms: 0, view: { mode: null, draft: trial.blank ? '' : (trial.tasks[0]?.prompt ?? ''), popup: null, hover: null } }
   let session: Session | null = null
   /** 還沒接手時學員打開的浮層:只是看看,畫面內容沒變,影片照播 */
   let peek: View['popup'] = null
@@ -262,6 +264,7 @@ export function attachTry({ window: win, trial, props, duration, clickAt, draw }
         // 上一個任務停在確認就放著,跑完的留在對話裡
         next.history = [...s.history, ...(s.run ? expand(s.run).events.filter((x) => x.start <= v) : [])]
         next.run = { task, mode: s.mode, start: v, answers: [] }
+        next.draft = '' // 送出後輸入框清空
       }
     } else if (d.opt !== undefined && s.run) {
       const waiting = expand(s.run).waiting as { approve?: Mode } | null

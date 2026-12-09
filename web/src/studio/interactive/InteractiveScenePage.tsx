@@ -748,7 +748,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       {/* 控制面板:標題列、右上角按鈕和播放器的控制列一起淡出淡入(ControlPanel.tsx) */}
       <ControlPanel box={boxRef} shell={() => ctrl.current?.shell}>
         <header className={styles.head}>
-          <Link to={course?.back.to ?? back?.to ?? '/studio'} className={styles.back}>
+          <Link to={course?.back.to ?? back?.to ?? '/studio'} className={styles.back} data-page-back>
             {course?.back.label ?? back?.label ?? '← 構想'}
           </Link>
           <h1>{course?.heading ?? (title || pageTitle)}</h1>

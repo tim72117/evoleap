@@ -33,9 +33,39 @@ const INTERACTIVE_LESSONS: Record<string, (script: StageScript) => StageScript> 
 }
 const asIs = (script: StageScript) => script
 
+/** live 的課不推近鏡頭:拿掉 camera 與每一步的 focus(整個畫面都能操作,放大會讓學員點不到旁邊的東西) */
+const noZoom = (script: StageScript): StageScript => {
+  // 演員自己有叫 focus 的動作(例如 dom-tree)時,那一步的 focus 是演員的動作,不是鏡頭,要留著
+  const own = (step: Record<string, unknown>): boolean =>
+    (typeof step.on === 'string' ? [script.cast?.[step.on]] : Object.values(script.cast ?? {})).some((c) => (ACTORS[c?.actor ?? '']?.kinds as readonly string[] | undefined)?.includes('focus'))
+  // 除了演員的設定(props)、互動點的舞台設定(stage)外,所有巢狀的步驟清單都處理
+  const flat = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(flat)
+    if (!v || typeof v !== 'object') return v
+    const o = v as Record<string, unknown>
+    const drop = 'focus' in o && !own(o)
+    return Object.fromEntries(Object.entries(o).filter(([k]) => !(drop && k === 'focus')).map(([k, x]) => [k, k === 'props' || k === 'stage' ? x : flat(x)]))
+  }
+  return { ...script, camera: undefined, steps: flat(script.steps) as StageScript['steps'] }
+}
+/** 每一課固定的函式(播放器拿它當重建的依據):先加互動點,是 live 的課再拿掉放大 */
+const PREPARED = new Map<string, (script: StageScript) => StageScript>()
+const prepareOf = (path: string): ((script: StageScript) => StageScript) => {
+  let fn = PREPARED.get(path)
+  if (!fn) {
+    const base = PREPARE[path] ?? asIs
+    fn = (script: StageScript) => {
+      const out = base(script)
+      return isSelfContained(out) ? noZoom(out) : out
+    }
+    PREPARED.set(path, fn)
+  }
+  return fn
+}
+
 /** 腳本裡有沒有當一般網頁操作的演員(序章的新版);演員要先由 loadScript 載好 */
 const hasPageActor = (script: StageScript): boolean => Object.values(script.cast ?? {}).some((c) => ACTORS[c.actor]?.page)
-/** 整課都是網頁大小呈現(look: card):和有網頁演員的課一樣是自帶互動,才接得到自由操作(切頁籤、點畫面) */
+/** 整課都是網頁大小呈現(look: card):和有網頁演員的課一樣是自帶互動,才接得到自由操作(切頁籤、點畫面),也不會被縮成舞台大小 */
 const isLive = (script: StageScript): boolean => Object.values(script.cast ?? {}).every((c) => c.props?.look === 'card')
 const isSelfContained = (script: StageScript): boolean => hasPageActor(script) || isLive(script)
 
@@ -91,7 +121,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
   // 登入狀態確認前先不建立播放器,免得會員的進度被當成訪客略過
   const { status, user } = useAuth()
   const selfContained = useSelfContained(script, status !== 'loading')
-  const prepare = PREPARE[script] ?? asIs
+  const prepare = prepareOf(script)
   const memberId = user?.id ?? null
   const location = useLocation()
   const t = useT()

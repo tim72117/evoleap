@@ -1,0 +1,27 @@
+/* 演員 env-tabs:上面一排分頁,下面是該分頁的 claude-desktop(card)。當一般網頁排版,選擇器都以 .A-env-tabs 開頭。 */
+.A-env-tabs {
+  width: 100%; height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  font-size: 16px;
+  color: #151713;
+}
+.A-env-tabs *, .A-env-tabs *::before, .A-env-tabs *::after { box-sizing: border-box; }
+.A-env-tabs .et-frame { height: 100%; display: flex; flex-direction: column; gap: 0.8em; padding: 0.2em 0.5em 1em; min-height: 0; max-width: 46em; margin: 0 auto; }
+.A-env-tabs .et-views { flex: none; display: flex; gap: 0.25em; padding: 0.35em; background: #f5f4ee; border: 1.5px solid #e3e2da; border-radius: 999px; }
+.A-env-tabs .et-views button { flex: 1; min-height: 2.8em; font: inherit; font-weight: 700; color: #5c6057; background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
+.A-env-tabs .et-views button[aria-selected="true"] { color: #151713; background: #fff; box-shadow: 0 1px 2px rgb(30 30 20 / 10%); }
+.A-env-tabs .et-views button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.A-env-tabs .et-body { flex: 1; min-height: 0; display: flex; }
+.A-env-tabs .et-panel { flex: 1; min-width: 0; min-height: 0; display: none; }
+.A-env-tabs .et-frame[data-pane] .et-panel[aria-hidden="false"] { display: block; }
+.A-env-tabs .et-host { height: 100%; }
+.A-env-tabs .et-host.A-claude-desktop.card { height: 100%; }
+.A-env-tabs .et-host .cd-window { height: 100%; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .A-env-tabs .et-views button { min-height: 2em; }
+}
+/* 網頁分頁(view: browser):一樣填滿分頁內容區 */
+.A-env-tabs .et-host.A-browser.card { height: 100%; }
+/* 終端機分頁(view: terminal):只展示 */
+.A-env-tabs .et-host.A-fc1-terminal.card { height: 100%; }
+.A-env-tabs .et-host.A-fc1-terminal .ft-window { height: 100%; }

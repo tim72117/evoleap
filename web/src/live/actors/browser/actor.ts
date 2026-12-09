@@ -145,7 +145,7 @@ export interface BrowserState {
 }
 
 const KINDS = ['site', 'width', 'scroll', 'go', 'click', 'fill', 'reload'] as const
-type BrowserKind = (typeof KINDS)[number]
+export type BrowserKind = (typeof KINDS)[number]
 export type BrowserStep = CommonStepFields &
   (
     | { site: string }

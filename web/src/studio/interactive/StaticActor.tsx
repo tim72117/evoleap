@@ -682,7 +682,7 @@ export function StaticActor({ script, answers, moment, interactive, matchVideo =
     if (selfHandled) canvas.dataset.pressable = '1'
     // 固定尺寸、宣告 selfPress 的演員自己就是一整塊:外面不再畫卡片(寫了 interact 的互動點也一樣)
     // 網頁大小呈現(look: card)的演員也一樣:自己就有卡片,和播放時看到的一致
-    host.classList.toggle(styles.staticBare, !asPage && (!!ACTORS[script.cast[actor]?.actor]?.selfPress || script.cast[actor]?.props?.look === 'card'))
+    host.classList.toggle(styles.staticBare, !!ACTORS[script.cast[actor]?.actor]?.bare || script.cast[actor]?.props?.look === 'card' || (!asPage && !!ACTORS[script.cast[actor]?.actor]?.selfPress))
     const stage = createStage(canvas)
     stageRef.current = stage
     // 沒有互動腳本時,自由點過的東西在網頁重新載入後補點一次(互動腳本的回應記在舞台上,重畫時照樣帶著)

@@ -185,6 +185,8 @@ export interface Actor<K extends string = string, S extends object = object, P e
   readonly fixedSize?: boolean
   /** 靜態互動時當一般網頁排版(限寬、可捲動);實例要有 press,自己處理點擊 */
   readonly page?: boolean
+  /** 當一般網頁排版時,演員自己已經畫了卡片(例如分頁加對話),外面不再畫一層框(page 演員才需要寫) */
+  readonly bare?: boolean
   /** 靜態互動時照固定尺寸演出,但自己處理點擊(實例有 press);互動點寫了 interact 時不適用 */
   readonly selfPress?: boolean
   /**

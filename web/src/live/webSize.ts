@@ -10,6 +10,32 @@ const TABS_SPACE = 60
 /** 這個畫面寬度下網頁大小的字級(螢幕 px) */
 export const webFontPx = (): number => Math.min(18, Math.max(16, 13 + window.innerWidth * 0.004))
 
+/** 裝置上緣的安全區(瀏海、狀態列)高度,螢幕 px;沒有就是 0。播放頁會整個往下讓開它,所以量播放器上緣時要先扣掉 */
+let safeCache: number | null = null
+if (typeof window !== 'undefined') {
+  const reset = (): void => void (safeCache = null)
+  window.addEventListener('resize', reset)
+  window.addEventListener('orientationchange', reset)
+  window.visualViewport?.addEventListener('resize', reset)
+}
+function safeTop(): number {
+  if (safeCache !== null) return safeCache
+  if (!document.body) return 0
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px)'
+  document.body.appendChild(probe)
+  const px = probe.offsetHeight
+  probe.remove()
+  return (safeCache = px)
+}
+
+/** 內容頂端至少要在螢幕的哪個 y:取「估的安全區+標題列」和「實際量到的返回鈕下緣+間距」較大者(真機的偏移量不靠猜) */
+function floorY(): number {
+  const back = document.querySelector('[data-page-back]')?.getBoundingClientRect()
+  const real = back && back.bottom > 0 && back.bottom < 220 ? back.bottom + 12 : 0
+  return Math.max(safeTop() + SAFE_TOP, real)
+}
+
 export function webSize(root: HTMLElement): () => void {
   let watched: Element | null = null
   const fit = (): void => {
@@ -23,9 +49,11 @@ export function webSize(root: HTMLElement): () => void {
     // 演員的位置用版面座標(offsetTop),不含鏡頭與出場動畫的位移
     const player = canvas.closest<HTMLElement>('.vp')
     const box = player?.getBoundingClientRect()
-    const full = box ? Math.abs(box.top) < 2 && box.height >= window.innerHeight * 0.9 : window.scrollY < 2
+    // 嵌在當一般網頁排版的演員裡(data-flow,例如 env-tabs):位置由 CSS 排,不另外算讓開的距離
+    const flow = !!root.closest('[data-flow]')
+    const full = !flow && (box ? box.top > -2 && box.top < safeTop() + 8 && box.height >= window.innerHeight * 0.6 - safeTop() : window.scrollY < 2)
     const top = canvas.getBoundingClientRect().top + root.offsetTop * scale
-    const pad = full ? `max(0px, calc((env(safe-area-inset-top, 0px) + ${SAFE_TOP}px - ${top.toFixed(1)}px) / ${scale.toFixed(4)}))` : '0px'
+    const pad = full ? `${(Math.max(0, floorY() - top) / scale).toFixed(2)}px` : '0px'
     // 有切換頁籤(演員表的 tab,舞台標 data-tabbed):頁籤放在讓開的位置下面,演員再往下讓
     const tabs = root.dataset.tabbed === undefined ? null : canvas.querySelector<HTMLElement>('.st-tabs')
     if (tabs) {
