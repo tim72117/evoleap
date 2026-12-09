@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -249,6 +250,63 @@ type LessonPatch struct {
 	Title   *string `json:"title,omitempty"`
 	Summary *string `json:"summary,omitempty"`
 	Script  *string `json:"script,omitempty"`
+	// Unit 把這一課搬到同一門課的另一個單元;位置排在新單元裡課號比它大的第一課前面(沒有就排最後)
+	Unit *string `json:"unit,omitempty"`
+}
+
+// lessonIDLess 依課號的數字比大小("2.9" < "2.10"),不是數字的退回字串比較
+func lessonIDLess(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		x, ex := strconv.Atoi(pa[i])
+		y, ey := strconv.Atoi(pb[i])
+		if ex != nil || ey != nil {
+			if pa[i] != pb[i] {
+				return pa[i] < pb[i]
+			}
+			continue
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return len(pa) < len(pb)
+}
+
+// moveLessonUnit 把一課換到另一個單元並排進去(後面的課位置順延一格)
+func moveLessonUnit(tx *gorm.DB, l *lessonRow, unit string) error {
+	var u unitRow
+	if err := tx.First(&u, "course_id = ? AND id = ?", l.CourseID, unit).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return invalid("找不到單元 %s", unit)
+		}
+		return err
+	}
+	var peers []lessonRow
+	if err := tx.Order("position").Find(&peers, "course_id = ? AND unit_id = ? AND id <> ?", l.CourseID, unit, l.ID).Error; err != nil {
+		return err
+	}
+	var at int
+	if n := len(peers); n > 0 {
+		at = peers[n-1].Position + 1
+	} else {
+		var last lessonRow
+		if err := tx.Order("position desc").First(&last, "course_id = ?", l.CourseID).Error; err == nil {
+			at = last.Position + 1
+		}
+	}
+	for _, q := range peers {
+		if lessonIDLess(l.ID, q.ID) {
+			at = q.Position
+			break
+		}
+	}
+	if err := tx.Model(&lessonRow{}).Where("course_id = ? AND position >= ? AND id <> ?", l.CourseID, at, l.ID).
+		UpdateColumn("position", gorm.Expr("position + 1")).Error; err != nil {
+		return err
+	}
+	l.UnitID, l.Position = unit, at
+	return nil
 }
 
 // UpdateLesson 改一課的欄位並記一筆修改紀錄;改完的課照 lessons.go 的規則檢查(狀態、存取方式、規劃中的課不能有腳本)。
@@ -274,6 +332,11 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		set(&l.Script, p.Script)
 		if p.Minutes != nil {
 			l.Minutes = *p.Minutes
+		}
+		if p.Unit != nil && strings.TrimSpace(*p.Unit) != l.UnitID {
+			if err := moveLessonUnit(tx, &l, strings.TrimSpace(*p.Unit)); err != nil {
+				return err
+			}
 		}
 		if err := validateLesson(l.Status, l.Access, l.Script != ""); err != nil {
 			return invalid("%s", err)
@@ -304,7 +367,7 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 			l.OpenedAt = &t
 		}
 		if err := tx.Model(&lessonRow{}).Where("course_id = ? AND id = ?", courseID, lessonID).
-			Select("status", "access", "minutes", "title", "summary", "script", "opened_at").Updates(&l).Error; err != nil {
+			Select("status", "access", "minutes", "title", "summary", "script", "opened_at", "unit_id", "position").Updates(&l).Error; err != nil {
 			return err
 		}
 		if err := syncI18nSources(tx); err != nil {

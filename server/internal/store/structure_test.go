@@ -44,6 +44,19 @@ func TestStructure(t *testing.T) {
 	must(st.SetOutline(ctx, u, "demo", []OutlineUnit{{ID: "b", Lessons: []string{"1.1", "2.1"}}, {ID: "a"}}))
 	want("b:乙[1.1=前(draft,) 2.1=後(planned,)] a:甲[]")
 
+	// 換單元:排在新單元裡課號比它大的課前面
+	must(st.CreateLesson(ctx, u, "demo", NewLesson{ID: "1.2", UnitID: "b", Title: "中"}))
+	must(st.CreateLesson(ctx, u, "demo", NewLesson{ID: "3.1", UnitID: "a", Title: "移"}))
+	unitA, unitB, unitZ := "a", "b", "z"
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitA}))
+	want("b:乙[1.1=前(draft,) 1.2=中(planned,)] a:甲[2.1=後(planned,) 3.1=移(planned,)]")
+	rejected("搬到不存在的單元", st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitZ}))
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitB}))
+	want("b:乙[1.1=前(draft,) 1.2=中(planned,) 2.1=後(planned,)] a:甲[3.1=移(planned,)]")
+	must(st.DeleteLesson(ctx, u, "demo", "1.2"))
+	must(st.DeleteLesson(ctx, u, "demo", "3.1"))
+	want("b:乙[1.1=前(draft,) 2.1=後(planned,)] a:甲[]")
+
 	title := "乙(改)"
 	must(st.UpdateUnit(ctx, u, "demo", "b", UnitPatch{Title: &title}))
 	rejected("單元還有課", st.DeleteUnit(ctx, u, "demo", "b"))
