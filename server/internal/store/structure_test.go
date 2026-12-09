@@ -53,6 +53,16 @@ func TestStructure(t *testing.T) {
 	rejected("搬到不存在的單元", st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitZ}))
 	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitB}))
 	want("b:乙[1.1=前(draft,) 1.2=中(planned,) 2.1=後(planned,)] a:甲[3.1=移(planned,)]")
+	// 課號依數字比:2.9 在 2.10 前面
+	must(st.CreateLesson(ctx, u, "demo", NewLesson{ID: "2.9", UnitID: "a", Title: "九"}))
+	must(st.CreateLesson(ctx, u, "demo", NewLesson{ID: "2.10", UnitID: "a", Title: "十"}))
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitA}))
+	want("b:乙[1.1=前(draft,) 1.2=中(planned,)] a:甲[3.1=移(planned,) 2.1=後(planned,) 2.9=九(planned,) 2.10=十(planned,)]")
+	empty := " "
+	rejected("空的單元", st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &empty}))
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Unit: &unitB}))
+	must(st.DeleteLesson(ctx, u, "demo", "2.9"))
+	must(st.DeleteLesson(ctx, u, "demo", "2.10"))
 	must(st.DeleteLesson(ctx, u, "demo", "1.2"))
 	must(st.DeleteLesson(ctx, u, "demo", "3.1"))
 	want("b:乙[1.1=前(draft,) 2.1=後(planned,)] a:甲[]")

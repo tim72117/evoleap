@@ -295,11 +295,15 @@ func moveLessonUnit(tx *gorm.DB, l *lessonRow, unit string) error {
 			at = last.Position + 1
 		}
 	}
-	for _, q := range peers {
-		if lessonIDLess(l.ID, q.ID) {
-			at = q.Position
-			break
+	// 課號比它大的課裡最小的那一課前面(手動排過順序時,位置順序和課號順序可能不同)
+	var next *lessonRow
+	for i := range peers {
+		if lessonIDLess(l.ID, peers[i].ID) && (next == nil || lessonIDLess(peers[i].ID, next.ID)) {
+			next = &peers[i]
 		}
+	}
+	if next != nil {
+		at = next.Position
 	}
 	if err := tx.Model(&lessonRow{}).Where("course_id = ? AND position >= ? AND id <> ?", l.CourseID, at, l.ID).
 		UpdateColumn("position", gorm.Expr("position + 1")).Error; err != nil {
@@ -332,6 +336,9 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		set(&l.Script, p.Script)
 		if p.Minutes != nil {
 			l.Minutes = *p.Minutes
+		}
+		if p.Unit != nil && strings.TrimSpace(*p.Unit) == "" {
+			return invalid("unit 不能是空的")
 		}
 		if p.Unit != nil && strings.TrimSpace(*p.Unit) != l.UnitID {
 			if err := moveLessonUnit(tx, &l, strings.TrimSpace(*p.Unit)); err != nil {
