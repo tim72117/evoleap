@@ -151,7 +151,7 @@ func TestPutScript(t *testing.T) {
 	}
 }
 
-// 用 CLI 指定腳本:要已經上傳,而且屬於這一課
+// 用 CLI 指定腳本:要已經上傳,而且屬於某一課(可以和別一課共用)
 func TestUpdateLessonScriptMustExist(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
@@ -162,8 +162,8 @@ func TestUpdateLessonScriptMustExist(t *testing.T) {
 	if err := st.PutScript(ctx, "boss@example.com", other, "kids", "1.1", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.UpdateLesson(ctx, "boss@example.com", "kids", "0.1", LessonPatch{Script: &other}); !errors.Is(err, ErrInvalidCourseData) {
-		t.Errorf("別一課的腳本: %v", err)
+	if err := st.UpdateLesson(ctx, "boss@example.com", "kids", "0.1", LessonPatch{Script: &other}); err != nil {
+		t.Errorf("別一課的腳本(共用): %v", err)
 	}
 	mine := "kids/mine.json"
 	if err := st.PutScript(ctx, "boss@example.com", mine, "kids", "0.1", []byte(`{}`)); err != nil {

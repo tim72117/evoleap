@@ -348,7 +348,8 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		if err := validateLesson(l.Status, l.Access, l.Script != ""); err != nil {
 			return invalid("%s", err)
 		}
-		// 腳本要已經上傳、而且屬於這一課(evoleap script push -course -lesson),否則課程頁會載不到,或照別一課的權限把關
+		// 腳本要已經上傳、而且屬於某一課(evoleap script push -course -lesson),否則課程頁會載不到;可以和別一課共用同一份(例如軟體課 3.3 直接用 launch 1.1 的),
+		// 這時照擁有它的那一課的狀態與權限把關
 		if p.Script != nil && l.Script != "" {
 			var f lessonFileRow
 			err := tx.First(&f, "path = ?", l.Script).Error
@@ -358,8 +359,8 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 			if err != nil {
 				return err
 			}
-			if f.CourseID != courseID || f.LessonID != lessonID {
-				return invalid("%s 屬於課程 %s 的 %s,不是這一課的", l.Script, f.CourseID, f.LessonID)
+			if f.LessonID == "" {
+				return invalid("%s 不屬於任何一課(是課程簡介影片或研發基地的檔)", l.Script)
 			}
 		}
 		if l.Minutes < 0 {

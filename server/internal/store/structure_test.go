@@ -72,6 +72,16 @@ func TestStructure(t *testing.T) {
 	rejected("單元還有課", st.DeleteUnit(ctx, u, "demo", "b"))
 	rejected("課程還有單元", st.DeleteCourse(ctx, u, "demo"))
 	must(st.PutScript(ctx, u, "demo/1.json", "demo", "1.1", []byte(`{"a":1}`)))
+	// 一份腳本可以讓別一課共用(擁有它的還是 1.1),共用的那一課拿掉後腳本不受影響
+	shared, draftStatus := "demo/1.json", "draft"
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Status: &draftStatus}))
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Script: &shared}))
+	noScript := ""
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Script: &noScript}))
+	planned := "planned"
+	must(st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Status: &planned}))
+	missing := "demo/none.json"
+	rejected("腳本不存在", st.UpdateLesson(ctx, u, "demo", "2.1", LessonPatch{Script: &missing}))
 	open := "open"
 	must(st.UpdateLesson(ctx, u, "demo", "1.1", LessonPatch{Status: &open}))
 	rejected("開放中的課", st.DeleteLesson(ctx, u, "demo", "1.1"))
