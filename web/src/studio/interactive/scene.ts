@@ -24,8 +24,8 @@ export type Moment = {
   noSkip?: boolean
   /** 腳本寫 "live": true:互動點出現時不暫停,旁白與時間軸照常播,學員邊播邊操作舞台;作答後從回應接著播 */
   live?: boolean
-  /** 腳本寫 "keep": true(要同時是 live 加 demo):整段都在演員身上上課,demo 的動作接在目前狀態上、學員做過的不重置,
-   * 走到結尾也留在演員上(gitPractice/GuideLayer.tsx) */
+  /** 有 demo 的 live 互動點一律是這樣(不用寫參數,腳本寫的 "keep" 不再有作用):整段都在演員身上上課,demo 的動作接在目前狀態上、學員做過的不重置,
+   * 走到結尾也留在演員上、不收回影片舞台(gitPractice/GuideLayer.tsx) */
   keep?: boolean
   /** 腳本寫 "hideTitle": true:互動點的標題不顯示在畫面上(只留給螢幕閱讀器),標題還是用在進度紀錄 */
   hideTitle?: boolean
@@ -112,9 +112,8 @@ export function momentsOf(script: StageScript): Moment[] {
     if (s.requires && !moments.some((m) => m.id === s.requires)) throw new Error(`互動點「${s.id}」的 requires 要指向前面的互動點`)
     if (s.interact) checkInteract(s.interact, Object.keys(script.cast ?? {}), `互動點「${s.id}」`)
     if (s.demo !== undefined && !s.live) throw new Error(`互動點「${s.id}」寫了 demo,要同時寫 "live": true`)
-    if (s.keep && s.demo === undefined) throw new Error(`互動點「${s.id}」寫了 keep,要有 demo`)
     if (s.demo !== undefined && !s.stage?.focus) throw new Error(`互動點「${s.id}」寫了 demo,要寫 stage.focus 指出示範的演員`)
-    moments.push({ demo: s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`), interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, keep: s.keep || undefined, hideTitle: s.hideTitle || undefined, requires: s.requires, stage: s.stage })
+    moments.push({ demo: s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`), interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, keep: (s.live && s.demo !== undefined) || undefined, hideTitle: s.hideTitle || undefined, requires: s.requires, stage: s.stage })
   }
   return moments
 }

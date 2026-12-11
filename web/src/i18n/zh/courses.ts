@@ -157,8 +157,8 @@ export const courses = {
     nextChapter: (level: string) => `下一章：${level} →`,
     /** 沒有下一課時連回課程地圖 */
     courseMapNext: '課程地圖 →',
-    /** 接在「登入」連結後面 */
-    resumeAfterSignIn: '後會記住你看到哪裡，下次從這裡接著看。',
+    /** 登入提示的說明句(「登入」按鈕在它後面) */
+    resumeAfterSignIn: '登入後會記住你看到哪裡，下次從這裡接著看。',
     loginNote: '前五課可以直接預覽，之後的課程要登入才能觀看。登入後也會記錄你的播放進度。',
     kidsLoginNote: '前五課可以直接預覽，之後的課登入後就能學習，也會記錄孩子上到哪裡。',
     draft: (title: string) => `${title}（草稿）`,

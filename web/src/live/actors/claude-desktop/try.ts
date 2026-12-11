@@ -91,7 +91,7 @@ type Answer = { i: number; at: number }
 type Run = { task: number; mode: Mode; start: number; answers: Answer[]; starts?: number[]; joined?: number }
 type Session = { history: Planned[]; run: Run | null; mode: Mode; draft: string; popup: View['popup'] }
 
-const kindOf = (s: ClaudeStep): ClaudeKind => (['user', 'say', 'tool', 'edit', 'ask', 'choose'] as const).find((k) => k in s)!
+const kindOf = (s: ClaudeStep): ClaudeKind => (['user', 'say', 'tool', 'edit', 'todos', 'ask', 'choose'] as const).find((k) => k in s)!
 /** props.try 寫錯在載入時就報出來 */
 export function checkTry(trial: TryProps): void {
   if (!trial.tasks?.length) throw new Error('claude-desktop 的 props.try 要有 tasks')
@@ -102,7 +102,7 @@ export function checkTry(trial: TryProps): void {
       const flow = task.flows?.[m.id]
       if (!flow) throw new Error(`${where}.flows 少了 ${m.id}`)
       for (const step of flow) {
-        if (!(['tool', 'edit', 'say', 'ask'] as const).some((k) => k in step)) throw new Error(`${where}.flows.${m.id} 只能用 tool、edit、say、ask:${JSON.stringify(step).slice(0, 60)}`)
+        if (!(['tool', 'edit', 'say', 'todos', 'ask'] as const).some((k) => k in step)) throw new Error(`${where}.flows.${m.id} 只能用 tool、edit、say、todos、ask:${JSON.stringify(step).slice(0, 60)}`)
         if ('select' in step) throw new Error(`${where}.flows.${m.id} 的 ask 不能寫 select(學員自己回答)`)
       }
     }

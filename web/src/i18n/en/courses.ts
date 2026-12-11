@@ -161,7 +161,7 @@ export const courses: Messages['courses'] = {
     next: (label) => `Next: ${label} →`,
     nextChapter: (level) => `Next course: ${level} →`,
     courseMapNext: 'Course map →',
-    resumeAfterSignIn: " and we'll remember where you left off so you can pick up from there next time.",
+    resumeAfterSignIn: "Sign in and we'll remember where you left off, so you can pick up from there next time.",
     loginNote: 'You can preview the first five lessons right away. Sign in to watch the rest; we’ll also save your progress.',
     kidsLoginNote: 'You can preview the first five lessons right away. Sign in to take the rest; we’ll also save how far your child has gotten.',
     draft: (title) => `${title} (draft)`,
