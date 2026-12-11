@@ -1,0 +1,6 @@
+/* launch-pick:沿用 launch-plan 的外觀(actor.css),這裡只補選項格 */
+.A-launch-pick .lk-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
+.A-launch-pick .lk-slot { width: 100%; padding: 0.7em 0.4em; opacity: 1; }
+.A-launch-pick .lk-slot .lp-ico { width: 3.2em; height: 3.2em; }
+.A-launch-pick .lk-slot small { color: inherit; opacity: 0.75; font-size: 0.85em; overflow-wrap: anywhere; text-align: center; }
+.A-launch-pick .lp-node b { white-space: normal; text-align: center; max-width: 7em; }

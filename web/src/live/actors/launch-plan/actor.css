@@ -1,0 +1,54 @@
+/* 網頁大小呈現(look: card):字級由 webSize 設在 root 上,這裡全部用 em;窄畫面(lp-narrow)改成一欄 */
+.A-launch-plan { --lp-ink: #3a2e22; --lp-line: #e3d8c8; --lp-on: #c2410c; display: block; width: 100%; height: 100%; box-sizing: border-box; padding: 1em; overflow: auto; background: transparent; color: var(--lp-ink); font-family: inherit; font-size: 16px; line-height: 1.4; }
+.A-launch-plan .lp-board { max-width: 60em; margin: 0 auto; display: grid; gap: 1em; }
+.A-launch-plan .lp-dests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; }
+.A-launch-plan.lp-narrow .lp-dests { gap: 0.5em; }
+.A-launch-plan.lp-narrow .lp-slot { width: 100%; max-width: 6.4em; }
+.A-launch-plan.lp-narrow .lp-head { flex-direction: column; align-items: flex-start; gap: 0.3em; }
+.A-launch-plan .lp-dest { padding: 0.2em 0 0.4em; }
+.A-launch-plan .lp-head { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.7em; }
+.A-launch-plan .lp-head .lp-ico { width: 2.6em; height: 2.6em; flex: none; }
+.A-launch-plan h3 { margin: 0; font-size: 1.1em; }
+.A-launch-plan .lp-slots { display: flex; flex-wrap: wrap; gap: 0.7em; }
+.A-launch-plan .lp-slot { background: #fff; display: grid; justify-items: center; gap: 0.25em; width: 6.4em; padding: 0.5em 0.3em 0.45em; border: 2px dashed var(--lp-line); border-radius: 0.9em; color: #a8998a; font: inherit; font-size: 0.85em; cursor: default; }
+.A-launch-plan button.lp-slot { cursor: pointer; }
+.A-launch-plan .lp-slot .lp-ico { width: 3.2em; height: 3.2em; opacity: 0.4; filter: grayscale(0.7); transition: opacity 0.2s, filter 0.2s, transform 0.2s; }
+.A-launch-plan button.lp-slot:hover { border-color: var(--lp-on); color: var(--lp-on); }
+.A-launch-plan button.lp-slot:focus-visible { outline: 2px solid var(--lp-on); outline-offset: 2px; }
+.A-launch-plan .lp-slot.is-on { border: 2px solid var(--lp-on); background: #fff1e6; color: var(--lp-on); font-weight: 700; }
+.A-launch-plan .lp-slot.is-on .lp-ico { opacity: 1; filter: none; transform: scale(1.08); }
+.A-launch-plan .lp-store { display: none; margin-top: 0.9em; padding-top: 0.8em; border-top: 1px dashed var(--lp-line); }
+.A-launch-plan .lp-store.is-open { display: block; }
+.A-launch-plan .lp-store p { margin: 0 0 0.6em; font-size: 0.9em; color: #7d6a55; }
+.A-launch-plan .lp-guest { display: grid; gap: 0.7em; padding: 0.8em 0 0; border-top: 1px solid var(--lp-line); }
+.A-launch-plan .lp-go { justify-self: start; padding: 0.45em 1.1em; min-height: 2.4em; border: 1px solid var(--lp-line); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 0.95em; cursor: default; }
+.A-launch-plan button.lp-go { cursor: pointer; }
+.A-launch-plan .lp-go.is-ready { border-color: var(--lp-on); background: var(--lp-on); color: #fff; font-weight: 700; }
+/* 流程:部分的小圖,後面接請求走過的每一站(箭頭;試用時箭頭流動,最後一站出現勾或叉) */
+.A-launch-plan .lp-flows { display: grid; gap: 0.8em; }
+.A-launch-plan .lp-flow { display: flex; align-items: center; gap: 0.2em; flex-wrap: nowrap; }
+.A-launch-plan .lp-flow > .lp-pic { margin-right: 0.5em; }
+.A-launch-plan .lp-pic .lp-ico { width: 2.2em; height: 2.2em; display: block; }
+.A-launch-plan .lp-node { position: relative; display: grid; justify-items: center; gap: 0.1em; min-width: 3.6em; font-size: 0.78em; color: #5c4d3e; }
+.A-launch-plan .lp-node .lp-ico { width: 3.2em; height: 3.2em; }
+.A-launch-plan .lp-node b { font-weight: 600; white-space: nowrap; }
+.A-launch-plan .lp-node.is-bad b { color: #b42318; }
+.A-launch-plan .lp-node.is-ok b { color: #1f7a3d; }
+.A-launch-plan .lp-node.is-warn b { color: #9a6700; }
+.A-launch-plan .lp-badge { position: absolute; top: -0.2em; right: -0.1em; width: 1.5em; height: 1.5em; }
+.A-launch-plan .lp-arrow { flex: 1 1 1.5em; min-width: 1.5em; height: 0.2em; margin-bottom: 1.1em; border-radius: 1em; background: repeating-linear-gradient(90deg, #cdbfae 0 0.4em, transparent 0.4em 0.7em); position: relative; }
+.A-launch-plan .lp-arrow::after { content: ''; position: absolute; right: -0.05em; top: 50%; width: 0.55em; height: 0.55em; border-top: 0.2em solid #cdbfae; border-right: 0.2em solid #cdbfae; transform: translateY(-50%) rotate(45deg); }
+.A-launch-plan .lp-flow.is-run .lp-arrow { background: repeating-linear-gradient(90deg, var(--lp-on) 0 0.4em, transparent 0.4em 0.7em); background-size: 0.7em 100%; animation: lp-flow 0.7s linear infinite; }
+.A-launch-plan .lp-flow.is-run .lp-arrow::after { border-color: var(--lp-on); }
+.A-launch-plan .lp-flow.is-bad .lp-node.is-bad .lp-ico { animation: lp-shake 0.4s 2; }
+@keyframes lp-flow { to { background-position: 0.7em 0; } }
+@keyframes lp-shake { 25% { transform: translateX(-0.12em); } 75% { transform: translateX(0.12em); } }
+@media (prefers-reduced-motion: reduce) { .A-launch-plan .lp-flow.is-run .lp-arrow, .A-launch-plan .lp-flow.is-bad .lp-node.is-bad .lp-ico { animation: none; } }
+.A-launch-plan .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em; min-height: 2.4em; }
+.A-launch-plan .lp-verdict { flex: 1 1 14em; margin: 0; color: #7d6a55; font-size: 0.95em; }
+.A-launch-plan .lp-verdict.is-ok { color: #1f7a3d; font-weight: 700; }
+.A-launch-plan .lp-again { padding: 0.4em 1em; min-height: 2.4em; border: 1px solid var(--lp-line); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 0.9em; cursor: default; }
+.A-launch-plan button.lp-again { cursor: pointer; }
+/* 資料存哪:我的電腦、雲端資料庫永遠並排,窄畫面也不換行 */
+.A-launch-plan .lp-store .lp-slots { flex-wrap: nowrap; gap: 0.5em; }
+.A-launch-plan .lp-store .lp-slot { flex: 1 1 0; min-width: 0; width: auto; max-width: none; }
