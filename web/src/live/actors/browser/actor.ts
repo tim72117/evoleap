@@ -2,6 +2,8 @@
 // 規格見 ../../README.md「演員」(2A.1)、「動作要是操作」(2A.4)、「init/apply」(2A.5)。
 //
 // 網頁來自 src/content/live/<課程>/site/<版本>/(index.html、styles.css、可選 script.js),放在 Shadow DOM 裡(樣式不會漏出去)。
+// 網頁也可以是一個 React 元件:site/<版本>/index.tsx(取代 index.html,styles.css、script.js 照舊),由 scripts/site-to-react.mjs 產生。
+// 兩種並存,依版本名稱取用;元件先轉成靜態 HTML 再走同一套(Shadow DOM、script.js、倒轉時重新載入),所以元件裡不能用 state、effect。
 // 版本名稱在所有課程之間不能重複(例如 l0 的 v1…v7、l1 的 o1…)。
 // 寬度由腳本指定:載入 CSS 時,每段 @media 的寬度條件(min-width、max-width)用「目前的畫面寬度」自己判斷,
 // 符合才套用,所以不依賴真的瀏覽器視窗,結果只由時間決定(可拖曳、倒轉、逐格重現)。
@@ -12,6 +14,7 @@
 //   width   phone | tablet | desktop(預設 desktop;實際寬度 390 / 768 / 1280。手機、平板高度固定;桌面寬 1280 填滿視窗的寬度,高度跟著視窗比例)
 //   look    標準呈現(之後的新課一律用):"card":網頁大小呈現(live):手機上畫成手機(外框、狀態列、網址列),桌機上畫瀏覽器視窗;網頁照這塊畫面的寬度排版(RWD);
 //           學員可以直接捲動、點擊(自由操作,README「自由操作」),按播放回到講解的畫面。width 寫 phone／tablet 時寬度不超過該裝置
+//           "board":畫板。和 card 一樣照螢幕寬度排版、可以操作,但不畫瀏覽器框、網址列、手機外框,鋪一塊淡格線畫布(示意圖、架構圖用)
 //   url     網址列顯示的文字(預設 file:///Documents/practice/bakery/index.html;不要用真實使用者路徑)
 //
 // 動作:
@@ -26,35 +29,102 @@
 //   { "reload": true }                    重新整理:畫面閃一下,頁面回到剛載入的狀態(點擊造成的展開/收合還原)
 //   操作對不上(版本不存在、寬度名稱錯誤…)時載入就報錯,並指出第幾步。
 //
+// 網頁可以在素材裡宣告「瀏覽器以外」的東西(只在 look: card 有作用):
+//   data-bw-signal="名稱"            演員收到同名的通知(env-tabs 的 et:signal)時會點它一下
+//   data-bw-press="名稱"             學員點了它,等於點同一位演員身上 data-t="名稱" 的按鈕(例如 env-tabs 的切分頁、props.runs);沒有那個按鈕就沒反應
+//   data-bw-url="example.com/x"        網址列改顯示這個值(頁面的 script.js 換畫面時改它);沒有就用 props.url
+//   data-bw-outside="above"|"below"    這塊不畫在網頁裡,改畫在瀏覽器框的上方/下方(步驟進度、教學說明)。原元素留在頁面裡(隱藏),
+//                                      框外是它的鏡像,樣式同一份 styles.css;點框外有 id 的元素等於點頁面裡的那一個
+//
 // 目標(腳本裡寫成「演員代號:目標」):
 //   window、tab、addressbar、content(整個內容區)、viewport(網頁畫面本身)、
 //   section:<id>(網頁裡某個 id 的元素)、sel:<css>(網頁裡符合選擇器的第一個元素)
+import { createElement, type ComponentType } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
 import { webSize } from '../../webSize'
-import { markLive, takeOver, watchSurface } from '../../liveSurface'
+import { isForwarded, markHandled, markLive, takeOver, watchSurface } from '../../liveSurface'
 import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 // ---------- 網頁素材 ----------
 
-const RAW = import.meta.glob('../../../content/live/*/site/*/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+// lab/site/ 是研發基地試做用的網頁(例如全環節課程的主控台、後台示意),不打包進公開的 JS,由 studio/StudioApp 用 registerSites 加入
+const RAW = import.meta.glob(['../../../content/live/*/site/*/*.{html,css,js}', '!../../../content/live/lab/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const MODULES = import.meta.glob(['../../../content/live/*/site/*/index.tsx', '!../../../content/live/full-course/**', '!../../../content/live/lab/**'], { eager: true }) as Record<string, SiteModule>
+// 全課程的網頁很多,各自打包成小檔,腳本用到才下載(下面的 load)
+const LAZY = import.meta.glob('../../../content/live/full-course/site/*/index.tsx') as Record<string, () => Promise<SiteModule>>
+const LAZY_BY_NAME = new Map(Object.entries(LAZY).map(([path, load]) => [path.split('/').at(-2)!, { path, load }]))
+
+/** 腳本裡任何地方提到的網頁版本(props.site、{ "site": … } 步驟、其他演員帶的設定),還沒載入的先下載 */
+async function loadSites(script: unknown): Promise<void> {
+  const used = new Set<string>()
+  const jobs: Promise<void>[] = []
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') {
+      used.add(v)
+      const lazy = LAZY_BY_NAME.get(v)
+      if (lazy && !hasSite(v)) jobs.push(lazy.load().then((m) => addModules({ [lazy.path]: m })))
+    } else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+  }
+  walk(script)
+  await Promise.all(jobs)
+  await null // 確定離開呼叫端(可能在 React 的 effect 裡),下面的 renderHtml 才畫得出來
+  for (const id of used) if (SITES[id]?.component) prepare(id)
+}
+
+/** React 版網頁(site/<版本>/index.tsx)匯出的內容 */
+export interface SiteModule {
+  default: ComponentType
+  title: string
+  css?: string
+  js?: string
+}
 
 interface SiteFiles {
   html: string
   css: string
   js: string
+  /** React 版:有的話畫面由它產生,title 取代 <title> */
+  component?: ComponentType
+  title?: string
 }
 const SITES: Record<string, SiteFiles> = {}
-for (const [path, text] of Object.entries(RAW)) {
-  const m = /\/site\/([^/]+)\/([^/]+)$/.exec(path)
-  if (!m) continue
-  const site = (SITES[m[1]] ??= { html: '', css: '', js: '' })
-  if (m[2] === 'index.html') site.html = text
-  else if (m[2] === 'styles.css') site.css = text
-  else if (m[2] === 'script.js') site.js = text
+let SITE_IDS: string[] = []
+function addSites(raw: Record<string, string>): void {
+  for (const [path, text] of Object.entries(raw)) {
+    const m = /\/site\/([^/]+)\/([^/]+)$/.exec(path)
+    if (!m) continue
+    const site = (SITES[m[1]] ??= { html: '', css: '', js: '' })
+    if (m[2] === 'index.html') site.html = text
+    else if (m[2] === 'styles.css') site.css = text
+    else if (m[2] === 'script.js') site.js = text
+  }
+  listSites()
 }
-const SITE_IDS = Object.keys(SITES).filter((id) => SITES[id].html).sort()
+function addModules(modules: Record<string, SiteModule>): void {
+  for (const [path, m] of Object.entries(modules)) {
+    const id = /\/site\/([^/]+)\/index\.tsx$/.exec(path)?.[1]
+    if (id) SITES[id] = { html: '', css: m.css ?? '', js: m.js ?? '', component: m.default, title: m.title }
+  }
+  listSites()
+}
+const hasSite = (id: string): boolean => !!(SITES[id]?.html || SITES[id]?.component)
+function listSites(): void {
+  SITE_IDS = Object.keys(SITES).filter(hasSite).sort()
+}
+addSites(RAW)
+addModules(MODULES)
+
+/** 加入內部的網頁素材(key 為檔案路徑,含 /site/<版本>/<檔名>);研發基地試做用 */
+export function registerSites(raw: Record<string, string>): void {
+  addSites(raw)
+}
+export function registerSiteModules(modules: Record<string, SiteModule>): void {
+  addModules(modules)
+}
 
 /** CSS 的一段:query 為 null 是一般規則;否則是 @media 裡的內容,依畫面寬度決定要不要套用 */
 interface CssPart {
@@ -103,14 +173,33 @@ function splitCss(css: string, site: string): CssPart[] {
   return parts
 }
 
+/** React 版網頁 → HTML 字串。flushSync 在 React 的 render、effect 裡不會立刻生效,所以一般在 load(下載素材、非同步)時就先做好 */
+function renderHtml(component: ComponentType, id: string): string {
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  flushSync(() => root.render(createElement(component)))
+  const html = host.innerHTML
+  root.unmount()
+  if (!html) throw new Error(`browser:版本「${id}」的元件畫不出內容`)
+  return html
+}
+
 const prepared = new Map<string, Prepared>()
 function prepare(id: string): Prepared {
   let p = prepared.get(id)
   if (p) return p
   const f = SITES[id]
-  const doc = new DOMParser().parseFromString(f.html, 'text/html')
-  doc.querySelectorAll('link[rel="stylesheet"], script, style').forEach((n) => n.remove())
-  p = { title: doc.title, body: demoteH1(doc.body.innerHTML), parts: splitCss(f.css, id), js: f.js }
+  let title = f.title ?? ''
+  let html: string
+  if (f.component) {
+    html = renderHtml(f.component, id)
+  } else {
+    const doc = new DOMParser().parseFromString(f.html, 'text/html')
+    doc.querySelectorAll('link[rel="stylesheet"], script, style').forEach((n) => n.remove())
+    title = doc.title
+    html = doc.body.innerHTML
+  }
+  p = { title, body: demoteH1(html), parts: splitCss(f.css, id), js: f.js }
   prepared.set(id, p)
   return p
 }
@@ -127,7 +216,7 @@ export interface BrowserProps {
   site?: string
   width?: BrowserWidth
   url?: string
-  look?: 'card'
+  look?: 'card' | 'board'
 }
 /** 填表單:選擇器 → 值 */
 type Fill = Record<string, string>
@@ -220,6 +309,7 @@ const isWidth = (v: unknown): v is BrowserWidth => v === 'phone' || v === 'table
 
 const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, BrowserTarget>({
   name: 'browser',
+  load: loadSites,
   kinds: KINDS,
   parts: { bar: '.bw-bar', lights: '.light', tab: '.bw-tab', url: '.bw-url' },
 
@@ -230,7 +320,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
   init(props) {
     if (!SITE_IDS.length) throw new Error('browser:找不到網頁素材(src/content/live/<課程>/site/<版本>/index.html)')
     const site = props.site ?? SITE_IDS[0]
-    if (!SITES[site]?.html) throw new Error(`browser 的 props.site:找不到版本「${site}」(有:${SITE_IDS.join('、')})`)
+    if (!hasSite(site)) throw new Error(`browser 的 props.site:找不到版本「${site}」(有:${SITE_IDS.join('、')})`)
     const width = props.width ?? 'desktop'
     if (!isWidth(width)) throw new Error(`browser 的 props.width 要是 phone、tablet 或 desktop`)
     return { site, width, scroll: 'top', clicks: [], loads: 0 }
@@ -240,7 +330,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const v = (s as Record<BrowserKind, unknown>)[kind]
     switch (kind) {
       case 'site': {
-        if (typeof v !== 'string' || !SITES[v]?.html) throw new Error(`site:找不到版本「${String(v)}」(有:${SITE_IDS.join('、')})`)
+        if (typeof v !== 'string' || !hasSite(v)) throw new Error(`site:找不到版本「${String(v)}」(有:${SITE_IDS.join('、')})`)
         return { ...st, site: v, scroll: 'top', clicks: [], loads: st.loads + 1 }
       }
       case 'width': {
@@ -305,9 +395,11 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const flash = $('.bw-flash')
     const proxies = $('.bw-proxies')
     let scaleNow = 1 // 目前網頁畫面相對實際尺寸的縮放(render 時更新,替身換算位置用)
-    if (props.look && props.look !== 'card') throw new Error('browser 的 props.look 只能是 card')
-    const card = props.look === 'card'
+    if (props.look && props.look !== 'card' && props.look !== 'board') throw new Error('browser 的 props.look 只能是 card 或 board')
+    const board = props.look === 'board'
+    const card = board || props.look === 'card'
     if (card) root.classList.add('card')
+    if (board) root.classList.add('board')
     const fit = card ? webSize(root) : null
     /** card:學員能直接操作的網頁(自由操作);data-held 是正在操作中 */
     if (card) markLive(frame)
@@ -332,6 +424,23 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       // 本來就在那個位置:畫面不會動,不打斷
       if (Math.abs(top - page.scrollTop) > 1 && takeOver(frame)) page.scrollTo({ top, behavior: 'smooth' })
     })
+    // 網頁裡的 data-bw-press:交給演員身上同名的按鈕,走一般的自由操作(影片暫停、演那幾步)
+    shadow.addEventListener('click', (e) => {
+      const name = (e.target as Element).closest?.('[data-bw-press]')?.getAttribute('data-bw-press')
+      if (!card || !name || (!e.isTrusted && !isForwarded(e))) return
+      const button = root.closest('.slot')?.querySelector<HTMLElement>(`[data-t="${CSS.escape(name)}"]`)
+      if (!button) return
+      markHandled(e)
+      button.click()
+    })
+    // 網頁在元素上寫 data-bw-stage="代號"(走到哪一步):往外發 bw:stage,讓同一個演員的別處跟著換(env-tabs 的 props.stages)
+    let stageNow = ''
+    new MutationObserver(() => {
+      const value = shadow.querySelector('[data-bw-stage]')?.getAttribute('data-bw-stage') ?? ''
+      if (!value || value === stageNow) return
+      stageNow = value
+      root.dispatchEvent(new CustomEvent('bw:stage', { bubbles: true, detail: value }))
+    }).observe(shadow, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-bw-stage'] })
     const CREATE = new Set(['createElement', 'createTextNode', 'createDocumentFragment'])
     const pageDoc = new Proxy(shadow, {
       get(t, key) {
@@ -345,6 +454,50 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     // 學員捲動、輸入、點了真的有反應才接手(live/liveSurface.ts)
     if (card) watchSurface(frame, shadow)
     const body = shadow.querySelector<HTMLElement>('.bw-body')!
+
+    // 瀏覽器框外的兩塊(data-bw-outside),頁面用到才建立
+    const outside = new Map<string, { host: HTMLElement; style: HTMLStyleElement; box: HTMLElement }>()
+    const defaultUrl = props.url ?? 'file:///Documents/practice/bakery/index.html'
+    function outsideAt(where: 'above' | 'below') {
+      let o = outside.get(where)
+      if (o) return o
+      const host = document.createElement('div')
+      host.className = `bw-outside bw-${where}`
+      host.setAttribute('aria-hidden', 'true')
+      const root2 = host.attachShadow({ mode: 'open' })
+      root2.innerHTML = '<style></style><div></div>'
+      markLive(host)
+      root2.addEventListener('click', (e) => {
+        if (!e.isTrusted && !isForwarded(e)) return
+        const id = (e.target as Element).closest?.('[id]')?.id
+        const el = id ? shadow.getElementById(id) : null
+        if (!el) return
+        markHandled(e)
+        if (takeOver(frame)) el.click()
+      })
+      if (where === 'above') root.prepend(host)
+      else root.append(host)
+      o = { host, style: root2.querySelector('style')!, box: root2.querySelector('div')! }
+      outside.set(where, o)
+      return o
+    }
+    /** 照頁面目前的內容更新網址列與框外兩塊 */
+    function syncChrome(): void {
+      kit.setIf(url, 'text', body.querySelector('[data-bw-url]')?.getAttribute('data-bw-url') ?? defaultUrl)
+      if (!card) return
+      let any = false
+      for (const where of ['above', 'below'] as const) {
+        const html = [...body.querySelectorAll(`[data-bw-outside="${where}"]`)].map((n) => n.outerHTML).join('')
+        if (!html && !outside.has(where)) continue
+        const o = outsideAt(where)
+        any ||= !!html
+        if (o.box.innerHTML !== html) o.box.innerHTML = html
+        kit.setIf(o.style, 'text', siteStyle.textContent ?? '')
+      }
+      root.classList.toggle('has-outside', any)
+    }
+    // 頁面自己換畫面(學員點的、重播的點擊)也跟著更新,不必等下一次 render
+    new MutationObserver(syncChrome).observe(body, { subtree: true, childList: true, attributes: true })
 
     // 目前頁面上載入的是哪個版本、第幾次載入、已經重播了幾次點擊
     const page = { site: '', loads: -1, applied: 0, typing: false }
@@ -379,12 +532,18 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       return y - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)
     }
 
+    // 框外兩塊的高度會改變網頁可用的大小:暫停中(沒有下一次 render)也要照最後一格重算
+    let last: (() => void) | null = null
+    new ResizeObserver(() => outside.size && last?.()).observe(view)
+
     return {
+      /** 演員身上別處發生了事(例如另一個分頁做完了):點頁面裡 data-bw-signal="名稱" 的元素,由頁面的程式接手 */
+      signal: (name: string): void => shadow.querySelector<HTMLElement>(`[data-bw-signal="${CSS.escape(name)}"]`)?.click(),
       render(frameData, ms) {
-        void ms
+        last = () => this.render(frameData, ms)
         fit?.()
         // card:手機(短邊窄)畫成手機,桌機畫瀏覽器視窗
-        const phone = card && Math.min(window.innerWidth, window.innerHeight) < 600
+        const phone = card && !board && Math.min(window.innerWidth, window.innerHeight) < 600
         root.classList.toggle('as-phone', phone)
         win.classList.toggle('pf-phone', phone)
         screen.classList.toggle('pf-screen', phone)
@@ -443,7 +602,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // 打字留下的半截內容:離開打字中的畫面(例如倒轉到填之前)時重新載入,回到乾淨的頁面
         const typingNow = !!filling && eff === prev
         if (page.site !== eff.site || page.loads !== eff.loads || page.applied > nClicks || (page.typing && !typingNow)) load(eff.site, eff.loads)
-        kit.setIf(siteStyle, 'text', cssAt(prepare(eff.site), lw))
+        kit.setIf(siteStyle, 'text', cssAt(prepare(eff.site), lw) + (card ? '.bw-doc [data-bw-outside]{display:none!important}' : '') + (board ? '.bw-doc,.bw-body{background:transparent!important}' : ''))
         kit.setIf(tabTitle, 'text', prepare(eff.site).title || '小森烘焙')
 
         // 重播還沒做的點擊(summary 會展開、按鈕會執行頁面的程式)
@@ -466,6 +625,9 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
             }
           }
         }
+        syncChrome()
+        // 框外和網頁一樣是螢幕上的實際大小:抵掉舞台的縮放
+        for (const o of outside.values()) kit.css(o.host, { zoom: (1 / (shrink || 1)).toFixed(4) })
         // 打字中:文字欄位顯示打到一半的字(不觸發事件;打完上面那段才正式填入)
         if (filling && eff === prev) {
           for (const f of filling) {

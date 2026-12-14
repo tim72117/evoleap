@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ACTORS } from '../../live/actors'
 import thenNow from '../../live/actors/then-now/actor'
 import type { AnyActor, ScriptStep, StageScript } from '../../live/types'
-import { actionsOf, checkDemo, locate, planDemo, screenOf, startOf, type DemoItem } from './demoEngine'
+import { actionsOf, checkDemo, locate, planDemo, screenAfter, screenOf, startOf, type DemoItem } from './demoEngine'
 import { captionMs, checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
 import { momentsOf } from './scene'
 
@@ -83,5 +83,17 @@ describe('示範時間線', () => {
       const direct = demo.flatMap((item, k) => (k >= plan.resetAt[index] && k <= index ? actionsOf(item).filter((a) => plan.starts[k] + a.at <= now).map((a) => a.step) : []))
       expect(stateOf(screenOf(plan, ms).steps)).toEqual(stateOf(direct))
     }
+  })
+})
+
+describe('示範走完後的畫面', () => {
+  const two = planDemo([{ id: 'a', segment: 's', ms: 1000, do: [{ n: 1 }] }] as unknown as DemoItem[], () => 0)
+  const tail = [{ at: 1500, step: { n: 2 } as unknown as ScriptStep }]
+
+  it('後面的動作開始前是示範做完的樣子,開始後接著演', () => {
+    expect(screenAfter(two, 1200, tail)).toBeNull()
+    const after = screenAfter(two, 1600, tail)!
+    expect(after.steps).toEqual([{ n: 1, ms: 1 }, { n: 2 }])
+    expect(after.from).toBe(101)
   })
 })

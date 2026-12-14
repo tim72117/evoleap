@@ -481,3 +481,6 @@
 .A-claude-desktop.card.plain.mac:not(.try) .cm-plus { display: inline-grid; }
 .A-claude-desktop.card.plain.ios .cm-navbtn, .A-claude-desktop.card.plain.ios .cm-plus, .A-claude-desktop.card.plain.ios .cm-mic, .A-claude-desktop.card.plain.ios .cd-mode { display: none; }
 .A-claude-desktop.card.plain .cd-sidebar, .A-claude-desktop.card.plain .cd-bar, .A-claude-desktop.card.plain .cd-head { cursor: default; }
+
+/* 沒有內容就沒有送出鈕(位置留著,版面不跳) */
+.A-claude-desktop .cd-send:not(.on) { visibility: hidden; }

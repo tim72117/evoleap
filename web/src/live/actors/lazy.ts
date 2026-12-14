@@ -14,8 +14,10 @@ export const LAZY_ACTOR_NAMES: string[] = Object.keys(BY_NAME)
 
 const pending = new Map<string, Promise<void>>()
 
-/** 把用到的演員載入並登記進 ACTORS;已登記的(含研發基地自己登記的)直接略過,同一個演員只載入一次 */
-export async function ensureActors(names: Iterable<string>): Promise<void> {
+/** 把用到的演員載入並登記進 ACTORS;已登記的(含研發基地自己登記的)直接略過,同一個演員只載入一次。
+ *  有給 script 時,接著讓這些演員下載它用到的素材(Actor.load) */
+export async function ensureActors(names: Iterable<string>, script?: unknown): Promise<void> {
+  names = [...names]
   const jobs: Promise<void>[] = []
   for (const name of names) {
     const load = BY_NAME[name]
@@ -33,6 +35,7 @@ export async function ensureActors(names: Iterable<string>): Promise<void> {
     jobs.push(p)
   }
   await Promise.all(jobs)
+  if (script !== undefined) await Promise.all([...new Set(names)].map((n) => ACTORS[n]?.load?.(script)))
 }
 
 /** 腳本 cast 裡的演員名稱 */

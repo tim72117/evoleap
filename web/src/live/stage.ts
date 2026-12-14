@@ -331,7 +331,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 腳本用到的演員都是用到時才下載(actors/lazy.ts),先載好再排時間。
     // 等下載的時候可能又有新的 load(換腳本、改答案):只有最後一次 load 會繼續,舊的直接回傳,不蓋掉新的
     const gen = ++loadGen
-    await ensureActors(castActorNames(script))
+    await ensureActors(castActorNames(script), script)
     if (gen !== loadGen) return total
     const voice = opts.voice || {}
     showCursor = opts.cursor !== false

@@ -82,6 +82,8 @@ export interface Shell {
   readonly rate: number
   readonly muted: boolean
   toggleMute(): void
+  /** 暫時不出旁白聲音和字幕(互動模式);不改學員的靜音、字幕偏好 */
+  setSilent(on: boolean): void
   play(): void
   pause(): void
   seek(ms: number): void
@@ -355,7 +357,8 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     const nc = narration.clock()
     if (audio && !audio.paused && !audio.ended) state.t = audio.currentTime * 1000
     else if (nc != null) state.t = Math.max(prev, nc) // 分段旁白在播時以音檔為準:音檔卡住,時間軸跟著停;剛開始載入時 currentTime 還在 0,不讓時間軸倒退
-    else state.t += Math.min(250, now - state.lastTick) * state.rate
+    // rAF 的時間戳可能比 play() 記的 lastTick 早:不讓時間倒退,否則從練習點接著播會馬上又停在同一點
+    else state.t += clamp(now - state.lastTick, 0, 250) * state.rate
     state.lastTick = now
     // 播放經過練習點:停在那裡,請學員動手(拖曳、跳轉經過不會觸發)
     const stop = (o.stops || []).find((x) => prev < x.at && state.t >= x.at)
@@ -517,7 +520,8 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     syncFsUi()
   }
   landscapeMq.addEventListener('change', onOrient)
-  matchMedia('(orientation: portrait)').addEventListener('change', syncFsUi)
+  const portraitMq = matchMedia('(orientation: portrait)')
+  portraitMq.addEventListener('change', syncFsUi)
 
   // ---------- 控制列顯示/隱藏 ----------
   function showUi(): void {
@@ -659,14 +663,22 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
   })
   $('.vp-cc').setAttribute('aria-pressed', String(state.captions))
   $('.vp-vol').addEventListener('click', () => toggleMute())
+  let silent = false
+  function setSilent(on: boolean): void {
+    silent = on
+    if (audio) audio.muted = state.muted || silent
+    narration.setMuted(state.muted || silent)
+    $('.vp-caption').style.visibility = on ? 'hidden' : ''
+    $('.vp-voice').style.visibility = on ? 'hidden' : ''
+  }
   function toggleMute(): void {
     state.muted = !state.muted
     store.set('vp:muted', state.muted ? '1' : '0')
     syncMuteUi()
   }
   function syncMuteUi(): void {
-    if (audio) audio.muted = state.muted
-    narration.setMuted(state.muted)
+    if (audio) audio.muted = state.muted || silent
+    narration.setMuted(state.muted || silent)
     $('.vp-vol').innerHTML = state.muted ? ICON.mute : ICON.vol
     $('.vp-vol').setAttribute('aria-label', state.muted ? L.unmute : L.mute)
   }
@@ -683,9 +695,10 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     menu.hidden = true
     scheduleHide()
   })
-  document.addEventListener('click', (e) => {
+  const closeMenuOutside = (e: MouseEvent): void => {
     if (!menu.hidden && !(e.target as Element).closest('.vp-ratebox')) menu.hidden = true
-  })
+  }
+  document.addEventListener('click', closeMenuOutside)
 
   // ---------- 鍵盤(焦點在播放器上,或全螢幕時) ----------
   function onKey(e: KeyboardEvent): void {
@@ -819,6 +832,7 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     seek,
     refit: fit,
     toggleMute,
+    setSilent,
     get muted() {
       return state.muted
     },
@@ -877,6 +891,8 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
       document.removeEventListener('fullscreenchange', syncFsUi)
       document.removeEventListener('webkitfullscreenchange', syncFsUi)
       landscapeMq.removeEventListener('change', onOrient)
+      portraitMq.removeEventListener('change', syncFsUi)
+      document.removeEventListener('click', closeMenuOutside)
       document.documentElement.classList.remove('vp-lock')
       root.remove()
     },

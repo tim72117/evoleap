@@ -209,6 +209,8 @@ export interface Actor<K extends string = string, S extends object = object, P e
   init?(props: P): St
   /** 有狀態的演員:純函式,回傳新狀態;操作對不上狀態時丟錯 */
   apply?(state: St, kind: K, step: S): St
+  /** 排時間之前要先下載的素材(例如 browser 的網頁),拿到整份腳本自己找用到哪些 */
+  load?(script: unknown): Promise<void>
   mount(root: HTMLElement, props: P): ActorInstance<St>
 }
 

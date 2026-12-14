@@ -664,6 +664,9 @@
 /* Git 練習(手機):不畫外層的圓角框和上方空的提示條,演員直接放在頁面底色上 */
 .phoneBare .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs))) { box-shadow: none; border-radius: 0; overflow: visible; }
 .phoneBare .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs))) .staticHint { display: none; }
+/* 分頁演員(env-tabs)上的測驗:題目和選項就在提示裡,手機也要看得到 */
+.phoneBare .staticHost:has(:global(.A-env-tabs)) .staticHint.staticQuiz { display: flex; }
+.phoneBare .staticHost:has(:global(.A-env-tabs)) .staticQuiz h2:not(.srOnly) { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 /* 帶著做的 Git 課:任何螢幕都不畫上方的提示條(「跟著 Lena 一起做」)和外框,畫面整個留給演員;
    標題只留給螢幕閱讀器,接著練習場時的連線列照樣顯示 */
 .guided .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs))) { box-shadow: none; border-radius: 0; overflow: visible; }
@@ -1494,3 +1497,12 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   overflow: visible;
 }
 .guided .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs))) .staticHint { background: transparent; }
+
+/* 自動播放/互動:控制列上方靠右的小切換 */
+.modes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(11px + env(safe-area-inset-bottom)); white-space: nowrap; z-index: 40; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 94%); box-shadow: 0 2px 10px rgb(30 30 20 / 18%); }
+.modes button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: #5c6057; font: 700 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; }
+.modes button[aria-pressed="true"] { background: #151713; color: #fff; }
+/* 寬畫面的控制列中間是進度條:改放在它上方靠右 */
+@media (min-width: 700px) {
+  .modes { left: auto; right: 16px; transform: none; bottom: 64px; }
+}

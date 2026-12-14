@@ -783,7 +783,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         // 沒在打字時,可操作的輸入框放著預備送出的任務
         const draft = typing ? '' : view.draft
         kit.setIf(el.typed, 'text', typed || draft)
-        kit.setIf(el.placeholder, 'text', typed || draft ? '' : c.labels.placeholder)
+        kit.setIf(el.placeholder, 'text', typed || draft ? '' : (view.hint ?? c.labels.placeholder))
         el.caret.className = `cd-caret${typing && kit.blink(ms) ? '' : ' off'}`
         el.send.classList.toggle('on', !!(typed || draft))
         const shown = view.mode ?? mode
@@ -791,7 +791,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         el.mode.className = `chip cd-mode ${shown}`
         if (el.pop) {
           el.mode.setAttribute('aria-expanded', String(view.popup === 'mode'))
-          const items = popupHtml(view.popup, shown, view.draft, trial)
+          const items = popupHtml(view.popup, shown, view.draft, trial, view.only, view.hint)
           // 只有開關或內容變了才重建(重建會重播升起動畫);停在哪一項只換 class
           if (items !== popHtml) el.pop.innerHTML = popHtml = items
           for (const item of el.pop.querySelectorAll<HTMLElement>('[data-mode]')) item.classList.toggle('hov', item.dataset.mode === view.hover)
@@ -839,6 +839,9 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     const live = trial ? attachTry({ window: el.win, trial, props: props as ClaudeProps, duration: (kind, step) => actor.duration(kind, step, props, undefined), clickAt: (step) => choosePlan(step as StepOf<'choose'>).clickAt, draw: paint }) : null
 
     return {
+      /** 見 try.ts 的 fill */
+      fill: (i: number, send?: boolean): void => live?.fill(i, send),
+      stage: (current: number | null, done: number[], held: boolean, note?: string): void => live?.stage(current, done, held, note),
       render(frame, ms) {
         // 學員自己操作中:畫面由 try.ts 畫
         if (live?.held()) return

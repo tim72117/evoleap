@@ -4,7 +4,7 @@
 // 學員回答後,把對應的步驟插到互動點後面、重新載入舞台:回答就是時間軸的一部分,
 // 所以畫面仍是時間的純函式(README 第 1 節),拖曳、倒轉、演員狀態都不用另外處理。
 import type { ScriptStep, StageScript } from '../../live/types'
-import { checkDemo, type DemoItem } from './demoEngine'
+import { checkDemo, doneSteps, type DemoItem, type DemoPlan } from './demoEngine'
 
 /** 「互動」標籤的圖示(游標點擊):課程清單用 */
 export const INTERACTIVE_ICON = 'M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z'
@@ -25,7 +25,7 @@ export type Moment = {
   /** 腳本寫 "live": true:互動點出現時不暫停,旁白與時間軸照常播,學員邊播邊操作舞台;作答後從回應接著播 */
   live?: boolean
   /** 有 demo 的 live 互動點一律是這樣(不用寫參數,腳本寫的 "keep" 不再有作用):整段都在演員身上上課,demo 的動作接在目前狀態上、學員做過的不重置,
-   * 走到結尾也留在演員上、不收回影片舞台(gitPractice/GuideLayer.tsx) */
+   * 走到結尾也留在演員上、不收回影片舞台(gitPractice/GuideLayer.tsx)。例外:env-tabs 的畫面只看播放位置(往回拖跟著回去),見 StaticActor 的 guided */
   keep?: boolean
   /** 腳本寫 "hideTitle": true:互動點的標題不顯示在畫面上(只留給螢幕閱讀器),標題還是用在進度紀錄 */
   hideTitle?: boolean
@@ -168,6 +168,21 @@ export function expandAnswers(script: StageScript, answers: Answers): StageScrip
 }
 
 /**
+ * 示範之後的互動點(測驗)換一個靜態演員時用的腳本:在前面的示範互動點後面補上示範做完的動作,演員才不會回到示範前。
+ * 只有網頁版課的演員(env-tabs):其他帶著做的演員,動作不一定能原樣重做。
+ */
+export function withDemosDone(script: StageScript, moments: Moment[], plans: Record<string, DemoPlan> | undefined, currentId: string): StageScript {
+  const before = moments.slice(0, moments.findIndex((m) => m.id === currentId))
+  const steps = (script.steps as Record<string, unknown>[]).flatMap((s) => {
+    const m = before.find((x) => x.keep && x.id === s.id)
+    const plan = m && plans?.[m.id]
+    if (!plan || script.cast[(m.stage?.focus ?? '').split(':')[0]]?.actor !== 'env-tabs') return [s]
+    return [s, ...(doneSteps(plan) as unknown as Record<string, unknown>[])]
+  })
+  return { ...script, steps: steps as unknown as ScriptStep[] }
+}
+
+/**
  * 靜態演員的舞台要載入的腳本:只留這位演員與他自己的動作,從頭演到互動點之前,沒有鏡頭、旁白與其他舞台效果。
  * 演員鋪滿舞台(這個舞台不縮放,大小就是畫面上的大小)。其他演員的動作整個拿掉(不能只拿掉出場):他們的狀態要連續才推算得出來。
  * kinds 是這位演員會的動作(演員定義的 kinds),用來判斷沒寫 on 的步驟是不是他的。
@@ -181,7 +196,7 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
     const owner = s.show ?? s.hide ?? s.parts ?? s.on
     if (owner !== undefined ? owner !== actor : !kinds.some((k) => k in s)) return []
     const { narration: _narration, chapter: _chapter, lessonStep: _lessonStep, focus: _focus, ...rest } = s
-    // focus 通常是鏡頭要看哪裡(靜態舞台沒有鏡頭,拿掉);但演員本身有 focus 動作(例如 dom-tree)、這一步又沒有其他動作時,focus 就是動作本身,要留著
+    // focus 通常是鏡頭要看哪裡(靜態舞台沒有鏡頭,拿掉);但演員本身有 focus 動作、這一步又沒有其他動作時,focus 就是動作本身,要留著
     if ('focus' in s && kinds.includes('focus') && !kinds.some((k) => k !== 'focus' && k in s)) return [{ ...rest, focus: s.focus }]
     return [rest]
   })

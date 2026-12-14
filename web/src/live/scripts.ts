@@ -21,9 +21,9 @@ async function loadJson(path: string): Promise<unknown> {
   if (res.status === 404) return null
   if (res.status === 401) throw new Error(messages().errors.scriptLoginRequired)
   if (res.status === 403) {
-    // 兒童模式時段外(kids_closed,訊息附下一堂時間)、兒童模式看其他課(kids_only)、要訂閱:照伺服器的訊息顯示
+    // 兒童模式時段外(kids_closed,訊息附下一堂時間)、兒童模式看其他課(kids_only):照伺服器的訊息顯示
     const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null
-    throw new Error(body?.error || body?.message ? errorText(body) : messages().errors.scriptSubscriptionRequired)
+    throw new Error(body?.error || body?.message ? errorText(body) : messages().errors.scriptLoadFailed(path, res.status))
   }
   if (!res.ok) throw new Error(messages().errors.scriptLoadFailed(path, res.status))
   return res.json()
@@ -61,7 +61,7 @@ export async function loadScript(path: string): Promise<StageScript> {
   // 腳本有 teacher 時在這裡展開成開頭的老師介紹,之後的程式(互動點、舞台、章節音軌)看到的都是展開後的腳本
   const expanded = withTeacher(script)
   // 延遲載入的演員(agent-office、manual-office)在這裡載好,舞台 load 時 ACTORS 已有
-  await ensureActors(castActorNames(expanded))
+  await ensureActors(castActorNames(expanded), expanded)
   return expanded
 }
 

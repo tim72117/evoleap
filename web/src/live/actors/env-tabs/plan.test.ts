@@ -24,5 +24,6 @@ describe('env-tabs', () => {
     expect(viewOf({ id: 'w', label: '網址', view: 'browser' })).toBe('browser')
     expect(() => checkTabs([{ id: 'w', label: '網址', view: 'xx' }])).toThrow()
     expect(viewOf({ id: 't', label: '終端機', view: 'terminal' })).toBe('terminal')
+    expect(viewOf({ id: 'm', label: '訊息', view: 'chat' })).toBe('chat')
   })
 })

@@ -211,6 +211,9 @@ html.vp-lock, html.vp-lock body { overflow: hidden; }
 /* 章節卡也要蓋滿視窗,不露出舞台的矩形邊界 */
 .vp-float .live-stage .st-over { overflow: visible; }
 .vp-float .live-stage .st-card { inset: -100%; }
+/* 底色鋪到舞台外三倍寬,字的最大寬度仍照舞台算(stage.css 的 70%、直式 86%),不然直式手機上長副標會超出畫面 */
+.vp-float .live-stage .st-card .card-in { max-width: calc(70% / 3); }
+.vp-float .live-stage.portrait .st-card .card-in { max-width: calc(86% / 3); }
 .vp-float .vp-ui { right: var(--vp-right); bottom: var(--vp-below); }
 .vp-float .vp-top { display: none; }
 .vp-float .vp-big { left: calc((100% - var(--vp-right)) / 2); top: calc((100% - var(--vp-below)) / 2); }

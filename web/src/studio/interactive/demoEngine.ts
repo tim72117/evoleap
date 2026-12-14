@@ -11,6 +11,8 @@ export type DemoItem = {
   segment?: string
   /** 從這一項起是哪一階段(可以一次好幾個);沒寫沿用前面的,換大段時清掉 */
   section?: number | number[]
+  /** 互動模式:主幹走到這個代號("sql"、或 AI 做到一半的 "sql:ask")時,從這一項接著念(live/README.md「兩種模式」) */
+  cue?: string
   /** 寫了 segment 的項目,演員的狀態預設重新開始;false 接著前面的 */
   reset?: boolean
   /** 這一項念的一句(字幕;voice.json 有同一句就有聲音) */
@@ -25,7 +27,7 @@ export type DemoItem = {
   try?: GuideTask
 }
 
-const FIELDS = ['id', 'segment', 'section', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
+const FIELDS = ['id', 'segment', 'section', 'cue', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
 const isMs = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const isText = (v: unknown): boolean => typeof v === 'string' && !!v.trim()
 
@@ -140,6 +142,21 @@ export function locate(plan: DemoPlan, ms: number): Position {
 /** 某個大段(的某一階段)從哪一項開始;沒有是 -1 */
 export const startOf = (plan: DemoPlan, segment: string, section?: number): number =>
   plan.items.findIndex((_, i) => plan.segment[i] === segment && (section === undefined || plan.sections[i].includes(section)))
+
+/** 示範走完後,時間軸上同一位演員的動作;at 從示範開頭起算(毫秒) */
+export type DemoTail = { at: number; step: ScriptStep }[]
+
+/** 示範做完的樣子要做哪些動作(都是瞬間完成) */
+export const doneSteps = (plan: DemoPlan): ScriptStep[] => screenOf(plan, plan.total).steps.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
+
+/** 示範走完、又輪到後面的動作時的畫面(寫法同 screenOf);還沒有後面的動作是 null */
+export function screenAfter(plan: DemoPlan, ms: number, tail: DemoTail = []): { key: string; steps: ScriptStep[]; from: number } | null {
+  const done = tail.filter((x) => x.at <= ms)
+  const last = done.at(-1)
+  if (ms < plan.total || !last) return null
+  const before = [...doneSteps(plan), ...done.slice(0, -1).map((x) => ({ ...x.step, ms: 1 }) as ScriptStep)]
+  return { key: `after:${done.length}`, steps: [...before, last.step], from: before.length + (ms - last.at) }
+}
 
 /** 學員正在看另一個大段(影片停著,只是另一個檢視位置);section 是從那一段的哪一階段看起 */
 export type DemoView = { segment: string; section?: number; offsetMs: number }

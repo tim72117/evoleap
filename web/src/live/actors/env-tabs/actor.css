@@ -25,3 +25,24 @@
 /* 終端機分頁(view: terminal):只展示 */
 .A-env-tabs .et-host.A-fc1-terminal.card { height: 100%; }
 .A-env-tabs .et-host.A-fc1-terminal .ft-window { height: 100%; }
+/* 訊息分頁(view: chat):手機外框,填滿分頁內容區 */
+.A-env-tabs .et-host.A-chat.card { height: 100%; min-height: 0; }
+.A-env-tabs .et-host.A-chat.card .ch-screen > .ch-bar, .A-env-tabs .et-host.A-chat.card .ch-log, .A-env-tabs .et-host.A-chat.card .ch-input { font-size: 0.86em; }
+/* 窄畫面分頁多時:字不換行,寬度照標籤長短分,放不下可以左右滑 */
+@media (max-width: 480px) {
+  .A-env-tabs .et-views { overflow-x: auto; gap: 0.1em; padding: 0.25em; font-size: 0.9em; }
+  .A-env-tabs .et-views button { flex: 1 0 auto; padding: 0 0.45em; white-space: nowrap; }
+}
+
+/* 終端機命令列上的挑指令(主幹走到要打指令的步驟才有) */
+.A-env-tabs .et-host.A-fc1-terminal .ft-window { position: relative; }
+.A-env-tabs .et-cmd { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 0.5em; min-height: 3.6em; padding: 0.5em 0.9em; border-radius: 0 0 1.375em 1.375em; }
+.A-env-tabs .et-cmd[hidden] { display: none; }
+.A-env-tabs .et-cmd button { font: inherit; cursor: pointer; }
+.A-env-tabs .et-pick { flex: 1; min-width: 0; align-self: stretch; text-align: right; border: 0; background: none; color: #9b988d; }
+.A-env-tabs .et-cmd.on { background: #24221e; }
+.A-env-tabs .et-cmd.on .et-pick { text-align: left; white-space: pre-wrap; word-break: break-all; color: #fffdf8; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8em; }
+.A-env-tabs .et-go { flex: none; width: 2.5em; height: 2.5em; border: 0; border-radius: 50%; background: #9bd16b; color: #1b1a16; font-weight: 700; visibility: hidden; }
+.A-env-tabs .et-cmd.on .et-go { visibility: visible; }
+.A-env-tabs .et-menu { position: absolute; left: 0.5em; right: 0.5em; bottom: calc(100% + 0.3em); z-index: 5; padding: 0.4em; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / 30%); }
+.A-env-tabs .et-item { display: block; width: 100%; text-align: left; white-space: pre-wrap; word-break: break-all; border: 0; border-radius: 10px; padding: 0.6em; background: #f5f4ee; color: #151713; font-family: ui-monospace, Menlo, monospace; font-size: 0.8em; }
