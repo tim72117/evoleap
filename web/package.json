@@ -12,7 +12,6 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "record": "node src/studio/recorder/record.mjs",
     "record:live": "node scripts/record-live.mjs",
     "canvas:mcp": "node scripts/canvas-mcp.mjs",
     "voice": "node scripts/voice.mjs",

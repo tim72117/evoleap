@@ -35,7 +35,7 @@ const asIs = (script: StageScript) => script
 
 /** live 的課不推近鏡頭:拿掉 camera 與每一步的 focus(整個畫面都能操作,放大會讓學員點不到旁邊的東西) */
 const noZoom = (script: StageScript): StageScript => {
-  // 演員自己有叫 focus 的動作(例如 dom-tree)時,那一步的 focus 是演員的動作,不是鏡頭,要留著
+  // 演員自己有叫 focus 的動作時,那一步的 focus 是演員的動作,不是鏡頭,要留著
   const own = (step: Record<string, unknown>): boolean =>
     (typeof step.on === 'string' ? [script.cast?.[step.on]] : Object.values(script.cast ?? {})).some((c) => (ACTORS[c?.actor ?? '']?.kinds as readonly string[] | undefined)?.includes('focus'))
   // 除了演員的設定(props)、互動點的舞台設定(stage)外,所有巢狀的步驟清單都處理

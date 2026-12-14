@@ -5,8 +5,8 @@ import { authApi, type User } from './api'
 // 全站登入狀態。啟動時向 /api/me 確認一次;登入/註冊/登出後更新。
 // status:'loading' 尚未確認、'guest' 未登入、'user' 已登入、'disabled' 伺服器未開放登入。
 
-/** 管理員模擬的身分:admin 是本人(不模擬)、guest 訪客、member 註冊未訂閱、subscriber 已訂閱、kids 兒童模式(kidsMode/KidsModeContext 用模擬的孩子) */
-export type SimulatedRole = 'admin' | 'guest' | 'member' | 'subscriber' | 'kids'
+/** 管理員模擬的身分:admin 是本人(不模擬)、guest 訪客、member 註冊會員、kids 兒童模式(kidsMode/KidsModeContext 用模擬的孩子) */
+export type SimulatedRole = 'admin' | 'guest' | 'member' | 'kids'
 
 type Status = 'loading' | 'guest' | 'user' | 'disabled'
 
@@ -49,7 +49,7 @@ const readSimOpen = (): boolean => {
 const readSimulation = (): SimulatedRole => {
   try {
     const v = sessionStorage.getItem(SIM_KEY)
-    return v === 'guest' || v === 'member' || v === 'subscriber' || v === 'kids' ? v : 'admin'
+    return v === 'guest' || v === 'member' || v === 'kids' ? v : 'admin'
   } catch {
     return 'admin'
   }
@@ -161,9 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const base = { checkFailed, setUser, logout, sessionExpired, expired, real, simulation: role, setSimulation, simulating, openSimulation, closeSimulation }
     if (role === 'guest') return { ...base, status: 'guest', user: null }
     // 兒童模式:家長(一般會員)開啟兒童模式的樣子,孩子與上課時段由 KidsModeContext 模擬
-    if (role === 'member' || role === 'subscriber' || role === 'kids') {
+    if (role === 'member' || role === 'kids') {
       // 一般會員看到的畫面:不是管理員(不顯示研發基地入口、會看到廣告),訂閱與否照選的
-      return { ...base, status: 'user', user: { ...user!, isAdmin: false, subscribed: role === 'subscriber' } }
+      return { ...base, status: 'user', user: { ...user!, isAdmin: false } }
     }
     return { ...base, status, user }
   }, [status, user, role, checkFailed, setUser, logout, sessionExpired, expired, setSimulation, simOpen, openSimulation, closeSimulation])

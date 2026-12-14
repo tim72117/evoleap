@@ -1,0 +1,4 @@
+# xcodegen 產生物(跑 `xcodegen generate` 重建)
+*.xcodeproj
+Evoleap/Info.plist
+build/

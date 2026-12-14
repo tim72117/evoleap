@@ -9,7 +9,7 @@
 //            兒童版:id 是 h1、img、p、button(網頁上的東西)或 card(名片盒,可以裝東西);每個 id 只能出現一次
 //            成人版(look: "clean"):另外寫 tag(h1、h2、p、img、button、a、li 或容器 div、section、main、ul、header、footer、nav、article),
 //            id 自己取,例如 { "id": "buy", "tag": "button", "text": "加入購物車" };沒寫 tag 就當作 tag 和 id 一樣
-//   look     樣式:kids(預設,兒童課的卡通樣式)或 clean(成人課:網頁像一般網站、樹上標出 <標籤>,顏色和 dom-tree 一致)
+//   look     樣式:kids(預設,兒童課的卡通樣式)或 clean(成人課:網頁像一般網站、樹上標出 <標籤>,顏色和網頁透視畫面一致)
 //   only     "tree":只顯示樹(不顯示左邊的網頁),例如放在真的瀏覽器旁邊當側欄;網頁照樣在狀態裡,只是不畫出來
 //            "page":只顯示網頁(外框和瀏覽器演員一樣),例如靜態互動時網頁放中間、樹放在旁邊的側欄(stage.split)
 //   drawn    一開始網頁畫好了沒,預設 false(空白網頁,用 draw 畫出來)
@@ -123,7 +123,7 @@ const KIND_OF: Record<string, { name: string; icon: string; color: string; shade
   button: { name: '按鈕', icon: '👆', color: '#b48af0', shade: '#5b2a9e' },
   card: { name: '名片盒', icon: '📦', color: '#f2c94c', shade: '#8a6a00', box: true },
 }
-/** 成人版(look: clean)的標籤:種類決定顏色(和 dom-tree、網頁透視畫面一致:容器藍、文字綠、媒體橘、可以操作的紫) */
+/** 成人版(look: clean)的標籤:種類決定顏色(和網頁透視畫面一致:容器藍、文字綠、媒體橘、可以操作的紫) */
 const CLEAN_KIND: Record<string, 'box' | 'text' | 'media' | 'action'> = {
   div: 'box', section: 'box', main: 'box', ul: 'box', header: 'box', footer: 'box', nav: 'box', article: 'box',
   h1: 'text', h2: 'text', p: 'text', li: 'text',

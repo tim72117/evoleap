@@ -85,11 +85,12 @@ func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
 		return
 	case f.Access == store.AccessFree:
 		content, public = f.Content, true
+	case f.Access != store.AccessLoginFree:
+		// 不認得的存取方式(例如舊資料)只給管理員,不能因為登入就放行
+		notFound()
+		return
 	case !loggedIn:
 		writeError(w, http.StatusUnauthorized, "login_required", "這一課要登入才能觀看")
-		return
-	case f.Access != store.AccessLoginFree:
-		writeError(w, http.StatusForbidden, "subscription_required", "這一課要訂閱才能觀看")
 		return
 	default:
 		content = f.Content

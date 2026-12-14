@@ -75,7 +75,6 @@ type CourseSummary struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
 	Access  string `json:"access"`
-	Tier    string `json:"tier,omitempty"`
 	Open    int    `json:"open"`
 	Draft   int    `json:"draft"`
 	Planned int    `json:"planned"`
@@ -84,12 +83,12 @@ type CourseSummary struct {
 // AdminCourses 回傳所有課程與各狀態的課數(依建立順序)。
 func (s *Store) AdminCourses(ctx context.Context) ([]CourseSummary, error) {
 	var out []CourseSummary
-	err := s.db.WithContext(ctx).Raw(`SELECT c.id, c.title, c.access, c.tier,
+	err := s.db.WithContext(ctx).Raw(`SELECT c.id, c.title, c.access,
 		COUNT(CASE WHEN l.status = 'open' THEN 1 END) AS open,
 		COUNT(CASE WHEN l.status = 'draft' THEN 1 END) AS draft,
 		COUNT(CASE WHEN l.status = 'planned' THEN 1 END) AS planned
 		FROM courses c LEFT JOIN lessons l ON l.course_id = c.id
-		GROUP BY c.id, c.title, c.access, c.tier, c.created_at ORDER BY c.created_at, c.id`).Scan(&out).Error
+		GROUP BY c.id, c.title, c.access, c.created_at ORDER BY c.created_at, c.id`).Scan(&out).Error
 	return out, err
 }
 
@@ -177,9 +176,9 @@ func (s *Store) UpdateCourse(ctx context.Context, user, courseID string, p Cours
 			}
 		}
 		switch Access(c.Access) {
-		case AccessFree, AccessLoginFree, AccessSubscription:
+		case AccessFree, AccessLoginFree:
 		default:
-			return invalid("不認得的 access %q(課程要是 free、login-free 或 subscription)", c.Access)
+			return invalid("不認得的 access %q(課程要是 free 或 login-free)", c.Access)
 		}
 		if c.Title == "" {
 			return invalid("title 不能是空的")
@@ -394,6 +393,36 @@ func (s *Store) PutScript(ctx context.Context, user, path, courseID, lessonID st
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return s.putScript(tx, user, "script.put", path, courseID, lessonID, content)
+	})
+}
+
+// DeleteScript 刪除一個已發布的腳本檔(課程的與研發基地的)並記一筆修改紀錄;草稿另外用 DropScriptDraft。
+// 還有課或課程簡介影片指到它時拒絕。
+func (s *Store) DeleteScript(ctx context.Context, user, path string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var used int64
+		if err := tx.Model(&lessonRow{}).Where("script = ?", path).Count(&used).Error; err != nil {
+			return err
+		}
+		intro, err := introOwner(tx, path)
+		if err != nil {
+			return err
+		}
+		if used > 0 || intro != "" {
+			return invalid("%s 還有課或課程簡介影片在用,先改掉指向再刪", path)
+		}
+		var deleted int64
+		for _, m := range []any{&lessonFileRow{}, &studioFileRow{}} {
+			res := tx.Where("path = ?", path).Delete(m)
+			if res.Error != nil {
+				return res.Error
+			}
+			deleted += res.RowsAffected
+		}
+		if deleted == 0 {
+			return ErrLessonFileNotFound
+		}
+		return s.recordChange(tx, user, "script.delete", path, map[string]any{})
 	})
 }
 

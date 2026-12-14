@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"errors"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +12,16 @@ import (
 
 	"gorm.io/gorm"
 )
+
+// courseAccess 直接讀資料庫裡一門課的存取方式。
+func courseAccess(ctx context.Context, s *Store, id string) (Access, error) {
+	var r courseRow
+	err := s.db.WithContext(ctx).First(&r, "id = ?", id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", ErrCourseNotFound
+	}
+	return Access(r.Access), err
+}
 
 func TestCoursesSeededOnOpen(t *testing.T) {
 	ctx := context.Background()
@@ -23,18 +33,17 @@ func TestCoursesSeededOnOpen(t *testing.T) {
 	cases := []struct {
 		id     string
 		access Access
-		tier   string
 	}{
-		{"software", AccessLoginFree, ""},
-		{"ai-agent", AccessLoginFree, "advanced"},
+		{"software", AccessLoginFree},
+		{"ai-agent", AccessLoginFree},
 	}
 	for _, c := range cases {
-		access, tier, err := st.CourseAccess(ctx, c.id)
-		if err != nil || access != c.access || tier != c.tier {
-			t.Errorf("%s: %q %q %v", c.id, access, tier, err)
+		access, err := courseAccess(ctx, st, c.id)
+		if err != nil || access != c.access {
+			t.Errorf("%s: %q %v", c.id, access, err)
 		}
 	}
-	if _, _, err := st.CourseAccess(ctx, "nope"); !errors.Is(err, ErrCourseNotFound) {
+	if _, err := courseAccess(ctx, st, "nope"); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("unknown course: %v", err)
 	}
 	// 再開一次(重啟)同步不會重複或出錯
@@ -313,7 +322,7 @@ func TestUpdateCourseInfo(t *testing.T) {
 
 // 課程簡介影片(introScript):種子指到的檔屬於這門課(課號是空的),公開、狀態 open;不再是簡介影片的檔當作不存在
 func TestIntroScriptFile(t *testing.T) {
-	dir := filepath.Join("fixture", "live")
+	dir := filepath.Join("storetest", "fixture", "live")
 	st := openEmpty(t)
 	ctx := context.Background()
 	if _, err := st.InitFromSeed(ctx, fixture.Topics, fixture.Courses, fixture.I18nEN, dir); err != nil {

@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #24261f; background: #f6f7f4; font-size: 17px; line-height: 1.55; }
+header { padding: 14px 24px; background: #fff; border-bottom: 1px solid #e8e1d5; color: #8a5a35; font-size: 20px; font-weight: 800; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 20px 60px; }
+h1, [data-h1] { font-size: 28px; margin: 0; }
+h2 { font-size: 20px; margin: 24px 0 8px; }
+p { margin: 8px 0; }
+.date { color: #7a7467; font-size: 15px; }
+.new { background: #e7f4e6; border-left: 4px solid #3d9a50; padding: 8px 12px; border-radius: 6px; }

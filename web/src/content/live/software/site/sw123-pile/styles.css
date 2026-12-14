@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+#app { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: #2b2a27; background: #f7f3ea; min-height: 100%; padding: 18px 22px 40px; font-size: 18px; line-height: 1.55; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ttl { font-size: 23px; font-weight: 800; margin-right: auto; }
+.btn { border: 2px solid #c9bfae; background: #fff; color: #5b4a36; border-radius: 999px; padding: 6px 18px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.off { display: none !important; }
+.msgs { display: flex; flex-direction: column; gap: 10px; }
+.m { max-width: 86%; align-self: flex-start; background: #fff; border-radius: 4px 16px 16px 16px; padding: 9px 14px; box-shadow: 0 1px 6px rgba(60,40,10,.10); white-space: pre-line; }
+.m.me { align-self: flex-end; background: #dcf3c8; border-radius: 16px 4px 16px 16px; }
+.m b.who { display: block; font-size: 14px; color: #8a7a62; }
+.notes { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
+.note { background: #fff6c8; border-radius: 6px; padding: 9px 14px; box-shadow: 0 3px 0 #e6d98f, 0 6px 14px rgba(80,60,0,.10); transform: rotate(-1.2deg); }
+.note:nth-child(even) { transform: rotate(1.3deg); background: #ffe9d6; }
+.row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+.node { flex: 1 1 140px; max-width: 250px; background: #fff; border: 3px solid #d8cfbe; border-radius: 14px; padding: 10px 12px; font-weight: 800; }
+.node small { display: block; font-weight: 500; font-size: 14px; color: #6b5c48; min-height: 20px; }
+.node.on { border-color: #2c5fb8; background: #e3ecfb; }
+.node.ok { border-color: #1d7a4c; background: #e1f3e8; }
+.node.warn { border-color: #c9852a; background: #fcf0d4; }
+.node.dim { opacity: .45; }
+.node.big { flex-basis: 260px; max-width: 320px; border-style: dashed; border-color: #b9382c; }
+.arr { align-self: center; color: #a08d6c; font-weight: 800; }
+.cap { font-size: 16px; font-weight: 800; color: #5b4a36; margin: 6px 0; }

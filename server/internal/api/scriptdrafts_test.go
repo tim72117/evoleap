@@ -48,4 +48,9 @@ func TestScriptDrafts(t *testing.T) {
 
 	// 草稿指定的課不存在
 	expect("PUT", "/api/admin/script-drafts/lab/b.json?course=software&lesson=nope", `{}`, boss, 400, "")
+	// 刪除已發布版本:只有管理員;刪過再刪回 404
+	expect("DELETE", "/api/admin/scripts/lab/a.json", "", amy, 403, "")
+	expect("DELETE", "/api/admin/scripts/lab/a.json", "", boss, 200, "")
+	expect("DELETE", "/api/admin/scripts/lab/a.json", "", boss, 404, "")
+	expect("GET", "/api/scripts/lab/a.json", "", boss, 404, "")
 }

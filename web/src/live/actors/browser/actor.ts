@@ -51,26 +51,32 @@ import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 // ---------- 網頁素材 ----------
 
-// lab/site/ 是研發基地試做用的網頁(例如全環節課程的主控台、後台示意),不打包進公開的 JS,由 studio/StudioApp 用 registerSites 加入
-const RAW = import.meta.glob(['../../../content/live/*/site/*/*.{html,css,js}', '!../../../content/live/lab/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const MODULES = import.meta.glob(['../../../content/live/*/site/*/index.tsx', '!../../../content/live/full-course/**', '!../../../content/live/lab/**'], { eager: true }) as Record<string, SiteModule>
-// 全課程的網頁很多,各自打包成小檔,腳本用到才下載(下面的 load)
-const LAZY = import.meta.glob('../../../content/live/full-course/site/*/index.tsx') as Record<string, () => Promise<SiteModule>>
-const LAZY_BY_NAME = new Map(Object.entries(LAZY).map(([path, load]) => [path.split('/').at(-2)!, { path, load }]))
+// 網頁很多,一律用到才下載(下面的 load):每個版本各自打包成小檔,不進演員的主包。
+const RAW = import.meta.glob('../../../content/live/*/site/*/*.{html,css,js}', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>
+const MODULES = import.meta.glob('../../../content/live/*/site/*/index.tsx') as Record<string, () => Promise<SiteModule>>
+
+const siteName = (path: string): string => path.split('/').at(-2)!
+/** 版本名稱 → 下載並登記它(有 index.tsx 的用元件,否則用 index.html 那一組檔案) */
+const LOADERS = new Map<string, () => Promise<void>>()
+for (const [path, load] of Object.entries(MODULES)) LOADERS.set(siteName(path), async () => addModules({ [path]: await load() }))
+for (const path of Object.keys(RAW)) {
+  if (!path.endsWith('/index.html') || LOADERS.has(siteName(path))) continue
+  const dir = path.slice(0, -'index.html'.length)
+  const files = Object.entries(RAW).filter(([p]) => p.startsWith(dir))
+  LOADERS.set(siteName(path), async () => addSites(Object.fromEntries(await Promise.all(files.map(async ([p, load]) => [p, await load()] as const)))))
+}
+const SITE_IDS = [...LOADERS.keys()].sort()
 
 /** 腳本裡任何地方提到的網頁版本(props.site、{ "site": … } 步驟、其他演員帶的設定),還沒載入的先下載 */
 async function loadSites(script: unknown): Promise<void> {
   const used = new Set<string>()
-  const jobs: Promise<void>[] = []
   const walk = (v: unknown): void => {
     if (typeof v === 'string') {
-      used.add(v)
-      const lazy = LAZY_BY_NAME.get(v)
-      if (lazy && !hasSite(v)) jobs.push(lazy.load().then((m) => addModules({ [lazy.path]: m })))
+      if (LOADERS.has(v)) used.add(v)
     } else if (v && typeof v === 'object') Object.values(v).forEach(walk)
   }
   walk(script)
-  await Promise.all(jobs)
+  await Promise.all([...used].filter((id) => !SITES[id]).map((id) => LOADERS.get(id)!()))
   await null // 確定離開呼叫端(可能在 React 的 effect 裡),下面的 renderHtml 才畫得出來
   for (const id of used) if (SITES[id]?.component) prepare(id)
 }
@@ -92,7 +98,6 @@ interface SiteFiles {
   title?: string
 }
 const SITES: Record<string, SiteFiles> = {}
-let SITE_IDS: string[] = []
 function addSites(raw: Record<string, string>): void {
   for (const [path, text] of Object.entries(raw)) {
     const m = /\/site\/([^/]+)\/([^/]+)$/.exec(path)
@@ -102,29 +107,11 @@ function addSites(raw: Record<string, string>): void {
     else if (m[2] === 'styles.css') site.css = text
     else if (m[2] === 'script.js') site.js = text
   }
-  listSites()
 }
 function addModules(modules: Record<string, SiteModule>): void {
-  for (const [path, m] of Object.entries(modules)) {
-    const id = /\/site\/([^/]+)\/index\.tsx$/.exec(path)?.[1]
-    if (id) SITES[id] = { html: '', css: m.css ?? '', js: m.js ?? '', component: m.default, title: m.title }
-  }
-  listSites()
+  for (const [path, m] of Object.entries(modules)) SITES[siteName(path)] = { html: '', css: m.css ?? '', js: m.js ?? '', component: m.default, title: m.title }
 }
 const hasSite = (id: string): boolean => !!(SITES[id]?.html || SITES[id]?.component)
-function listSites(): void {
-  SITE_IDS = Object.keys(SITES).filter(hasSite).sort()
-}
-addSites(RAW)
-addModules(MODULES)
-
-/** 加入內部的網頁素材(key 為檔案路徑,含 /site/<版本>/<檔名>);研發基地試做用 */
-export function registerSites(raw: Record<string, string>): void {
-  addSites(raw)
-}
-export function registerSiteModules(modules: Record<string, SiteModule>): void {
-  addModules(modules)
-}
 
 /** CSS 的一段:query 為 null 是一般規則;否則是 @media 裡的內容,依畫面寬度決定要不要套用 */
 interface CssPart {
@@ -318,9 +305,9 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
   },
 
   init(props) {
-    if (!SITE_IDS.length) throw new Error('browser:找不到網頁素材(src/content/live/<課程>/site/<版本>/index.html)')
-    const site = props.site ?? SITE_IDS[0]
-    if (!hasSite(site)) throw new Error(`browser 的 props.site:找不到版本「${site}」(有:${SITE_IDS.join('、')})`)
+    const site = props.site
+    if (!site) throw new Error('browser:要寫 props.site(src/content/live/<課程>/site/<版本>/)')
+    if (!hasSite(site)) throw new Error(`browser 的 props.site:${SITE_IDS.includes(site) ? `版本「${site}」還沒下載(先呼叫演員的 load)` : `找不到版本「${site}」(有:${SITE_IDS.join('、')})`}`)
     const width = props.width ?? 'desktop'
     if (!isWidth(width)) throw new Error(`browser 的 props.width 要是 phone、tablet 或 desktop`)
     return { site, width, scroll: 'top', clicks: [], loads: 0 }

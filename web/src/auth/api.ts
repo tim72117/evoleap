@@ -8,8 +8,6 @@ export interface User {
   createdAt: string
   /** 只用來決定要不要顯示研發基地的入口;真正的權限由伺服器判定 */
   isAdmin?: boolean
-  /** 有效訂閱,訂閱者不看廣告。訂閱功能合併前伺服器不會回傳,視為沒訂閱 */
-  subscribed?: boolean
   /** 帳號綁定了 Google 登入(會員空間顯示登入方式用) */
   google?: boolean
   /** 介面語言偏好("zh-Hant"、"en");空字串是沒選過 */

@@ -4,15 +4,15 @@ import { PromoPlayer } from '../materials/PromoPage'
 import { ProposalLayout } from './ProposalLayout'
 import ui from './proposal.module.css'
 
-// 開發中:兒童動畫繪本。主角是演員 bobo(小熊波波,web/src/live/actors/bobo/),腳本在 資料庫的 lab/book/。
+// 開發中:兒童動畫繪本。主角是演員 bobo(小熊波波,web/src/live/actors/bobo/),腳本在 資料庫的 book/。
 // 繪本不用字卡,全用動畫說故事;旁白是大姊姊講故事的聲音(腳本的 voice 設定)。
 
 const BOOKS: { script: string; title: string; topic: string }[] = [
-  { script: 'lab/book/bobo-bath.json', title: '波波今天不想洗澡', topic: '自我衛生管理：洗澡、刷牙' },
+  { script: 'book/bobo-bath.json', title: '波波今天不想洗澡', topic: '自我衛生管理：洗澡、刷牙' },
   // 英文朗讀:用原始錄音(只在本機,public/local/),每一句在錄音的停頓處切開,畫面的字與圖對齊錄音的秒數
-  { script: 'lab/read-along/u8-foods.json', title: 'My Favorite Foods（英文朗讀）', topic: '英文朗讀：跟著錄音一起讀' },
+  { script: 'read-along/u8-foods.json', title: 'My Favorite Foods（英文朗讀）', topic: '英文朗讀：跟著錄音一起讀' },
   // 孩子的學習單改寫版:彩色字(題目)不動、填入的字挪過位置;午餐、晚餐、夜晚、飲料。小女孩慢速朗讀(Gemini TTS Zephyr,錄音只在本機)
-  { script: 'lab/read-along/u8-foods-girl.json', title: 'My Favorite Foods（孩子的版本）', topic: '英文朗讀：孩子自己寫的版本' },
+  { script: 'read-along/u8-foods-girl.json', title: 'My Favorite Foods（孩子的版本）', topic: '英文朗讀：孩子自己寫的版本' },
 ]
 
 const POSITIONING: [string, string][] = [
@@ -30,7 +30,7 @@ const STORY: [string, string][] = [
   ['第二天', '照樣去跳水坑，玩完自己說「換我照顧我的身體！」，然後去洗澡。'],
 ]
 
-const NEXT = ['決定要不要掛到兒童課底下（目前在研發基地專用的 lab/，正式站拿不到）。', '說話泡泡裡的台詞還沒有配音，只有旁白。', '同一位主角可以接著做其他生活習慣的繪本（上廁所、收玩具、好好吃飯）。']
+const NEXT = ['決定要不要掛到兒童課底下（目前掛在草稿課，訪客拿不到）。', '說話泡泡裡的台詞還沒有配音，只有旁白。', '同一位主角可以接著做其他生活習慣的繪本（上廁所、收玩具、好好吃飯）。']
 
 export function PictureBookPage() {
   const [book, setBook] = useState(BOOKS[0].script)

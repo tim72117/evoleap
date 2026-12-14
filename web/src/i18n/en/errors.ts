@@ -29,10 +29,8 @@ export const errors: Messages['errors'] = {
     kids_locked: 'This lesson isn’t open yet. Finish the earlier lessons first.',
     kids_closed: 'It’s not class time yet. A parent can schedule class times in the member area.',
     login_required: 'Please sign in to watch this lesson',
-    subscription_required: 'A subscription is required to watch this lesson',
   },
   scriptLoginRequired: 'Please sign in to watch this lesson, then try again.',
-  scriptSubscriptionRequired: 'A subscription is required to watch this lesson.',
   scriptLoadFailed: (path: string, status: number) => `Couldn’t load the lesson script ${path} (${status})`,
   kidsClosedNext: (day: number, time: string) => `It’s not class time yet. The next class is ${weekdays[day] ?? ''} at ${time}.`,
 }

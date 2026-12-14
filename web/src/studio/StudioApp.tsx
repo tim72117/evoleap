@@ -12,7 +12,6 @@ import { proposalRoutes } from './proposal/routes'
 /** 內部頁的所有路由;scripts/seo.mjs 與 pages.test 用來和 SEO 資料對照 */
 export const internalRoutes = [...proposalRoutes, ...materialsRoutes, ...docsRoutes, ...articleRoutes]
 
-
 export default function StudioApp() {
   usePageMeta(findInternalPage)
   return (

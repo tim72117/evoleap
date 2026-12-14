@@ -1,0 +1,11 @@
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f6f7f9;color:#1f2937;font-size:17px;line-height:1.6}
+.bar{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 24px;font-weight:700}
+.wrap{padding:20px 24px;max-width:760px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px;margin-bottom:8px}
+.row b{font-family:ui-monospace,Menlo,monospace;font-size:16px;white-space:nowrap}
+.row span{font-size:14px;color:#6b7280;text-align:right}
+.row.hi{border:2px solid #b8862b;background:#fdf6e6}
+pre{background:#25211e;color:#f3ede6;padding:14px 16px;border-radius:12px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:56px}
+h2{font-size:18px;margin:16px 0 6px;font-family:ui-monospace,Menlo,monospace}
+.note{background:#fdf0d5;border-left:6px solid #d79a2b;border-radius:8px;padding:12px 14px;margin-top:14px}
+@media (max-width:600px){.wrap{padding:14px}.bar{padding:10px 14px}body{font-size:16px}.row b{font-size:15px}}

@@ -1,0 +1,60 @@
+body{margin:0;font-family:-apple-system,"Noto Sans TC",sans-serif;background:#fbf9f5;color:#2c2723;line-height:1.3}
+button{font:inherit;color:inherit;cursor:pointer}
+.arch{box-sizing:border-box;max-width:700px;margin:0 auto;padding:8px 10px}
+.secs{display:flex;gap:6px}
+.secs button{width:76px;height:30px;padding:0;border:1px solid #cfc8be;border-radius:99px;background:#fff;font-size:14px;font-weight:700}
+.arch[data-sec="1"] #v-1,.arch[data-sec="2"] #v-2,.arch[data-sec="3"] #v-3{background:#2c2723;border-color:#2c2723;color:#fff}
+#say{height:20px;margin:6px 0 2px;text-align:center;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden}
+.stage{position:relative;height:400px}
+.sec{position:absolute;left:0;right:0;height:0;border-top:2px dashed #d5ccbd}
+.sec span{position:absolute;left:0;top:2px;font-size:12px;font-weight:700;color:#8d847b;white-space:nowrap}
+.sec.s1{top:0;border:0}.sec.s2{top:29%}.sec.s3{top:61%}
+.arch[data-sec="1"] .s1 span,.arch[data-sec="2"] .s2 span,.arch[data-sec="3"] .s3 span{color:#a85a04}
+.wires{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.wires path{fill:none;stroke:#c3baab;stroke-width:2;stroke-dasharray:4 5;vector-effect:non-scaling-stroke}
+.wires path.ai{visibility:hidden}
+.wires path.off{opacity:.4}
+.wires path.todo{visibility:hidden}
+.wires path.done{visibility:visible;stroke:#1e8e5a;stroke-dasharray:none;opacity:.3}
+.wires path.now{visibility:visible;stroke:#d97706;stroke-width:3.5;stroke-dasharray:10 6}
+.node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;height:58px;padding:2px;transform:translate(-50%,-50%);background:#fff;border:2px dashed #b9b2a8;border-radius:14px;color:#8d847b;text-align:center;z-index:1}
+.node .ic{width:22px;height:22px;flex:none}.node b{font-size:13px;line-height:1.15}.node small{font-size:11px;line-height:1.2}
+#n-ci{height:80px}
+#n-ai{background:#25211e;border:2px solid #25211e;color:#fff}
+#n-you,#n-visitor{border-style:solid;border-color:var(--c);color:#2c2723}#n-you .ic,#n-visitor .ic{color:var(--c)}
+.node.ok{border:2px solid var(--c);color:#2c2723}.node.ok .ic{color:var(--c)}
+.node.ok:not(#n-visitor)::after{content:"✓";position:absolute;right:-8px;top:-9px;width:18px;height:18px;line-height:18px;border-radius:50%;background:#1e8e5a;color:#fff;font-size:11px;font-weight:700}
+.node.pending{border:2px solid #d97706;background:#fff4e8;color:#2c2723}
+.node.now{box-shadow:0 0 0 4px rgba(245,158,11,.45)}
+.tag{position:absolute;transform:translate(-50%,-50%);display:none;align-items:center;gap:3px;white-space:nowrap;border-radius:99px;font-size:11px;font-weight:700;z-index:2}
+.tag .ic{width:14px;height:14px}
+.tag.via{background:#fff4e8;border:2px solid #d97706;color:#a85a04;padding:1px 6px}
+.tag.lab{display:flex;background:#fbf9f5;color:#6d645c;padding:0 3px}
+.tag.now{display:flex}
+.tag.lab.now{color:#a85a04}
+.tag.lab.off,.tag.lab.done{opacity:.4}
+.tag.lab.todo{display:none}
+.tag.via.reply{left:0;top:63%;transform:none}
+#dot{display:none;position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#f59e0b;border:2px solid #fff;box-shadow:0 0 8px #f59e0b;z-index:3}
+.arch.sending #dot{display:block}
+.at{position:absolute;width:2px;height:2px;pointer-events:none}
+#acts{position:absolute;left:0;top:63%;visibility:hidden;display:flex;gap:9px;z-index:4}
+#cmd{border:1px solid #2c2723;border-radius:99px;padding:5px 10px;background:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+#gate{display:flex;align-items:center;gap:4px;border:0;border-radius:99px;padding:6px 13px;font-size:14px;font-weight:700;background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.35);white-space:nowrap}
+#gate .ic{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.g-you{display:none}
+.arch[data-gatekind="you"] #gate{background:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.35)}
+.arch[data-gatekind="you"] .g-you{display:inline}.arch[data-gatekind="you"] .g-ask{display:none}
+.arch[data-phase="wait"] #acts,.arch[data-phase="confirm"] #acts{visibility:visible}
+#cmd{display:none;background:#f59e0b;border-color:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.35)}
+.arch[data-cmd="secret"][data-phase="wait"] #cmd,.arch[data-cmd="auth"][data-phase="wait"] #cmd{display:block}
+.arch[data-cmd="secret"][data-phase="wait"] #gate,.arch[data-cmd="auth"][data-phase="wait"] #gate{position:absolute;visibility:hidden}
+#ask{display:none;border:0;border-radius:99px;padding:6px 13px;font-size:14px;font-weight:700;background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.35);white-space:nowrap}
+.arch[data-gatekind="ask"][data-phase="wait"] #ask{display:block}
+.arch[data-gatekind="ask"][data-phase="wait"] #gate{position:absolute;visibility:hidden}
+@media (max-width:640px){.arch{padding:6px}#say{font-size:13px}.stage{height:400px}.node b{font-size:12px}#n-secret b,#n-sql b{font-size:11px}.node small{font-size:10px}.tag{font-size:10px}#gate{padding:5px 9px;font-size:13px}}
+
+.arch[data-phase="task"] #acts,.arch[data-phase="keying"] #acts{visibility:visible}
+.arch[data-gatekind="ask"][data-phase="task"] #ask{display:block}
+.arch[data-gatekind="ask"][data-phase="task"] #gate{position:absolute;visibility:hidden}
+.arch[data-cmd][data-phase="keying"] #cmd{display:block}.arch[data-phase="keying"] #gate{position:absolute;visibility:hidden}

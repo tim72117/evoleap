@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 // Open 開資料庫並寫入固定的主題、課程、單元與課(不含腳本檔;其他套件的測試用 storetest.Open)。

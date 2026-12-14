@@ -99,9 +99,9 @@ func validateLesson(status, access string, hasScript bool) error {
 		return errors.New("status 要是 open、draft 或 planned")
 	}
 	switch Access(access) {
-	case "", AccessFree, AccessLoginFree, AccessSubscription:
+	case "", AccessFree, AccessLoginFree:
 	default:
-		return fmt.Errorf("不認得的 access %q(要是 free、login-free、subscription,或空字串照這門課)", access)
+		return fmt.Errorf("不認得的 access %q(要是 free、login-free,或空字串照這門課)", access)
 	}
 	return nil
 }
@@ -201,7 +201,6 @@ type CourseMap struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
 	Access Access `json:"access"`
-	Tier   string `json:"tier,omitempty"`
 	// 課程資訊:課程總覽頁顯示的簡介、說明段落、搜尋結果的標題與描述、插圖樣式(見 courseRow)
 	Summary     string    `json:"summary,omitempty"`
 	About       []string  `json:"about,omitempty"`
@@ -265,7 +264,7 @@ func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (Course
 	if err := db.Where("course_id = ?", id).Order("position").Find(&lessons).Error; err != nil {
 		return CourseMap{}, err
 	}
-	m := CourseMap{ID: c.ID, Title: c.Title, Access: Access(c.Access), Tier: c.Tier, Summary: c.Summary, About: splitAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Units: make([]MapUnit, 0, len(units))}
+	m := CourseMap{ID: c.ID, Title: c.Title, Access: Access(c.Access), Summary: c.Summary, About: splitAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Units: make([]MapUnit, 0, len(units))}
 	if !c.Overview {
 		f := false
 		m.Overview = &f

@@ -150,8 +150,9 @@ export function HomePage() {
                   ))}
                 </ul>
                 <ol className={styles.ladder} aria-label={t.home.home.ladderLabel}>
-                  {ladder.map((s) => (
-                    <li key={s.name} className={s.open ? styles.ladderOpen : undefined}>
+                  {ladder.map((s, i) => (
+                    // 不同單元的階段名稱可能一樣(資料庫的 label),名稱不能單獨當 key
+                    <li key={`${i}:${s.name}`} className={s.open ? styles.ladderOpen : undefined}>
                       {t.home.levelName(s.name)}
                     </li>
                   ))}
@@ -178,7 +179,7 @@ export function HomePage() {
                   typeof l === 'string' ? (
                     <li key={l}>{l}</li>
                   ) : (
-                    <li key={l.level}>
+                    <li key={`${l.level}:${l.text}`}>
                       <span className={styles.learnLevel}>{t.home.levelName(l.level)}</span>
                       {l.text}
                     </li>

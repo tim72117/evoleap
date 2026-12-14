@@ -10,8 +10,6 @@ export const SOURCE = 'polyhaven.com/a/marble_bust_01'
 /** 「輸入的一張圖」:半身像用 PBR 材質渲染的一張圖 */
 export const REF_URL = refUrl
 
-/** 四個階層(格高) */
-export const RES = [16, 32, 64, 128] as const
 const ND = 256
 
 /** 量化法線的方向表(與烘焙頁同一套 Fibonacci 球) */

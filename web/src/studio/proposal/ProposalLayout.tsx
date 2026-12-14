@@ -3,21 +3,14 @@ import { Link, useLocation } from 'react-router-dom'
 import { articles } from '../articles/registry'
 import ui from './proposal.module.css'
 
-type Tab = { to: string; label: string; code?: string; match?: string; also?: string[]; /** 相鄰、同一個 group 的頁籤框在一起,前面標群組名稱 */ group?: string }
+type Tab = { to: string; label: string; match?: string; /** 相鄰、同一個 group 的頁籤框在一起,前面標群組名稱 */ group?: string }
 
 /** 一級頁籤:每一個對應一個區塊,第二排再列出該區塊裡的頁面。 */
-type Section = { id: 'overview' | 'members' | 'levels' | 'dev' | 'ideas' | 'docs' | 'tools'; label: string; to: string; tabs?: Tab[]; wrapTabs?: boolean }
+type Section = { id: 'members' | 'levels' | 'dev' | 'ideas' | 'docs' | 'tools'; label: string; to: string; tabs?: Tab[]; wrapTabs?: boolean }
 
-/** 依課程地圖（src/content/levels.ts 的 LEVELS）分等級，再接不屬於等級的課程（AI 工具技巧、兒童網頁課、網頁運作知識）。 */
+/** 課程 */
 const LEVELS: Tab[] = [
-  { to: '/studio/ai-tools', code: 'L1', group: '做出自己的軟體', label: 'AI 工具入門', also: ['/studio/life-tools', '/studio/l1-ideas'] },
-  { to: '/studio/vibe-coding', code: 'L2', group: '做出自己的軟體', label: 'Vibe Coding 入門' },
-  { to: '/studio/ai-agent/fields', code: 'L3', group: '做出自己的軟體', label: 'AI Agent 整合應用', match: '/studio/ai-agent' },
-  { to: '/studio/advanced', code: 'L4', group: '做出自己的軟體', label: '進階' },
-  // 不屬於 L0–L4 的課程
   { to: '/studio/ai-tips', label: 'AI 工具技巧' },
-  { to: '/studio/kids-web', label: '兒童網頁課', also: ['/studio/kids-web/xray'] },
-  { to: '/studio/web-basics', label: '網頁運作知識', match: '/studio/web-basics' },
   // 數學與創客:不用字卡、自己動手操作的互動課(試做)
   { to: '/studio/math-fraction', group: '數學與創客', label: '切披薩：分數' },
   { to: '/studio/math-area', group: '數學與創客', label: '圍籬與面積' },
@@ -40,9 +33,7 @@ const DEV: Tab[] = [
 ]
 
 /** 跨等級構想。 */
-const IDEAS: Tab[] = [
-  { to: '/studio/kids-family', label: '兒童課家長模式' },
-]
+const IDEAS: Tab[] = [{ to: '/studio/ai-scenarios', label: 'AI 自動化情境' }]
 
 /** 文件清單與每一份文件。 */
 const DOCS: Tab[] = [
@@ -51,27 +42,12 @@ const DOCS: Tab[] = [
 ]
 
 const SECTIONS: Section[] = [
-  { id: 'overview', label: '總覽', to: '/studio' },
   { id: 'members', label: '會員', to: '/studio/members' },
-  { id: 'levels', label: '課程', to: '/studio/ai-tools', tabs: LEVELS },
+  { id: 'levels', label: '課程', to: '/studio/ai-tips', tabs: LEVELS },
   { id: 'dev', label: '開發', to: '/studio/visuals', tabs: DEV },
-  { id: 'ideas', label: '構想', to: '/studio/kids-family', tabs: IDEAS },
+  { id: 'ideas', label: '構想', to: '/studio/ai-scenarios', tabs: IDEAS },
   { id: 'docs', label: '文件', to: '/studio/docs', tabs: DOCS, wrapTabs: true },
   { id: 'tools', label: '工具', to: '/materials' },
-]
-
-/** L1 的子頁面：兩門並列的課程與構想區。 */
-const L1_NAV: Tab[] = [
-  { to: '/studio/ai-tools', label: 'AI 工具入門' },
-  { to: '/studio/life-tools', label: '生活小工具' },
-  { to: '/studio/l1-ideas', label: '構想區' },
-]
-
-/** L3 的子頁面（沿用原本的提案頁）。 */
-const L3_NAV: Tab[] = [
-  { to: '/studio/ai-agent/fields', label: '提案內容' },
-  { to: '/studio/ai-agent/structure', label: '課程架構' },
-  { to: '/studio/ai-agent/cover', label: '封面圖' },
 ]
 
 /** 演員互動的子頁面。 */
@@ -95,11 +71,10 @@ function groupRuns(tabs: Tab[]): { group?: string; tabs: Tab[] }[] {
 }
 
 const tabActive = (t: Tab, pathname: string): boolean =>
-  t.match ? pathname.startsWith(t.match) : pathname === t.to || (t.also ?? []).includes(pathname)
+  t.match ? pathname.startsWith(t.match) : pathname === t.to
 
 /** 目前的頁面屬於哪個區塊 */
 function sectionOf(pathname: string): Section['id'] | null {
-  if (pathname === '/studio') return 'overview'
   if (pathname === '/studio/members') return 'members'
   if (DOCS.some((t) => tabActive(t, pathname))) return 'docs'
   if (LEVELS.some((t) => tabActive(t, pathname))) return 'levels'
@@ -114,17 +89,13 @@ type Props = {
   title: string
   /** Source note shown in the footer. */
   footer: string
-  /** Show the "← 回總覽" back links (every page except the overview). */
-  back?: boolean
   /** 內容區加寬,放得下內文加右側目錄(文件頁) */
   wide?: boolean
   children: ReactNode
 }
 
-export function ProposalLayout({ title, footer, back = true, wide = false, children }: Props) {
+export function ProposalLayout({ title, footer, wide = false, children }: Props) {
   const { pathname } = useLocation()
-  const inL3 = pathname.startsWith('/studio/ai-agent')
-  const inL1 = L1_NAV.some((t) => t.to === pathname)
   const inActors = ACTOR_NAV.some((t) => t.to === pathname)
 
   useEffect(() => {
@@ -182,9 +153,8 @@ export function ProposalLayout({ title, footer, back = true, wide = false, child
                 const open = run.group ? run.tabs.some((t) => tabActive(t, pathname)) !== openGroups.includes(run.group) : true
                 const shown = open ? run.tabs : run.tabs.filter((t) => tabActive(t, pathname))
                 const links = shown.map((t) => (
-                  <Link key={t.to} to={t.to} aria-current={tabActive(t, pathname) ? 'page' : undefined} title={t.code ? `${t.code} ${t.label}` : t.label}>
-                    {t.code && <span className={ui['nav-short']}>{t.code}</span>}
-                    <span className={t.code ? ui['nav-long'] : undefined}>{t.label}</span>
+                  <Link key={t.to} to={t.to} aria-current={tabActive(t, pathname) ? 'page' : undefined} title={t.label}>
+                    {t.label}
                   </Link>
                 ))
                 if (!run.group) return links
@@ -205,18 +175,6 @@ export function ProposalLayout({ title, footer, back = true, wide = false, child
             </nav>
           </div>
         )}
-        {inL1 && (
-          <div className={`${ui.subnav} ${ui.subnav3}`}>
-            <nav className={ui.subtabs} aria-label="L1 課程頁">
-              <span className={ui['subnav-label']}>L1</span>
-              {L1_NAV.map((t) => (
-                <Link key={t.to} to={t.to} aria-current={pathname === t.to ? 'page' : undefined}>
-                  {t.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        )}
         {inActors && (
           <div className={`${ui.subnav} ${ui.subnav3}`}>
             <nav className={ui.subtabs} aria-label="演員互動頁面">
@@ -228,41 +186,13 @@ export function ProposalLayout({ title, footer, back = true, wide = false, child
             </nav>
           </div>
         )}
-        {inL3 && (
-          <div className={`${ui.subnav} ${ui.subnav3}`}>
-            <nav className={ui.subtabs} aria-label="L3 提案頁">
-              <span className={ui['subnav-label']}>L3</span>
-              {L3_NAV.map((t) => (
-                <Link key={t.to} to={t.to} aria-current={pathname === t.to ? 'page' : undefined}>
-                  {t.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        )}
       </header>
 
       <main className={wide ? ui.wide : undefined}>
-        {back && (
-          <Link className={ui.back} to="/studio">
-            ← 回總覽
-          </Link>
-        )}
         {children}
       </main>
 
-      <footer>
-        {back ? (
-          <>
-            <Link className={ui.back} to="/studio">
-              ← 回總覽
-            </Link>{' '}
-            · {footer}
-          </>
-        ) : (
-          footer
-        )}
-      </footer>
+      <footer>{footer}</footer>
     </div>
   )
 }

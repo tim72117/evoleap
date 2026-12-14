@@ -1,4 +1,4 @@
-// Package storetest 給 store 以外的套件測試用:開一個寫好固定課程資料(見 fixture)的資料庫。
+// Package storetest 給 store 以外的套件測試用:開一個寫好固定課程資料(見子套件 fixture)的資料庫。
 package storetest
 
 import (
@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/tim72117/evoleap/internal/store"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 // Open 開資料庫並寫入固定的主題、課程、單元與課(不含腳本檔)。

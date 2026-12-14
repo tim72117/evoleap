@@ -2,7 +2,7 @@ import type { User } from '../auth/api'
 import { isPreviewLesson } from '../content/catalog'
 import type { CourseMap } from '../content/courseMap'
 
-// 哪些人在哪些課看到廣告:序章和每門課的第一堂正課(照課程地圖的課順序;草稿與還沒開放的課不算)沒有廣告,之後的課只對登入、沒訂閱的人顯示。
+// 哪些人在哪些課看到廣告:序章和每門課的第一堂正課(照課程地圖的課順序;草稿與還沒開放的課不算)沒有廣告,之後的課只對登入的人顯示。
 // 訪客不顯示:正式課要登入才看得到,序章也不放。兒童課不走這裡,不放廣告。
 
 /**
@@ -15,7 +15,7 @@ export function lessonAllowsAds(map: CourseMap | undefined, lesson: { id: string
   return !!first && first.id !== lesson.id
 }
 
-/** 這位使用者要看廣告嗎:管理員不算(AdSense 禁止站方點擊或灌自己的曝光),訂閱者免廣告 */
+/** 這位使用者要看廣告嗎:管理員不算(AdSense 禁止站方點擊或灌自己的曝光) */
 export function userSeesAds(user: User | null): boolean {
-  return !!user && !user.isAdmin && !user.subscribed
+  return !!user && !user.isAdmin
 }

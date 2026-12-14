@@ -1,4 +1,4 @@
-/* print3d-promo / print3d-promo-back:3D 列印宣傳片的背景層與字卡層(1080×1920,place 用 full)。版面照 v4(rec4.mjs) */
+/* print3d-promo / print3d-promo-back:3D 列印宣傳片的背景層與字卡層(1080×1920,place 用 full)。版面照 v4 影片 */
 .A-print3d-promo, .A-print3d-promo-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-family: "Noto Sans TC", "PingFang TC", sans-serif; color: #2b2140; text-align: center; }
 .A-print3d-promo *, .A-print3d-promo-back * { box-sizing: border-box; }
 .A-print3d-promo p { margin: 0; }

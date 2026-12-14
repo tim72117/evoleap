@@ -64,7 +64,9 @@ export function narrationLines(script, { kids = false, teacher = {} } = {}) {
  */
 export function reusableClip(text, file, oldClips, shared, handEdited = () => false) {
   const prev = oldClips?.[text]
-  if (prev && (prev.file === file || handEdited(prev))) return prev
+  // 檔名是文字與語音設定的雜湊:腳本搬了資料夾(例如拿掉 lab/),舊資料夾裡同名的音檔就是同一段,照樣沿用
+  const name = (f) => f?.split('/').pop()
+  if (prev && (name(prev.file) === name(file) || handEdited(prev))) return prev
   return shared?.[file]
 }
 

@@ -4,6 +4,68 @@
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-14
+
+沒有資料庫結構變更。後端有安全修正。腳本路徑改了(研發基地的腳本不再放在 `lab/` 底下),腳本在資料庫,部署不會自動寫入:新路徑要先用 `evoleap script push` 放進正式機;研發基地的資料檔(`web/src/content/live/data/`)也是一樣。
+
+### 不相容變更
+
+- 移除訂閱制:課程與課的 `access` 只接受 `free`、`login-free`(CLI 與管理 API 不再接受 `subscription`);課程資料的 `tier` 欄位、API 的 `subscription_required` 錯誤、模擬身分「已訂閱」拿掉。資料庫裡其他值的舊資料只給管理員看;`courses.tier` 欄位保留不用。
+- CLI 登入的核准(`POST /api/cli-auth/{id}/approve`)只認網站登入的 cookie,用 CLI token 核准回 401 `site_login_required`。
+- `POST /api/cli-auth/start`、`exchange` 的本文上限 8 KB;瀏覽器練習場的一行指令上限 500 個字。超過回 400。
+- 測試資料從 `server/internal/store/fixture/` 搬到 `server/internal/store/storetest/fixture/`(Go 套件路徑、`server -seed` 的目錄、Dockerfile 的 COPY 一起換)。
+- 研發基地移除大綱與提案頁:`/studio/ai-tools`、`life-tools`、`l1-ideas`、`vibe-coding`、`ai-agent/fields`、`ai-agent/structure`、`ai-agent/cover`、`advanced`、`kids-family`、`kids-web`、`web-basics`、`print3d-lesson`;`/studio` 改導向 `/studio/docs`。各堂試做的網址(例如 `/studio/vibe-coding/4-1`、`/studio/kids-web/xray`)照舊。
+- 移除課程編排工具(`/materials/course-map` 與開發站的 `/__studio/course-map`)、舊版宣傳影片錄製工具(`npm run record`、`src/studio/recorder/`)、演員 `dom-tree`。
+- `browser` 演員一定要寫 `props.site`(以前沒寫就用第一個版本);網頁版本在 `load` 時才下載,不經舞台直接呼叫 `init` 的程式要先呼叫 `load`。
+
+### 修正
+
+- 安全:登入後的導向路徑(`safeNextPath`)擋掉夾控制字元、或解析後變成 `//` 開頭的路徑。
+- 安全:開發站的研發基地把關擋掉大小寫、百分比編碼、多餘斜線與 `/@fs/` 絕對路徑的繞法;dev server 的 `server.fs.deny` 加上本機資料庫、金鑰與研發基地 token。
+- 安全:`.dockerignore` 排除本機資料庫、金鑰、錄影與本機限定的靜態檔;測試 workflow 的 token 改為唯讀(`contents: read`)。
+- 播放器:時間不再倒退(從練習點接著播不會馬上又停在同一點);銷毀時移除全域的監聽;章節卡的長副標在直式手機不再超出畫面。
+- 帶著做的互動點:拖曳或接續進度掛在中段時,前面的動作一次補齊;示範之後的測驗能換上畫面,從示範做完的樣子開始。
+- 首頁階段名稱重複時的 React key。
+
+### 新增
+
+- CLI `evoleap script delete -path 路徑`(`DELETE /api/admin/scripts/{path}`):刪已發布的腳本;還有課或課程簡介影片在用時拒絕。
+- 有主幹架構圖的場景(`env-tabs` 的 `props.stages`):架構圖走到哪一步,AI 分頁的任務選單與對話、終端機跟著換;`props.runs`、終端機命令列挑指令、任務的 `then`;規則見 `web/src/live/README.md`「主幹架構圖」。
+- 示範寫了 `cue` 的互動點,控制列可切「自動播放/互動」。
+- `env-tabs` 的訊息分頁(`"view": "chat"`,手機聊天)與畫板(`"look": "board"`)。
+- `browser` 演員:`look: "board"`,網頁素材可宣告 `data-bw-signal`、`data-bw-press`、`data-bw-url`、`data-bw-outside`、`data-bw-stage`。
+- 演員 `agent-loop`(AI 助理怎麼呼叫工具)、`fc6-flow`(節點與連線的流程圖解)。
+- 課程示範網頁素材:`content/live/` 的各課 `site/`(含 `ai-tips`、`fb-autopost`、`life-tools`、`full-course`),大多是 React 元件。
+- 研發基地:AI 自動化情境(`/studio/ai-scenarios`),清單是資料庫裡的資料檔,經 `GET /api/scripts/data/…` 讀,只給管理員。全環節課程清單只保留資料檔(`data/full-course.json`)與型別,沒有頁面。沒有預先產生 HTML 的 `/studio/…` 網址,伺服器回研發基地首頁的 HTML,由前端路由決定。
+- L2 大綱加單元 6 的「讓 AI 連上瀏覽器開發者工具」、單元 15「串接 Facebook App 自動發文」(含 15.1–15.3 試做頁路由),課程地圖同步。
+- 研發基地「錄 Reel」(`/materials/reel`,只有本機開發站):貼宣傳片預覽網址或腳本路徑,錄成直式 mp4。
+- `scripts/course-inventory.py`:產生課程清單(唯讀);evoleap CLI 用環境變數 `EVOLEAP_CLI`,沒設就用 PATH 上的。已融入正式課的堂記在 `scripts/full-course-removed.json`。
+- iOS App(`ios/`,SwiftUI,0.1.0):課程列表、課程地圖,課頁內嵌網站;用 xcodegen 產生專案,不進映像建置。
+
+### 變更
+
+- 網頁素材全部改成用到才下載(`browser` 演員的主包由約 2.3 MB 降到約 0.25 MB,換成很多小檔)。
+- 研發基地試做用的網頁素材從 `content/live/lab/site/` 併到各課的 `site/`,跟其他課一樣放在公開的靜態檔裡(以前只有管理員下載得到)。
+- 研發基地的腳本路徑移出 `lab/`(`actors/`、`demo/`、`book/`、`fable/`、`scenes/`、`kids-trial/`、`vibe-coding/trial/` 等)。
+- 網頁怎麼運作 0.1–3.4 都用靜態版面(原本只有 1.1、1.2)。
+- launch 2.8 不再自動開始互動。
+- `claude-desktop` 輸入框沒有內容時不顯示送出鈕。
+- 本機開發伺服器(Vite dev)看課不擋登入;正式建置不變。
+- L2 大綱移除「讀懂 AI 產生的程式碼」一課,調整部分單元時數。
+- `.gitignore` 忽略 `.claude/scheduled_tasks.lock`(移出版控)、`.claude/worktrees/` 與 `__pycache__/`。
+
+### 移除
+
+- 研發基地 `print3d-video` 的腳本、參考 JSON 與試聽語音。
+
+## [0.82.0] - 2026-12-14
+
+沒有資料庫結構變更、沒有後端變更。launch 2.1「建立帳號與專案」需要這批程式才能播(課程腳本與旁白清單在資料庫)。
+
+### 新增
+
+- launch 2.1 用到的播放器功能:`env-tabs` 分頁、AI 手動任務、`browser` 演員的示範網站可用 React 元件(`scripts/site-to-react.mjs` 從 `index.html` 轉成)、順序互動模式;示範網頁 `lp23-signup`。
+
 ## [0.81.0] - 2026-12-11
 
 沒有資料庫結構變更、沒有後端變更。launch 0.2 的 live 版腳本(在資料庫,正式機已更新)需要這批程式才能播。

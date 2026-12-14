@@ -1,0 +1,7 @@
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#fff;color:#1f2328}
+.wrap{max-width:720px;margin:0 auto;padding:24px}
+.path{font:600 18px ui-monospace,Menlo,monospace;color:#5b6774;margin-bottom:12px}
+.f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 16px;border:2px solid transparent;border-bottom-color:#eef1f4;font:18px ui-monospace,Menlo,monospace;cursor:pointer}
+.f span{font:15px -apple-system,"PingFang TC",sans-serif;color:#5b6774;text-align:right}
+.f.on{border-color:#d79a2b;background:#fdf6e6;border-radius:10px;font-weight:700}
+@media (max-width:600px){.wrap{padding:12px}.path{font-size:15px}.f{font-size:15px;padding:9px 10px}.f span{font-size:12px}}

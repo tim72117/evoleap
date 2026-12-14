@@ -15,7 +15,7 @@
 //	whoami                          目前登入的帳號
 //	course list                     課程清單與各狀態的課數
 //	course show -course ID          一門課的單元與每一課(含草稿、腳本、時間)
-//	course set -course ID [-access free|login-free|subscription] [-title 文字] [-summary 文字] [-about 段落||段落] [-seo-title 文字] [-description 文字] [-art 樣式] [-intro-script 路徑] [-topic-id 主題ID] [-overview=true|false]
+//	course set -course ID [-access free|login-free] [-title 文字] [-summary 文字] [-about 段落||段落] [-seo-title 文字] [-description 文字] [-art 樣式] [-intro-script 路徑] [-topic-id 主題ID] [-overview=true|false]
 //	                                改一門課自己的存取方式、課名與課程資訊(簡介、說明段落用 || 分隔、搜尋結果標題與描述、插圖 tools|chat|build|agent|advanced);給空字串清掉(沒寫 access 的課跟著這門課)
 //	topic list                      主題清單(首頁卡片、主題頁、全部課程頁的分組;含 content)
 //	topic show -topic ID            一個主題
@@ -25,7 +25,7 @@
 //	                                改一個主題;-content-file 是整包換掉的 JSON 物件檔(其餘內容:lede、learn、flow、outcomes、preview…)
 //	lesson rename -course ID -lesson ID -to 新課號
 //	                                改課號(網址跟著換;腳本、草稿、英文譯文一起搬,學習進度用腳本路徑記不受影響;開放中的課舊網址會失效)
-//	lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|subscription|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑]
+//	lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑]
 //	i18n list [-lang en] [-kind course|unit|lesson|topic|topic_item|topic_section|page_section|page_block] [-ref ID] [-status draft|reviewed|published] [-stale] [-n 500]
 //	                                列出課程資訊的譯文(附原文;stale 是原文在翻譯之後改過)
 //	i18n get -kind K -ref ID -path P [-lang en]
@@ -36,6 +36,7 @@
 //	                                列出登記表有、譯文沒有(missing)或過時(stale)的欄位
 //	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上來源(lesson|studio)、所屬課程與課
 //	script get -path 路徑 [-out 檔案]
+//	script delete -path 路徑(刪已發布版本;還有課在用會拒絕)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
 //	db pull [-db shuttle.db]        本機以正式機為準:唯讀讀出 -api 的課程資訊與全部腳本,舊的 SQLite 檔改名備份,寫進新檔(換完重啟後端)
@@ -78,8 +79,8 @@ var resources = []resource{
 	{name: "course", commands: []command{
 		{verb: "list", usage: "evoleap course list", run: cmdCourseList},
 		{verb: "show", usage: "evoleap course show -course ID", run: cmdCourseShow},
-		{verb: "set", usage: "evoleap course set -course ID [-access free|login-free|subscription] [-title 文字] [-summary 文字] [-about 段落||段落] [-seo-title 文字] [-description 文字] [-art tools|chat|build|agent|advanced] [-intro-script 路徑] [-topic-id 主題ID] [-overview=true|false]", run: cmdCourseSet},
-		{verb: "create", usage: "evoleap course create -course ID -title 文字 -access free|login-free|subscription [-topic-id 主題ID]", run: cmdCourseCreate},
+		{verb: "set", usage: "evoleap course set -course ID [-access free|login-free] [-title 文字] [-summary 文字] [-about 段落||段落] [-seo-title 文字] [-description 文字] [-art tools|chat|build|agent|advanced] [-intro-script 路徑] [-topic-id 主題ID] [-overview=true|false]", run: cmdCourseSet},
+		{verb: "create", usage: "evoleap course create -course ID -title 文字 -access free|login-free [-topic-id 主題ID]", run: cmdCourseCreate},
 		{verb: "delete", usage: "evoleap course delete -course ID", run: cmdCourseDelete},
 		{verb: "order", usage: "evoleap course order -ids ID,ID,…", run: cmdCourseOrder},
 		{verb: "outline", usage: "evoleap course outline -course ID -file 大綱.json", run: cmdCourseOutline},
@@ -110,7 +111,7 @@ var resources = []resource{
 		{verb: "block-order", usage: "evoleap topic block-order -topic ID -section 區塊 [-parent 項目] -ids a,b,c", run: cmdTopicBlockOrder},
 	}},
 	{name: "lesson", commands: []command{
-		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|subscription|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑] [-unit 單元]", run: cmdLessonSet},
+		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑] [-unit 單元]", run: cmdLessonSet},
 		{verb: "add", usage: "evoleap lesson add -course ID -lesson ID -unit ID -title 文字 [-summary 文字] [-status planned|draft|open] [-access …] [-minutes N]", run: cmdLessonAdd},
 		{verb: "rename", usage: "evoleap lesson rename -course ID -lesson ID -to 新課號", run: cmdLessonRename},
 		{verb: "delete", usage: "evoleap lesson delete -course ID -lesson ID", run: cmdLessonDelete},
@@ -124,6 +125,7 @@ var resources = []resource{
 	{name: "script", commands: []command{
 		{verb: "list", usage: "evoleap script list [-owners]", run: cmdScriptList},
 		{verb: "get", usage: "evoleap script get -path 路徑 [-out 檔案]", run: cmdScriptGet},
+		{verb: "delete", usage: "evoleap script delete -path 路徑(刪已發布版本;還有課在用會拒絕)", run: cmdScriptDelete},
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},
 		{verb: "draft-push", usage: "evoleap script draft-push -file 檔案 [-path 路徑] [-course ID -lesson ID]", run: cmdScriptDraftPush},
@@ -305,7 +307,7 @@ func cmdCourseShow(c *client, args []string) {
 func cmdCourseSet(c *client, args []string) {
 	fs := flag.NewFlagSet("course set", flag.ExitOnError)
 	course := fs.String("course", "", "課程 id")
-	access := fs.String("access", "", "free、login-free 或 subscription(沒寫 access 的課跟著這門課)")
+	access := fs.String("access", "", "free 或 login-free(沒寫 access 的課跟著這門課)")
 	title := fs.String("title", "", "課程名稱")
 	summary := fs.String("summary", "", "課程簡介(最多 500 字);給空字串清掉")
 	about := fs.String("about", "", "課程說明,段落之間用 || 分隔;給空字串清掉")
@@ -417,7 +419,7 @@ func cmdLessonSet(c *client, args []string) {
 	course := fs.String("course", "", "課程 id")
 	lesson := fs.String("lesson", "", "課號,例如 0.1")
 	status := fs.String("status", "", "open、draft 或 planned")
-	access := fs.String("access", "", "free、login-free、subscription,或 inherit(照這門課)")
+	access := fs.String("access", "", "free、login-free,或 inherit(照這門課)")
 	minutes := fs.Int("minutes", 0, "預估學習時間(分鐘)")
 	title := fs.String("title", "", "課名")
 	summary := fs.String("summary", "", "課程地圖上的一句話")

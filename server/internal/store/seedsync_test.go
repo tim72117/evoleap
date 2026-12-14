@@ -68,7 +68,7 @@ func TestSyncCoursesDatabaseWins(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFiles(t, dir, map[string]string{"c/fresh.json": `{"fresh":1}`})
-	second := `[{"id":"c1","title":"改了","access":"subscription","units":[{"id":"0","title":"u","lessons":[{"id":"0.2","title":"N","status":"open","script":"nope.json"}]}]},
+	second := `[{"id":"c1","title":"改了","access":"free","units":[{"id":"0","title":"u","lessons":[{"id":"0.2","title":"N","status":"open","script":"nope.json"}]}]},
 	 {"id":"c2","title":"新課","access":"free","units":[]}]`
 	if err := st.syncCoursesJSON(ctx, []byte(second), dir); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestSyncCoursesDatabaseWins(t *testing.T) {
 	if got := lessonSummary(t, st, "c1"); got != "0:u[0.1=A(open,c/a.json)]" {
 		t.Errorf("結構不變: %s", got)
 	}
-	if _, _, err := st.CourseAccess(ctx, "c2"); !errors.Is(err, ErrCourseNotFound) {
+	if _, err := courseAccess(ctx, st, "c2"); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("種子新增的課不寫入: %v", err)
 	}
 	if f, err := st.LessonFileOf(ctx, "c/a.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"pushed":1}` {
@@ -95,7 +95,7 @@ func TestSyncCoursesAtomic(t *testing.T) {
 	if err := st.syncCoursesJSON(ctx, []byte(bad), t.TempDir()); err == nil {
 		t.Fatal("缺檔應該報錯")
 	}
-	if _, _, err := st.CourseAccess(ctx, "c1"); !errors.Is(err, ErrCourseNotFound) {
+	if _, err := courseAccess(ctx, st, "c1"); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("失敗時不能寫一半: %v", err)
 	}
 }

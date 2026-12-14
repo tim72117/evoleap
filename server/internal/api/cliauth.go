@@ -23,12 +23,15 @@ import (
 // 只有管理員能核准:CLI 拿到的 token 代表那位管理員,用來呼叫 /api/admin/*(Authorization: Bearer)。
 // 它不是網站登入的 JWT,而是存在資料庫的隨機字串,有效期 7 天、可以撤銷(見 store/clitokens.go)。
 
+// cliAuthMaxBody 是不用登入的 start、exchange 的本文上限
+const cliAuthMaxBody = 8 << 10
+
 func (s *Server) handleCliAuthStart(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RedirectURI string `json:"redirect_uri"`
 		Name        string `json:"name"`
 	}
-	if json.NewDecoder(r.Body).Decode(&body) != nil {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, cliAuthMaxBody)).Decode(&body) != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "格式錯誤")
 		return
 	}
@@ -63,6 +66,11 @@ func (s *Server) handleCliAuthApprove(w http.ResponseWriter, r *http.Request, us
 		writeError(w, http.StatusUnauthorized, "unauthorized", "請先登入")
 		return
 	}
+	// 只認網站登入的 cookie:CLI token 能核准的話,外流的 token 可以一直替自己換新的,7 天到期與撤銷都失效
+	if _, err := r.Cookie(sessionCookie); err != nil {
+		writeError(w, http.StatusUnauthorized, "site_login_required", "請在網站登入後再核准")
+		return
+	}
 	id := r.PathValue("id")
 	redirect, code, err := s.cfg.Store.ApproveCliAuth(r.Context(), id, user.ID)
 	if errors.Is(err, store.ErrCliAuthNotFound) {
@@ -90,7 +98,7 @@ func (s *Server) handleCliAuthExchange(w http.ResponseWriter, r *http.Request) {
 		ID   string `json:"id"`
 		Code string `json:"code"`
 	}
-	if json.NewDecoder(r.Body).Decode(&body) != nil || body.ID == "" || body.Code == "" {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, cliAuthMaxBody)).Decode(&body) != nil || body.ID == "" || body.Code == "" {
 		writeError(w, http.StatusBadRequest, "bad_request", "格式錯誤")
 		return
 	}

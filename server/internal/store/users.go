@@ -207,13 +207,3 @@ func (s *Store) UpdateUserProfile(ctx context.Context, id string, name, locale *
 	}
 	return s.UserByID(ctx, id)
 }
-
-// UpdateUserName 改使用者的顯示名稱(會員空間);name 由呼叫端先檢查過長度。使用者不存在時回傳 ErrNotFound。
-func (s *Store) UpdateUserName(ctx context.Context, id, name string) (User, error) {
-	return s.UpdateUserProfile(ctx, id, &name, nil)
-}
-
-// UpdateUserLocale 更新使用者的介面語言偏好(呼叫端先確認 locale 在 Locales 裡)。
-func (s *Store) UpdateUserLocale(ctx context.Context, id, locale string) (User, error) {
-	return s.UpdateUserProfile(ctx, id, nil, &locale)
-}

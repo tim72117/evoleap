@@ -42,7 +42,7 @@ button {
 .card img { width: 420px; height: 236px; grid-row: span 3; }
 .card button { justify-self: start; }
 
-/* 透視:每個元素用虛線框起來,顏色和結構圖(dom-tree)一樣:容器藍、文字綠、圖片橘、按鈕紫;
+/* 透視:每個元素用虛線框起來,顏色和結構圖(kid-tree 成人版)一樣:容器藍、文字綠、圖片橘、按鈕紫;
    左上角標出它的標籤。示範畫面用,課程裡寫的 HTML 沒有這些外框。 */
 main { gap: 34px; }
 .x { --c: #0f9d74; position: relative; padding: 12px 14px; border: 4px dashed var(--c); border-radius: 16px; }

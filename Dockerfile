@@ -20,8 +20,8 @@ WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# tsc -b 型別檢查讀測試用的固定資料(含範例腳本 fixture/live)
-COPY server/internal/store/fixture/ /repo/server/internal/store/fixture/
+# tsc -b 型別檢查讀測試用的固定資料(含範例腳本 storetest/fixture/live)
+COPY server/internal/store/storetest/fixture/ /repo/server/internal/store/storetest/fixture/
 # GA4 評估 ID(Vite 於 build 時內嵌):docker build --build-arg VITE_GA_MEASUREMENT_ID=G-XXXX。
 # 未傳或留空時前端完全不載入 Google Analytics。
 # 功能旗標(全站開啟的功能,逗號分隔,如 practice;留空則正式站預設關閉,見 web/src/site/features.ts)。

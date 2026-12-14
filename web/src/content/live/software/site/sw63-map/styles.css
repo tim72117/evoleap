@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #1f2937; background: #f6f7f9; font-size: 17px; line-height: 1.55; }
+.wrap { padding: 24px 32px; max-width: 980px; margin: 0 auto; }
+h1 { font-size: 26px; margin: 0 0 14px; }
+code { font-family: ui-monospace, Menlo, monospace; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 18px; background: #2563eb; color: #fff; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.row { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 16px; margin-bottom: 8px; } .row > b { width: 150px; font-family: ui-monospace, Menlo, monospace; font-size: 15px; } .row > i { font-style: normal; color: #6b7280; font-size: 14px; } .chip { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 10px; border-radius: 8px; background: #eef2ff; font-family: ui-monospace, Menlo, monospace; font-size: 14px; } .r3, .r4 { border-color: #fbbf24; } .note { display: none; margin-top: 10px; color: #b91c1c; font-weight: 700; } [data-s="1"] .chip.css { background: #fee2e2; color: #b91c1c; text-decoration: line-through; } [data-s="1"] .note { display: block; }
+@media (max-width: 700px) {
+body { font-size: 15px; } .wrap { padding: 14px; } h1 { font-size: 20px; }
+.row { gap: 8px; padding: 8px 10px; flex-wrap: wrap; } .row > b { width: auto; font-size: 13px; } .chip { font-size: 12px; }
+}

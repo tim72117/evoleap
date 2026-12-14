@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #1f2937; background: #f6f7f9; font-size: 17px; line-height: 1.55; }
+.wrap { padding: 24px 40px; }
+h1 { font-size: 27px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 8px; color: #6b7280; }
+.muted { color: #6b7280; margin: 0 0 16px; }
+button { font: inherit; color: inherit; cursor: pointer; text-align: left; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 0.86em; background: #f3f4f6; padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.list { display: flex; flex-direction: column; gap: 14px; }
+.card { display: grid; grid-template-columns: 180px 1fr; grid-template-areas: "name keys" "name text"; column-gap: 20px; row-gap: 8px; align-items: center; width: 100%; background: #fff; border: 2px solid #e5e7eb; border-left: 8px solid #6366f1; border-radius: 14px; padding: 16px 20px; }
+.name { grid-area: name; display: flex; flex-direction: column; } .name b { font-size: 20px; } .name small { color: #6b7280; font-size: 14px; }
+.keys { grid-area: keys; }
+.text { grid-area: text; visibility: hidden; font-weight: 600; font-size: 16px; }
+.card.open { background: #eef2ff; border-color: #6366f1; }
+.card.open .text { visibility: visible; }
+@media (max-width: 700px) {
+body { font-size: 15px; } .wrap { padding: 14px; } h1 { font-size: 20px; }
+.card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; }
+}

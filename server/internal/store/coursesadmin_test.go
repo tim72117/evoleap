@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"errors"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,7 +78,7 @@ func TestUpdateCourseKeptAfterSeed(t *testing.T) {
 	if err := st.UpdateCourse(ctx, "boss@example.com", "kids", CoursePatch{Title: &empty}); !errors.Is(err, ErrInvalidCourseData) {
 		t.Errorf("空的課名: %v", err)
 	}
-	sub := "subscription"
+	sub := "free"
 	if err := st.UpdateCourse(ctx, "boss@example.com", "nope", CoursePatch{Access: &sub}); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("沒有這門課: %v", err)
 	}
@@ -90,22 +90,22 @@ func TestUpdateCourseKeptAfterSeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Access != AccessSubscription || m.Title != title {
+	if m.Access != AccessFree || m.Title != title {
 		t.Errorf("改了之後的課程: %s %s", m.Access, m.Title)
 	}
-	if ls := m.Units[0].Lessons; ls[0].Access != AccessFree || ls[1].Access != AccessSubscription {
+	if ls := m.Units[0].Lessons; ls[0].Access != AccessFree || ls[1].Access != AccessFree {
 		t.Errorf("自己寫了 access 的課不變,沒寫的跟著課程: %+v", ls)
 	}
-	if a, _, err := st.CourseAccess(ctx, "kids"); err != nil || a != AccessSubscription {
+	if a, err := courseAccess(ctx, st, "kids"); err != nil || a != AccessFree {
 		t.Errorf("CourseAccess: %s %v", a, err)
 	}
 	// 腳本的把關(GET /api/scripts)每次都讀資料庫,改了立刻生效
-	if f, err := st.LessonFileOf(ctx, "kids/course-set.json"); err != nil || f.Access != AccessSubscription {
+	if f, err := st.LessonFileOf(ctx, "kids/course-set.json"); err != nil || f.Access != AccessFree {
 		t.Errorf("腳本照課程的存取方式: %+v %v", f.Access, err)
 	}
 	changes, err := st.CourseChanges(ctx, 10)
 	if err != nil || len(changes) == 0 || changes[0].Action != "course.update" || changes[0].Target != "kids" || changes[0].User != "boss@example.com" ||
-		!strings.Contains(string(changes[0].Detail), `"access":"subscription"`) {
+		!strings.Contains(string(changes[0].Detail), `"access":"free"`) {
 		t.Errorf("修改紀錄: %+v %v", changes, err)
 	}
 	if len(changes) != 2 {
@@ -114,7 +114,7 @@ func TestUpdateCourseKeptAfterSeed(t *testing.T) {
 	if err := st.Seed(ctx, fixture.Topics, fixture.Courses, fixture.I18nEN); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := st.CourseMapOf(ctx, "kids", true); err != nil || m.Access != AccessSubscription || m.Title != title {
+	if m, err := st.CourseMapOf(ctx, "kids", true); err != nil || m.Access != AccessFree || m.Title != title {
 		t.Errorf("同步後要保留改過的內容: %s %s %v", m.Access, m.Title, err)
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/tim72117/evoleap/internal/api"
 	"github.com/tim72117/evoleap/internal/auth"
 	"github.com/tim72117/evoleap/internal/store"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 // authRateLimitPerIP 是正式環境每個來源 IP 每分鐘可嘗試登入、註冊的次數。
@@ -155,7 +155,7 @@ func main() {
 	}
 }
 
-// initFromDir 用內建的測試假資料(internal/store/fixture)與 dir 的 live/(範例腳本)初始化資料庫(-seed,測試用)。
+// initFromDir 用內建的測試假資料(internal/store/storetest/fixture)與 dir 的 live/(範例腳本)初始化資料庫(-seed,測試用)。
 func initFromDir(st *store.Store, dir string) ([]string, error) {
 	return st.InitFromSeed(context.Background(), fixture.Topics, fixture.Courses, fixture.I18nEN, filepath.Join(dir, "live"))
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import actor, { drawOrder, type TreeState } from './actor'
 import { dragPlan } from '../../../kids/drag'
-import lesson from '../../../../../server/internal/store/fixture/live/web/1.2.json'
-import lesson11 from '../../../../../server/internal/store/fixture/live/web/1.1.json'
+import lesson from '../../../../../server/internal/store/storetest/fixture/live/web/1.2.json'
+import lesson11 from '../../../../../server/internal/store/storetest/fixture/live/web/1.1.json'
 
 // 成人版(look: clean,網頁怎麼運作 1.2):節點寫 tag,id 自己取;任務可以用 parent(直接在某個盒子底下)
 const props = lesson.cast.tree.props as Parameters<NonNullable<typeof actor.init>>[0]

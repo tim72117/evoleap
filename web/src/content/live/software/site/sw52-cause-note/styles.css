@@ -1,0 +1,10 @@
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f4f2ee;color:#2c2723;line-height:1.6}
+.wrap{max-width:640px;margin:0 auto;padding:28px}
+h2{margin:0 0 16px;font-size:24px}
+.msg{display:table;max-width:88%;margin:12px 0;padding:12px 18px;border-radius:18px;background:#fff;font-size:20px}
+.msg small{display:block;color:#8d847b;font-size:14px}
+.bill{background:#fdf0ee;border:2px solid #c2483b;border-radius:14px;padding:16px 20px;margin:20px 0;font-size:19px}
+.bill b{display:block;font-size:34px;color:#b42318}
+.why{display:none;background:#fdf6e6;border-left:6px solid #d79a2b;border-radius:8px;padding:14px 18px;font-size:19px}
+.why.on{display:block}
+@media (max-width:600px){.wrap{padding:14px}h2{font-size:19px}.msg{font-size:16px}.bill{font-size:15px}.bill b{font-size:27px}.why{font-size:16px}}

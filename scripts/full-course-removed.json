@@ -1,0 +1,619 @@
+{
+  "note": "已融入正式課、從研發基地全環節課程清單(content/live/data/full-course.json)移除的堂。course-inventory.py 讀這裡,讓「已融入」統計仍算得到;課號保留原號。",
+  "removed": [
+    {
+      "code": "1.3",
+      "title": "請 AI 程式助手安裝 Node.js",
+      "stage": "準備",
+      "unit": "AI 程式助手：安裝與第一次使用",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "3.2",
+      "title": "Git 與 GitHub：程式的存檔點",
+      "stage": "準備",
+      "unit": "開發環境與帳號準備",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "3.3",
+      "title": "瀏覽器開發者工具入門",
+      "stage": "準備",
+      "unit": "開發環境與帳號準備",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "5.1",
+      "title": "用 AI 做出個人介紹頁",
+      "stage": "開發",
+      "unit": "做出畫面",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 3.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "6.1",
+      "title": "先看再存：status、diff 與 commit 訊息",
+      "stage": "開發",
+      "unit": "用 Git 管理版本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 5.1"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-6.1-ai.json"
+      }
+    },
+    {
+      "code": "6.2",
+      "title": "哪些檔案絕不能 commit：.gitignore",
+      "stage": "開發",
+      "unit": "用 Git 管理版本",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 0.3",
+        "software 5.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "6.3",
+      "title": "改壞了怎麼救：還原與撤銷",
+      "stage": "開發",
+      "unit": "用 Git 管理版本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 5.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-6.3-ai.json"
+      }
+    },
+    {
+      "code": "6.4",
+      "title": "分支、Pull Request 與版本標籤",
+      "stage": "開發",
+      "unit": "用 Git 管理版本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 5.4"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-6.4-ai.json"
+      }
+    },
+    {
+      "code": "7.1",
+      "title": "為什麼結構會影響 AI 的表現",
+      "stage": "開發",
+      "unit": "好維護的專案",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 6.1"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-7.1-ai.json"
+      }
+    },
+    {
+      "code": "7.2",
+      "title": "請 AI 提出整理方案並搬檔",
+      "stage": "開發",
+      "unit": "好維護的專案",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 6.2"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-7.2-ai.json"
+      }
+    },
+    {
+      "code": "7.3",
+      "title": "同一件事只放一個地方",
+      "stage": "開發",
+      "unit": "好維護的專案",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 10.2"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-7.3-ai.json"
+      }
+    },
+    {
+      "code": "7.4",
+      "title": "把功能切開：一個檔案一件事",
+      "stage": "開發",
+      "unit": "好維護的專案",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 10.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-7.4-ai.json"
+      }
+    },
+    {
+      "code": "7.5",
+      "title": "小步修改，把規則寫給 AI",
+      "stage": "開發",
+      "unit": "好維護的專案",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 10.4"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-7.5-ai.json"
+      }
+    },
+    {
+      "code": "8.1",
+      "title": "前端、後端與 API",
+      "stage": "開發",
+      "unit": "後端與 API",
+      "state": "已融入(課名)",
+      "linked": [
+        "software 7.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "8.3",
+      "title": "串接第三方 API",
+      "stage": "開發",
+      "unit": "後端與 API",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 3.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "9.1",
+      "title": "什麼時候需要資料庫",
+      "stage": "開發",
+      "unit": "資料庫",
+      "state": "已融入(課名)",
+      "linked": [
+        "software 7.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "10.1",
+      "title": "登入在做什麼：密碼雜湊與 session",
+      "stage": "開發",
+      "unit": "登入與會員",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-10.1-ai.json"
+      }
+    },
+    {
+      "code": "10.2",
+      "title": "Email 與密碼登入",
+      "stage": "開發",
+      "unit": "登入與會員",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.4"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-10.2-ai.json"
+      }
+    },
+    {
+      "code": "10.3",
+      "title": "用 Google 帳號登入",
+      "stage": "開發",
+      "unit": "登入與會員",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.5"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-10.3-ai.json"
+      }
+    },
+    {
+      "code": "10.4",
+      "title": "登入的測試、上線與法律頁",
+      "stage": "開發",
+      "unit": "登入與會員",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.6"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-10.4-ai.json"
+      }
+    },
+    {
+      "code": "11.1",
+      "title": "選金流服務",
+      "stage": "開發",
+      "unit": "金流與訂閱",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 4.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "11.2",
+      "title": "用測試模式串接結帳",
+      "stage": "開發",
+      "unit": "金流與訂閱",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 4.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "11.3",
+      "title": "用 webhook 同步訂閱狀態",
+      "stage": "開發",
+      "unit": "金流與訂閱",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 4.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "12.1",
+      "title": "寄信服務與寄件網域驗證",
+      "stage": "開發",
+      "unit": "寄信、檔案與排程",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 4.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "12.2",
+      "title": "交易信：註冊確認與重設密碼",
+      "stage": "開發",
+      "unit": "寄信、檔案與排程",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 4.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "13.1",
+      "title": "為什麼需要測試：AI 改 A 壞 B",
+      "stage": "測試、偵錯與安全",
+      "unit": "自動化測試",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 9.1"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-13.1-ai.json"
+      }
+    },
+    {
+      "code": "13.2",
+      "title": "讓 AI 寫第一個測試",
+      "stage": "測試、偵錯與安全",
+      "unit": "自動化測試",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 9.2"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-13.2-ai.json"
+      }
+    },
+    {
+      "code": "13.3",
+      "title": "端對端測試",
+      "stage": "測試、偵錯與安全",
+      "unit": "自動化測試",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 9.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-13.3-ai.json"
+      }
+    },
+    {
+      "code": "13.4",
+      "title": "每次修改都自動跑",
+      "stage": "測試、偵錯與安全",
+      "unit": "自動化測試",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 9.4"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-13.4-ai.json"
+      }
+    },
+    {
+      "code": "14.5",
+      "title": "只在正式環境發生的錯誤",
+      "stage": "測試、偵錯與安全",
+      "unit": "偵錯",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "15.1",
+      "title": "機密不外洩",
+      "stage": "測試、偵錯與安全",
+      "unit": "安全",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 3.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "15.3",
+      "title": "常見攻擊與防護",
+      "stage": "測試、偵錯與安全",
+      "unit": "安全",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 3.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "15.4",
+      "title": "上線前請 AI 做安全審查",
+      "stage": "測試、偵錯與安全",
+      "unit": "安全",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 3.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "16.1",
+      "title": "部署到 GitHub Pages",
+      "stage": "上線",
+      "unit": "靜態網站上線",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.1",
+        "software 3.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "16.3",
+      "title": "HTTPS 與快取",
+      "stage": "上線",
+      "unit": "靜態網站上線",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.6"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "17.1",
+      "title": "網域是什麼、怎麼挑",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "17.2",
+      "title": "買網域",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "17.3",
+      "title": "DNS 紀錄入門",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "17.4",
+      "title": "把網域接到網站",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 1.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "18.1",
+      "title": "建立帳號與專案",
+      "stage": "上線",
+      "unit": "Google Cloud（GCP）入門",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 2.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "18.2",
+      "title": "先設預算警示",
+      "stage": "上線",
+      "unit": "Google Cloud（GCP）入門",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 2.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "19.2",
+      "title": "部署到 Cloud Run",
+      "stage": "上線",
+      "unit": "把後端搬上雲端",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 2.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "20.1",
+      "title": "推送標籤才部署",
+      "stage": "上線",
+      "unit": "自動部署與發版",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.1"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "20.4",
+      "title": "上線後出問題：退版",
+      "stage": "上線",
+      "unit": "自動部署與發版",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "21.1",
+      "title": "讀雲端紀錄",
+      "stage": "營運",
+      "unit": "監控與紀錄",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.2"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "21.2",
+      "title": "網站掛了會通知",
+      "stage": "營運",
+      "unit": "監控與紀錄",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "22.1",
+      "title": "備份與還原演練",
+      "stage": "營運",
+      "unit": "資料、成本與維護",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 5.6"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "23.1",
+      "title": "GA4 流量分析",
+      "stage": "營運",
+      "unit": "數據",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 8.4"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-23.1-ai.json"
+      }
+    },
+    {
+      "code": "24.1",
+      "title": "隱私權政策與服務條款",
+      "stage": "營運",
+      "unit": "法務與客服",
+      "state": "已融入(課名)",
+      "linked": [
+        "launch 3.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "25.1",
+      "title": "每一頁的標題、描述與分享預覽",
+      "stage": "行銷",
+      "unit": "SEO",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 8.1"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-25.1-ai.json"
+      }
+    },
+    {
+      "code": "25.2",
+      "title": "sitemap、robots.txt 與 404",
+      "stage": "行銷",
+      "unit": "SEO",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 8.2"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-25.2-ai.json"
+      }
+    },
+    {
+      "code": "25.3",
+      "title": "結構化資料（JSON-LD）",
+      "stage": "行銷",
+      "unit": "SEO",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 8.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-25.3-ai.json"
+      }
+    }
+  ]
+}

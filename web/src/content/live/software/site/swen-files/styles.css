@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #2b2622; background: #faf6f0; }
+.win { max-width: 720px; margin: 0 auto; padding: 24px 20px; }
+header { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid #e4dccf; font-size: 22px; }
+#back { visibility: hidden; }
+#back.on { visibility: visible; }
+button { font: inherit; font-size: 18px; padding: 10px 18px; border: 1px solid #d8cfc0; border-radius: 10px; background: #fff; cursor: pointer; }
+ul { list-style: none; margin: 16px 0; padding: 0; }
+li { display: flex; align-items: center; gap: 12px; padding: 14px 10px; font-size: 20px; border-bottom: 1px solid #efe9df; }
+#practice, li.sel { cursor: pointer; background: #e6f0ea; }
+.ico { width: 24px; height: 20px; border-radius: 4px; flex: none; }
+.ico.dir { background: #6fa8dc; }
+.ico.file { background: #fff; border: 2px solid #b8ae9f; height: 26px; width: 20px; margin: 0 2px; }
+.empty { padding: 60px 0; text-align: center; color: #8a8177; font-size: 18px; }
+.hidden { display: none !important; }

@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #1f2937; background: #f6f7f9; font-size: 17px; line-height: 1.55; }
+.wrap { padding: 24px 32px; max-width: 980px; margin: 0 auto; }
+h1 { font-size: 26px; margin: 0 0 14px; }
+code { font-family: ui-monospace, Menlo, monospace; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 18px; background: #2563eb; color: #fff; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.main { background: #fff; border: 2px solid #94a3b8; border-radius: 12px; padding: 12px; text-align: center; margin-bottom: 14px; } .main small { margin-left: 10px; color: #6b7280; } .jobs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; } .j { background: #fff; border: 2px solid #e5e7eb; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; } .j small { color: #6b7280; font-size: 13px; } .j em { font-style: normal; font-weight: 700; font-size: 14px; } [data-s="1"] .post, [data-s="2"] .post { border-color: #22c55e; background: #dcfce7; } [data-s="1"] .post em::after, [data-s="2"] .post em::after { content: "11 月 9 日 ✓"; color: #15803d; } [data-s="2"] .work { border-color: #ef4444; background: #fee2e2; } [data-s="2"] .work em::after { content: "日期變了、排序亂掉"; color: #b91c1c; } [data-s="2"] .main { border-color: #f59e0b; background: #fef3c7; }
+@media (max-width: 700px) {
+body { font-size: 15px; } .wrap { padding: 14px; } h1 { font-size: 20px; }
+h1 { margin-bottom: 8px; } .main { padding: 6px; margin-bottom: 8px; } .jobs { grid-template-columns: 1fr 1fr; gap: 6px; } .j { padding: 5px 10px; line-height: 1.35; } .btns { margin-top: 8px; gap: 6px; } button { font-size: 13px; padding: 6px 12px; }
+}

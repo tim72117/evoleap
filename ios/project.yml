@@ -1,0 +1,37 @@
+name: Evoleap
+options:
+  bundleIdPrefix: io.evoleap
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: zh-Hant
+targets:
+  Evoleap:
+    type: application
+    platform: iOS
+    sources: [Evoleap]
+    info:
+      path: Evoleap/Info.plist
+      properties:
+        CFBundleDisplayName: evoleap
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        # 網站預設淺色、課頁也是淺色,App 固定淺色避免進課頁時忽然變亮
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          # 只放行 localhost 等本機位址走 http,方便連本機開發伺服器
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.evoleap.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"

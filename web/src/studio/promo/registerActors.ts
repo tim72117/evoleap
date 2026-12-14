@@ -39,7 +39,7 @@ export const PROMO_SCENES: { name: string; title: string; script: string; summar
   {
     name: kidDayScene.name,
     title: '孩子的一天：從痛點到小管家',
-    script: 'lab/scenes/kid-day-scene.json',
+    script: 'scenes/kid-day-scene.json',
     summary: '前景是痛點三格（kid-life）與小管家 App（kid-hub），背景是同一組光斑，依狀態從深藍帶紅光轉成暖米色，交接時不硬切。',
   },
 ]

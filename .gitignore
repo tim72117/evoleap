@@ -40,8 +40,14 @@ desktop.ini
 
 # ---- Claude Code 本機設定(共用設定 .claude/settings.json 可進版控)----
 .claude/settings.local.json
+# 排程工作的執行鎖(每次執行都會改寫)與子代理的 worktree
+.claude/scheduled_tasks.lock
+.claude/worktrees/
 
-# 宣傳影片錄製工具的輸出(npm run record)
+# Python 快取(scripts/)
+__pycache__/
+
+# 宣傳影片與旁白的本機輸出(npm run record:live、mix、voice --sample)
 web/recordings/
 
 # 本機預覽設定(每台電腦的路徑與旗標不同)

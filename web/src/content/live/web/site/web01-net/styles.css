@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: sans-serif; background: #f4efe6; color: #3a2c20; }
+button { font-family: inherit; cursor: pointer; }
+.page { padding: 18px; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.85fr); gap: 14px; align-items: start; }
+.box { padding: 14px; border: 3px solid #d6c8b4; border-radius: 16px; background: #fff; }
+.h { margin-bottom: 8px; font-weight: bold; font-size: 18px; }
+.bar { display: flex; gap: 8px; padding: 4px; border-radius: 12px; }
+.bar input { flex: 1; min-width: 0; padding: 8px 10px; border: 2px solid #cdbfae; border-radius: 10px; font-size: 17px; background: #fff; color: #3a2c20; }
+#go, #next { padding: 8px 18px; border: 0; border-radius: 999px; background: #2f7d4f; color: #fff; font-size: 17px; }
+#next { align-self: center; }
+.ipnote { margin: 8px 4px; font-size: 15px; color: #6a5a4a; }
+.view { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 14px; border: 2px dashed #cdbfae; border-radius: 12px; text-align: center; color: #9a8a78; font-size: 16px; }
+.view .big { font-size: 30px; font-weight: bold; color: #3a2c20; }
+.view .sm { color: #5a4a3c; }
+.mid { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #f6f2ea; font-family: monospace; font-size: 14px; word-break: break-all; }
+.mail { min-height: 108px; padding: 12px 14px; border-radius: 12px; border: 2px solid #d9b56a; background: #fff3d6; }
+.who { font-size: 14px; color: #8a6a1c; margin-bottom: 4px; }
+.msg { font-size: 18px; font-weight: bold; line-height: 1.45; word-break: break-all; }
+.ip2 { font-family: monospace; font-size: 15px; color: #6a5a4a; }
+.file { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #5b6578; color: #fff; font-family: monospace; font-size: 17px; }
+.page[data-step='asking'] .dns, .page[data-step='resolved'] .dns, .page[data-step='requested'] .server, .page[data-step='responded'] .server { border-color: #4f6bed; background: #eef1ff; }
+.page[data-hi='browser'] .browser, .page[data-hi='dns'] .dns, .page[data-hi='server'] .server, .page[data-hi='addr'] .bar, .page[data-hi='page'] .view { outline: 6px solid #e07b39; outline-offset: 1px; }
+@media (max-width: 520px) {
+  .page { padding: 10px; }
+  .stage { grid-template-columns: 1fr; gap: 8px; }
+  .box { padding: 9px 12px; }
+  .h { margin-bottom: 4px; font-size: 15px; }
+  .view { min-height: 92px; padding: 8px; font-size: 14px; }
+  .view .big { font-size: 22px; }
+  .mail { min-height: 66px; padding: 8px 12px; }
+  .msg { font-size: 15px; }
+  .ipnote { margin: 4px; }
+  .file { margin-top: 4px; padding: 6px 10px; }
+}

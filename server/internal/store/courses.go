@@ -13,14 +13,14 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// courseRow 記錄每門課的存取方式,Access 為 subscription 代表要訂閱才能看。
-// 資料以資料庫為準,用 evoleap CLI 修改;空資料庫手動初始化(見 catalog.go)。課程地圖 API 回傳它,腳本檔(GET /api/scripts)依它與每一課的 access 把關;
-// 訂閱檢查還沒做(訂閱課程的腳本只給管理員)。前端 /courses/... 的單課頁要不要登入仍看 content/catalog.ts,content/courseMap.test.ts 檢查兩邊一致。
+// courseRow 記錄每門課的存取方式(free 或 login-free)。
+// 資料以資料庫為準,用 evoleap CLI 修改;空資料庫手動初始化(見 catalog.go)。課程地圖 API 回傳它,腳本檔(GET /api/scripts)依它與每一課的 access 把關。
+// 前端 /courses/... 的單課頁要不要登入仍看 content/catalog.ts,content/courseMap.test.ts 檢查兩邊一致。
 type courseRow struct {
 	ID     string `gorm:"primaryKey;size:64"`
 	Title  string `gorm:"size:200;not null"`
 	Access string `gorm:"size:16;not null"`
-	// Tier 是訂閱課程需要的最低方案(例如 basic、advanced);其他課程是空的。
+	// Tier 是停用的訂閱方案欄位,程式不再讀寫;保留定義是因為既有資料庫有這一欄(拿掉的話 schema check 會回報多出欄位)
 	Tier string `gorm:"size:32"`
 	// 課程資訊(課程總覽頁顯示的內容,前端不再自己寫一份):
 	// Summary 是課程簡介(標題下的一兩句話);About 是課程說明,段落之間用空行隔開;
@@ -49,33 +49,18 @@ func (courseRow) TableName() string { return "courses" }
 type Access string
 
 const (
-	AccessFree         Access = "free"
-	AccessLoginFree    Access = "login-free"
-	AccessSubscription Access = "subscription"
+	AccessFree      Access = "free"
+	AccessLoginFree Access = "login-free"
 )
 
 // ErrCourseNotFound 是查不到課程時回傳的錯誤。
 var ErrCourseNotFound = errors.New("course not found")
-
-// CourseAccess 回傳課程的存取方式(之後的訂閱檢查用,目前還沒有呼叫的地方),以及訂閱課程需要的最低方案(其他課程是空字串)。
-func (s *Store) CourseAccess(ctx context.Context, id string) (Access, string, error) {
-	var r courseRow
-	err := s.db.WithContext(ctx).First(&r, "id = ?", id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", "", ErrCourseNotFound
-	}
-	if err != nil {
-		return "", "", err
-	}
-	return Access(r.Access), r.Tier, nil
-}
 
 // courseSeedRow 是課程資訊裡的一門課(匯出、初始化與測試資料共用的格式)。
 type courseSeedRow struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
 	Access string `json:"access"`
-	Tier   string `json:"tier,omitempty"`
 	// 課程資訊(見 courseRow):簡介、說明段落、搜尋結果的標題與描述、插圖樣式
 	Summary     string   `json:"summary,omitempty"`
 	About       []string `json:"about,omitempty"`
@@ -169,11 +154,11 @@ func seedCourses(tx *gorm.DB, seeds []courseSeedRow) error {
 		if err := checkCourseTopic(topicPaths, c.TopicID); err != nil {
 			return fmt.Errorf("課程 %s:%w", c.ID, err)
 		}
-		rows[i] = courseRow{ID: c.ID, Title: c.Title, Access: c.Access, Tier: c.Tier, Summary: c.Summary, About: joinAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Overview: c.Overview == nil || *c.Overview, Position: i, CreatedAt: at, UpdatedAt: at}
+		rows[i] = courseRow{ID: c.ID, Title: c.Title, Access: c.Access, Summary: c.Summary, About: joinAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Overview: c.Overview == nil || *c.Overview, Position: i, CreatedAt: at, UpdatedAt: at}
 	}
 	err = tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"title", "access", "tier", "summary", "about", "seo_title", "description", "art", "intro_script", "topic_id", "overview", "position", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"title", "access", "summary", "about", "seo_title", "description", "art", "intro_script", "topic_id", "overview", "position", "updated_at"}),
 	}).Create(&rows).Error
 	if err != nil {
 		return err

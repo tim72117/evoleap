@@ -62,7 +62,8 @@ export function GuideLayer({ plan, at, shell, actor, props, history, ready, act,
       const player = latest.current.shell()
       if (!player) return
       const t = player.time - at
-      const from = last.current ?? (t < 500 ? -1 : t)
+      // 剛掛上就在中段(拖曳、接續上次進度、看完測驗往回拖):前面的動作一次補齊
+      const from = last.current ?? -1
       last.current = t
       // 接著播、或拖了時間軸:AI 對話框正在示範的那一輪中止,免得和腳本混在一起
       const seeked = t < from || (!player.playing && Math.abs(t - from) > 50) || t - from > JUMP_MS

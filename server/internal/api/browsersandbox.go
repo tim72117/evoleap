@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // 瀏覽器練習場(課程「軟體課」2.5 的互動區,場景 browserScene):學員自己的 AI 透過 MCP 的 browser_ 工具檢查
@@ -18,6 +19,11 @@ import (
 // 要改起始狀態時這裡的 newBrowserPage 要跟著改。
 
 const browserScene = "software-2.5"
+
+// browserMaxCode 是一行指令的字數上限:指令會留在步驟與 Console 裡(最多 gitMaxSteps 步),不限長度會把記憶體用完
+const browserMaxCode = 500
+
+func errBrowserCode() error { return badGit("指令太長(上限 %d 個字)", browserMaxCode) }
 
 const (
 	browserErrText = "Uncaught TypeError: Cannot read properties of null (reading 'addEventListener')"
@@ -256,6 +262,9 @@ func (b *browserPage) apply(step gitStep) error {
 			}
 		case "run":
 			code, _ := v.(string)
+			if utf8.RuneCountInString(code) > browserMaxCode {
+				return errBrowserCode()
+			}
 			if strings.TrimSpace(code) == "" {
 				return badGit("run 要寫一行指令")
 			}
@@ -453,6 +462,10 @@ func (b *browserPage) do(o gitOp) (steps []gitStep, command, output string, err 
 		code := strings.TrimSpace(o.Expression)
 		if code == "" || strings.ContainsAny(code, "\n\r") {
 			return nil, "", "", badGit("expression 要寫一行指令")
+		}
+		// 要在 emit 之前擋:emit 不看 apply 的錯誤
+		if utf8.RuneCountInString(code) > browserMaxCode {
+			return nil, "", "", errBrowserCode()
 		}
 		line, _, _, sets, _, ok := parseQuery(code)
 		switch {

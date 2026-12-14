@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #1f2937; background: #f6f7f9; font-size: 17px; line-height: 1.55; }
+.wrap { padding: 24px 32px; max-width: 980px; margin: 0 auto; }
+h1 { font-size: 26px; margin: 0 0 14px; }
+code { font-family: ui-monospace, Menlo, monospace; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 18px; background: #2563eb; color: #fff; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+pre { margin: 0; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 22px; font: 16px/1.5 ui-monospace, Menlo, monospace; } .b, [data-s="1"] .a, [data-s="1"] .btns { display: none; } [data-s="1"] .b { display: block; }
+@media (max-width: 700px) {
+body { font-size: 15px; } .wrap { padding: 14px; } h1 { font-size: 20px; }
+pre { font-size: 13px; padding: 10px 14px; }
+}

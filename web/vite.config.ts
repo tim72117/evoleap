@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
@@ -6,6 +5,7 @@ import { defineConfig, configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { devGateDecision, gatedKind } from './src/site/devStudioGate'
 import { STUDIO_TOKEN_COOKIE, studioDevToken } from './scripts/lib/studioToken.mjs'
+import { reelRecorder } from './viteReelRecorder'
 
 // 開發時也提供 /robots.txt(正式環境由 scripts/seo.mjs 在 build 時寫進 dist),內容來自同一份 src/seo/build.ts,每次請求即時產生。
 // /sitemap.xml 由後端依資料庫產生,開發時不提供。
@@ -24,57 +24,6 @@ function seoDevFiles(): Plugin {
         } catch (e) {
           next(e)
         }
-      })
-    },
-  }
-}
-
-// 課程編排工具(/materials/course-map)的存檔:只在開發時存在,把編排寫進 repo 內的 JSON,讓 Claude 可以直接讀取。
-// rev 是檔案內容的雜湊;存檔時比對,檔案在外部被改過就回 409,不會蓋掉別人的修改。
-function courseMapFile(): Plugin {
-  const file = path.resolve(import.meta.dirname, 'src/studio/materials/course-map.json')
-  const revOf = (text: string) => createHash('sha1').update(text).digest('hex')
-  const readText = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)
-  return {
-    name: 'course-map-file',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use('/__studio/course-map', (req, res) => {
-        const send = (status: number, body: unknown) => {
-          res.statusCode = status
-          res.setHeader('Content-Type', 'application/json; charset=utf-8')
-          res.setHeader('Cache-Control', 'no-store')
-          res.end(JSON.stringify(body))
-        }
-        if (req.method === 'GET') {
-          const text = readText()
-          if (text == null) return send(200, { rev: null, map: null })
-          try {
-            return send(200, { rev: revOf(text), map: JSON.parse(text) })
-          } catch (e) {
-            return send(500, { error: `course-map.json 不是有效的 JSON:${e instanceof Error ? e.message : e}` })
-          }
-        }
-        // 只收 JSON:其他網站的表單送不了這種內容類型,也就無法改到這個檔案
-        if (req.method !== 'PUT' || !req.headers['content-type']?.startsWith('application/json')) return send(405, { error: '只接受 PUT JSON' })
-        let raw = ''
-        req.setEncoding('utf8')
-        req.on('data', (chunk) => (raw += chunk))
-        req.on('end', () => {
-          try {
-            const body = JSON.parse(raw) as { rev: string | null; map: { levels?: unknown } }
-            if (!Array.isArray(body.map?.levels)) return send(400, { error: '資料格式不對:缺少 levels' })
-            const current = readText()
-            if ((current == null ? null : revOf(current)) !== body.rev) return send(409, { error: '檔案在外部被改過' })
-            const text = JSON.stringify(body.map, null, 2) + '\n'
-            // 先寫暫存檔再改名:讀取的人不會讀到寫到一半的檔案
-            fs.writeFileSync(`${file}.tmp`, text)
-            fs.renameSync(`${file}.tmp`, file)
-            send(200, { rev: revOf(text) })
-          } catch (e) {
-            send(500, { error: e instanceof Error ? e.message : String(e) })
-          }
-        })
       })
     },
   }
@@ -215,7 +164,7 @@ function noFraming(): Plugin {
 // 開發時 /api 轉發到本機 Go server(go run ./cmd/server,預設 :8190),
 // 正式環境前端由 Go server 以 go:embed 提供,同源不需要 proxy。
 export default defineConfig({
-  plugins: [react(), noFraming(), seoDevFiles(), devStudioGate(), courseMapFile(), voiceSamples(), internalBundleGuard()],
+  plugins: [react(), noFraming(), seoDevFiles(), devStudioGate(), voiceSamples(), reelRecorder(), internalBundleGuard()],
   build: {
     rollupOptions: {
       output: {
@@ -237,7 +186,12 @@ export default defineConfig({
     // 用 MagicDNS 名稱(xxx.tailnet.ts.net)連時,Vite 預設會擋掉不認得的 Host
     allowedHosts: ['.ts.net'],
     // src/studio/docs/registry.ts 以 ?raw 讀取 web/ 外層的 Markdown 文件,dev server 需放行上一層目錄。
-    fs: { allow: ['..'] },
+    fs: {
+      allow: ['..'],
+      // 放行整個 repo 之後,本機資料庫與研發基地的 token 也會被讀走(連得到開發站的人用 /@fs/… 就能下載),要另外擋。
+      // 設了 deny 會取代 Vite 的預設清單,前六項是預設值
+      deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '**/.git/**', '.npmrc', '.yarnrc.yml', '*.db', '*.db-*', '*.db.*', 'studio-dev-token'],
+    },
     // 產生旁白語音(npm run voice、mix)時每段都會改寫 .voice.json / .mix.json,不忽略的話頁面會一直重新載入;
     // 改過的語音設定要重開 dev server 才會讀到
     // 旁白與章節音軌清單(產生時會大量改寫)、錄影輸出、Blender 渲染圖與場景檔、建置輸出都不是模組,不用監聽

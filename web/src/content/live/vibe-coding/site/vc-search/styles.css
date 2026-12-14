@@ -12,3 +12,15 @@ body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHe
 h3 { margin: 4px 0; font-size: 22px; font-weight: 500; color: #1a0dab; cursor: pointer; }
 .desc { margin: 0; font-size: 16px; color: #4d5156; }
 .official.picked { background: #eef6ee; box-shadow: 0 0 0 2px #1a7f37; }
+
+@media (max-width: 700px) {
+  .top { gap: 12px; padding: 14px 16px; }
+  .logo { font-size: 20px; letter-spacing: 0; white-space: nowrap; }
+  .box { flex: 1 1 auto; min-width: 0; padding: 9px 16px; font-size: 16px; }
+  .results { max-width: none; padding: 8px 16px 28px; }
+  .count { font-size: 13px; }
+  .hit { padding: 8px 10px; margin-bottom: 18px; }
+  .src { font-size: 13px; overflow-wrap: anywhere; }
+  h3 { font-size: 18px; }
+  .desc { font-size: 14px; }
+}

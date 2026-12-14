@@ -305,22 +305,15 @@ test('直接開啟不存在的網址:404 狀態且畫面顯示找不到頁面', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('找不到頁面')
 })
 
-test('研發基地:AI 工具技巧與兒童網頁課在「課程」,直式舞台在「開發」', async ({ page }) => {
+test('研發基地:AI 工具技巧在「課程」,直式舞台在「開發」', async ({ page }) => {
   await page.goto('/studio/ai-tips')
   const sub = page.getByRole('navigation', { name: '課程頁面' })
-  await expect(sub.getByRole('link', { name: '兒童網頁課' })).toHaveAttribute('href', '/studio/kids-web')
-  await expect(sub.getByRole('link', { name: '網頁運作知識' })).toHaveAttribute('href', '/studio/web-basics')
-  // 「做出自己的軟體」的 L1–L4 框成一組(L0 的課全部上架了,已從基地拿掉)
-  // 預設收合(不在這一組的頁面時一課都不顯示),按群組名稱展開
-  const series = sub.getByRole('group', { name: '做出自己的軟體' })
+  // 「數學與創客」的頁面框成一組,預設收合(不在這一組的頁面時一頁都不顯示),按群組名稱展開
+  const series = sub.getByRole('group', { name: '數學與創客' })
   await expect(series.getByRole('link')).toHaveCount(0)
-  await series.getByRole('button', { name: /做出自己的軟體/ }).click()
-  await expect(series.getByRole('button', { name: /做出自己的軟體/ })).toHaveAttribute('aria-expanded', 'true')
-  await expect(series.getByRole('link')).toHaveCount(4)
-  // 窄視窗只顯示等級代號(「L1」),完整課名藏起來,所以用連結目標找,不靠課名
-  await expect(series.getByRole('link').first()).toHaveAttribute('href', '/studio/ai-tools')
-  await expect(series.getByRole('link').first()).toHaveAttribute('title', 'L1 AI 工具入門')
-  await expect(series.getByRole('link', { name: '兒童網頁課' })).toHaveCount(0)
+  await series.getByRole('button', { name: /數學與創客/ }).click()
+  await expect(series.getByRole('button', { name: /數學與創客/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(series.getByRole('link')).toHaveCount(5)
   await page.goto('/studio/portrait')
   await expect(page.locator('h1')).toContainText('直式舞台')
   const dev = page.getByRole('navigation', { name: '開發頁面' })
@@ -533,17 +526,17 @@ const PAGES = [
   '/courses/claude-code/1',
   '/login',
   '/docs/live',
-  '/studio',
-  '/studio/kids-web',
-  '/studio/web-basics',
   '/studio/vibe-coding/4-1',
   '/studio/vibe-coding/4-2',
   '/studio/vibe-coding/4-3',
+  '/studio/vibe-coding/15-1',
+  '/studio/vibe-coding/15-2',
+  '/studio/vibe-coding/15-3',
   '/studio/portrait',
   '/studio/practice',
   '/studio/scenes',
   '/studio/fable-trial',
-  '/studio/kids-family',
+  '/studio/ai-scenarios',
   '/studio/kids-web/xray',
   // 兒童課:開放的一課、規劃中的一課
   '/courses/kids/1-1',
@@ -554,8 +547,6 @@ const PAGES = [
   '/studio/actor-interaction/push',
   '/studio/actor-interaction/static',
   '/studio/actor-interaction',
-  '/studio/ai-agent/structure',
-  '/materials/course-map',
   '/materials/cover-designer',
   '/studio/actor-interaction/showcase',
   '/materials/promo',

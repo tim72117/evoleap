@@ -52,10 +52,9 @@ describe('分階段的課', () => {
 })
 
 describe('userSeesAds', () => {
-  it('只有登入、沒訂閱的一般使用者看廣告', () => {
+  it('只有登入的一般使用者看廣告', () => {
     expect(userSeesAds(user)).toBe(true)
     expect(userSeesAds(null)).toBe(false)
-    expect(userSeesAds({ ...user, subscribed: true })).toBe(false)
     expect(userSeesAds({ ...user, isAdmin: true })).toBe(false)
   })
 })

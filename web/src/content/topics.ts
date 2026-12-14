@@ -115,12 +115,6 @@ function load(locale: string): Promise<Topic[]> {
   return p
 }
 
-/** 主題的記憶體快取(給測試清掉) */
-export function resetTopicsCache() {
-  cache.clear()
-  inflight.clear()
-}
-
 /** 全部主題,照資料庫的順序 */
 export function useTopics(): TopicsState {
   const { locale } = useLocale()

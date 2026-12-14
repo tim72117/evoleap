@@ -44,9 +44,6 @@ export function useTopicOpened(): Record<string, string> {
 }
 const EMPTY: Record<string, string> = {}
 
-/** 主題卡片的網址(/topics/kids、/courses/launch…)最後一段就是主題 id */
-export const topicIdOfPath = (path: string | undefined): string | undefined => path?.split('/').filter(Boolean).pop()
-
 /** 開放不到這麼多天的主題算新課,排在最前面 */
 export const NEW_DAYS = 14
 

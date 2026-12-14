@@ -1,4 +1,4 @@
-// print3d-promo 兩位演員共用的常數與小工具(版面與時間對齊 v4 影片:print3d-video/rec4.mjs)。
+// print3d-promo 兩位演員共用的常數與小工具(版面與時間對齊 v4 影片)。
 export const W = 1080
 export const H = 1920
 /** 七段旁白(字卡)的開始時間,對應腳本 promo/print3d-reel.json 的七段 narration;資料依 v4 的 STARTS */

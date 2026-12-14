@@ -1,0 +1,11 @@
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f6f3ee;color:#2c2723}
+.wrap{max-width:900px;margin:0 auto;padding:30px}
+h2{margin:0 0 20px;font-size:26px}
+.grid{display:grid;grid-template-columns:1fr 70px 1fr;gap:14px 8px;align-items:center}
+.n{background:#fff;border:2px solid #d9cfc2;border-radius:14px;padding:16px;text-align:center}
+.n b{display:block;font-size:19px}.n span{display:block;color:#6d645c;font-size:15px;margin-top:4px}
+.n.ok{border-color:#3d8b5f;background:#eef8f1}
+.a{text-align:center;color:#8a5a35;font-size:14px}.a i{display:block;font-style:normal;font-size:26px}
+.cmp{grid-column:1/-1;border-color:#b8862b;background:#fdf6e6}
+.r{grid-column:1/-1;text-align:center;color:#8a5a35;font-size:14px}
+@media (max-width:600px){.wrap{padding:14px}h2{font-size:20px;margin-bottom:12px}.grid{grid-template-columns:minmax(0,1fr);gap:8px}.n{padding:10px}.n b{font-size:16px}.n span{font-size:14px}.a i{transform:rotate(90deg);font-size:20px;width:20px;margin:0 auto;line-height:1}.cmp,.r{grid-column:auto}}

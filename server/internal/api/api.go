@@ -141,6 +141,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/topics/{id}/blocks/{block}", s.requireAdmin(s.handleAdminBlockDelete))
 	mux.HandleFunc("PUT /api/admin/topics/{id}/block-order", s.requireAdmin(s.handleAdminBlockOrder))
 	mux.HandleFunc("PUT /api/admin/scripts/{path...}", s.requireAdmin(s.handleAdminScriptPut))
+	mux.HandleFunc("DELETE /api/admin/scripts/{path...}", s.requireAdmin(s.handleAdminScriptDelete))
 	// 腳本草稿與發布(scriptdrafts.go)
 	mux.HandleFunc("GET /api/admin/script-drafts", s.requireAdmin(s.handleScriptDrafts))
 	mux.HandleFunc("GET /api/admin/script-drafts/{path...}", s.requireAdmin(s.handleScriptDraftGet))

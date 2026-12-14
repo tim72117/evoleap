@@ -1,0 +1,6 @@
+{
+  "stages": [
+    { "id": "develop", "title": "開發", "scenarios": [{ "title": "測試用情境", "hard": "原本難在哪", "ai": "AI 做什麼" }] }
+  ],
+  "themes": [{ "title": "測試用主題", "why": "只給 E2E 用", "picks": ["測試用情境"] }]
+}

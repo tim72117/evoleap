@@ -1,4 +1,4 @@
-// 主題頁的課程地圖從資料庫讀(GET /api/courses/{id}/map;資料在資料庫,測試用的資料庫由 server/internal/store/fixture 的假資料建立):
+// 主題頁的課程地圖從資料庫讀(GET /api/courses/{id}/map;資料在資料庫,測試用的資料庫由 server/internal/store/storetest/fixture 的假資料建立):
 // 未登入時每門課的前五課免費預覽、其他開放的課登入後學習、還沒開放的規劃中;開放的課連到課程頁。
 import { expect, test } from '@playwright/test'
 import { GATED, collectErrors, desktopOnly, expectLabel, loginAsNewStudent, mapLessons } from './support'

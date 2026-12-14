@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { collectErrors, desktopOnly, landscape, loginAsNewStudent } from './support'
 
 // 測試資料庫的範例腳本(server -seed 讀的同一份)
-const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'server', 'internal', 'store', 'fixture', 'live')
+const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'server', 'internal', 'store', 'storetest', 'fixture', 'live')
 
 type Case = { path: string; script: string; steps: number; chapters: string[] }
 

@@ -129,7 +129,7 @@
 }
 .A-kid-tree .kt-walker[data-rel="down"] em { background: #fff3c4; border-color: #8a6a00; }
 
-/* ---------- 成人版(data-look="clean"):網頁像一般網站,樹上標出 <標籤>;細框、白底,顏色和 dom-tree 與網頁透視畫面一致 ---------- */
+/* ---------- 成人版(data-look="clean"):網頁像一般網站,樹上標出 <標籤>;細框、白底,顏色和網頁透視畫面一致 ---------- */
 .A-kid-tree[data-look='clean'] {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
   color: #1f2430;

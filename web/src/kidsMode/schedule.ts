@@ -1,6 +1,5 @@
 // 兒童模式的排課規則:家長在會員空間(member/KidsSection.tsx)替孩子在一週裡選時段排入上課,每週最多 MAX_PER_WEEK 堂;
 // 排了幾個時段就是每週上幾堂,每堂上一課(依進度接著上)。伺服器另外檢查同樣的規則(server/internal/store/kids.go)。
-// 研發基地的排課試作(studio/proposal/KidsSchedulePlanner.tsx)也用這一份。
 import { messages } from '../i18n/current'
 
 /** 每次上課可以選幾分鐘(最長 60;伺服器接受 5–60 分鐘、以 5 分鐘為單位) */

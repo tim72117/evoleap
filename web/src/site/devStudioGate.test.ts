@@ -19,6 +19,21 @@ describe('gatedKind', () => {
     expect(gatedKind(p)).toBe('file')
   })
 
+  // 大小寫、編碼、多餘斜線、/@fs 絕對路徑都繞不過
+  it.each([
+    '/src/Studio/proposal/routes.tsx',
+    '/src/%73tudio/proposal/routes.tsx',
+    '//src//studio/proposal/routes.tsx',
+    '/src/studio/interactive/../proposal/routes.tsx',
+    '/@fs/Users/x/web/src/studio/proposal/routes.tsx',
+    '/@id//Users/x/web/src/studio/proposal/routes.tsx',
+    '/__STUDIO/course-map',
+    '/__studio/course-map/%2e%2e/%2e%2e/x',
+    '/dist/assets/internal/StudioApp-abc.js',
+  ])('%s 是內部檔案(變形寫法)', (p) => {
+    expect(gatedKind(p)).toBe('file')
+  })
+
   it.each([
     '/',
     '/login',

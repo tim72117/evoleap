@@ -106,16 +106,6 @@ export function statusShort(st: TermState): string {
   return [...staged, ...work].join('\n') || '(沒有變更)'
 }
 
-/** git check-ignore -v:被擋住的檔各一行「.gitignore:行號:規則<tab>檔名」,行號照 gitignoreLines */
-export function checkIgnoreVerbose(st: TermState): string {
-  const lines = gitignoreLines(st.rules)
-  const out = st.ignored.flatMap((name) => {
-    const rule = st.rules.find((r) => matchRule(r, name))
-    return rule ? [`.gitignore:${lines.indexOf(rule) + 1}:${rule}	${name}`] : []
-  })
-  return out.join('\n') || '(沒有輸出:目前沒有檔案被擋住)'
-}
-
 export function statusLines(st: TermState): Line[] {
   const out: Line[] = [{ text: `On branch ${st.head}` }]
   if (!st.branches[st.head]) out.push({ text: '' }, { text: 'No commits yet' })

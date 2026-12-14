@@ -51,5 +51,3 @@ export const codeIcon = (): string => wrap(`<rect x="7" y="9" width="34" height=
 export const anyoneIcon = (): string => wrap(`<path d="M5 24c5-9 12-13 19-13s14 4 19 13c-5 9-12 13-19 13S10 33 5 24z" fill="#fff"/><circle cx="24" cy="24" r="6" fill="currentColor"/>`, '任何人')
 /** 寄信服務:信封 */
 export const mailIcon = (): string => wrap(`<rect x="6" y="11" width="36" height="26" rx="4" fill="#fff"/><path d="M7 14l17 12 17-12"/>`, '寄信服務')
-/** 金鑰 */
-export const keyIcon = (): string => wrap(`<circle cx="16" cy="24" r="8" fill="#fff"/><circle cx="16" cy="24" r="2.500" fill="currentColor"/><path d="M24 24h18M36 24v7M42 24v5"/>`, '金鑰')

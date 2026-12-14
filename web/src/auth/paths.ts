@@ -10,7 +10,12 @@ export const GIT_PRACTICE_PATH = '/practice/git'
 
 /** 只接受站內路徑(以 '/' 開頭、不是 '//' 或 '/\'),否則回首頁 */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/'
+  // 控制字元(tab、換行)會被瀏覽器解析網址時拿掉,「/<tab>/evil.com」就變成「//evil.com」,一律不收
+  if (!next || !next.startsWith('/') || /[\u0000-\u001f\u007f]/.test(next)) return '/'
+  // 照瀏覽器的規則解析一次:「\」當成「/」、「..」收掉之後仍要是本站、且路徑不是「//」開頭
+  const base = 'https://site.invalid'
+  const url = new URL(next, base)
+  if (url.origin !== base || url.pathname.startsWith('//')) return '/'
   return next
 }
 

@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 func testPack(t *testing.T) *LangPack {

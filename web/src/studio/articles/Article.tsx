@@ -29,7 +29,7 @@ export function DocLayout({ slug, toc = [], children }: { slug: string; toc?: To
   const next = articles[index + 1]
 
   return (
-    <ProposalLayout title={meta.title} footer={`文件 · ${CATEGORY_LABEL[meta.category]}`} back={false} wide>
+    <ProposalLayout title={meta.title} footer={`文件 · ${CATEGORY_LABEL[meta.category]}`} wide>
       <div className={styles.wrap}>
         <article className={styles.article}>
           <nav className={styles.crumb} aria-label="麵包屑">

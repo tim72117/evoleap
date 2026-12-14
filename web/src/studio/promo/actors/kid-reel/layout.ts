@@ -33,7 +33,6 @@ export const PLACE: Box = { x: SCREEN.x + SCREEN_PAD, y: SCREEN.y + SCREEN_PAD, 
  * 螢幕下緣讓一點給浮空字卡的 place(learn.ts 的字卡壓在螢幕最下面):
  * 底部有東西要操作的演員用它,例如 lt10-magic 的積木盒在最下面,滿版時會被字卡蓋住(搭配字卡的 side: "right",主卡讓開左下角)。h 要大於 w × 1.1(lt10-magic 等演員才會排成直的,見 kit.tallWatch)
  */
-export const PLACE_SHORT: Box = { ...PLACE, h: 960 }
 
 /** 亮點標籤列(平板上方) */
 export const CHIP: Box = { x: 70, y: 256, w: 870, h: 104 }

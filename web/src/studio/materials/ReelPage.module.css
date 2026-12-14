@@ -1,0 +1,15 @@
+/* 錄 Reel 頁:手機寬度下輸入框、按鈕、檔名都要能換行 */
+.form { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 18px; }
+.form input,
+.form select { font: inherit; padding: 8px 10px; border: 1px solid #c9c5ba; border-radius: 6px; background: #fff; max-width: 100%; }
+.form input { width: 100%; box-sizing: border-box; }
+.form button { border: 0; cursor: pointer; }
+.form button:disabled { opacity: 0.5; cursor: default; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.error { color: #b3261e; overflow-wrap: anywhere; }
+.name { overflow-wrap: anywhere; }
+.log { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.video { display: block; width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 10px; margin: 14px 0; }
+.files { list-style: none; padding: 0; }
+.files li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid #c9c5ba66; }
+.files li > div { min-width: 0; }

@@ -104,7 +104,7 @@ export function ActorStaticDemo({ actor, hidden }: { actor: string; hidden: stri
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(box)
-    loadScript(`lab/actors/${actor}.json`)
+    loadScript(`actors/${actor}.json`)
       .then(async (data) => {
         await document.fonts.ready
         if (cancelled) return

@@ -78,7 +78,7 @@ func (s *Store) SyncLessonFilesJSON(ctx context.Context, seed []byte, dir string
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return syncLessonFiles(tx, seeds, files) })
 }
 
-// seedFiles 是從腳本目錄(只有測試的範例腳本,fixture/live)讀出來、要寫進資料庫的檔:種子指定給各課的(lessons)與其餘的 .json(others,研發基地的候選)。
+// seedFiles 是從腳本目錄(只有測試的範例腳本,storetest/fixture/live)讀出來、要寫進資料庫的檔:種子指定給各課的(lessons)與其餘的 .json(others,研發基地的候選)。
 type seedFiles struct {
 	lessons []lessonFileRow
 	others  []studioFileRow

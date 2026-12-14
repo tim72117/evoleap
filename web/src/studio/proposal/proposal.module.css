@@ -117,17 +117,6 @@
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 93%, var(--accent) 7%);
 }
-.proposal .card-foot .count { margin-right: auto; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
-
-.proposal .text { white-space: pre-line; font-size: 15px; line-height: 1.8; }
-.proposal .sub-label {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  color: var(--ink-soft);
-  margin: 16px 0 6px;
-}
-.proposal .sub-label:first-child { margin-top: 0; }
 
 .proposal .chip {
   font-family: var(--mono);
@@ -141,10 +130,6 @@
 .proposal .chip.todo { background: var(--todo-soft); color: var(--todo); }
 .proposal .chip.out { background: var(--out-soft); color: var(--out); }
 
-/* 知識點：一個詞一個標籤 */
-.proposal .terms { display: flex; flex-wrap: wrap; gap: 6px; }
-.proposal .terms span { font-size: 13px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); }
-
 .proposal button.copy {
   font-family: var(--mono);
   font-size: 12.5px;
@@ -156,7 +141,6 @@
   cursor: pointer;
 }
 .proposal button.copy:hover { opacity: 0.8; }
-.proposal button.copy.copied { color: var(--done); background: var(--done-soft); }
 
 .proposal .btn {
   display: inline-block;
@@ -186,56 +170,14 @@
 .proposal .note strong { display: block; margin-bottom: 4px; }
 .proposal .note ul { margin: 6px 0 0; padding-left: 20px; }
 
-.proposal .flow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 6px;
-  margin: 0 0 8px;
-  font-size: 13.5px;
-}
-.proposal .flow span.step { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); }
-.proposal .flow span.step.keep { border-color: var(--done); color: var(--done); background: var(--done-soft); }
-.proposal .flow span.step.out { border-color: var(--out); color: var(--out); background: var(--out-soft); text-decoration: line-through; }
-.proposal .flow span.step.redo { border-color: var(--todo); color: var(--todo); background: var(--todo-soft); }
-.proposal .flow i { color: var(--ink-soft); font-style: normal; }
-
-.proposal .unit { display: grid; grid-template-columns: 54px 1fr; gap: 0 16px; }
-.proposal .unit .num {
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--accent);
-  padding-top: 2px;
-}
-.proposal .unit.out { opacity: 0.62; }
-.proposal .unit h3 { font-size: 16.5px; margin: 0; }
-.proposal .unit .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.proposal .unit dl { margin: 10px 0 0; font-size: 14.5px; }
-.proposal .unit dt { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); margin-top: 8px; }
-.proposal .unit dd { margin: 2px 0 0; }
-
-.proposal .frame { width: 100%; border: 1px solid var(--border); border-radius: 14px; background: #1c1915; }
-
 .proposal footer { max-width: 920px; margin: 0 auto; padding: 0 20px 48px; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
 
 @media (max-width: 640px) {
   .proposal .topbar-inner { padding: 0 16px; gap: 12px; }
   .proposal .tabs { margin-left: 0; overflow-x: auto; scrollbar-width: none; }
   .proposal .tabs a { padding: 0 10px; flex: none; }
-  .proposal .unit { grid-template-columns: 1fr; }
   .proposal h1 { font-size: 23px; }
 }
-
-.proposal .back {
-  display: inline-block;
-  font-size: 13.5px;
-  color: var(--accent);
-  text-decoration: none;
-  margin: 0 0 14px;
-}
-.proposal .back:hover { text-decoration: underline; }
-.proposal footer .back { margin: 0; font-size: 12px; }
 
 /* Repo files the web app does not serve (README, .md reports, video scripts):
    shown as a repo path instead of a broken link. */
@@ -249,7 +191,7 @@
 .proposal figcaption b { display: inline-block; min-width: 1.6em; color: var(--accent); font-family: var(--mono); }
 .proposal .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 18px; cursor: pointer; }
 
-/* ---- 第二排頁籤:目前區塊裡的頁面(課程等級、構想),L3 還有第三排 ---- */
+/* ---- 第二排頁籤:目前區塊裡的頁面;演員互動還有第三排 ---- */
 .proposal .subnav { border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 55%, transparent); }
 .proposal .subtabs {
   max-width: 920px; margin: 0 auto; padding: 8px 20px;
@@ -268,134 +210,34 @@
 .proposal .subtab-group-label:hover { color: var(--ink); }
 .proposal .subtabs a:hover { background: var(--accent-soft); color: var(--ink); }
 .proposal .subtabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); font-weight: 600; }
-.proposal .nav-short { font-family: var(--mono); font-weight: 700; font-size: 12px; }
 .proposal .subnav3 { background: transparent; }
 .proposal .subnav3 .subtabs { padding-top: 4px; padding-bottom: 6px; }
 .proposal .subnav3 .subtabs a { font-size: 12.5px; padding: 3px 11px; }
-.proposal .subnav-label { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); margin-right: 4px; flex: none; }
 @media (max-width: 760px) {
   .proposal .subtabs { padding: 6px 16px; }
   .proposal .subtabs-wrap { flex-wrap: nowrap; }
-  .proposal .nav-long { display: none; }
-  .proposal .subtabs a[aria-current="page"] .nav-long { display: inline; }
 }
 
-/* ---- level pages (L1/L2 outlines, overview dashboard) ---- */
+/* ---- 清單頁與卡片的共用樣式 ---- */
 .proposal .draft-banner { display: inline-block; margin: 0 0 10px; }
 .proposal .card-head .head-left { display: flex; align-items: baseline; gap: 12px; }
-.proposal .card-head .head-num { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent); }
-.proposal .card-head .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.proposal .why { font-size: 14px; color: var(--ink-soft); padding: 12px 20px 0; margin: 0; }
 .proposal td.nowrap, .proposal th.nowrap { white-space: nowrap; }
 .proposal td.small { font-size: 13.5px; }
-.proposal .cmd { font-family: var(--mono); font-size: 12.5px; white-space: pre-line; color: var(--accent); }
 .proposal .table-scroll { overflow-x: auto; }
 .proposal .plain-list { margin: 0; padding-left: 20px; font-size: 14.5px; }
 .proposal .plain-list li + li { margin-top: 4px; }
-.proposal .kv { display: grid; grid-template-columns: 7em 1fr; gap: 6px 14px; margin: 0; font-size: 14.5px; }
-.proposal .kv dt { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); padding-top: 3px; }
-.proposal .kv dd { margin: 0; }
 .proposal .kv-lead { margin: 0; font-size: 14.5px; }
 .proposal .kv-lead + .plain-list { margin-top: 4px; }
-.proposal .lesson-status { margin-top: 10px; }
-.proposal .lesson-status p { margin: 0; font-weight: 600; }
-.proposal .status-details summary { cursor: pointer; }
-.proposal .status-details summary + .plain-list { margin-top: 6px; }
-.proposal .lesson-status ul { margin: 8px 0 0; padding: 0; list-style: none; }
-.proposal .lesson-status li {
-  display: grid; grid-template-columns: 4.5em 1fr auto; gap: 10px; align-items: baseline;
-  padding: 5px 0; border-top: 1px solid var(--border);
-}
-.proposal .lesson-status li > :first-child { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
-.proposal .lesson-status li > a:first-child { color: var(--accent); text-decoration: none; }
-.proposal .lesson-status li > a:first-child:hover { text-decoration: underline; }
 .proposal .links { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 640px) {
   .proposal .lesson-table thead { display: none; }
   .proposal .lesson-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--border); }
   .proposal .lesson-table td { display: block; border: 0; padding: 3px 14px; }
-  .proposal .kv { grid-template-columns: 1fr; }
 }
 
-/* ---- L1 lesson production plans (collapsible per lesson) ---- */
-.proposal .lp-list { border-top: 1px solid var(--border); }
-.proposal .lesson-plan + .lesson-plan { border-top: 1px solid var(--border); }
-.proposal .lesson-plan summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 12px 20px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 14.5px;
-}
-.proposal .lesson-plan summary::-webkit-details-marker { display: none; }
-.proposal .lesson-plan summary::before {
-  content: "▸";
-  color: var(--accent);
-  margin-right: -4px;
-  transition: transform 0.15s;
-}
-.proposal .lesson-plan[open] summary::before { transform: rotate(90deg); }
-.proposal .lesson-plan summary:hover { background: color-mix(in srgb, var(--surface) 94%, var(--accent) 6%); }
-.proposal .lesson-plan .lp-title { flex: 1; font-weight: 600; }
-.proposal .lesson-plan .lp-meta { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
-.proposal .lp-body { padding: 4px 20px 20px; }
-.proposal .lp-scenario { font-size: 14.5px; margin: 0 0 6px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); }
-.proposal .lp-text { font-size: 14.5px; margin: 0; }
-.proposal .lp-pain { font-size: 14.5px; margin: 0 0 6px; }
-.proposal .lp-task { font-size: 15px; font-weight: 600; margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; border: 1.5px dashed var(--accent); }
-.proposal .opening-preview { margin: 10px 0 0; max-width: 720px; border-radius: 10px; overflow: hidden; background: #000; }
 /* 課程影片的即時教學畫面預覽:LivePlayer 填滿外框的高度,所以外框要自己有 16:9 的高度 */
 .proposal .live-video { margin: 10px 0 0; max-width: 720px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
 .proposal .live-video:has([data-aspect='portrait']) { aspect-ratio: 9 / 16; max-width: 420px; }
-.proposal .lp-goal { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
-.proposal .lp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.proposal .lp-steps > li { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
-.proposal .lp-step-head { display: flex; align-items: baseline; gap: 10px; font-size: 14.5px; }
-.proposal .lp-step-num {
-  flex-shrink: 0;
-  width: 22px; height: 22px; border-radius: 50%;
-  display: inline-grid; place-items: center;
-  font-family: var(--mono); font-size: 12px; font-weight: 700;
-  color: var(--on-accent); background: var(--accent);
-}
-.proposal .lp-prompt {
-  margin: 10px 0 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 90%, var(--accent) 10%);
-  padding: 10px 12px;
-  display: grid;
-  gap: 8px;
-  justify-items: end;
-}
-.proposal .lp-prompt pre {
-  justify-self: stretch;
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: var(--sans);
-  font-size: 13.5px;
-  line-height: 1.7;
-  max-height: 22em;
-  overflow: auto;
-}
-.proposal .lp-noprompt { margin: 8px 0 0; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
-.proposal .lp-expected, .proposal .lp-note { margin: 8px 0 0; font-size: 13.5px; }
-.proposal .lp-note { color: var(--todo); }
-.proposal .lp-video-table { margin-top: 2px; }
-.proposal .lp-video-table td { padding: 8px 10px; }
-.proposal .lp-video-code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
-.proposal .lp-wrap { color: var(--ink-soft); margin-top: 2px; font-size: 13px; }
-.proposal .lp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; margin-top: 16px; }
-.proposal .lp-grid .plain-list { font-size: 13.5px; }
-@media (max-width: 640px) {
-  .proposal .lp-grid { grid-template-columns: 1fr; }
-  .proposal .lesson-plan summary, .proposal .lp-body { padding-left: 14px; padding-right: 14px; }
-}
 
 /* 文件列表:一份文件一張卡片(整張可點) */
 .proposal .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0 0 24px; }
@@ -414,15 +256,3 @@
   font-size: 13px; line-height: 1.6; color: var(--ink-soft);
 }
 
-/* ---- 可收合的段落(Fold.tsx):課程頁的定位、設計依據預設收起 ---- */
-.proposal .fold > summary { list-style: none; cursor: pointer; }
-.proposal .fold > summary::-webkit-details-marker { display: none; }
-.proposal .fold > summary h2 { display: inline-flex; align-items: baseline; gap: 8px; }
-.proposal .fold > summary h2::before {
-  content: "▸";
-  color: var(--accent);
-  font-size: 0.8em;
-  transition: transform 0.15s;
-}
-.proposal .fold[open] > summary h2::before { transform: rotate(90deg); }
-.proposal .fold > summary:hover h2 { color: var(--accent); }

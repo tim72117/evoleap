@@ -1,0 +1,5 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #2b2622; background: #faf6f0; line-height: 1.6; }
+main { max-width: 640px; margin: 0 auto; padding: 72px 24px; text-align: center; }
+h1 { font-size: 44px; margin: 0 0 12px; }
+p { font-size: 20px; }

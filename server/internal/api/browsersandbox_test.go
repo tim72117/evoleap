@@ -319,6 +319,13 @@ func TestBrowserSandboxCSS(t *testing.T) {
 	if code, _, _ := post(`{"op":"fix","target":"x"}`); code != http.StatusBadRequest {
 		t.Errorf("bad target: %d", code)
 	}
+	// 指令有長度上限(會留在步驟與 Console 裡)
+	long := "document.querySelector('" + strings.Repeat("a", browserMaxCode) + "')"
+	for _, body := range []string{`{"op":"eval","expression":"` + long + `"}`, `{"op":"step","step":{"run":"` + long + `"}}`} {
+		if code, _, raw := post(body); code != http.StatusBadRequest || !strings.Contains(raw, "指令太長") {
+			t.Errorf("太長的指令: %d %.200s", code, raw)
+		}
+	}
 	// js 的修好與 css 互不影響
 	if s = op(`{"op":"fix"}`); !strings.Contains(s.Output, "#cartBtn") {
 		t.Errorf("js fix: %s", s.Output)

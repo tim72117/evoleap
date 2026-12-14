@@ -1,0 +1,23 @@
+/* agent-loop:沿用 launch-plan 的外觀(actor.css),這裡補情境鈕、三方、對話紀錄 */
+.A-agent-loop .al-scen { display: flex; flex-wrap: wrap; gap: 0.6em; }
+.A-agent-loop .al-chip { width: auto; padding: 0.45em 1em; border-radius: 999px; font-size: 0.9em; }
+.A-agent-loop .al-stages { display: flex; align-items: center; gap: 0.3em; }
+.A-agent-loop .al-node { flex: 1 1 0; min-width: 0; display: grid; gap: 0.15em; justify-items: center; text-align: center; padding: 0.6em 0.3em; background: #fff; border: 2px solid var(--lp-line); border-radius: 0.9em; color: #8b7b69; transition: border-color 0.2s, background 0.2s, color 0.2s, transform 0.2s; }
+.A-agent-loop .al-node small { font-size: 0.75em; opacity: 0.8; }
+.A-agent-loop .al-node.is-active { border-color: var(--lp-on); background: #fff1e6; color: var(--lp-on); transform: translateY(-0.1em); }
+.A-agent-loop .al-arrow { flex: 0 0 1.4em; min-width: 1.4em; margin: 0; }
+.A-agent-loop .al-count { margin: 0; color: #7d6a55; font-size: 0.9em; }
+.A-agent-loop .al-log { list-style: none; margin: 0; padding: 0.5em; display: grid; gap: 0.5em; align-content: start; min-height: 9em; max-height: 20em; overflow: auto; background: #fff; border: 1px solid var(--lp-line); border-radius: 0.9em; }
+.A-agent-loop .al-msg { display: grid; gap: 0.15em; padding: 0.45em 0.7em; border-radius: 0.7em; border-left: 0.3em solid #cdbfae; background: #f8f3ea; font-size: 0.92em; overflow-wrap: anywhere; }
+.A-agent-loop .al-msg .al-tag { font-style: normal; font-size: 0.78em; font-weight: 700; color: #8b7b69; }
+.A-agent-loop .al-msg code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; white-space: pre-wrap; }
+.A-agent-loop .al-user { border-left-color: #3b6fd8; background: #eef4ff; }
+.A-agent-loop .al-think { border-left-color: #b9a98f; background: #f3efe6; color: #7d6a55; font-style: italic; }
+.A-agent-loop .al-call { border-left-color: var(--lp-on); background: #fff1e6; }
+.A-agent-loop .al-run, .A-agent-loop .al-result { border-left-color: #2f9e5b; background: #ecf8f0; }
+.A-agent-loop .al-answer { border-left-color: #3b6fd8; background: #eef4ff; font-weight: 600; }
+.A-agent-loop .al-msg.is-new { animation: al-in 0.35s ease-out; }
+@keyframes al-in { from { opacity: 0; transform: translateY(0.5em); } }
+@media (prefers-reduced-motion: reduce) { .A-agent-loop .al-msg.is-new { animation: none; } }
+.A-agent-loop .al-note { min-height: 2.8em; }
+.A-agent-loop.lp-narrow .al-node small { display: none; }

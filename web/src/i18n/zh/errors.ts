@@ -27,11 +27,9 @@ export const errors = {
     kids_locked: '這一課還沒到，先上完前面的課',
     kids_closed: '還沒到上課時間，請家長在會員空間排入上課時段',
     login_required: '這一課要登入才能觀看',
-    subscription_required: '這一課要訂閱才能觀看',
   } as Record<string, string>,
   /** 播放器載不到腳本:要登入(後面會接登入連結) */
   scriptLoginRequired: '這一課要登入才能觀看，請登入後再試一次。',
-  scriptSubscriptionRequired: '這一課要訂閱才能觀看。',
   scriptLoadFailed: (path: string, status: number) => `讀不到即時教學畫面的腳本 ${path}(${status})`,
   /** kids_closed 附了下一堂的時段(day:0 是週一) */
   kidsClosedNext: (day: number, time: string) => `還沒到上課時間，下一堂是 ${weekdays[day] ?? ''} ${time}`,

@@ -7,7 +7,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { DIST } from './support'
 
 const GATED = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 8198) + 1}`
-const PAGES = ['/studio', '/studio/ai-tools', '/materials', '/studio/actor-interaction/showcase', '/materials/promo', '/docs/live', '/docs/course-goals', '/studio/no-such-page']
+const PAGES = ['/studio', '/studio/docs', '/materials', '/studio/actor-interaction/showcase', '/materials/promo', '/docs/live', '/docs/course-goals', '/studio/no-such-page']
 const internalAssets = () => readdirSync(join(DIST, 'assets/internal')).map((f) => `/assets/internal/${f}`)
 
 test.use({ baseURL: GATED })
@@ -46,7 +46,7 @@ test.describe('HTTP', () => {
     expect(await res.text()).not.toContain('assets/internal/StudioApp')
 
     // 取自內部頁的標題與內文:任何一個出現在公開檔案,就是內容外流。
-    const SENTINELS = ['靜態互動', '科技新知動態牆', '課程編排', '課程設計方法論', 'interactive-bakery', 'multi-session']
+    const SENTINELS = ['靜態互動', 'AI 自動化情境清單', '試聽用的語音檔', '課程設計方法論', 'interactive-bakery', 'multi-session']
     const publicFiles = readdirSync(join(DIST, 'assets')).filter((f) => /\.(js|css)$/.test(f))
     expect(publicFiles.length).toBeGreaterThan(0)
     for (const f of publicFiles) {
@@ -74,7 +74,7 @@ test('一般會員在站內切到內部網址:拿不到內容,顯示找不到頁
   await registerMember(page.request)
   await page.goto('/')
   await page.evaluate(() => {
-    history.pushState({}, '', '/studio/ai-tools')
+    history.pushState({}, '', '/studio/docs')
     dispatchEvent(new PopStateEvent('popstate'))
   })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('找不到頁面')

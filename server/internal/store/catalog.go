@@ -76,7 +76,7 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 		}
 		for _, c := range courses {
 			overview := c.Overview
-			row := courseSeedRow{ID: c.ID, Title: c.Title, Access: c.Access, Tier: c.Tier, Summary: c.Summary, About: splitAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Overview: &overview}
+			row := courseSeedRow{ID: c.ID, Title: c.Title, Access: c.Access, Summary: c.Summary, About: splitAbout(c.About), SEOTitle: c.SEOTitle, Description: c.Description, Art: c.Art, IntroScript: c.IntroScript, TopicID: c.TopicID, Overview: &overview}
 			for _, u := range units {
 				if u.CourseID != c.ID {
 					continue

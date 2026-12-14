@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: sans-serif; background: #1f2230; color: #d7dbe8; }
+.page { padding: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ft { padding: 8px 16px; border: 0; border-radius: 10px 10px 0 0; background: #2a2e3f; color: #a9afc6; font: 16px monospace; cursor: pointer; }
+.page[data-file='html'] .t-html, .page[data-file='css'] .t-css, .page[data-file='js'] .t-js { background: #454b66; color: #fff; }
+.role { display: none; padding: 8px 14px; background: #454b66; color: #ffd479; font-weight: bold; }
+.code { display: none; margin: 0; padding: 12px 8px; border-radius: 0 0 12px 12px; background: #2a2e3f; font: 15px/1.55 monospace; white-space: pre-wrap; word-break: break-all; }
+.page[data-file='html'] .c-html, .page[data-file='css'] .c-css, .page[data-file='js'] .c-js, .page[data-file='html'] .r-html, .page[data-file='css'] .r-css, .page[data-file='js'] .r-js { display: block; }
+.ln { display: block; padding: 0 6px; border-radius: 4px; }
+.page[data-hl='btn'] .ln.btn, .page[data-hl='count'] .ln.count, .page[data-hl='click'] .ln.click { background: rgba(255, 212, 121, 0.24); box-shadow: inset 4px 0 0 #ffd479; }
+@media (max-width: 600px) {
+  .page { padding: 8px; }
+  .code { font-size: 12px; line-height: 1.5; }
+  .ft { padding: 6px 10px; font-size: 13px; }
+}

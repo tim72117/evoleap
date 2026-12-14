@@ -92,12 +92,6 @@ export const articles: ArticleMeta[] = [
     category: 'spec',
     summary: '即時教學畫面引擎的規格：播放器外殼、舞台、演員、鏡頭、腳本格式，以及新增演員與驗證的流程。',
   },
-  {
-    slug: 'recorder',
-    title: '宣傳影片錄製工具',
-    category: 'spec',
-    summary: '用 JSON 分鏡腳本產生畫面並錄成 1080p 影片與字幕的工具：需求、檔案與使用方式。',
-  },
 ]
 
 export function findArticle(slug: string): ArticleMeta {

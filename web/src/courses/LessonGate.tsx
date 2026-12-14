@@ -49,7 +49,8 @@ export function LessonGate({ course, id, requireScript, login, blocked, children
       {children(lesson, neighbors[index - 1], neighbors[index + 1])}
     </>
   )
-  if (lesson.access === 'free') return <>{content}</>
+  // 本機開發伺服器(Vite dev)不擋登入,測試機上不用登入就能看;正式建置不受影響
+  if (lesson.access === 'free' || import.meta.env.DEV) return <>{content}</>
   return (
     <LoginGate key={id} {...login}>
       {content}

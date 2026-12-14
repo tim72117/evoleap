@@ -56,7 +56,7 @@ const OPEN_QUESTIONS: { title: string; body: string }[] = [
 
 const TRIALS: { script: string; label: string }[] = [
   { script: 'promo/portrait-demo.json', label: '直式示範' },
-  { script: 'lab/blocking-demo.json', label: '調度：前後景輪替' },
+  { script: 'demo/blocking-demo.json', label: '調度：前後景輪替' },
   { script: 'l0/0.intro.json', label: '序章（調度）' },
   { script: 'l0/0.0-tools.json', label: '第 1 課（調度）' },
 ]

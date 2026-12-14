@@ -8,7 +8,7 @@ import { useKidsMode } from './KidsModeContext'
 import { useT } from '../i18n/I18nProvider'
 
 // 兒童模式時,頁首右上角的膠囊頭像換成兒童(暱稱);按下後可以離開兒童模式,回到家長的會員空間。
-// 外觀沿用帳號選單(auth/UserMenu)。粗略版離開不用家長確認(待決定,見研發基地 /studio/kids-family)。
+// 外觀沿用帳號選單(auth/UserMenu)。粗略版離開不用家長確認(待決定)。
 
 export function KidsCapsule({ name, avatar }: { name: string; avatar: string }) {
   const { stop } = useKidsMode()

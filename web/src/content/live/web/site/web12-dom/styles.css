@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: sans-serif; background: #f4efe6; color: #3a2c20; }
+button { font-family: inherit; cursor: pointer; }
+.page { padding: 12px 16px; }
+.goals { display: none; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: #fff8e1; border: 2px solid #e0a800; }
+.page[data-goals='on'] .goals { display: block; }
+.goal { font-size: 15px; font-weight: bold; }
+.goal::before { content: '☐ '; }
+.goal.done { color: #1f6b3a; }
+.goal.done::before { content: '☑ '; }
+.tip { margin-top: 4px; font-size: 13px; color: #7a5a00; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.cap { margin-bottom: 6px; font-size: 13px; color: #8a7a68; }
+#render { min-height: 250px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 6px 18px rgba(60, 40, 20, 0.1); }
+#render .r { margin: 6px 0; }
+#render h1 { margin: 0; font-size: 28px; }
+#render h2 { margin: 0; font-size: 20px; }
+#render section, #render div.box { padding: 8px 10px; border: 2px solid #c9b8a2; border-radius: 10px; }
+#render .img { font-size: 34px; line-height: 1.1; }
+#render p { margin: 0; font-size: 17px; }
+#render .btn { display: inline-block; padding: 6px 18px; border-radius: 999px; background: #2f7d4f; color: #fff; font-size: 15px; }
+.treebox { padding: 10px 12px; border-radius: 14px; background: #fff; border: 2px solid #d6c8b4; }
+.node { display: inline-block; margin: 3px 0; padding: 5px 12px; border: 2px solid var(--c); border-radius: 8px; background: #fff; color: #3a2c20; font: bold 14px monospace; }
+.node small { margin-left: 6px; font: 12px sans-serif; color: #8a7a68; }
+.node.sel { background: #ffd479; }
+.node.mark { outline: 4px solid #e07b39; outline-offset: 1px; }
+.kids { margin-left: 16px; padding-left: 10px; border-left: 2px solid #d6c8b4; }
+.page[data-grow='no'] .kids { display: none; }
+@media (max-width: 600px) {
+  .page { padding: 8px 10px; }
+  .cols { gap: 8px; }
+  #render { padding: 8px; }
+  #render h1 { font-size: 20px; }
+  #render h2 { font-size: 15px; }
+  #render p { font-size: 13px; }
+  #render .img { font-size: 24px; }
+  #render .btn { font-size: 12px; padding: 4px 10px; }
+  #render section, #render div.box { padding: 5px; }
+  .treebox { padding: 6px; }
+  .node { font-size: 12px; padding: 3px 6px; }
+  .node small { display: block; margin: 0; font-size: 10px; }
+  .kids { margin-left: 4px; padding-left: 5px; }
+}

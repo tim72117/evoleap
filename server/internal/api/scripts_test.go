@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/tim72117/evoleap/internal/store"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 // 腳本檔依所屬那一課把關:免費預覽誰都拿得到、登入後免費要登入、草稿只給管理員(其他人當作不存在)
@@ -99,7 +99,7 @@ func TestLessonFileWithoutStore(t *testing.T) {
 // 單課存取規則依據資料:每一個腳本檔,訪客拿到什麼由資料庫裡那一課的狀態與存取方式決定,
 // 草稿 404、免費(free)200、其他(登入後免費、訂閱)401。不寫死課號或「前幾課」,資料怎麼設就怎麼驗證。
 func TestLessonFileGateFollowsData(t *testing.T) {
-	dir := filepath.Join("..", "store", "fixture", "live")
+	dir := filepath.Join("..", "store", "storetest", "fixture", "live")
 	env := newAdminEnv(t, "boss@example.com")
 	ctx := context.Background()
 	if err := env.st.SyncLessonFilesJSON(ctx, fixture.Courses, dir); err != nil {
@@ -110,7 +110,6 @@ func TestLessonFileGateFollowsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[int]int{}
-	subscription := 0
 	for _, p := range paths {
 		if strings.HasSuffix(p, ".voice.json") || strings.HasSuffix(p, ".mix.json") {
 			continue
@@ -130,15 +129,12 @@ func TestLessonFileGateFollowsData(t *testing.T) {
 			want = http.StatusOK
 		}
 		seen[want]++
-		if f.Access == store.AccessSubscription {
-			subscription++
-		}
 		if rec := call(env.h, http.MethodGet, "/api/scripts/"+p, "", nil); rec.Code != want {
 			t.Errorf("%s(%s %s/%s,access=%q):訪客 %d,資料決定的是 %d", p, f.Status, f.CourseID, f.LessonID, f.Access, rec.Code, want)
 		}
 	}
-	// 資料裡至少要有免費、要登入、訂閱與草稿的課,否則這個測試什麼都沒驗證
-	if seen[http.StatusOK] == 0 || seen[http.StatusUnauthorized] == 0 || seen[http.StatusNotFound] == 0 || subscription == 0 {
-		t.Errorf("資料裡要同時有免費、要登入、訂閱與草稿的課:%v 訂閱 %d", seen, subscription)
+	// 資料裡至少要有免費、要登入與草稿的課,否則這個測試什麼都沒驗證
+	if seen[http.StatusOK] == 0 || seen[http.StatusUnauthorized] == 0 || seen[http.StatusNotFound] == 0 {
+		t.Errorf("資料裡要同時有免費、要登入與草稿的課:%v", seen)
 	}
 }

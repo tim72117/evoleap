@@ -58,12 +58,6 @@ function loadCourseList(locale: string): Promise<CourseListItem[]> {
   return p
 }
 
-/** 清單的記憶體快取(給測試清掉) */
-export function resetCourseListCache() {
-  listCache.clear()
-  inflight.clear()
-}
-
 export function useCourseList(): CourseListState {
   // 快取依語言分開:切換語言(頁面不重載時)要重讀,課程名稱才會換
   const { locale } = useLocale()

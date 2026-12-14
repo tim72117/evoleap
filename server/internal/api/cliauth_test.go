@@ -56,6 +56,15 @@ func TestCliLoginAndCourseAdmin(t *testing.T) {
 		rec := callHeader(env.h, method, path, body, map[string]string{"Authorization": "Bearer " + ex.Token})
 		return rec.Code, rec.Body.String()
 	}
+	// CLI token 不能核准新的 CLI 登入(否則可以一直替自己續期)
+	if status, raw := withBearer(http.MethodPost, "/api/cli-auth/"+start.ID+"/approve", ""); status != http.StatusUnauthorized {
+		t.Errorf("用 CLI token 核准: %d %s", status, raw)
+	}
+	// 不用登入的端點限制本文大小
+	oversize := `{"redirect_uri":"` + strings.Repeat("a", cliAuthMaxBody) + `"}`
+	if rec := call(env.h, http.MethodPost, "/api/cli-auth/start", oversize, nil); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "格式錯誤") {
+		t.Errorf("過大的本文: %d %s", rec.Code, rec.Body)
+	}
 	// 會員空間改帳號資料只認網站登入的 cookie,CLI token 不行
 	if code, body := withBearer(http.MethodPatch, "/api/me", `{"name":"CLI 改的"}`); code != http.StatusUnauthorized {
 		t.Errorf("CLI token 改帳號資料應該被拒: %d %s", code, body)
@@ -72,7 +81,7 @@ func TestCliLoginAndCourseAdmin(t *testing.T) {
 	if code, body := withBearer(http.MethodPatch, "/api/admin/courses/kids/lessons/0.1", `{"status":"hidden"}`); code != http.StatusBadRequest {
 		t.Errorf("不合規則: %d %s", code, body)
 	}
-	if code, body := withBearer(http.MethodPatch, "/api/admin/courses/kids", `{"access":"subscription"}`); code != http.StatusOK || !strings.Contains(body, `"access":"subscription"`) {
+	if code, body := withBearer(http.MethodPatch, "/api/admin/courses/kids", `{"access":"free"}`); code != http.StatusOK || !strings.Contains(body, `"access":"free"`) {
 		t.Errorf("改一門課: %d %s", code, body)
 	}
 	if code, body := withBearer(http.MethodPatch, "/api/admin/courses/kids", `{"access":"inherit"}`); code != http.StatusBadRequest {

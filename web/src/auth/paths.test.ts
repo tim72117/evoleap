@@ -8,6 +8,10 @@ describe('safeNextPath', () => {
       expect(safeNextPath(next)).toBe('/')
     },
   )
+  // 瀏覽器解析時會拿掉 tab、換行;「.」「..」收掉後可能變成「//」開頭
+  it.each(['/\t/evil.com', '/\n/evil.com', '/.//evil.com', '/..//evil.com'])('rejects disguised %j → /', (next) => {
+    expect(safeNextPath(next)).toBe('/')
+  })
   it.each(['/', '/x?y', '/courses/software/1#step-2'])('keeps site-internal %j unchanged', (next) => {
     expect(safeNextPath(next)).toBe(next)
   })

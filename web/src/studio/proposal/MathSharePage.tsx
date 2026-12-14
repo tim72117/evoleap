@@ -118,9 +118,6 @@ function Animal({ kind, mood, size = 64 }: { kind: number; mood: Mood; size?: nu
   )
 }
 
-/** 第 animal 隻動物盤子裡的每一塊(各是切成幾份的其中一份) */
-export const piecesOf = (loaves: Loaf[], animal: number): number[] => loaves.flatMap((l) => l.owners.filter((o) => o === animal).map(() => l.parts))
-
 /** 盤子:整個寬度代表「一條麵包」,每一塊的寬度就是它的大小,所以誰多誰少、拼起來一不一樣長,一眼看得出來 */
 function Plate({ loaves, animal, plateRef }: { loaves: Loaf[]; animal: number; plateRef: (el: HTMLDivElement | null) => void }) {
   const chips = loaves

@@ -10,7 +10,7 @@ export function KidsXrayLivePage() {
   return (
     <ProposalLayout title="兒童網頁課 X 光眼鏡草稿" footer="試做 · 腳本：資料庫的 kids/xray.json、xray-edit.json · 演員：src/live/actors/kid-web/">
       <p>
-        <Link to="/studio/kids-web">← 兒童網頁課大綱</Link>
+        <Link to="/studio/visuals">← 研發基地</Link>
       </p>
       <h1>草稿　戴上 X 光眼鏡</h1>
 

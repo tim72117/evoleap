@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 	"path/filepath"
 	"reflect"
 	"testing"

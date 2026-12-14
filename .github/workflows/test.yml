@@ -12,6 +12,10 @@ on:
   # 部署流程(deploy-cloudrun.yml)先呼叫這份測試,全部通過才部署。
   workflow_call:
 
+# 測試只需要讀程式碼;npm 套件的安裝腳本等第三方程式拿到的 token 不能寫入倉庫。
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest

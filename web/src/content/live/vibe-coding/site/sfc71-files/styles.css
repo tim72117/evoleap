@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #24261f; background: #f6f7f4; font-size: 17px; line-height: 1.55; }
+.win { max-width: 720px; margin: 0 auto; padding: 18px 16px; }
+header { padding-bottom: 10px; border-bottom: 1px solid #e0e2da; font-size: 20px; font-weight: 800; }
+ul { list-style: none; margin: 10px 0; padding: 0; }
+li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid #ecede6; border-radius: 8px; cursor: pointer; }
+li.in { padding-left: 38px; }
+li.in2 { padding-left: 66px; }
+li.on { background: #fff1c9; box-shadow: inset 0 0 0 2px #e0a22a; }
+.ico { width: 20px; height: 24px; border-radius: 4px; flex: none; background: #fff; border: 2px solid #b4b8aa; }
+.dir .ico { width: 24px; height: 19px; border: 0; background: #6fa8dc; }
+@media (max-width: 500px) {
+  body { font-size: 15px; }
+  li { padding-top: 6px; padding-bottom: 6px; }
+  li.in { padding-left: 30px; }
+  li.in2 { padding-left: 50px; }
+}

@@ -76,8 +76,7 @@ export const auth: Messages['auth'] = {
     roles: {
       admin: { label: 'Admin', hint: 'Yourself, no simulation' },
       guest: { label: 'Guest', hint: 'Signed out: sees the sign-in gate; progress isn’t saved' },
-      member: { label: 'Member', hint: 'Signed-in member without a subscription: sees ads' },
-      subscriber: { label: 'Subscriber', hint: 'Signed-in subscriber: no ads' },
+      member: { label: 'Member', hint: 'Signed-in member: sees ads' },
       kids: { label: 'Kids Mode', hint: 'What a child sees in Kids Mode: a simulated child with a class in progress' },
     },
   },

@@ -98,9 +98,9 @@ func (s *Store) CreateCourse(ctx context.Context, user string, c NewCourse) erro
 		return err
 	}
 	switch Access(c.Access) {
-	case AccessFree, AccessLoginFree, AccessSubscription:
+	case AccessFree, AccessLoginFree:
 	default:
-		return invalid("不認得的 access %q(課程要是 free、login-free 或 subscription)", c.Access)
+		return invalid("不認得的 access %q(課程要是 free 或 login-free)", c.Access)
 	}
 	return s.structureTx(ctx, func(tx *gorm.DB) error {
 		if ok, err := exists(tx, &courseRow{}, "id = ?", c.ID); err != nil {

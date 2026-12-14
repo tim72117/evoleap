@@ -12,34 +12,27 @@ const internal = (path: string, title: string, description = '研發基地（內
 })
 
 const DOCS_PAGES: PageMeta[] = [
-  // Markdown 文件(live、recorder)的標題與摘要也登記在 articles,所以這裡一次涵蓋
+  // Markdown 文件(live)的標題與摘要也登記在 articles,所以這裡一次涵蓋
   ...articles.map((a) => internal(`/docs/${a.slug}`, `${a.title} · 課程提案`, a.summary)),
 ]
 
 // 標題對應各頁 ProposalLayout 的 title(document.title = 「<title> · 課程提案」)。
 const PROPOSAL_PAGES: PageMeta[] = (
   [
-    ['/studio', '總覽'],
+    ['/studio', '研發基地'],
     ['/studio/members', '會員'],
     ['/studio/docs', '文件'],
-    ['/studio/ai-tools', 'L1 AI 工具入門'],
-    ['/studio/life-tools', 'L1 生活小工具'],
-    ['/studio/l1-ideas', 'L1 構想區'],
-    ['/studio/vibe-coding', 'L2 Vibe Coding 入門'],
-    ['/studio/ai-agent/fields', 'L3 提案內容'],
-    ['/studio/ai-agent/structure', 'L3 課程架構'],
-    ['/studio/ai-agent/cover', 'L3 封面圖'],
-    ['/studio/advanced', 'L4 進階'],
-    ['/studio/kids-family', '兒童課家長模式'],
+    ['/studio/ai-scenarios', 'AI 自動化情境'],
     ['/studio/actor-interaction', '演員互動'],
     ['/studio/actor-interaction/showcase', '演員展示'],
     ['/studio/ai-tips', 'AI 工具技巧'],
-    ['/studio/kids-web', '兒童網頁課'],
-    ['/studio/web-basics', '網頁運作知識'],
     ['/studio/web-basics/5-1', '網頁運作知識 5.1 試做'],
     ['/studio/vibe-coding/4-1', 'L2 基礎 4.1 試做'],
     ['/studio/vibe-coding/4-2', 'L2 基礎 4.2 試做'],
     ['/studio/vibe-coding/4-3', 'L2 基礎 4.3 試做'],
+    ['/studio/vibe-coding/15-1', 'L2 基礎 15.1 試做'],
+    ['/studio/vibe-coding/15-2', 'L2 基礎 15.2 試做'],
+    ['/studio/vibe-coding/15-3', 'L2 基礎 15.3 試做'],
     ['/studio/kids-web/xray', '兒童網頁課 X 光眼鏡草稿'],
     ['/studio/visuals', '即時教學影像'],
     ['/studio/portrait', '直式舞台'],
@@ -48,7 +41,6 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/math-area', '數學實例化：圍籬與面積'],
     ['/studio/math-share', '數學實例化：分食物給動物'],
     ['/studio/print3d', '3D 列印：數學造形'],
-    ['/studio/print3d-lesson', '3D 列印課 1.1 試做'],
     ['/studio/mangrove-lesson', '清疏水筆仔試做'],
     ['/studio/elephant-lesson', '大象的世界：種子的搬運工試作'],
     ['/studio/box-size', '3D 列印課 1.2 尺寸試做'],
@@ -62,7 +54,6 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/actor-interaction/push', '互動場景：把演員推到主畫面'],
     ['/studio/actor-interaction/static', '互動場景：靜態演員'],
     ['/materials', '工具'],
-    ['/materials/course-map', '課程編排'],
   ] as const
 ).map(([path, name]) => internal(path, `${name} · 課程提案`))
 
@@ -70,6 +61,7 @@ const MATERIALS_PAGES: PageMeta[] = [
   internal('/materials/cover-designer', '課程封面'),
   internal('/materials/cover-cropper', '封面裁切工具'),
   internal('/materials/promo', '宣傳影片 · 課程提案'),
+  internal('/materials/reel', '錄 Reel · 課程提案'),
   internal('/materials/voice-samples', '試聽語音'),
 ]
 

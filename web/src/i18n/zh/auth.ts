@@ -76,8 +76,7 @@ export const auth = {
     roles: {
       admin: { label: '管理員', hint: '本人，不模擬' },
       guest: { label: '訪客', hint: '沒登入：看到登入門檻，進度不會記錄' },
-      member: { label: '註冊未訂閱', hint: '登入的一般會員：會看到廣告' },
-      subscriber: { label: '已訂閱', hint: '登入的訂閱者：不看廣告' },
+      member: { label: '註冊會員', hint: '登入的一般會員：會看到廣告' },
       kids: { label: '兒童模式', hint: '孩子在兒童模式看到的畫面：模擬的孩子，現在正在上課' },
     },
   },

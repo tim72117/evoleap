@@ -1,6 +1,6 @@
 // 前端測試用的假課程資料(形狀同 GET /api/courses/{id}/map),名稱都是假字,只放測試用得到的情境:
 // 軟體課的三個階段(零基礎不公開)、有兩個以上單元的課、沒有課的單元、開放/草稿/規劃中。
-// Go 測試與 e2e 的資料另外寫在 server/internal/store/fixture。
+// Go 測試與 e2e 的資料另外寫在 server/internal/store/storetest/fixture。
 export type SeedLesson = { id: string; title: string; summary: string; access?: string; status: 'open' | 'draft' | 'planned'; script?: string }
 export type SeedUnit = { id: string; title: string; subtitle: string; label?: string; hidden?: boolean; lessons: SeedLesson[] }
 export type SeedCourse = { id: string; title: string; access: string; units: SeedUnit[] }

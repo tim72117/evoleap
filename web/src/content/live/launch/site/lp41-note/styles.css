@@ -1,0 +1,16 @@
+body{margin:0;font-family:-apple-system,"Noto Sans TC",sans-serif;background:#f6f3ee;color:#2c2723;line-height:1.7}
+section{min-height:520px;box-sizing:border-box;padding:20px 28px;border-bottom:1px solid #e3dbd0}
+.tail{height:560px}
+h2{margin:0 0 14px;font-size:28px;line-height:1.35}
+.flow{display:flex;align-items:stretch;gap:6px;margin:18px 0}
+.node{flex:1;background:#fff;border:2px solid #d9cfc2;border-radius:14px;padding:14px 8px;min-width:0;text-align:center}
+.node b{display:block;font-size:18px}.node span{color:#6d645c;font-size:15px}
+.node.ok{border-color:#3d8b5f;background:#eef8f1}.node.bad{border-color:#c2483b;background:#fdf0ee}.node.key{border-color:#b8862b;background:#fdf6e6}
+.arrow{align-self:center;text-align:center;color:#8a5a35;font-size:13px;max-width:110px}.arrow i{display:block;font-style:normal;font-size:24px}
+.list{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px 0}
+.chat{max-width:560px;margin:18px 0}.msg{display:table;max-width:85%;margin:10px 0;padding:12px 18px;border-radius:18px;background:#fff;font-size:20px}
+.msg small{display:block;color:#8d847b;font-size:14px}.msg.me{margin-left:auto;background:#cfe8c8}
+.note{background:#fdf0d5;border-left:6px solid #d79a2b;border-radius:8px;padding:14px 18px;font-size:21px;margin:18px 0}
+pre{background:#25211e;color:#f3ede6;padding:18px;border-radius:12px;font-size:16px;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:16px}th{white-space:nowrap}td,th{border:1px solid #d9cfc2;padding:6px 10px;text-align:left}
+@media (max-width:600px){section{padding:14px 14px;min-height:560px}h2{font-size:20px;margin:0 0 10px}.flow{flex-direction:column;gap:2px;margin:8px 0}.node{padding:8px 10px;min-width:0;overflow-wrap:anywhere}.node b{font-size:17px}.node span{font-size:14px}.arrow{max-width:none;font-size:13px;line-height:1.3}.arrow i{transform:rotate(90deg);font-size:18px;line-height:1;width:18px;margin:0 auto}.list{grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0}.note{font-size:16px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}.msg{font-size:16px;padding:8px 14px;margin:6px 0}table{font-size:14px}td,th{padding:6px}}

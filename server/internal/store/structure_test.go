@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"errors"
-	"github.com/tim72117/evoleap/internal/store/fixture"
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 	"testing"
 )
 
@@ -117,7 +117,7 @@ func TestStructure(t *testing.T) {
 	must(st.DeleteUnit(ctx, u, "demo", "a"))
 	must(st.DeleteUnit(ctx, u, "demo", "b"))
 	must(st.DeleteCourse(ctx, u, "demo"))
-	if _, _, err := st.CourseAccess(ctx, "demo"); !errors.Is(err, ErrCourseNotFound) {
+	if _, err := courseAccess(ctx, st, "demo"); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("課程已刪: %v", err)
 	}
 }

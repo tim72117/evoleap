@@ -13,3 +13,14 @@ h1 { margin: 0 0 14px; font-size: 52px; }
 .saved { margin: 28px auto 0; width: fit-content; padding: 10px 22px; border-radius: 10px; font-size: 17px; color: #1d6b3a; background: #dcf2e3; visibility: hidden; }
 .saved.on { visibility: visible; }
 .demo { margin: 18px 0 0; font-size: 14px; color: #9a9187; }
+
+@media (max-width: 700px) {
+  .nav { padding: 14px 16px; }
+  .brand { font-size: 19px; }
+  .hero { padding: 36px 20px; }
+  h1 { font-size: 30px; }
+  .lead { margin-bottom: 24px; font-size: 16px; }
+  .btn { padding: 14px 32px; font-size: 18px; }
+  .os { font-size: 13px; }
+  .saved { font-size: 14px; }
+}
