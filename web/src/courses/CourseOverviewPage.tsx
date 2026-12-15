@@ -71,7 +71,9 @@ export function CourseOverviewPage({ course }: { course: Course }) {
     topicPath === coursePath(course)
       ? { name: t.site.nav.courses, to: COURSE_LIST.path }
       : { name: topicName, to: `${topicPath}#map` };
-  const groups = map ? overviewGroups(map) : [];
+  // 管理員(照模擬的身分)連先不公開的單元一起列
+  const admin = !!useAuth().user?.isAdmin;
+  const groups = map ? overviewGroups(map, admin) : [];
   const lessons = groups.flatMap((g) => g.lessons);
   const total = lessons.reduce((n, l) => n + (l.minutes ?? 0), 0);
   const guest = useAuth().status === "guest";
@@ -184,7 +186,7 @@ export function CourseOverviewPage({ course }: { course: Course }) {
                 key={g.id}
                 id={g.anchor}
                 title={g.title}
-                subtitle={g.subtitle}
+                subtitle={g.hidden ? [c.overview.hiddenUnit, g.subtitle].filter(Boolean).join(' · ') : g.subtitle}
                 lessons={g.lessons}
                 pathOf={(l) => rowLink(course, g, l)}
                 guest={guest}

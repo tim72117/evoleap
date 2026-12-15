@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-15
+
+資料庫有新增 7 張資料表(`scripts` 等,見下),啟動時自動建立,不改任何既有表、讀寫與播放器行為,不需手動遷移;資料轉進新表要手動執行 `evoleap script migrate`(部署不會自動轉)。沒有破壞性變更。
+
+### 新增
+
+- 管理員可在課程清單與課程總覽逐堂預覽草稿課:清單多列整門課都先不公開的課(例如研發素材,卡片標草稿課數)、總覽多列先不公開的單元(標「先不公開」)、草稿課連到 `?draft=1` 播放草稿腳本;一般人與未登入者的清單與頁面不變(`GET /api/courses` 管理員不快取,不進 sitemap)。 管理員的清單也列出沒有主題的課(研發素材、獲利等,歸在「尚未分類(僅管理員可見)」),卡片的「已開放 N 課」與「草稿 M 課」分開標。
+- 腳本 ID 化階段 1 步驟 1(DOC-37、DOC-38):新增 `scripts`、`script_versions`、`script_tracks`、`lesson_scripts`、`collections`、`collection_scripts`、`script_aliases` 七張新表(啟動時只建表);`evoleap script migrate` 把現有腳本、草稿、旁白、課關聯轉進新表(冪等)、`script migrate-check` 唯讀對帳、`script model-reset` 清空新表;不改任何讀寫行為,舊表與播放器不變。
+
+
 ## [0.85.0] - 2026-12-15
 
 資料庫有新增欄位:`lesson_files`、`studio_files` 各加 `script_id`(含唯一索引),伺服器啟動時自動補發,可重複執行,不需手動遷移。有行為變更:依路徑刪除腳本(`DELETE /api/admin/scripts/{path}`、`evoleap script delete -path`)在課程與研發基地各有一份時改成拒絕,不再兩份一起刪;Go 的 `store.DeleteScript` 多一個 `force` 參數。

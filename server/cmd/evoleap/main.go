@@ -39,6 +39,9 @@
 //	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕;同一路徑兩份都有時要用 -id)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
+//	script migrate-check            腳本遷移對帳(唯讀):舊表(lesson_files、studio_files、script_drafts)與新表(scripts…)是否一致,輸出 JSON
+//	script migrate                  重跑舊表到新表的全量投影(冪等),輸出對帳報告 JSON
+//	script model-reset              清空腳本新表(只動新表,舊表不改;回退用,之後可再 migrate)
 //	db pull [-to 本機後端]        本機以正式機為準:唯讀讀出 -api 的課程資訊、腳本與草稿,送給本機後端(預設 http://localhost:8190)備份後寫入
 //	backup export -out 目錄         唯讀匯出 lesson_files 與 studio_files 的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
 //	change list [-n 20]             最近的修改紀錄(誰、什麼時候、改了什麼)
@@ -132,6 +135,9 @@ var resources = []resource{
 		{verb: "draft-get", usage: "evoleap script draft-get -path 路徑 [-out 檔案]", run: cmdScriptDraftGet},
 		{verb: "draft-drop", usage: "evoleap script draft-drop -path 路徑", run: cmdScriptDraftDrop},
 		{verb: "publish", usage: "evoleap script publish [-force] 路徑…(連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
+		{verb: "migrate-check", usage: "evoleap script migrate-check(唯讀對帳:舊表與新表 scripts… 是否一致,輸出 JSON)", run: cmdScriptMigrateCheck},
+		{verb: "migrate", usage: "evoleap script migrate(重跑舊表到新表的全量投影,冪等;輸出對帳報告)", run: cmdScriptMigrate},
+		{verb: "model-reset", usage: "evoleap script model-reset(清空腳本新表,只動新表、舊表不改;之後可再 script migrate)", run: cmdScriptModelReset},
 	}},
 	{name: "db", commands: []command{
 		{verb: "pull", usage: "evoleap db pull [-to http://localhost:8190](正式機唯讀,經本機後端寫進本機資料庫)", run: cmdDBPull},
@@ -540,6 +546,28 @@ func cmdChangeList(c *client, args []string) {
 	parse(fs, args)
 	var out any
 	mustDo(c.do("GET", "/api/admin/course-changes?limit="+strconv.Itoa(*n), nil, &out))
+	printJSON(out)
+}
+
+// cmdScriptMigrateCheck 只輸出對帳報告(不依 ok 改結束碼)
+func cmdScriptMigrateCheck(c *client, args []string) {
+	parse(flag.NewFlagSet("script migrate-check", flag.ExitOnError), args)
+	var out any
+	mustDo(c.do("GET", "/api/admin/script-migrate-check", nil, &out))
+	printJSON(out)
+}
+
+func cmdScriptMigrate(c *client, args []string) {
+	parse(flag.NewFlagSet("script migrate", flag.ExitOnError), args)
+	var out any
+	mustDo(c.do("POST", "/api/admin/script-migrate", nil, &out))
+	printJSON(out)
+}
+
+func cmdScriptModelReset(c *client, args []string) {
+	parse(flag.NewFlagSet("script model-reset", flag.ExitOnError), args)
+	var out any
+	mustDo(c.do("POST", "/api/admin/script-model-reset", nil, &out))
 	printJSON(out)
 }
 

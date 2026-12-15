@@ -213,3 +213,35 @@ func TestTopicViewsAPI(t *testing.T) {
 		t.Errorf("cache: %q", cc)
 	}
 }
+
+// 全部單元都先不公開的課:一般人的課程清單不列;管理員(本機 -open-studio)列得到,而且不快取。
+// 同一門課的草稿課,訪客拿不到腳本路徑、管理員拿得到。
+func TestCourseListHiddenForAdmin(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.ReplaceUnitsJSON("claude-code", `[{"id":"0","title":"待融入","hidden":true,"lessons":[{"id":"0.1","title":"草","status":"draft","script":"x/0.1.json"}]}]`); err != nil {
+		t.Fatal(err)
+	}
+	guest := call(New(Config{Store: st}).Routes(), http.MethodGet, "/api/courses", "", nil)
+	if guest.Code != http.StatusOK || strings.Contains(guest.Body.String(), `"id":"claude-code"`) {
+		t.Fatalf("guest 不該看到全部隱藏的課: %d %s", guest.Code, guest.Body)
+	}
+	if cc := guest.Header().Get("Cache-Control"); cc != "public, max-age=60" {
+		t.Errorf("guest cache: %q", cc)
+	}
+	admin := call(New(Config{Store: st, OpenAdmin: true}).Routes(), http.MethodGet, "/api/courses", "", nil)
+	if !strings.Contains(admin.Body.String(), `"id":"claude-code"`) {
+		t.Fatalf("admin 該看到: %s", admin.Body)
+	}
+	if cc := admin.Header().Get("Cache-Control"); cc != "private, no-store" {
+		t.Errorf("admin cache: %q", cc)
+	}
+	// 草稿課的腳本路徑:訪客地圖沒有、管理員地圖有
+	gm := call(New(Config{Store: st}).Routes(), http.MethodGet, "/api/courses/claude-code/map", "", nil)
+	if strings.Contains(gm.Body.String(), "x/0.1.json") {
+		t.Errorf("guest 地圖洩漏草稿腳本: %s", gm.Body)
+	}
+	am := call(New(Config{Store: st, OpenAdmin: true}).Routes(), http.MethodGet, "/api/courses/claude-code/map", "", nil)
+	if !strings.Contains(am.Body.String(), "x/0.1.json") {
+		t.Errorf("admin 地圖該有草稿腳本: %s", am.Body)
+	}
+}

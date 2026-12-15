@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { COURSES, coursePath, courseMapId, lessonUrl, plannedChapterPath, plannedLabel, plannedSlug, type Course, type PlannedChapter } from '../content/catalog'
 import { useCourseMap, useCourseName, useLessonTitle } from '../content/courseMap'
 import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
@@ -200,6 +201,24 @@ export const legacyCourseRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/courses/ai-agent/:chapter', element: <LegacyOverviewRedirect to={TOPIC_PATHS.aiApps} /> },
 ]
 
+
+/**
+ * 資料庫有、catalog 沒有的課(例如隱藏課程「研發素材」dev-assets):只有管理員進得去,逐堂預覽草稿用;其他人一律找不到頁面。
+ * 不是公開頁,所以不放進 courseRoutes(不進 sitemap、沒有 SEO 資料;App.tsx 另外掛上)。固定網址的課(catalog)的路由比這裡優先。
+ */
+function DbCoursePage({ lesson }: { lesson?: boolean }) {
+  const slug = useParams().course!
+  const { status, user } = useAuth()
+  const admin = !!user?.isAdmin
+  if (status === 'loading') return <LessonInfoStatus state="loading" />
+  if (!admin) return <NotFoundPage />
+  const course: Course = { slug, lessonPages: true, planned: [], hidden: true }
+  return lesson ? <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> : <CourseOverviewPage course={course} />
+}
+export const adminCourseRoutes: { path: string; element: JSX.Element }[] = [
+  { path: '/courses/:course', element: <DbCoursePage /> },
+  { path: '/courses/:course/:lesson', element: <DbCoursePage lesson /> },
+]
 
 /** 總覽頁原本是主題頁的課(網頁怎麼運作、從做好到上線、Claude Code 工作術):訪客打開時照樣記一筆 page:<網址> */
 const PAGE_VIEW_COURSES = new Set(['web', 'launch', 'claude-code', 'kids'])

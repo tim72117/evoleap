@@ -21,6 +21,9 @@ import (
 //	PUT   /api/admin/scripts/{path...}?course=&lesson= 寫入一個腳本檔(新增或取代);讀取用 GET /api/scripts/{path}
 //	GET   /api/admin/course-changes?limit=            最近的修改紀錄
 //	GET   /api/admin/schema-check                     資料庫結構檢查(資料表定義與實際欄位、主鍵是否一致,有沒有遺留表)
+//	GET   /api/admin/script-migrate-check             腳本遷移對帳(唯讀:舊表與新表 scripts… 是否一致,見 store/scriptcheck.go)
+//	POST  /api/admin/script-migrate                   重跑腳本全量投影(冪等),回傳對帳報告
+//	POST  /api/admin/script-model-reset               清空腳本新表(只動新表,舊表不改;回退用)
 //	/api/admin/i18n…                                  課程資訊的譯文(見 i18n.go)
 
 // 腳本檔的大小上限(目前最大的腳本約 100KB)
@@ -156,4 +159,33 @@ func (s *Server) handleSchemaCheck(w http.ResponseWriter, r *http.Request, _ sto
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, report)
+}
+
+// handleScriptMigrateCheck 腳本遷移對帳(唯讀,GET /api/admin/script-migrate-check,見 store/scriptcheck.go)
+func (s *Server) handleScriptMigrateCheck(w http.ResponseWriter, r *http.Request, _ store.User) {
+	report, err := s.cfg.Store.ScriptMigrationCheck(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, report)
+}
+
+// handleScriptMigrate 重跑舊表到新表的全量投影(冪等),完成後回傳對帳報告(POST /api/admin/script-migrate)
+func (s *Server) handleScriptMigrate(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if err := s.cfg.Store.MigrateScripts(r.Context()); err != nil {
+		internalError(w, err)
+		return
+	}
+	s.handleScriptMigrateCheck(w, r, store.User{})
+}
+
+// handleScriptModelReset 清空腳本新表(POST /api/admin/script-model-reset);舊表不動,之後可再 script-migrate
+func (s *Server) handleScriptModelReset(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if err := s.cfg.Store.ResetScriptModel(r.Context()); err != nil {
+		internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

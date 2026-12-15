@@ -24,11 +24,22 @@ vi.mock('../content/courseMap', async (orig) => ({
         }
       : id === 'agent'
         ? { status: 'ready', map: { id, title: '代理', access: 'login-free', units: [{ id: '0', title: '單元', subtitle: '', lessons: [] }] } }
-        : { status: 'loading' },
+        : id === 'dev'
+          ? {
+              status: 'ready',
+              map: {
+                id,
+                title: '研發素材',
+                access: 'login-free',
+                units: [{ id: '1', title: '待融入', subtitle: '', hidden: true, lessons: [{ id: '1.1', title: 'd', summary: '', access: 'free', status: 'draft', script: 'x.json' }, { id: '1.2', title: 'e', summary: '', access: 'free', status: 'draft', script: 'y.json' }] }],
+              },
+            }
+          : { status: 'loading' },
 }))
 let list: CourseListState = { status: 'loading' }
 vi.mock('../content/courseList', async (orig) => ({ ...(await orig<typeof import('../content/courseList')>()), useCourseList: () => list }))
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ status: 'guest' }) }))
+let admin = false
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => (admin ? { status: 'user', user: { id: 'a', isAdmin: true } } : { status: 'guest' }) }))
 vi.mock('../i18n/I18nProvider', () => ({ useT: () => zh }))
 vi.mock('../site/SiteLayout', () => ({ SiteLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
 
@@ -100,6 +111,23 @@ describe('CourseListPage', () => {
     })
     const hrefs = [...html.matchAll(/<h3><a href="([^"]*)"/g)].map((m) => m[1])
     expect(hrefs).toEqual(['/topics/l', '/courses/loading2'])
+  })
+})
+
+describe('CourseListPage:管理員與草稿課', () => {
+  const courses = [item('software', 'S'), item('dev', 'S')]
+  it('一般人:全部單元都先不公開的課不列、不標草稿', () => {
+    admin = false
+    const html = render({ status: 'ready', courses })
+    expect(html).not.toContain('/courses/dev')
+    expect(html).not.toContain(zh.courses.list.draftN(2))
+  })
+  it('管理員:列出隱藏的課,卡片標草稿課數,整張卡片連到課程頁', () => {
+    admin = true
+    const html = render({ status: 'ready', courses })
+    admin = false
+    expect(html).toContain('href="/courses/dev"')
+    expect(html).toContain(zh.courses.list.draftN(2))
   })
 })
 

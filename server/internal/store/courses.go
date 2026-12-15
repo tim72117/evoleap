@@ -261,6 +261,9 @@ func splitAbout(s string) []string {
 	return strings.Split(s, "\n\n")
 }
 
+// UnassignedTopicName 是沒有主題的課在管理員的課程清單上歸的那一組的名稱(只有管理員看得到)。
+const UnassignedTopicName = "尚未分類(僅管理員可見)"
+
 // ListedCourse 是全部課程頁列的一門課(GET /api/courses)。Topic、TopicSlogan、TopicPath 是它所屬主題(topics 表)的名稱、一句話與主題頁網址;
 // Overview 只在這門課沒有自己的課程總覽頁時輸出(false)。
 type ListedCourse struct {
@@ -279,6 +282,11 @@ type ListedCourse struct {
 // ListCourses 回傳公開的課程清單,依 position 排序(同順位依 id);單元全部先不公開(hidden)的課不列。
 // 沒有單元的課照列(還沒排單元不算「全部不公開」)。沒有主題的課(topicId 空的或找不到主題)不列。
 func (s *Store) ListCourses(ctx context.Context) ([]ListedCourse, error) {
+	return s.ListCoursesFor(ctx, false)
+}
+
+// ListCoursesFor 同 ListCourses;includeHidden 為 true(管理員)時連單元全部先不公開的課、沒有主題的課(例如研發素材)也列出,方便逐堂預覽草稿。
+func (s *Store) ListCoursesFor(ctx context.Context, includeHidden bool) ([]ListedCourse, error) {
 	var rows []courseRow
 	if err := s.db.WithContext(ctx).Order("position, id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -307,9 +315,13 @@ func (s *Store) ListCourses(ctx context.Context) ([]ListedCourse, error) {
 		// 沒有主題的課(種子沒有、資料庫裡遺留或手動加的)不列在全部課程;有主題才是「要列出的課」
 		t, ok := topicByID[c.TopicID]
 		if !ok {
-			continue
+			// 管理員(includeHidden)還是列出來(研發素材、獲利等沒有主題的課),歸在「尚未分類」一組,逐堂預覽草稿用
+			if !includeHidden {
+				continue
+			}
+			t = topicRow{Name: UnassignedTopicName}
 		}
-		if total[c.ID] > 0 && hidden[c.ID] == total[c.ID] {
+		if !includeHidden && total[c.ID] > 0 && hidden[c.ID] == total[c.ID] {
 			continue
 		}
 		lc := ListedCourse{ID: c.ID, Title: c.Title, Summary: c.Summary, Access: Access(c.Access), Art: c.Art, TopicID: t.ID, Topic: t.Name, TopicSlogan: t.Slogan, TopicPath: t.Path}

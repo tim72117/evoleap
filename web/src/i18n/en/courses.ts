@@ -52,6 +52,7 @@ export const courses: Messages['courses'] = {
   list: {
     intro: 'All courses, grouped by topic. Courses marked “Coming soon” are still being planned, so their names and content may change.',
     openN: (n) => `${n} ${Number(n) === 1 ? 'lesson' : 'lessons'} available`,
+    draftN: (n) => `${n} ${Number(n) === 1 ? 'draft lesson' : 'draft lessons'}`,
     otherPlanned: 'More coming soon',
     seoTitle: 'All Courses: From Zero to Interactive AI Software',
     viewMap: 'View course map',
@@ -63,6 +64,7 @@ export const courses: Messages['courses'] = {
     intro: 'Course introduction',
     about: 'About this course',
     signInToLearn: 'Sign in to watch',
+    hiddenUnit: 'Unlisted (admins only)',
     interactive: 'Interactive',
     mcp: 'MCP',
     listLoading: 'Loading course information…',

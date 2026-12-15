@@ -77,6 +77,20 @@ describe('overviewGroups', () => {
   })
 })
 
+describe('管理員的總覽:先不公開的單元與草稿課', () => {
+  const m = mapOf([unit('a', [lesson('1.1')]), unit('b', [lesson('2.1', 'draft')], { hidden: true })])
+  it('一般人跳過先不公開的單元;管理員列出並標 hidden', () => {
+    expect(overviewGroups(m).map((g) => g.id)).toEqual(['a'])
+    const g = overviewGroups(m, true)
+    expect(g.map((x) => [x.id, x.hidden])).toEqual([['a', undefined], ['b', true]])
+  })
+  it('草稿課的列連結帶 ?draft=1(預覽草稿腳本),開放的不帶', () => {
+    const [a, b] = overviewGroups(m, true)
+    expect(rowLink(course('web'), a, a.lessons[0])).toBe('/courses/web/1-1')
+    expect(rowLink(course('web'), b, b.lessons[0])).toBe('/courses/web/2-1?draft=1')
+  })
+})
+
 describe('lessonLink:有腳本而且開放或草稿才連,網址照課號規則', () => {
   it('開放、草稿(管理員才拿得到)有腳本就連;規劃中、沒腳本不連', () => {
     expect(lessonLink('web', lesson('1.2'))).toBe('/courses/web/1-2')

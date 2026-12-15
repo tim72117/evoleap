@@ -52,13 +52,20 @@ func langOf(r *http.Request) string {
 	return store.NormalizeLang(r.URL.Query().Get("lang"))
 }
 
-// handleCourseList 回傳公開的課程清單(全部課程頁用):依 position 排序,所有單元都先不公開的課不列。不用登入;沒接資料庫時 503(前端改用內建的課程資料)。
+// handleCourseList 回傳公開的課程清單(全部課程頁用):依 position 排序,所有單元都先不公開的課不列(管理員例外,見下)。不用登入;沒接資料庫時 503(前端改用內建的課程資料)。
 func (s *Server) handleCourseList(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Store == nil {
 		writeError(w, http.StatusServiceUnavailable, "no_store", "課程資料庫尚未設定")
 		return
 	}
-	courses, err := s.cfg.Store.ListCourses(r.Context())
+	// 管理員(含本機 -open-studio)多拿到整門課都先不公開的課(例如研發素材),逐堂預覽草稿用;內容依人而不同,不快取
+	admin := s.cfg.OpenAdmin
+	if !admin {
+		if user, ok := s.currentUser(r); ok {
+			admin = s.isAdmin(user)
+		}
+	}
+	courses, err := s.cfg.Store.ListCoursesFor(r.Context(), admin)
 	if err != nil {
 		internalError(w, err)
 		return
@@ -69,7 +76,11 @@ func (s *Server) handleCourseList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store.LocalizeCourses(courses, pack)
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	if admin {
+		w.Header().Set("Cache-Control", "private, no-store")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"courses": courses})
 }
 

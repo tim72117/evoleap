@@ -127,6 +127,11 @@
   white-space: nowrap;
 }
 
+/* 已開放與草稿兩個標籤並排時隔開一點 */
+.badgeEnd > .badge + .badge {
+  margin-left: 6px;
+}
+
 .card h3 a {
   color: inherit;
   text-decoration: none;

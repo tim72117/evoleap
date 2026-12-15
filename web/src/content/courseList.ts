@@ -2,6 +2,7 @@
 import { langQuery } from '../i18n/current'
 import { useLocale } from '../i18n/I18nProvider'
 import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import type { CourseAccess, CourseArtKind } from './courseMap'
 
 export type CourseListItem = {
@@ -34,7 +35,7 @@ export function groupByTopic(courses: CourseListItem[]): CourseTopicGroup[] {
   for (const c of courses) {
     const last = groups[groups.length - 1]
     if (last && last.topic === c.topic) last.courses.push(c)
-    else groups.push({ topicId: c.topicId, topic: c.topic, topicSlogan: c.topicSlogan, topicPath: c.topicPath ?? `/courses/${c.id}`, courses: [c] })
+    else groups.push({ topicId: c.topicId, topic: c.topic, topicSlogan: c.topicSlogan, topicPath: c.topicPath || `/courses/${c.id}`, courses: [c] })
   }
   return groups
 }
@@ -44,16 +45,16 @@ export type CourseListState = { status: 'loading' } | { status: 'error' } | { st
 // 讀過的清單記在記憶體(回到上一頁先用記住的,背景再讀一次更新);同時間只打一個請求
 const listCache = new Map<string, CourseListItem[]>()
 const inflight = new Map<string, Promise<CourseListItem[]>>()
-function loadCourseList(locale: string): Promise<CourseListItem[]> {
-  let p = inflight.get(locale)
+function loadCourseList(key: string): Promise<CourseListItem[]> {
+  let p = inflight.get(key)
   if (!p) {
     p = fetchCourseList()
       .then((list) => {
-        listCache.set(locale, list)
+        listCache.set(key, list)
         return list
       })
-      .finally(() => inflight.delete(locale))
-    inflight.set(locale, p)
+      .finally(() => inflight.delete(key))
+    inflight.set(key, p)
   }
   return p
 }
@@ -61,19 +62,22 @@ function loadCourseList(locale: string): Promise<CourseListItem[]> {
 export function useCourseList(): CourseListState {
   // 快取依語言分開:切換語言(頁面不重載時)要重讀,課程名稱才會換
   const { locale } = useLocale()
-  const [res, setRes] = useState<{ locale: string; state: CourseListState } | null>(null)
-  const hit = listCache.get(locale)
-  const state: CourseListState = res?.locale === locale ? res.state : hit ? { status: 'ready', courses: hit } : { status: 'loading' }
+  // 登入的人也是 key 的一部分:管理員的清單多了整門課都先不公開的課,登入、登出後要重讀
+  const who = useAuth().user?.id ?? 'guest'
+  const key = `${locale}:${who}`
+  const [res, setRes] = useState<{ key: string; state: CourseListState } | null>(null)
+  const hit = listCache.get(key)
+  const state: CourseListState = res?.key === key ? res.state : hit ? { status: 'ready', courses: hit } : { status: 'loading' }
   useEffect(() => {
     let cancelled = false
-    loadCourseList(locale).then(
-      (courses) => !cancelled && setRes({ locale, state: { status: 'ready', courses } }),
+    loadCourseList(key).then(
+      (courses) => !cancelled && setRes({ key, state: { status: 'ready', courses } }),
       // 已經有記住的就繼續用,沒有才是讀不到
-      () => !cancelled && setRes((r) => (r?.locale === locale && r.state.status === 'ready') || listCache.has(locale) ? r : { locale, state: { status: 'error' } }),
+      () => !cancelled && setRes((r) => (r?.key === key && r.state.status === 'ready') || listCache.has(key) ? r : { key, state: { status: 'error' } }),
     )
     return () => {
       cancelled = true
     }
-  }, [locale])
+  }, [key])
   return state
 }

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { groupByTopic, useCourseList, type CourseListItem } from '../content/courseList'
 import { useCourseMap } from '../content/courseMap'
 import { ACCESS_LABEL } from '../content/levels'
@@ -16,14 +17,19 @@ function CourseCard({ course }: { course: CourseListItem }) {
   const t = useT()
   const state = useCourseMap(course.id)
   const map = state.status === 'ready' ? state.map : undefined
-  // 先不公開的單元(階段)不算
-  const units = map?.units.filter((u) => !u.hidden) ?? []
+  // 先不公開的單元(階段)不算;管理員全部算(要逐堂預覽草稿)
+  const admin = !!useAuth().user?.isAdmin
+  const units = (admin ? map?.units : map?.units.filter((u) => !u.hidden)) ?? []
   const level = units
     .filter((u) => u.label)
     .map((u) => t.courses.levelName(u.label!))
     .join('・')
   const access = map ? ACCESS_LABEL[map.access] : null
   const open = map ? units.flatMap((u) => u.lessons).filter((l) => l.status === 'open').length : null
+  // 草稿的課(伺服器只給管理員,其他人的地圖沒有 draft);只在管理員的卡片上標出有幾堂
+  const drafts = admin && map ? units.flatMap((u) => u.lessons).filter((l) => l.status === 'draft').length : 0
+  // 整門課都先不公開的課,管理員以外(例如模擬訪客時伺服器仍當管理員)不列
+  if (!admin && map && map.units.length > 0 && map.units.every((u) => u.hidden)) return null
   // 沒有自己總覽頁的課(overview === false,主題頁就是介紹):卡片連到主題頁;其他連 /courses/<id>(不看地圖有沒有讀到)
   const to = course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`
   return (
@@ -37,8 +43,12 @@ function CourseCard({ course }: { course: CourseListItem }) {
         <h3>
           <Link to={to}>{course.title}</Link>
         </h3>
-        {open === null ? null : open > 0 ? (
-          <span className={`${styles.badge} ${styles.badgeOpen} ${styles.badgeEnd}`}>{t.courses.list.openN(open)}</span>
+        {open === null ? null : open > 0 || drafts > 0 ? (
+          // 已開放(正式)與草稿分開標;草稿只有管理員看得到
+          <span className={styles.badgeEnd}>
+            {open > 0 && <span className={`${styles.badge} ${styles.badgeOpen}`}>{t.courses.list.openN(open)}</span>}
+            {drafts > 0 && <span className={styles.badge}>{t.courses.list.draftN(drafts)}</span>}
+          </span>
         ) : (
           <span className={`${styles.badge} ${styles.badgePlanned} ${styles.badgeEnd}`}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>
         )}

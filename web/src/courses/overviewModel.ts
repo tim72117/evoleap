@@ -34,14 +34,17 @@ export type OverviewGroup = {
   lessons: MapLesson[]
   /** 這一組的每一列是規劃中的單元(整門課還沒有課) */
   plannedUnits?: boolean
+  /** 先不公開(hidden)的單元,只有管理員的清單會有 */
+  hidden?: boolean
 }
 
 /**
  * 課程總覽的分組:跳過先不公開(hidden)的單元,其餘單元各一組;
  * 公開的單元底下都還沒有課時,單元本身當成規劃中的項目,合成一組(組名是課程名稱)。
  */
-export function overviewGroups(map: Pick<CourseMap, 'title' | 'access' | 'units'>): OverviewGroup[] {
-  const units = map.units.filter((u) => !u.hidden)
+export function overviewGroups(map: Pick<CourseMap, 'title' | 'access' | 'units'>, admin = false): OverviewGroup[] {
+  // 管理員連先不公開的單元一起列(逐堂預覽草稿),並標出是先不公開的
+  const units = admin ? map.units : map.units.filter((u) => !u.hidden)
   if (units.every((u) => u.lessons.length === 0)) {
     if (units.length === 0) return []
     return [
@@ -53,7 +56,7 @@ export function overviewGroups(map: Pick<CourseMap, 'title' | 'access' | 'units'
       },
     ]
   }
-  return units.map((u) => ({ id: u.id, anchor: unitAnchor(u.id), title: unitGroupTitle(u), subtitle: u.subtitle || undefined, lessons: u.lessons }))
+  return units.map((u) => ({ id: u.id, anchor: unitAnchor(u.id), title: unitGroupTitle(u), subtitle: u.subtitle || undefined, lessons: u.lessons, hidden: u.hidden || undefined }))
 }
 
 /**
@@ -66,7 +69,8 @@ export function rowLink(course: Pick<Course, 'slug' | 'planned' | 'staged'>, gro
     return course.planned.includes(l.id) ? plannedChapterPath(course as Course, { slug: plannedSlug(l.id) }) : null
   }
   const to = lessonLink(course.slug, l)
-  if (to) return to
+  // 草稿:進去預覽草稿版本的腳本(?draft=1,只有管理員有效;沒有草稿的腳本照已發布版本)
+  if (to) return l.status === 'draft' ? `${to}?draft=1` : to
   return course.staged && l.status === 'planned' ? lessonUrl(course.slug, l.id) : null
 }
 
