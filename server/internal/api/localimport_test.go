@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,7 +18,15 @@ func TestLocalImport(t *testing.T) {
 	dir := t.TempDir()
 	st := openTestStore(t)
 	signer := auth.NewSigner("test-secret", time.Hour)
-	local, err := store.NewLocalDB(filepath.Join(dir, "x.db"), filepath.Join(dir, "backups"), "")
+	// 備份要跟測試用的資料庫同一種:SQLite 用 VACUUM INTO;Postgres(TEST_DATABASE_URL)用 pg_dump,
+	// PATH 上沒有就用 TEST_PG_CONTAINER 指的 Docker 容器,兩者都沒有就跳過要備份的部分。
+	dsn, canBackup := filepath.Join(dir, "x.db"), true
+	if pg := os.Getenv("TEST_DATABASE_URL"); pg != "" {
+		dsn = pg
+		_, err := exec.LookPath("pg_dump")
+		canBackup = err == nil || os.Getenv("TEST_PG_CONTAINER") != ""
+	}
+	local, err := store.NewLocalDB(dsn, filepath.Join(dir, "backups"), os.Getenv("TEST_PG_CONTAINER"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,6 +63,9 @@ func TestLocalImport(t *testing.T) {
 	expect("網頁送的", send(env.h, admin, func(r *http.Request) { r.Header.Set("Origin", "http://evil.example.com") }), http.StatusForbidden)
 	expect("不是 JSON", send(env.h, admin, func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") }), http.StatusUnsupportedMediaType)
 
+	if !canBackup {
+		t.Skip("Postgres 沒有 pg_dump 也沒有 TEST_PG_CONTAINER,略過要備份的部分")
+	}
 	expect("管理員", send(env.h, admin, nil), http.StatusOK)
 	backups, _ := os.ReadDir(filepath.Join(dir, "backups"))
 	if len(backups) != 1 {

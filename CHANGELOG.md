@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-12-15
+
+沒有資料庫變更、沒有破壞性變更。0.83.0 的部署因 CI 的 Go 測試(`TestLocalImport`,Postgres)沒過而中止,沒有上線;這一版修好並一起發佈 0.83.0 的全部內容(見下一節)。
+
+### 修正
+
+- `store.LocalDB.Backup`:資料庫是 Postgres 卻拿到 SQLite 設定時,不再送出 SQLite 的 `VACUUM INTO`(在 Postgres 會得到 `syntax error at or near "INTO"`),改成直接回錯誤;`TestLocalImport` 有 `TEST_DATABASE_URL` 時改走 `pg_dump`(容器名可用 `TEST_PG_CONTAINER` 指定),CI 的 Postgres 不再失敗。
+
 ## [0.83.0] - 2026-12-15
 
 沒有資料庫結構變更。後端有安全修正。腳本路徑改了(研發基地的腳本不再放在 `lab/` 底下),腳本在資料庫,部署不會自動寫入:新路徑要先用 `evoleap script push` 放進正式機(正式機已有,舊的 `lab/` 檔還留著,不影響)。研發基地的資料檔(`web/src/content/live/data/`)已沒有頁面讀它,不必推。
@@ -21,6 +29,7 @@
 
 ### 修正
 
+- CI 的 `TestLocalImport` 在 Postgres 上失敗(`VACUUM INTO` 語法錯誤):測試用 SQLite 的本機資料庫設定去備份 Postgres。測試改成跟 `TEST_DATABASE_URL` 同種(用 pg_dump 或 `TEST_PG_CONTAINER` 容器),`Store.Backup` 在設定與連線資料庫種類不一致時直接回錯誤、不執行 SQL。
 - 播放器:修 Safari 旁白無聲、游標位置與旁白間隔、整段錄音切割。
 - E2E:先不公開的「如何獲利」頁(`/courses/profit`、`/en/courses/profit`、`/topics/profit`)列入「不收錄」的檢查;`/studio/nope` 不再期待 404(管理員拿到研發基地 HTML,見上方「新增」)。
 - 安全:登入後的導向路徑(`safeNextPath`)擋掉夾控制字元、或解析後變成 `//` 開頭的路徑。

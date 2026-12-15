@@ -72,6 +72,9 @@ func (s *Store) Backup(ctx context.Context, l *LocalDB) (string, error) {
 		return "", err
 	}
 	stamp := time.Now().Format("20060102-150405.000000")
+	if isPG := s.db.Dialector.Name() == "postgres"; isPG != (l.postgres != nil) {
+		return "", fmt.Errorf("本機資料庫設定與目前連線的資料庫種類不一致,不備份")
+	}
 	if l.postgres == nil {
 		path := filepath.Join(dir, "sqlite-"+stamp+".db")
 		if err := s.db.WithContext(ctx).Exec("VACUUM INTO ?", path).Error; err != nil {
