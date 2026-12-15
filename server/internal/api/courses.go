@@ -58,12 +58,11 @@ func (s *Server) handleCourseList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "no_store", "課程資料庫尚未設定")
 		return
 	}
-	// 管理員(含本機 -open-studio)多拿到整門課都先不公開的課(例如研發素材),逐堂預覽草稿用;內容依人而不同,不快取
-	admin := s.cfg.OpenAdmin
-	if !admin {
-		if user, ok := s.currentUser(r); ok {
-			admin = s.isAdmin(user)
-		}
+	// 登入的管理員多拿到整門課都先不公開、或沒有主題的課(例如研發素材),逐堂預覽草稿用;內容依人而不同,不快取。
+	// 只看登入身分,不因為本機 -open-studio 就把所有訪客當管理員(否則訪客看到的清單會和正式站不同,e2e 也會多出卡片)
+	admin := false
+	if user, ok := s.currentUser(r); ok {
+		admin = s.isAdmin(user)
 	}
 	courses, err := s.cfg.Store.ListCoursesFor(r.Context(), admin)
 	if err != nil {

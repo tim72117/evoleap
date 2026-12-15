@@ -214,21 +214,30 @@ func TestTopicViewsAPI(t *testing.T) {
 	}
 }
 
-// 全部單元都先不公開的課:一般人的課程清單不列;管理員(本機 -open-studio)列得到,而且不快取。
+// 全部單元都先不公開的課:一般人的課程清單不列;登入的管理員列得到,而且不快取。
+// 本機 -open-studio 也一樣只看登入身分(訪客不會因為 -open-studio 就拿到管理員的清單)。
 // 同一門課的草稿課,訪客拿不到腳本路徑、管理員拿得到。
 func TestCourseListHiddenForAdmin(t *testing.T) {
-	st := openTestStore(t)
+	env := newAdminEnv(t, "boss@example.com")
+	st := env.st
 	if err := st.ReplaceUnitsJSON("claude-code", `[{"id":"0","title":"待融入","hidden":true,"lessons":[{"id":"0.1","title":"草","status":"draft","script":"x/0.1.json"}]}]`); err != nil {
 		t.Fatal(err)
 	}
-	guest := call(New(Config{Store: st}).Routes(), http.MethodGet, "/api/courses", "", nil)
+	guest := call(env.h, http.MethodGet, "/api/courses", "", nil)
 	if guest.Code != http.StatusOK || strings.Contains(guest.Body.String(), `"id":"claude-code"`) {
 		t.Fatalf("guest 不該看到全部隱藏的課: %d %s", guest.Code, guest.Body)
 	}
 	if cc := guest.Header().Get("Cache-Control"); cc != "public, max-age=60" {
 		t.Errorf("guest cache: %q", cc)
 	}
-	admin := call(New(Config{Store: st, OpenAdmin: true}).Routes(), http.MethodGet, "/api/courses", "", nil)
+	// -open-studio 的訪客仍是訪客
+	open := New(Config{Store: st, OpenAdmin: true}).Routes()
+	og := call(open, http.MethodGet, "/api/courses", "", nil)
+	if strings.Contains(og.Body.String(), `"id":"claude-code"`) || og.Header().Get("Cache-Control") != "public, max-age=60" {
+		t.Fatalf("-open-studio 的訪客不該拿到管理員清單: %s", og.Body)
+	}
+	cookie := env.googleCookie(t, "boss@example.com")
+	admin := call(env.h, http.MethodGet, "/api/courses", "", cookie)
 	if !strings.Contains(admin.Body.String(), `"id":"claude-code"`) {
 		t.Fatalf("admin 該看到: %s", admin.Body)
 	}
@@ -236,11 +245,11 @@ func TestCourseListHiddenForAdmin(t *testing.T) {
 		t.Errorf("admin cache: %q", cc)
 	}
 	// 草稿課的腳本路徑:訪客地圖沒有、管理員地圖有
-	gm := call(New(Config{Store: st}).Routes(), http.MethodGet, "/api/courses/claude-code/map", "", nil)
+	gm := call(env.h, http.MethodGet, "/api/courses/claude-code/map", "", nil)
 	if strings.Contains(gm.Body.String(), "x/0.1.json") {
 		t.Errorf("guest 地圖洩漏草稿腳本: %s", gm.Body)
 	}
-	am := call(New(Config{Store: st, OpenAdmin: true}).Routes(), http.MethodGet, "/api/courses/claude-code/map", "", nil)
+	am := call(env.h, http.MethodGet, "/api/courses/claude-code/map", "", cookie)
 	if !strings.Contains(am.Body.String(), "x/0.1.json") {
 		t.Errorf("admin 地圖該有草稿腳本: %s", am.Body)
 	}
