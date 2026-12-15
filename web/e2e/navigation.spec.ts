@@ -305,7 +305,7 @@ test('直接開啟不存在的網址:404 狀態且畫面顯示找不到頁面', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('找不到頁面')
 })
 
-test('研發基地:AI 工具技巧在「課程」,直式舞台在「開發」', async ({ page }) => {
+test('研發基地:AI 工具技巧在「課程」,演員互動在「開發」', async ({ page }) => {
   await page.goto('/studio/ai-tips')
   const sub = page.getByRole('navigation', { name: '課程頁面' })
   // 「數學與創客」的頁面框成一組,預設收合(不在這一組的頁面時一頁都不顯示),按群組名稱展開
@@ -314,53 +314,11 @@ test('研發基地:AI 工具技巧在「課程」,直式舞台在「開發」', 
   await series.getByRole('button', { name: /數學與創客/ }).click()
   await expect(series.getByRole('button', { name: /數學與創客/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(series.getByRole('link')).toHaveCount(5)
-  await page.goto('/studio/portrait')
-  await expect(page.locator('h1')).toContainText('直式舞台')
+  await page.goto('/studio/actor-interaction/showcase')
   const dev = page.getByRole('navigation', { name: '開發頁面' })
-  await expect(dev.getByRole('link', { name: '直式舞台' })).toHaveAttribute('aria-current', 'page')
-  await expect(dev.getByRole('link', { name: '演員互動' })).toBeVisible()
+  await expect(dev.getByRole('link', { name: '演員互動' })).toHaveAttribute('aria-current', 'page')
+  await expect(dev.getByRole('link', { name: '直式舞台' })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: '研發基地' }).getByRole('link', { name: '構想' })).toHaveCount(0)
-})
-
-test('直式舞台:試做按下才載入,可換腳本與方向', async ({ page }) => {
-  const errors = collectErrors(page)
-  await page.goto('/studio/portrait')
-  const player = page.getByTestId('promo-player')
-  await expect(player).toHaveCount(0)
-  await page.getByRole('button', { name: '▶ 載入直式試做' }).click()
-  await expect(player).toHaveAttribute('data-aspect', 'portrait')
-  await expect(player.locator('.live-stage')).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('group', { name: '試做腳本' }).getByRole('button', { name: /序章/ }).click()
-  await page.getByRole('group', { name: '舞台方向' }).getByRole('button', { name: '橫式 16:9' }).click()
-  await expect(player).toHaveAttribute('data-aspect', 'landscape')
-  await expect(player.locator('.live-stage')).toBeVisible({ timeout: 15_000 })
-  expect(errors).toEqual([])
-})
-
-test('直式舞台:調度試做,演員動作時輪到前景,後景變小、失焦', async ({ page }) => {
-  const errors = collectErrors(page)
-  await page.goto('/studio/portrait')
-  await page.getByRole('button', { name: '▶ 載入直式試做' }).click()
-  await page.getByRole('group', { name: '試做腳本' }).getByRole('button', { name: '調度：前後景輪替' }).click()
-  await page.waitForFunction(() => window.__promoReady === true)
-  const zAt = (at: number) =>
-    page.evaluate((ms) => {
-      window.__promo!.renderAt(ms)
-      const z = (id: string) => {
-        const el = document.querySelector<HTMLElement>(`[data-testid=promo-player] .slot[data-cast="${id}"]`)!
-        return { z: Number(el.style.zIndex), filter: el.style.filter }
-      }
-      return { claude: z('claude'), browser: z('browser') }
-    }, at)
-  const at = (text: string) => page.evaluate((t) => window.__promo!.captions.find((c) => c.text.includes(t))!.from, text)
-  // 一開始 Claude 在前景;瀏覽器動作時換到前景,Claude 退到後面、失焦
-  const first = await zAt(await at('誰在動作'))
-  expect(first.claude.z).toBeGreaterThan(first.browser.z)
-  expect(first.browser.filter).toContain('blur')
-  const swapped = await zAt((await at('換瀏覽器動作')) + 1500)
-  expect(swapped.browser.z).toBeGreaterThan(swapped.claude.z)
-  expect(swapped.claude.filter).toContain('blur')
-  expect(errors).toEqual([])
 })
 
 test('AI 工具技巧:舞台示範按下才載入,可以播放分岔的腳本', async ({ page }) => {
@@ -527,7 +485,6 @@ const PAGES = [
   '/studio/vibe-coding/15-1',
   '/studio/vibe-coding/15-2',
   '/studio/vibe-coding/15-3',
-  '/studio/portrait',
   '/studio/practice',
   '/studio/scenes',
   '/studio/fable-trial',

@@ -13,13 +13,12 @@ import { MathFractionPage } from './MathFractionPage'
 import { Print3dPage } from './print3d/Print3dPage'
 import { BoxSizePage } from '../box-size/BoxSizePage'
 import { PictureBookPage } from './PictureBookPage'
-import { PortraitPage } from './PortraitPage'
 import { PracticePage } from '../practice/PracticePage'
 import { AgentStudioPage } from '../agent-studio/AgentStudioPage'
 import { DocsPage } from './DocsPage'
 import { MembersPage } from './MembersPage'
 
-// 課程 ai-tips 與數學與創客;開發 portrait(直式舞台)、actor-interaction（演員互動：showcase 演員展示、scene 互動教學場景、push 把演員推到主畫面、static 靜態演員）等。
+// 課程 ai-tips 與數學與創客;開發 actor-interaction（演員互動：showcase 演員展示、scene 互動教學場景、push 把演員推到主畫面、static 靜態演員）等。
 export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/studio', element: <Navigate to="/studio/docs" replace /> },
   { path: '/studio/members', element: <MembersPage /> },
@@ -44,7 +43,6 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/studio/mangrove-lesson', element: <InteractiveScenePage key="mangrove-1-1" script="mangrove/1.1.json" pageTitle="清疏水筆仔 試做" interaction="static" back={{ to: '/studio', label: '← 研發基地' }} /> },
   // 大象課程「種子的搬運工」試作,腳本在資料庫的 elephant/7.json
   { path: '/studio/elephant-lesson', element: <InteractiveScenePage key="elephant-7" script="elephant/7.json" pageTitle="大象的世界 · 種子的搬運工 試作" interaction="static" back={{ to: '/studio', label: '← 研發基地' }} /> },
-  { path: '/studio/portrait', element: <PortraitPage /> },
   { path: '/studio/picture-book', element: <PictureBookPage /> },
   { path: '/studio/math-fraction', element: <MathFractionPage /> },
   { path: '/studio/math-area', element: <MathAreaPage /> },

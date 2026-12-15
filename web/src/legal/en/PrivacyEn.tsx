@@ -49,6 +49,9 @@ const sections: LegalSection[] = [
             <strong>Site usage statistics</strong>: data collected through Google Analytics 4, such as pages viewed, interaction events, device information, and approximate location.
           </li>
           <li>
+            <strong>Ad conversion measurement</strong>: when you sign up successfully, a "sign-up" event containing no personal data (only the sign-up method) is sent to Google Analytics so that Google Ads can count how many sign-ups our ads bring (see "Ad conversion measurement (Google Ads)").
+          </li>
+          <li>
             <strong>Server access logs</strong>: IP addresses, times, requested URLs, and similar information automatically recorded by our hosting service. The narration audio for the courses is stored on Google Cloud Storage (also located in Taiwan), and your browser downloads it directly from storage.googleapis.com during playback.
           </li>
           <li>
@@ -192,7 +195,7 @@ const sections: LegalSection[] = [
             <strong>Pages viewed:</strong> URL path, page title, and referring page (Referer). Internal pages (proposals, documents, and asset pages) are not sent.
           </li>
           <li>
-            <strong>Interaction events:</strong> for example, pressing the "Copy prompt" button (recording only which page it happened on, not the copied content); and events GA records automatically, such as first visit, session start, and engagement time. Depending on our settings in the GA admin, this may also include "enhanced measurement" events such as page scrolls and clicks on external links.
+            <strong>Interaction events:</strong> for example, pressing the "Copy prompt" button (recording only which page it happened on, not the copied content); the "sign-up" event sent on successful sign-up (see "Ad conversion measurement"); and events GA records automatically, such as first visit, session start, and engagement time. Depending on our settings in the GA admin, this may also include "enhanced measurement" events such as page scrolls and clicks on external links.
           </li>
           <li>
             <strong>Device information:</strong> device type, browser, operating system, screen resolution, and language setting.
@@ -205,7 +208,7 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          We do <strong>not</strong> send your name, email address, account ID, or any account data to GA, and we do not use GA data for ad targeting. In GA we see only aggregated statistical reports and cannot use them to identify a specific person.
+          We do <strong>not</strong> send your name, email address, account ID, or any account data to GA, and we do not use GA's remarketing or audience features to target ads at you individually. In GA we see only aggregated statistical reports and cannot use them to identify a specific person. GA data is used only for statistics and for the ad measurement described in the next section.
         </p>
         <p>
           Event data in GA associated with cookies and visitor identifiers is automatically deleted according to the retention period we set in the GA admin (2 months by default in GA4); aggregated statistical reports do not contain personally identifiable data and may be kept longer.
@@ -222,6 +225,45 @@ const sections: LegalSection[] = [
         <p>
           For how Google processes this data, please see{' '}
           <Ext href="https://policies.google.com/technologies/partner-sites?hl=en">How Google uses information from sites or apps that use our services</Ext>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'ad-conversion',
+    title: 'Ad conversion measurement (Google Ads)',
+    body: (
+      <>
+        <p>
+          We may advertise the Site on Google, in search, or on other websites. To know whether the ads work, we link Google Analytics with a Google Ads account so that Google Ads can count how many people who saw or clicked our ads later completed sign-up.
+        </p>
+        <h3>What is collected</h3>
+        <ul>
+          <li>
+            When you <strong>sign up successfully</strong>, the Site sends Google Analytics an event named <code>sign_up</code> that contains only the sign-up method (<code>password</code> = email and password, or <code>google</code> = Google account). It does <strong>not</strong> include your name, email address, password, or account ID. Signing in to an existing account does not send this event.
+          </li>
+          <li>
+            If you arrived by clicking a Google ad, Google may match that click with the sign-up event to measure ad performance. This is handled by Google under its own policies, and we cannot tell which user it is.
+          </li>
+        </ul>
+        <h3>Purpose</h3>
+        <p>
+          Used only to measure ad performance and adjust budget and ad content. We do not use it to build a profile of you, and we do not give your email address or account data to Google Ads.
+        </p>
+        <h3>Cookies</h3>
+        <p>
+          This measurement uses the same <code>_ga</code> and <code>_ga_&lt;ID&gt;</code> cookies as "Site usage statistics"; when you click an ad, Google may also set its own advertising-related cookies in your browser to link the ad click with later actions (see "Cookies we use").
+        </p>
+        <h3>How to opt out</h3>
+        <ul>
+          <li>
+            Turn off personalized ads in <Ext href="https://adssettings.google.com/?hl=en">Google Ad Settings</Ext>. To avoid ad measurement entirely, block or delete the cookies of the Site and Google in your browser, use a tracking-blocker extension, or install the <Ext href="https://tools.google.com/dlpage/gaoptout?hl=en">Google Analytics Opt-out Browser Add-on</Ext>.
+          </li>
+          <li>Opting out does not affect your ability to sign up, sign in, or watch courses.</li>
+        </ul>
+        <p>
+          For how Google uses this data, please see{' '}
+          <Ext href="https://policies.google.com/technologies/ads?hl=en">How Google uses cookies in advertising</Ext>.
         </p>
       </>
     ),
@@ -326,6 +368,12 @@ const sections: LegalSection[] = [
               'Serving ads, personalized ads, and counting ad impressions and clicks. Set only on pages where you see ads (see "Advertising").',
               'Set by each vendor; see How Google uses cookies in advertising',
             ],
+            [
+              'Determined by Google',
+              'Google (third party)',
+              'When you arrive by clicking one of our Google ads, links the ad click with a later sign-up (see "Ad conversion measurement (Google Ads)").',
+              'Set by Google; see How Google uses cookies in advertising',
+            ],
           ]}
         />
         <p>
@@ -342,10 +390,10 @@ const sections: LegalSection[] = [
         <p>As required by Article 8 of the PDPA, we explain the following:</p>
         <ul>
           <li>
-            <strong>Purposes of collection:</strong> providing the Site and course services; member account management and sign-in authentication; activating, renewing, cancelling, and processing refunds for paid subscriptions; statistical analysis of Site usage and service improvement; Site operations and information security management; and responding to your requests.
+            <strong>Purposes of collection:</strong> providing the Site and course services; member account management and sign-in authentication; activating, renewing, cancelling, and processing refunds for paid subscriptions; statistical analysis of Site usage, ad performance measurement, and service improvement; Site operations and information security management; and responding to your requests.
           </li>
           <li>
-            <strong>Categories of data:</strong> account data (email address, name, password hash, Google account ID); subscription records (subscription ID, plan, price ID, subscription status, start and end of the current period, cancellation time, and transaction IDs and payment and refund times); guest lesson records (random guest ID, lessons opened and their language version, when, playback time, device type, referring domain, player load result, time on page, and browsing trail); sign-in and guest cookies; GA statistics (pages viewed, interaction events, device information, approximate location, visitor identifier); and server access logs (IP address, time, requested URL, User-Agent, Referer, etc.).
+            <strong>Categories of data:</strong> account data (email address, name, password hash, Google account ID); subscription records (subscription ID, plan, price ID, subscription status, start and end of the current period, cancellation time, and transaction IDs and payment and refund times); guest lesson records (random guest ID, lessons opened and their language version, when, playback time, device type, referring domain, player load result, time on page, and browsing trail); sign-in and guest cookies; GA statistics (pages viewed, interaction events, device information, approximate location, visitor identifier); ad conversion data (the sign-up event and method, ad click matching); and server access logs (IP address, time, requested URL, User-Agent, Referer, etc.).
           </li>
           <li>
             <strong>Period of use:</strong> see the next section, "Retention".
@@ -354,7 +402,7 @@ const sections: LegalSection[] = [
             <strong>Region of use:</strong> Account data is stored in Google Cloud data centers located in Taiwan. Server access logs and GA data are processed by Google and may be stored or processed in Google data centers outside Taiwan. Paddle is located outside Taiwan; the information you provide at checkout, and the email address and account ID we give to Paddle, are transferred outside Taiwan for processing.
           </li>
           <li>
-            <strong>Recipients:</strong> us; Google, which processes data on our behalf (Google Cloud hosting of the Site and database, Google Analytics statistics, and Google account sign-in); Paddle, which processes orders and payments; Google and third-party vendors that provide ads (provided directly by your browser; see "Advertising"); and, where required by law, authorities legally entitled to access the data.
+            <strong>Recipients:</strong> us; Google, which processes data on our behalf (Google Cloud hosting of the Site and database, Google Analytics statistics, Google Ads ad measurement, and Google account sign-in); Paddle, which processes orders and payments; Google and third-party vendors that provide ads (provided directly by your browser; see "Advertising"); and, where required by law, authorities legally entitled to access the data.
           </li>
           <li>
             <strong>Method of use:</strong> collected, stored, and processed by automated systems; statistics are viewed as aggregated reports; account data and access logs are reviewed by us during operations, troubleshooting, or when handling your requests.

@@ -12,6 +12,8 @@ type ScriptExportFile struct {
 	CourseID string `json:"courseId,omitempty"`
 	LessonID string `json:"lessonId,omitempty"`
 	Content  string `json:"content"`
+	// ScriptID 是這一份檔的唯一 id;匯入(db pull、init)時帶著,沒有的才補發
+	ScriptID string `json:"scriptId,omitempty"`
 }
 
 // 備份的來源:lesson_files 與 studio_files
@@ -30,7 +32,7 @@ func (s *Store) ExportScripts(ctx context.Context, source string) ([]ScriptExpor
 			return nil, err
 		}
 		for _, r := range rows {
-			out = append(out, ScriptExportFile{Source: ScriptSourceLesson, Path: r.Path, CourseID: r.CourseID, LessonID: r.LessonID, Content: r.Content})
+			out = append(out, ScriptExportFile{Source: ScriptSourceLesson, Path: r.Path, CourseID: r.CourseID, LessonID: r.LessonID, Content: r.Content, ScriptID: r.ScriptID})
 		}
 	}
 	if source == "" || source == ScriptSourceStudio {
@@ -39,7 +41,7 @@ func (s *Store) ExportScripts(ctx context.Context, source string) ([]ScriptExpor
 			return nil, err
 		}
 		for _, r := range rows {
-			out = append(out, ScriptExportFile{Source: ScriptSourceStudio, Path: r.Path, Content: r.Content})
+			out = append(out, ScriptExportFile{Source: ScriptSourceStudio, Path: r.Path, Content: r.Content, ScriptID: r.ScriptID})
 		}
 	}
 	if source != "" && source != ScriptSourceLesson && source != ScriptSourceStudio {

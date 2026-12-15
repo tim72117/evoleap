@@ -100,6 +100,7 @@ function exportScripts(work) {
         path: f.path,
         course: studio ? 'studio' : f.courseId ?? '',
         lesson: studio ? null : f.lessonId ?? '',
+        scriptId: f.scriptId ?? '',
         bytes: f.bytes,
         sha256: f.sha256,
         object,
@@ -193,7 +194,7 @@ function initFromGcs(work) {
     }
     writeFile(inside(path.join(data, f.source), f.path), fs.readFileSync(src))
   }
-  const index = files.map((f) => ({ source: f.source, path: f.path, courseId: f.source === 'lesson' ? f.course : '', lessonId: f.lesson ?? '' }))
+  const index = files.map((f) => ({ source: f.source, path: f.path, courseId: f.source === 'lesson' ? f.course : '', lessonId: f.lesson ?? '', scriptId: f.scriptId ?? '' }))
   writeFile(path.join(data, 'index.json'), json({ files: index }))
   const [cmd, base] = opt.cli ? [path.resolve(opt.cli), []] : ['go', ['run', './cmd/evoleap']]
   const api = opt.api ? ['-api', opt.api] : []

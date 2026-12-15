@@ -31,7 +31,7 @@ func cmdInit(c *client, args []string) {
 		}
 		b, err := os.ReadFile(filepath.Join(*dir, rel))
 		mustDo(err)
-		files = append(files, map[string]string{"source": f.Source, "path": f.Path, "courseId": f.CourseID, "lessonId": f.LessonID, "content": string(b)})
+		files = append(files, map[string]string{"source": f.Source, "path": f.Path, "courseId": f.CourseID, "lessonId": f.LessonID, "scriptId": f.ScriptID, "content": string(b)})
 	}
 	body["files"] = files
 	var res map[string]any

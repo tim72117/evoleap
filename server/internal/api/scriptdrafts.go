@@ -88,14 +88,23 @@ func (s *Server) handleScriptPublish(w http.ResponseWriter, r *http.Request, use
 }
 
 func (s *Server) handleAdminScriptDelete(w http.ResponseWriter, r *http.Request, user store.User) {
-	path := r.PathValue("path")
-	err := s.cfg.Store.DeleteScript(r.Context(), user.Email, path)
+	force := r.URL.Query().Get("force") == "1" || r.URL.Query().Get("force") == "true"
+	var err error
+	deleted := map[string]any{}
+	if id := r.PathValue("scriptId"); id != "" {
+		err = s.cfg.Store.DeleteScriptByID(r.Context(), user.Email, id, force)
+		deleted["deleted"] = id
+	} else {
+		path := r.PathValue("path")
+		err = s.cfg.Store.DeleteScript(r.Context(), user.Email, path, force)
+		deleted["deleted"] = path
+	}
 	switch {
 	case errors.Is(err, store.ErrLessonFileNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "找不到這個腳本")
 	case err != nil:
 		writeCourseDataError(w, err)
 	default:
-		writeJSON(w, http.StatusOK, map[string]any{"deleted": path})
+		writeJSON(w, http.StatusOK, deleted)
 	}
 }

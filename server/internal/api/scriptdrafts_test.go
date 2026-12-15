@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -53,4 +54,60 @@ func TestScriptDrafts(t *testing.T) {
 	expect("DELETE", "/api/admin/scripts/lab/a.json", "", boss, 200, "")
 	expect("DELETE", "/api/admin/scripts/lab/a.json", "", boss, 404, "")
 	expect("GET", "/api/scripts/lab/a.json", "", boss, 404, "")
+}
+
+// 依 script id 刪除:兩份都有時依路徑刪回 400 並列出 id、都不刪;by-id 只刪那一份;companion 要 force;匯出每筆有 scriptId
+func TestAdminScriptDeleteByID(t *testing.T) {
+	env := newAdminEnv(t, "boss@example.com")
+	boss := env.googleCookie(t, "boss@example.com")
+	expect := func(method, url, body string, code int, contains string) string {
+		t.Helper()
+		rec := call(env.h, method, url, body, boss)
+		if rec.Code != code || !strings.Contains(rec.Body.String(), contains) {
+			t.Fatalf("%s %s: %d %s(要 %d、含 %q)", method, url, rec.Code, rec.Body, code, contains)
+		}
+		return rec.Body.String()
+	}
+	expect("PUT", "/api/admin/scripts/kids/d.json?course=kids&lesson=0.1", `{"a":1}`, 200, "")
+	insertStudioFileRaw(t, "kids/d.json", `{"a":1}`, "scstudio0001")
+	var exp struct {
+		Files []struct{ Source, Path, ScriptID string }
+	}
+	if err := json.Unmarshal([]byte(expect("GET", "/api/admin/script-export", "", 200, "scriptId")), &exp); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	for _, f := range exp.Files {
+		if f.ScriptID == "" {
+			t.Fatalf("匯出沒有 scriptId: %+v", f)
+		}
+		ids[f.Source+":"+f.Path] = f.ScriptID
+	}
+	lid, sid := ids["lesson:kids/d.json"], ids["studio:kids/d.json"]
+	if lid == "" || sid != "scstudio0001" {
+		t.Fatalf("ids = %v", ids)
+	}
+	expect("DELETE", "/api/admin/scripts/kids/d.json", "", 400, sid)
+	expect("DELETE", "/api/admin/scripts/by-id/"+sid, "", 200, "deleted")
+	expect("DELETE", "/api/admin/scripts/by-id/"+sid, "", 404, "")
+	expect("GET", "/api/scripts/kids/d.json", "", 200, `"a"`)
+	expect("DELETE", "/api/admin/scripts/by-id/"+lid, "", 200, "deleted")
+	expect("GET", "/api/scripts/kids/d.json", "", 404, "")
+
+	// 旁白清單:主腳本還是那一課的 script 時要 force
+	expect("PUT", "/api/admin/scripts/kids/e.json?course=kids&lesson=0.1", `{}`, 200, "")
+	expect("PUT", "/api/admin/scripts/kids/e.voice.json?course=kids&lesson=0.1", `{}`, 200, "")
+	expect("PATCH", "/api/admin/courses/kids/lessons/0.1", `{"script":"kids/e.json"}`, 200, "")
+	var exp2 struct {
+		Files []struct{ Path, ScriptID string }
+	}
+	json.Unmarshal([]byte(expect("GET", "/api/admin/script-export", "", 200, "")), &exp2)
+	var vid string
+	for _, f := range exp2.Files {
+		if f.Path == "kids/e.voice.json" {
+			vid = f.ScriptID
+		}
+	}
+	expect("DELETE", "/api/admin/scripts/by-id/"+vid, "", 400, "force")
+	expect("DELETE", "/api/admin/scripts/by-id/"+vid+"?force=1", "", 200, "deleted")
 }

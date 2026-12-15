@@ -18,6 +18,7 @@ type backupFile struct {
 	Path     string `json:"path"`
 	CourseID string `json:"courseId,omitempty"`
 	LessonID string `json:"lessonId,omitempty"`
+	ScriptID string `json:"scriptId,omitempty"`
 	Bytes    int    `json:"bytes"`
 	SHA256   string `json:"sha256"`
 }
@@ -33,7 +34,7 @@ func cmdBackupExport(c *client, args []string) {
 	for _, source := range []string{"lesson", "studio"} {
 		var res struct {
 			Files []struct {
-				Source, Path, CourseID, LessonID, Content string
+				Source, Path, CourseID, LessonID, ScriptID, Content string
 			}
 		}
 		mustDo(c.do("GET", "/api/admin/script-export?source="+url.QueryEscape(source), nil, &res))
@@ -45,7 +46,7 @@ func cmdBackupExport(c *client, args []string) {
 			mustDo(os.MkdirAll(filepath.Dir(dst), 0o755))
 			mustDo(os.WriteFile(dst, []byte(f.Content), 0o644))
 			sum := sha256.Sum256([]byte(f.Content))
-			index = append(index, backupFile{Source: source, Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Bytes: len(f.Content), SHA256: hex.EncodeToString(sum[:])})
+			index = append(index, backupFile{Source: source, Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, ScriptID: f.ScriptID, Bytes: len(f.Content), SHA256: hex.EncodeToString(sum[:])})
 		}
 	}
 	sort.Slice(index, func(i, j int) bool {

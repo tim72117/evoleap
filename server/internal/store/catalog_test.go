@@ -24,7 +24,7 @@ func TestCatalogRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := []ScriptExportFile{
-		{Source: ScriptSourceLesson, Path: "a.json", CourseID: cat.Courses[0].ID, LessonID: "1", Content: "{}"},
+		{Source: ScriptSourceLesson, Path: "a.json", CourseID: cat.Courses[0].ID, LessonID: "1", Content: "{}", ScriptID: "scimport0001"},
 		{Source: ScriptSourceStudio, Path: "b.json", Content: "{}"},
 	}
 	if len(cat.Translations) == 0 {
@@ -40,8 +40,18 @@ func TestCatalogRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(got, cat) {
 		t.Fatal("寫回後匯出的課程資訊不同")
 	}
-	if out, err := dst.ExportScripts(ctx, ""); err != nil || len(out) != 2 {
+	out, err := dst.ExportScripts(ctx, "")
+	if err != nil || len(out) != 2 {
 		t.Fatalf("腳本 %d 個,err %v", len(out), err)
+	}
+	if out[0].ScriptID != "scimport0001" || out[1].ScriptID == "" {
+		t.Errorf("匯入保留給定的 script id、沒給的補發: %+v", out)
+	}
+	if err := dst.ReplaceCatalog(ctx, cat, out, nil); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := dst.ExportScripts(ctx, ""); len(again) != 2 || again[0].ScriptID != out[0].ScriptID || again[1].ScriptID != out[1].ScriptID {
+		t.Errorf("db pull(ReplaceCatalog)之後 id 不變: %+v → %+v", out, again)
 	}
 	if err := dst.InitCatalog(ctx, cat, nil); !errors.Is(err, ErrCoursesExist) {
 		t.Fatalf("已有課程要拒絕,得到 %v", err)

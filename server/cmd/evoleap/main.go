@@ -34,9 +34,9 @@
 //	                                寫入一筆譯文(預設 draft、human;只有 published 會顯示在網站上),每次寫入記一筆異動紀錄
 //	i18n missing [-lang en] [-kind K]
 //	                                列出登記表有、譯文沒有(missing)或過時(stale)的欄位
-//	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上來源(lesson|studio)、所屬課程與課
+//	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上 script id、來源(lesson|studio)、所屬課程與課
 //	script get -path 路徑 [-out 檔案]
-//	script delete -path 路徑(刪已發布版本;還有課在用會拒絕)
+//	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕;同一路徑兩份都有時要用 -id)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
 //	db pull [-to 本機後端]        本機以正式機為準:唯讀讀出 -api 的課程資訊、腳本與草稿,送給本機後端(預設 http://localhost:8190)備份後寫入
@@ -125,7 +125,7 @@ var resources = []resource{
 	{name: "script", commands: []command{
 		{verb: "list", usage: "evoleap script list [-owners]", run: cmdScriptList},
 		{verb: "get", usage: "evoleap script get -path 路徑 [-out 檔案]", run: cmdScriptGet},
-		{verb: "delete", usage: "evoleap script delete -path 路徑(刪已發布版本;還有課在用會拒絕)", run: cmdScriptDelete},
+		{verb: "delete", usage: "evoleap script delete -id 腳本ID [-force](或 -path 路徑;同一路徑課程與研發基地各有一份時要用 -id;刪已發布版本,還有課在用會拒絕)", run: cmdScriptDelete},
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},
 		{verb: "draft-push", usage: "evoleap script draft-push -file 檔案 [-path 路徑] [-course ID -lesson ID]", run: cmdScriptDraftPush},
@@ -449,7 +449,7 @@ func cmdLessonSet(c *client, args []string) {
 // cmdScriptList 列出腳本檔(本機工具 web/scripts/lib/liveScripts.mjs 也用它);-owners 讀完整匯出但只輸出歸屬,不輸出內容。
 func cmdScriptList(c *client, args []string) {
 	fs := flag.NewFlagSet("script list", flag.ExitOnError)
-	owners := fs.Bool("owners", false, "附上來源(lesson|studio)、所屬課程與課")
+	owners := fs.Bool("owners", false, "附上 script id、來源(lesson|studio)、所屬課程與課")
 	parse(fs, args)
 	if !*owners {
 		var out struct {
@@ -464,6 +464,7 @@ func cmdScriptList(c *client, args []string) {
 		Source   string `json:"source"`
 		CourseID string `json:"courseId"`
 		LessonID string `json:"lessonId"`
+		ScriptID string `json:"scriptId"`
 	}
 	var out struct {
 		Files []file `json:"files"`

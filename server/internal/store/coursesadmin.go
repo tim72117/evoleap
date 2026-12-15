@@ -235,7 +235,7 @@ func attachIntroScript(tx *gorm.DB, courseID, path string) error {
 		}
 		return err
 	}
-	if err := tx.Create(&lessonFileRow{Path: path, CourseID: courseID, Content: studio.Content}).Error; err != nil {
+	if err := tx.Create(&lessonFileRow{Path: path, CourseID: courseID, Content: studio.Content, ScriptID: studio.ScriptID}).Error; err != nil {
 		return err
 	}
 	return tx.Where("path = ?", path).Delete(&studioFileRow{}).Error
@@ -396,34 +396,117 @@ func (s *Store) PutScript(ctx context.Context, user, path, courseID, lessonID st
 	})
 }
 
-// DeleteScript 刪除一個已發布的腳本檔(課程的與研發基地的)並記一筆修改紀錄;草稿另外用 DropScriptDraft。
-// 還有課或課程簡介影片指到它時拒絕。
-func (s *Store) DeleteScript(ctx context.Context, user, path string) error {
+// scriptRef 是 lesson_files 或 studio_files 裡的一份腳本檔(同一個路徑可以兩邊各有一份,用 script_id 區分)。
+type scriptRef struct {
+	Source   string
+	Path     string
+	ScriptID string
+	CourseID string
+	LessonID string
+}
+
+func (r scriptRef) describe() string {
+	if r.Source == ScriptSourceStudio {
+		return fmt.Sprintf("研發基地的(scriptId %s)", r.ScriptID)
+	}
+	return fmt.Sprintf("課程 %s 的 %s(scriptId %s)", r.CourseID, lessonLabel(r.LessonID), r.ScriptID)
+}
+
+func scriptRefs(tx *gorm.DB, col, val string) ([]scriptRef, error) {
+	var lf []lessonFileRow
+	if err := tx.Where(col+" = ?", val).Find(&lf).Error; err != nil {
+		return nil, err
+	}
+	var sf []studioFileRow
+	if err := tx.Where(col+" = ?", val).Find(&sf).Error; err != nil {
+		return nil, err
+	}
+	var out []scriptRef
+	for _, r := range lf {
+		out = append(out, scriptRef{ScriptSourceLesson, r.Path, r.ScriptID, r.CourseID, r.LessonID})
+	}
+	for _, r := range sf {
+		out = append(out, scriptRef{Source: ScriptSourceStudio, Path: r.Path, ScriptID: r.ScriptID})
+	}
+	return out, nil
+}
+
+// DeleteScript 依路徑刪除一個已發布的腳本檔:同一路徑課程與研發基地各有一份時拒絕並列出兩份的 script id(改用 DeleteScriptByID);
+// 只有一份就刪那一份。規則同 DeleteScriptByID。
+func (s *Store) DeleteScript(ctx context.Context, user, path string, force bool) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var used int64
-		if err := tx.Model(&lessonRow{}).Where("script = ?", path).Count(&used).Error; err != nil {
-			return err
-		}
-		intro, err := introOwner(tx, path)
+		refs, err := scriptRefs(tx, "path", path)
 		if err != nil {
 			return err
 		}
-		if used > 0 || intro != "" {
-			return invalid("%s 還有課或課程簡介影片在用,先改掉指向再刪", path)
+		switch len(refs) {
+		case 0:
+			return ErrLessonFileNotFound
+		case 1:
+			return s.deleteScriptRef(tx, user, refs[0], force)
 		}
-		var deleted int64
-		for _, m := range []any{&lessonFileRow{}, &studioFileRow{}} {
-			res := tx.Where("path = ?", path).Delete(m)
-			if res.Error != nil {
-				return res.Error
-			}
-			deleted += res.RowsAffected
+		return invalid("%s 同時有兩份:%s、%s;請用 script id 指定要刪哪一份", path, refs[0].describe(), refs[1].describe())
+	})
+}
+
+// DeleteScriptByID 依 script id 精確刪除那一份腳本檔並記一筆修改紀錄;草稿另外用 DropScriptDraft。
+// 還有課的 script 指到它的路徑、或課程簡介影片在用時拒絕;刪的是課程擁有的 .voice.json/.mix.json、
+// 而它的主腳本還是那一課的 script 時也拒絕,除非 force。
+func (s *Store) DeleteScriptByID(ctx context.Context, user, id string, force bool) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		refs, err := scriptRefs(tx, "script_id", id)
+		if err != nil {
+			return err
 		}
-		if deleted == 0 {
+		if len(refs) == 0 {
 			return ErrLessonFileNotFound
 		}
-		return s.recordChange(tx, user, "script.delete", path, map[string]any{})
+		return s.deleteScriptRef(tx, user, refs[0], force)
 	})
+}
+
+func (s *Store) deleteScriptRef(tx *gorm.DB, user string, ref scriptRef, force bool) error {
+	var used int64
+	if err := tx.Model(&lessonRow{}).Where("script = ?", ref.Path).Count(&used).Error; err != nil {
+		return err
+	}
+	intro, err := introOwner(tx, ref.Path)
+	if err != nil {
+		return err
+	}
+	if used > 0 || intro != "" {
+		return invalid("%s 還有課或課程簡介影片在用,先改掉指向再刪", ref.Path)
+	}
+	if ref.Source == ScriptSourceLesson && !force {
+		for ext, name := range map[string]string{".voice.json": "旁白清單", ".mix.json": "音軌清單"} {
+			if !strings.HasSuffix(ref.Path, ext) {
+				continue
+			}
+			base := strings.TrimSuffix(ref.Path, ext) + ".json"
+			var users []lessonRow
+			if err := tx.Where("script = ?", base).Limit(1).Find(&users).Error; err != nil {
+				return err
+			}
+			if len(users) > 0 {
+				return invalid("%s 的主腳本 %s 還被課程 %s 的 %s 在用,刪了這份%s播放會缺檔;確定要刪請加 force", ref.Path, base, users[0].CourseID, lessonLabel(users[0].ID), name)
+			}
+		}
+	}
+	var m any = &studioFileRow{}
+	if ref.Source == ScriptSourceLesson {
+		m = &lessonFileRow{}
+	}
+	if err := tx.Where("script_id = ?", ref.ScriptID).Delete(m).Error; err != nil {
+		return err
+	}
+	return s.recordChange(tx, user, "script.delete", ref.Path, map[string]any{"source": ref.Source, "scriptId": ref.ScriptID})
+}
+
+func lessonLabel(id string) string {
+	if id == "" {
+		return "(課程底下)"
+	}
+	return id
 }
 
 // validateScript 檢查腳本的路徑與內容(直接寫入與草稿共用)。
@@ -459,6 +542,18 @@ func checkScriptTarget(tx *gorm.DB, path, courseID, lessonID string) error {
 	return nil
 }
 
+// studioScriptID 回傳研發基地裡這個路徑現有那份的 script id;沒有回空字串(新建時再發)。
+func studioScriptID(tx *gorm.DB, path string) (string, error) {
+	var ids []string
+	if err := tx.Model(&studioFileRow{}).Where("path = ?", path).Limit(1).Pluck("script_id", &ids).Error; err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return ids[0], nil
+}
+
 // putScript 在呼叫端的交易裡寫入已發布版本並記一筆修改紀錄(action:script.put 或 script.publish)。
 func (s *Store) putScript(tx *gorm.DB, user, action, path, courseID, lessonID string, content []byte) error {
 	var owned lessonFileRow
@@ -473,6 +568,11 @@ func (s *Store) putScript(tx *gorm.DB, user, action, path, courseID, lessonID st
 			return err
 		}
 		row := lessonFileRow{Path: path, CourseID: courseID, LessonID: lessonID, Content: string(content)}
+		if exists {
+			row.ScriptID = owned.ScriptID
+		} else if row.ScriptID, err = studioScriptID(tx, path); err != nil {
+			return err
+		}
 		if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, DoUpdates: clause.AssignmentColumns([]string{"content"})}).Create(&row).Error; err != nil {
 			return err
 		}
@@ -491,7 +591,11 @@ func (s *Store) putScript(tx *gorm.DB, user, action, path, courseID, lessonID st
 			return err
 		}
 		if owner != "" {
-			if err := tx.Create(&lessonFileRow{Path: path, CourseID: owner, Content: string(content)}).Error; err != nil {
+			sid, err := studioScriptID(tx, path)
+			if err != nil {
+				return err
+			}
+			if err := tx.Create(&lessonFileRow{Path: path, CourseID: owner, Content: string(content), ScriptID: sid}).Error; err != nil {
 				return err
 			}
 			if err := tx.Where("path = ?", path).Delete(&studioFileRow{}).Error; err != nil {

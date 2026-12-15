@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-15
+
+資料庫有新增欄位:`lesson_files`、`studio_files` 各加 `script_id`(含唯一索引),伺服器啟動時自動補發,可重複執行,不需手動遷移。有行為變更:依路徑刪除腳本(`DELETE /api/admin/scripts/{path}`、`evoleap script delete -path`)在課程與研發基地各有一份時改成拒絕,不再兩份一起刪;Go 的 `store.DeleteScript` 多一個 `force` 參數。
+
+### 新增
+
+- 每一份腳本檔(`lesson_files`、`studio_files`)有自己的唯一 `script_id`(啟動時補發,匯出/匯入/備份保留;`script list -owners` 多回 `scriptId`);`evoleap script delete -id <scriptId> [-force]`(`DELETE /api/admin/scripts/by-id/{scriptId}`)精確刪那一份,依路徑刪在課程與研發基地各有一份時改成拒絕並列出兩個 id,不再兩份一起刪;刪課程擁有、且主腳本還在用的 `.voice.json`/`.mix.json` 要 `force`。主鍵仍是 path(過渡期)。
+
+### 變更
+
+- 隱私權政策(中英文)補上 Google Ads 廣告成效追蹤說明(註冊成功 `sign_up` 事件、cookie、退出方式),最後更新日期改為 2026-12-15。
+- 研發基地移除「開發 → 直式舞台」頁(`/studio/portrait`,文字已存 omixor DOC-28);「開發」頁籤預設頁改為演員互動。直式舞台本身(`live/`、播放器、課程腳本)不變。
+
 ## [0.84.0] - 2026-12-15
 
 沒有資料庫變更、沒有破壞性變更。

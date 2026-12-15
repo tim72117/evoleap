@@ -798,7 +798,7 @@ packs/<name>/
 
 ## 調度(試做)
 
-目的:直式舞台放不下兩位演員並排,改成共用同一塊位置、輪流到前景(電影的「場面調度 / blocking」)。程式在 `blocking.ts`(純函式,有單元測試),舞台在 `stage.ts` 套用;試做腳本 `資料庫的 demo/blocking-demo.json`,在研發基地「開發 → 直式舞台」的試做播放。
+目的:直式舞台放不下兩位演員並排,改成共用同一塊位置、輪流到前景(電影的「場面調度 / blocking」)。程式在 `blocking.ts`(純函式,有單元測試),舞台在 `stage.ts` 套用;試做腳本 `資料庫的 demo/blocking-demo.json`,可在 `/materials/promo?script=demo/blocking-demo.json&aspect=portrait` 播放。
 
 - 腳本頂層 `"blocking": { "cast": ["claude", "browser"], "shot": "depth", "auto": true }`:`cast` 是參與調度的演員(一開始由前到後),通常放在同一個 `place`。
 - 構圖 `shot`:`depth` 縱深構圖(staging in depth:前景完整;後景縮小、變暗、失焦,直式從上緣、橫式從左側露出一截)、`pip` 子母畫面(picture-in-picture,後景縮成角落的小畫面疊在前景上)、`single` 單人鏡頭(只看得到前景)。

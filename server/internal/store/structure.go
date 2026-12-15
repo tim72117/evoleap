@@ -484,7 +484,7 @@ func moveFilesToStudio(tx *gorm.DB, query string, args ...any) error {
 	moved := make([]studioFileRow, len(files))
 	paths := make([]string, len(files))
 	for i, f := range files {
-		moved[i] = studioFileRow{Path: f.Path, Content: f.Content}
+		moved[i] = studioFileRow{Path: f.Path, Content: f.Content, ScriptID: f.ScriptID}
 		paths[i] = f.Path
 	}
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, DoUpdates: clause.AssignmentColumns([]string{"content"})}).Create(&moved).Error; err != nil {

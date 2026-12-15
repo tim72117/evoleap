@@ -136,9 +136,9 @@ func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) err
 			if !known[f.CourseID] {
 				return nil, invalid("腳本 %s 屬於清單沒有的課程 %q", f.Path, f.CourseID)
 			}
-			lessons = append(lessons, lessonFileRow{Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Content: f.Content})
+			lessons = append(lessons, lessonFileRow{Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Content: f.Content, ScriptID: f.ScriptID})
 		case ScriptSourceStudio:
-			studio = append(studio, studioFileRow{Path: f.Path, Content: f.Content})
+			studio = append(studio, studioFileRow{Path: f.Path, Content: f.Content, ScriptID: f.ScriptID})
 		default:
 			return nil, invalid("source 只能是 lesson 或 studio:%q", f.Source)
 		}

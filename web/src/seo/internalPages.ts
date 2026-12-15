@@ -32,7 +32,6 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/vibe-coding/15-2', 'L2 基礎 15.2 試做'],
     ['/studio/vibe-coding/15-3', 'L2 基礎 15.3 試做'],
     ['/studio/kids-web/xray', '兒童網頁課 X 光眼鏡草稿'],
-    ['/studio/portrait', '直式舞台'],
     ['/studio/picture-book', '兒童繪本'],
     ['/studio/math-fraction', '數學實例化：分數披薩'],
     ['/studio/math-area', '數學實例化：圍籬與面積'],

@@ -22,6 +22,9 @@ import (
 )
 
 // openTestStore 開一個乾淨的資料庫:有設定 TEST_DATABASE_URL 時用 Postgres(和正式環境相同,CI 會跑),否則用暫存的 SQLite。
+// lastTestDSN 是最近一次 openTestStore 用的連線字串(測試要直接補資料列時用)。
+var lastTestDSN string
+
 func openTestStore(t *testing.T) *store.Store {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
@@ -37,12 +40,30 @@ func openTestStore(t *testing.T) *store.Store {
 			t.Fatal(err)
 		}
 	}
+	lastTestDSN = dsn
 	st, err := storetest.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
 	return st
+}
+
+// insertStudioFileRaw 直接在 studio_files 補一列(模擬同一路徑課程與研發基地各有一份);path、content 要是測試常數。
+func insertStudioFileRaw(t *testing.T, path, content, scriptID string) {
+	t.Helper()
+	driver := "sqlite"
+	if os.Getenv("TEST_DATABASE_URL") != "" {
+		driver = "pgx"
+	}
+	db, err := sql.Open(driver, lastTestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("INSERT INTO studio_files (path, content, script_id) VALUES ('" + path + "', '" + content + "', '" + scriptID + "')"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // googleServer 回傳可以用假憑證登入的伺服器:憑證內容就是 identities 的 key。

@@ -52,6 +52,9 @@ const sections: LegalSection[] = [
             <strong>網站使用統計</strong>：透過 Google Analytics 4 蒐集的瀏覽頁面、互動事件、裝置與大略地區等資料。
           </li>
           <li>
+            <strong>廣告成效追蹤</strong>：註冊成功時，會向 Google Analytics 送出一個不含個人資料的「註冊成功」事件（只有註冊方式），供 Google Ads 計算廣告帶來多少註冊（見「廣告成效追蹤（Google Ads）」）。
+          </li>
+          <li>
             <strong>伺服器存取記錄</strong>：代管服務自動留下的 IP 位址、時間、請求網址等。課程的旁白音檔放在 Google Cloud Storage（同樣位於臺灣），播放時您的瀏覽器會直接向 storage.googleapis.com 下載。
           </li>
           <li>
@@ -180,7 +183,7 @@ const sections: LegalSection[] = [
             <strong>瀏覽的頁面：</strong>網址路徑、頁面標題、來源網頁（Referer）。內部用的頁面（提案、文件、素材頁）不會送出。
           </li>
           <li>
-            <strong>互動事件：</strong>例如按下「複製提示詞」按鈕（只記錄發生在哪一頁，不包含複製的內容）；以及 GA 自動記錄的事件，例如第一次造訪、工作階段開始、停留與互動時間。依我們在 GA 後台的設定，也可能包括捲動頁面、點擊外部連結等「加強型評估」事件。
+            <strong>互動事件：</strong>例如按下「複製提示詞」按鈕（只記錄發生在哪一頁，不包含複製的內容）；註冊成功時的「註冊成功」事件（見下一節「廣告成效追蹤」）；以及 GA 自動記錄的事件，例如第一次造訪、工作階段開始、停留與互動時間。依我們在 GA 後台的設定，也可能包括捲動頁面、點擊外部連結等「加強型評估」事件。
           </li>
           <li>
             <strong>裝置資訊：</strong>裝置類型、瀏覽器、作業系統、螢幕解析度、語言設定。
@@ -193,7 +196,7 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          我們<strong>不會</strong>把您的姓名、Email、帳號編號或任何帳號資料傳給 GA，也不把 GA 資料用於廣告投放。我們在 GA 中只看到彙整後的統計報表，無法用它認出特定的人。
+          我們<strong>不會</strong>把您的姓名、Email、帳號編號或任何帳號資料傳給 GA，也不使用 GA 的再行銷或廣告受眾功能對您個別投放廣告。我們在 GA 中只看到彙整後的統計報表，無法用它認出特定的人。GA 資料僅用於統計，以及下一節所述的廣告成效衡量。
         </p>
         <p>
           GA 中與 cookie、訪客識別碼相關的事件資料，依我們在 GA 後台設定的保存期限自動刪除（GA4 預設為 2 個月）；彙整後的統計報表不含可識別個人的資料，可能保存較久。
@@ -208,6 +211,45 @@ const sections: LegalSection[] = [
         <p>
           Google 如何處理這些資料，請參考{' '}
           <Ext href="https://policies.google.com/technologies/partner-sites?hl=zh-TW">Google 如何使用採用其服務的網站或應用程式中的資訊</Ext>。
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'ad-conversion',
+    title: '廣告成效追蹤（Google Ads）',
+    body: (
+      <>
+        <p>
+          我們可能在 Google、搜尋或其他網站上刊登本網站的廣告。為了知道廣告是否有效，我們把 Google Analytics 與 Google Ads 帳戶連結，讓 Google Ads 能計算「看過或點過我們廣告的人，後來有多少人完成註冊」。
+        </p>
+        <h3>蒐集什麼</h3>
+        <ul>
+          <li>
+            您<strong>註冊成功</strong>時，網站會向 Google Analytics 送出一個名為 <code>sign_up</code> 的事件，內容只有註冊方式（<code>password</code>＝Email 與密碼，或 <code>google</code>＝Google 帳號）。<strong>不包含</strong>您的姓名、Email、密碼或帳號編號。登入既有帳號不會送出這個事件。
+          </li>
+          <li>
+            若您是點擊 Google 廣告進站，Google 可能把這次點擊與上述註冊事件對應起來，用來統計廣告成效。這部分由 Google 依其政策處理，我們無法得知是哪一位使用者。
+          </li>
+        </ul>
+        <h3>用途</h3>
+        <p>
+          只用來衡量廣告成效、調整預算與廣告內容。我們不會用它建立您的個人檔案，也不會把您的 Email 或帳號資料提供給 Google Ads。
+        </p>
+        <h3>Cookie</h3>
+        <p>
+          這項追蹤使用與「網站使用統計」相同的 <code>_ga</code> 與 <code>_ga_&lt;ID&gt;</code> cookie；Google 也可能在您點擊廣告時，於您的瀏覽器設定 Google 自己的廣告相關 cookie，用來把廣告點擊與後續行為對應起來（見「Cookie 一覽」）。
+        </p>
+        <h3>如何退出</h3>
+        <ul>
+          <li>
+            到 <Ext href="https://adssettings.google.com/?hl=zh-TW">Google 廣告設定</Ext>關閉個人化廣告；若要完全不被廣告成效追蹤，可在瀏覽器封鎖或刪除本網站與 Google 的 cookie，或使用阻擋追蹤的擴充功能，以及 <Ext href="https://tools.google.com/dlpage/gaoptout?hl=zh-TW">Google Analytics 選擇停用瀏覽器外掛程式</Ext>。
+          </li>
+          <li>退出不影響您註冊、登入或觀看課程。</li>
+        </ul>
+        <p>
+          Google 如何使用這些資料，請參考{' '}
+          <Ext href="https://policies.google.com/technologies/ads?hl=zh-TW">Google 廣告技術說明</Ext>。
         </p>
       </>
     ),
@@ -314,6 +356,12 @@ const sections: LegalSection[] = [
               '放送廣告、個人化廣告、統計廣告的顯示與點擊。只有看到廣告的頁面才會設定（見「廣告」）。',
               '依各供應商的設定，詳見 Google 廣告技術說明',
             ],
+            [
+              '由 Google 決定',
+              'Google（第三方）',
+              '您點擊本網站的 Google 廣告進站時，用來把廣告點擊與後續的註冊對應起來（見「廣告成效追蹤（Google Ads）」）。',
+              '依 Google 的設定，詳見 Google 廣告技術說明',
+            ],
           ]}
         />
         <p>
@@ -330,10 +378,10 @@ const sections: LegalSection[] = [
         <p>依個資法第 8 條，說明如下：</p>
         <ul>
           <li>
-            <strong>蒐集目的：</strong>提供網站與課程服務、會員帳號管理與登入驗證、付費訂閱的開通、續訂、取消與退款處理、網站使用情形的統計分析與服務改善、網站維運與資訊安全管理、回應您的請求。
+            <strong>蒐集目的：</strong>提供網站與課程服務、會員帳號管理與登入驗證、付費訂閱的開通、續訂、取消與退款處理、網站使用情形的統計分析、廣告成效衡量與服務改善、網站維運與資訊安全管理、回應您的請求。
           </li>
           <li>
-            <strong>資料類別：</strong>帳號資料（Email、名稱、密碼雜湊值、Google 帳號 ID）；訂閱紀錄（訂閱編號、方案、價格編號、訂閱狀態、當期起訖時間、取消時間，以及交易編號、付款與退款時間）；訪客上課紀錄（隨機訪客代號、打開的課程與語言版、時間、播放時間、裝置類型、進站來源網域、播放器載入結果、頁面停留時間、瀏覽足跡）；登入與訪客 cookie；GA 統計資料（瀏覽頁面、互動事件、裝置資訊、大略地區、訪客識別碼）；伺服器存取記錄（IP 位址、時間、請求網址、User-Agent、Referer 等）。
+            <strong>資料類別：</strong>帳號資料（Email、名稱、密碼雜湊值、Google 帳號 ID）；訂閱紀錄（訂閱編號、方案、價格編號、訂閱狀態、當期起訖時間、取消時間，以及交易編號、付款與退款時間）；訪客上課紀錄（隨機訪客代號、打開的課程與語言版、時間、播放時間、裝置類型、進站來源網域、播放器載入結果、頁面停留時間、瀏覽足跡）；登入與訪客 cookie；GA 統計資料（瀏覽頁面、互動事件、裝置資訊、大略地區、訪客識別碼）；廣告成效追蹤資料（註冊成功事件與註冊方式、廣告點擊對應）；伺服器存取記錄（IP 位址、時間、請求網址、User-Agent、Referer 等）。
           </li>
           <li>
             <strong>利用期間：</strong>見下一節「保存期間」。
@@ -342,7 +390,7 @@ const sections: LegalSection[] = [
             <strong>利用地區：</strong>帳號資料存放於 Google Cloud 位於臺灣的資料中心。伺服器存取記錄與 GA 資料由 Google 處理，可能存放或處理於臺灣境外的 Google 資料中心。Paddle 位於臺灣境外，您在結帳時提供的資料與我們交給 Paddle 的 Email、帳號編號會傳送到境外處理。
           </li>
           <li>
-            <strong>利用對象：</strong>我們；受我們委託處理資料的 Google（Google Cloud 代管網站與資料庫、Google Analytics 統計、Google 帳號登入）；處理訂單與付款的 Paddle；提供廣告的 Google 與第三方供應商（由您的瀏覽器直接提供，見「廣告」）；另於法律要求時，提供給依法有權調閱的機關。
+            <strong>利用對象：</strong>我們；受我們委託處理資料的 Google（Google Cloud 代管網站與資料庫、Google Analytics 統計、Google Ads 廣告成效衡量、Google 帳號登入）；處理訂單與付款的 Paddle；提供廣告的 Google 與第三方供應商（由您的瀏覽器直接提供，見「廣告」）；另於法律要求時，提供給依法有權調閱的機關。
           </li>
           <li>
             <strong>利用方式：</strong>以自動化系統蒐集、儲存與處理；統計資料以彙整報表方式查看；帳號資料與存取記錄於維運、排查問題或處理您的請求時由我們查閱。

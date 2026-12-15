@@ -21,18 +21,56 @@ type lessonFileRow struct {
 	CourseID string `gorm:"size:64;not null;index:idx_lesson_files_lesson"`
 	LessonID string `gorm:"size:32;not null;index:idx_lesson_files_lesson"`
 	Content  string `gorm:"type:text;not null"`
+	// ScriptID 是這一份檔自己的唯一 id(sc 加 10 個十六進位字元,不含語意):新增時產生、永遠不變,搬到另一張表時帶著走;
+	// 同一個路徑可以在 lesson_files、studio_files 各有一份,用它指定要動哪一份(過渡期,主鍵仍是 path)。
+	ScriptID string `gorm:"column:script_id;size:16;uniqueIndex:idx_lesson_files_script_id" json:"scriptId"`
 }
 
 func (lessonFileRow) TableName() string { return "lesson_files" }
+
+func (r *lessonFileRow) BeforeCreate(*gorm.DB) error {
+	if r.ScriptID == "" {
+		r.ScriptID = newScriptID()
+	}
+	return nil
+}
 
 // studioFileRow 是不屬於任何一課、只給研發基地用的腳本檔(lab/、promo/ 與草稿),只有管理員拿得到。
 // 腳本目錄裡沒有掛在任何一課底下的 .json 都放這裡。
 type studioFileRow struct {
 	Path    string `gorm:"primaryKey;size:200"`
 	Content string `gorm:"type:text;not null"`
+	// ScriptID 見 lessonFileRow
+	ScriptID       string `gorm:"column:script_id;size:16;uniqueIndex:idx_studio_files_script_id" json:"scriptId"`
 }
 
 func (studioFileRow) TableName() string { return "studio_files" }
+
+func (r *studioFileRow) BeforeCreate(*gorm.DB) error {
+	if r.ScriptID == "" {
+		r.ScriptID = newScriptID()
+	}
+	return nil
+}
+
+// newScriptID 產生一份腳本檔的 id(sc 加 10 個十六進位字元)
+func newScriptID() string { return "sc" + newID()[:10] }
+
+// fillScriptIDs 替還沒有 script_id 的腳本檔補上 id;只寫還是空的(可重複執行,多個伺服器同時啟動時後到的不會蓋掉先寫的)。
+func fillScriptIDs(tx *gorm.DB) error {
+	for _, m := range []any{&lessonFileRow{}, &studioFileRow{}} {
+		var paths []string
+		if err := tx.Model(m).Where("script_id IS NULL OR script_id = ''").Pluck("path", &paths).Error; err != nil {
+			return err
+		}
+		for _, p := range paths {
+			if err := tx.Model(m).Where("path = ? AND (script_id IS NULL OR script_id = '')", p).Update("script_id", newScriptID()).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 // ErrLessonFileNotFound 是查不到這個腳本檔時回傳的錯誤。
 var ErrLessonFileNotFound = errors.New("lesson file not found")
@@ -184,7 +222,7 @@ func syncLessonFiles(tx *gorm.DB, seeds []courseSeedRow, files seedFiles) error 
 			moved := make([]studioFileRow, len(dropped))
 			paths := make([]string, len(dropped))
 			for i, r := range dropped {
-				moved[i] = studioFileRow{Path: r.Path, Content: r.Content}
+				moved[i] = studioFileRow{Path: r.Path, Content: r.Content, ScriptID: r.ScriptID}
 				paths[i] = r.Path
 			}
 			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(moved, 20).Error; err != nil {

@@ -22,7 +22,6 @@ const LEVELS: Tab[] = [
 /** 開發中:已有原型或試做、還在做的功能。 */
 const DEV: Tab[] = [
   { to: '/studio/actor-interaction/showcase', label: '演員互動', match: '/studio/actor-interaction' },
-  { to: '/studio/portrait', label: '直式舞台' },
   { to: '/studio/picture-book', label: '兒童繪本' },
   { to: '/studio/practice', label: '動手練習' },
   { to: '/studio/agent-studio', label: '虛擬開發介面' },
@@ -40,7 +39,7 @@ const DOCS: Tab[] = [
 const SECTIONS: Section[] = [
   { id: 'members', label: '會員', to: '/studio/members' },
   { id: 'levels', label: '課程', to: '/studio/ai-tips', tabs: LEVELS },
-  { id: 'dev', label: '開發', to: '/studio/portrait', tabs: DEV },
+  { id: 'dev', label: '開發', to: '/studio/actor-interaction/showcase', tabs: DEV },
   { id: 'docs', label: '文件', to: '/studio/docs', tabs: DOCS, wrapTabs: true },
   { id: 'tools', label: '工具', to: '/materials' },
 ]
