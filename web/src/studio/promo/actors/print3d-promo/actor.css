@@ -10,6 +10,8 @@
 .A-print3d-promo .pill { display: inline-block; padding: 18px 48px; border-radius: 99px; font-size: 64px; font-weight: 900; color: #fff; border: 6px solid #fff; box-shadow: 0 16px 30px -12px rgba(80,30,90,.5); white-space: nowrap; }
 .A-print3d-promo .bubble { display: inline-block; background: #fff; border-radius: 48px; padding: 30px 50px; box-shadow: 0 10px 0 rgba(43,33,64,.14), 0 26px 40px -20px rgba(80,30,90,.45); white-space: nowrap; }
 .A-print3d-promo .big { font-size: 76px; font-weight: 900; line-height: 1.25; }
+.A-print3d-promo .wave { display: inline-flex; align-items: center; gap: 9px; height: 76px; margin-left: 30px; vertical-align: middle; }
+.A-print3d-promo .wave i { width: 12px; height: 76px; border-radius: 6px; background: #ff7a2f; }
 .A-print3d-promo .title { font-size: 196px; font-weight: 900; line-height: 1.1; background: linear-gradient(180deg,#ff8a2a 10%,#f5367a 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 7px 0 #fff) drop-shadow(0 18px 24px rgba(245,54,122,.3)); white-space: nowrap; }
 .A-print3d-promo .tile { position: absolute; width: 420px; height: 245px; border-radius: 44px; border: 7px solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; box-shadow: 0 22px 34px -18px rgba(60,20,80,.55); }
 .A-print3d-promo .tile .ics { display: flex; height: 104px; gap: 6px; justify-content: center; }
@@ -19,4 +21,8 @@
 /* 有背景層(print3d-promo-back)的腳本:課程演員的直式版面(原本為 1040×1160 設計,縮小放進框裡時的高度分配) */
 .st-cast:has(.A-print3d-promo-back) .A-print3d-layers.pl-tallscreen .pl-scene { flex: 0 0 498px !important; }
 .st-cast:has(.A-print3d-promo-back) .A-print3d-layers.pl-tallscreen .pl-panel { flex: 1 1 0 !important; min-height: 0 !important; overflow: hidden !important; }
-.st-cast:has(.A-print3d-promo-back) .A-print3d-nametag.nt-tallscreen { grid-template-rows: 116px 355px minmax(0, 1fr) !important; }
+/* 直式宣傳片裡的虛擬滑鼠放大加強,手機上一眼看得到:大游標、黃色光暈、點擊時的粗圓環 */
+.live-stage:has(.A-print3d-promo-back) .st-cursor { width: 170px; height: 170px; margin: -18px 0 0 -28px; filter: drop-shadow(0 10px 14px rgba(43,33,64,.45)); }
+.live-stage:has(.A-print3d-promo-back) .st-cursor::before { content: ""; position: absolute; left: -58px; top: -72px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(255,214,10,.75) 0 38%, rgba(255,214,10,0) 70%); }
+.live-stage:has(.A-print3d-promo-back) .st-cursor svg { position: relative; fill: #f5367a; stroke: #fff; stroke-width: 2.2; stroke-linejoin: round; }
+.live-stage:has(.A-print3d-promo-back) .st-ripple { left: -130px; top: -130px; width: 260px; height: 260px; box-sizing: border-box; background: rgba(245,54,122,.45); border: 16px solid #f5367a; }

@@ -46,6 +46,7 @@ import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
 import { webSize } from '../../webSize'
+import { browserLoader, loadRemoteSites } from './siteModules'
 import { isForwarded, markHandled, markLive, takeOver, watchSurface } from '../../liveSurface'
 import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
@@ -76,7 +77,25 @@ async function loadSites(script: unknown): Promise<void> {
     } else if (v && typeof v === 'object') Object.values(v).forEach(walk)
   }
   walk(script)
-  await Promise.all([...used].filter((id) => !SITES[id]).map((id) => LOADERS.get(id)!()))
+  // 遠端模組清單裡有的用遠端版(siteModules.ts),其他用打包內建的
+  const loader = browserLoader()
+  const remote = loader ? await loadRemoteSites([...used], (script as { modules?: Record<string, string> } | null)?.modules ?? {}, loader) : null
+  await Promise.all(
+    [...used].map(async (id) => {
+      const found = remote?.get(id)
+      if (found) {
+        if (SITES[id]?.remote === found.url) return
+        const { url, ...files } = found
+        SITES[id] = { ...files, remote: url }
+        prepared.delete(id)
+        return
+      }
+      if (SITES[id] && !SITES[id].remote) return
+      delete SITES[id]
+      prepared.delete(id)
+      await LOADERS.get(id)!()
+    }),
+  )
   await null // 確定離開呼叫端(可能在 React 的 effect 裡),下面的 renderHtml 才畫得出來
   for (const id of used) if (SITES[id]?.component) prepare(id)
 }
@@ -96,6 +115,8 @@ interface SiteFiles {
   /** React 版:有的話畫面由它產生,title 取代 <title> */
   component?: ComponentType
   title?: string
+  /** 遠端模組版:它的網址;html 是網頁內容(不是整份 HTML 文件) */
+  remote?: string
 }
 const SITES: Record<string, SiteFiles> = {}
 function addSites(raw: Record<string, string>): void {
@@ -180,6 +201,8 @@ function prepare(id: string): Prepared {
   let html: string
   if (f.component) {
     html = renderHtml(f.component, id)
+  } else if (f.remote) {
+    html = f.html
   } else {
     const doc = new DOMParser().parseFromString(f.html, 'text/html')
     doc.querySelectorAll('link[rel="stylesheet"], script, style').forEach((n) => n.remove())

@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	dbPath := flag.String("db", "shuttle.db", "DATABASE_URL 未設定時寫入的本機 SQLite 檔案")
+	dbPath := flag.String("db", "", "只給測試:DATABASE_URL 未設定時改寫這個 SQLite 檔案;沒指定就結束")
 	flag.Parse()
 
 	dsn := os.Getenv("DATABASE_URL")
@@ -26,6 +26,9 @@ func main() {
 		// Cloud Run Job 上一定要有資料庫機密,不能寫進容器裡的暫存檔還顯示成功
 		if os.Getenv("CLOUD_RUN_JOB") != "" {
 			log.Fatal("寫入課程資料需要 DATABASE_URL")
+		}
+		if *dbPath == "" {
+			log.Fatal("未設定 DATABASE_URL;要寫 SQLite 請帶 -db 檔案路徑")
 		}
 		dsn = *dbPath
 	}

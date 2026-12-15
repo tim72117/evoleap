@@ -105,8 +105,21 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 
 // InitCatalog 把課程資訊與腳本檔寫進還沒有任何課程的資料庫;全部在一個交易裡,失敗整批不寫。
 func (s *Store) InitCatalog(ctx context.Context, cat Catalog, files []ScriptExportFile) error {
+	write, err := catalogWriter(cat, files)
+	if err != nil {
+		return err
+	}
+	if err := s.db.WithContext(ctx).Transaction(write); err != nil {
+		return err
+	}
+	s.i18n.clear()
+	return nil
+}
+
+// catalogWriter 先檢查內容,回傳在交易裡把課程資訊與腳本寫進空資料庫的動作(InitCatalog、ReplaceCatalog 共用)。
+func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) error, error) {
 	if len(cat.Courses) == 0 {
-		return invalid("courses 不能是空的")
+		return nil, invalid("courses 不能是空的")
 	}
 	known := map[string]bool{}
 	for _, c := range cat.Courses {
@@ -116,28 +129,28 @@ func (s *Store) InitCatalog(ctx context.Context, cat Catalog, files []ScriptExpo
 	var studio []studioFileRow
 	for _, f := range files {
 		if !strings.HasSuffix(f.Path, ".json") || strings.Contains(f.Path, "..") || strings.HasPrefix(f.Path, "/") {
-			return invalid("不合法的腳本路徑 %q", f.Path)
+			return nil, invalid("不合法的腳本路徑 %q", f.Path)
 		}
 		switch f.Source {
 		case ScriptSourceLesson:
 			if !known[f.CourseID] {
-				return invalid("腳本 %s 屬於清單沒有的課程 %q", f.Path, f.CourseID)
+				return nil, invalid("腳本 %s 屬於清單沒有的課程 %q", f.Path, f.CourseID)
 			}
 			lessons = append(lessons, lessonFileRow{Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Content: f.Content})
 		case ScriptSourceStudio:
 			studio = append(studio, studioFileRow{Path: f.Path, Content: f.Content})
 		default:
-			return invalid("source 只能是 lesson 或 studio:%q", f.Source)
+			return nil, invalid("source 只能是 lesson 或 studio:%q", f.Source)
 		}
 	}
 	var trs []i18nTranslationRow
 	for _, t := range cat.Translations {
 		if !validI18nKind(t.Kind) || !validI18nStatus(t.Status) || t.Ref == "" || t.Path == "" || t.Lang == "" {
-			return invalid("不合法的譯文 %s %s %s", t.Kind, t.Ref, t.Path)
+			return nil, invalid("不合法的譯文 %s %s %s", t.Kind, t.Ref, t.Path)
 		}
 		trs = append(trs, i18nTranslationRow{Kind: t.Kind, Ref: t.Ref, Path: t.Path, Lang: t.Lang, Value: t.Value, Status: t.Status, SourceHash: t.SourceHash, Origin: t.Origin, Model: t.Model, UpdatedBy: "init", UpdatedAt: now()})
 	}
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return func(tx *gorm.DB) error {
 		if empty, err := noCourses(tx); err != nil {
 			return err
 		} else if !empty {
@@ -181,10 +194,5 @@ func (s *Store) InitCatalog(ctx context.Context, cat Catalog, files []ScriptExpo
 			}
 		}
 		return syncI18n(tx)
-	})
-	if err != nil {
-		return err
-	}
-	s.i18n.clear()
-	return nil
+	}, nil
 }

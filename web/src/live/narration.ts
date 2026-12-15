@@ -109,7 +109,9 @@ export function createNarration(getClips: () => Clip[] | undefined, /** 瀏覽�
     } else if (el.paused && el.readyState < 3 && el.getAttribute('src') !== srcOf(url)) el.src = srcOf(url) // 已經緩衝好的不換,免得白白重載
   }
 
-  function playClip(): void {
+  // 被瀏覽器擋下時先換另一個元素試一次:兩個 <audio> 的播放權限各自算(Safari),剛剛出過聲的那個通常還能播。
+  // 換過還是被擋,才當成「瀏覽器不讓出聲」停下來等使用者按播放。
+  function playClip(retried = false): void {
     const mine = ++attempt
     status = 'pending'
     clipEl.play().then(
@@ -120,6 +122,12 @@ export function createNarration(getClips: () => Clip[] | undefined, /** 瀏覽�
         const name = (e as { name?: string } | null)?.name
         // AbortError:剛播就被暫停或換段,音檔沒問題
         if (mine !== attempt || name === 'AbortError') return
+        // 聲音沒出來時從主控台看得到原因(使用者回報時用)
+        console.warn(`旁白播放失敗(${name}${retried ? ',換元素後' : ''}):${clipEl.dataset.url}`)
+        if (name === 'NotAllowedError' && !retried) {
+          playOnOther()
+          return
+        }
         status = name === 'NotAllowedError' ? 'blocked' : 'failed'
         if (status === 'blocked') {
           unlocked = false
@@ -127,6 +135,21 @@ export function createNarration(getClips: () => Clip[] | undefined, /** 瀏覽�
         }
       },
     )
+  }
+
+  function playOnOther(): void {
+    const url = clipEl.dataset.url
+    if (!url) return
+    const at = clipEl.currentTime
+    const { muted: wasMuted, playbackRate } = clipEl
+    clipEl.pause()
+    clipEl.muted = true
+    ;[clipEl, nextEl] = [nextEl, clipEl]
+    setSrc(clipEl, url)
+    clipEl.muted = wasMuted
+    clipEl.playbackRate = playbackRate
+    clipEl.currentTime = at
+    playClip(true)
   }
 
   function startClip(i: number, off: number, view: PlaybackView): void {
@@ -217,7 +240,12 @@ export function createNarration(getClips: () => Clip[] | undefined, /** 瀏覽�
         el.muted = true
         el.play()
           .then(() => {
-            if (el !== clipEl || clipIdx < 0) el.pause()
+            if (el !== clipEl || clipIdx < 0) {
+              el.pause()
+              // Safari 的 pause() 可能沒有真的停下:元素在背景靜音播完,輪到它時一開始就是 ended,那一句沒有聲音也不報錯。
+              // load() 把元素整個重設(取得的播放權限還在),下次播放從頭開始
+              el.load()
+            }
           })
           .catch((e: unknown) => {
             if ((e as { name?: string } | null)?.name === 'NotAllowedError') unlocked = false

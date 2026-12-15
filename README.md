@@ -39,7 +39,7 @@ server/              後端（Go）：/api/*（含登入與播放進度）＋以
   cmd/server/          進入點、靜態檔與 SEO 頁面的伺服
   internal/api/        HTTP 端點
   internal/auth/       JWT、密碼雜湊、Google ID Token 驗證
-  internal/store/      資料庫（正式 Cloud SQL Postgres，本機 SQLite）
+  internal/store/      資料庫（正式與本機都用 Postgres；SQLite 只給測試）
 Dockerfile           多階段建置：前端 build → Go 編譯 → distroless 映像
 .github/workflows/   打 v* tag 時部署到 Cloud Run（shuttle-server，asia-east1）
 ```
@@ -49,9 +49,11 @@ Dockerfile           多階段建置：前端 build → Go 編譯 → distroless
 本機 port 用 5190／8190，避開其他專案常用的 5173–5179、8080–8082。
 
 ```bash
-cd server && go run ./cmd/server         # API：http://127.0.0.1:8190（未設 DATABASE_URL 時用本機 SQLite shuttle.db；啟動時自動讀 server/.env）
+cd server && go run ./cmd/server         # API：http://127.0.0.1:8190（啟動時自動讀 server/.env；要有 DATABASE_URL 指向本機 Postgres，沒設定就不啟動）
 cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api 轉發到 8190）
 ```
+
+本機一定要用 Postgres：把 `DATABASE_URL='postgres://…@127.0.0.1:<埠>/<庫>?sslmode=disable'` 寫進 `server/.env`（不進版控），伺服器啟動時自動讀；沒設定就不啟動，不會退回 SQLite。資料庫容器是 `evoleap-local-pg`（postgres:16-alpine、volume 同名、只綁 127.0.0.1），Docker 沒開時伺服器會啟動失敗。
 
 要用 Tailscale 上的其他裝置（例如手機）連開發環境：先啟動 Tailscale，前端改用 `npm run dev:tailscale`（只綁在這台的 Tailscale IP，不開放區網），再用 `http://<Tailscale IP 或 MagicDNS 名稱>:5190` 開啟。後端不用改，`/api` 由前端的 dev server 轉發。
 
@@ -98,7 +100,12 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
   - `evoleap course set -course ID [-access free|login-free] [-title …] [-summary …] [-about 段落||段落] [-seo-title …] [-description …] [-art tools|chat|build|agent|advanced] [-intro-script 路徑]`：改一門課自己的存取方式、課名與課程資訊（`-about` 的段落用 `||` 分隔；課程資訊的選項給空字串就清掉；`-intro-script` 指到的檔要先用 `script push` 上傳，設定時改掛到這門課；沒寫 `access` 的課跟著這門課）
   - `evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title …] [-summary …] [-script 路徑]`（`-script` 要先用 `script push` 上傳到這一課）
   - `evoleap lesson rename -course ID -lesson ID -to 新課號`：改課號（網址跟著換；腳本歸屬、草稿、英文譯文含原文與修改歷史一起搬，播放進度不受影響；開放中的課舊網址會失效，沒有轉址）
-  - `evoleap db pull [-db shuttle.db]`（在 `server/` 底下執行）：本機以正式機為準——唯讀讀出正式機的課程資訊與全部腳本，把本機的 SQLite 檔改名備份（`shuttle.db.bak-時間`）後寫進新檔；換完要重啟後端，本機要重新登入。設了 `DATABASE_URL` 不執行
+  - `evoleap db pull [-to http://localhost:8190]`：本機以正式機為準。CLI 唯讀讀出正式機（`-api`）的課程資訊、全部腳本（含研發基地的）與腳本草稿，送給**本機後端**寫入（`POST /api/admin/local-import`），CLI 不直接連資料庫。本機後端要在跑；沒開 `-open-studio` 時要先 `evoleap -api http://localhost:8190 login -console http://localhost:5190`
+    - 匯入端點只在本機開放：Cloud Run 上、或資料庫不在 `127.0.0.1`／`localhost`／`[::1]` 時不註冊（404）；需要管理員權限，只接受這台電腦直接送來的請求（不接受網頁跨頁送出）；`-to` 只能是本機網址
+    - 寫之前後端先備份整個資料庫到 `server/local-backups/`（`-backup-dir` 可改；`pg_dump`，PATH 上沒有就用容器 `evoleap-local-pg` 裡的，`-pg-container` 可改），再在單一交易內寫入，不用重啟
+    - 會換掉：主題（含主題頁內容）、課程、單元、課、`lesson_files`、`studio_files`、腳本草稿、譯文。本機多出來的腳本與草稿會移除（輸出的 `localOnlyRemoved` 列出，內容在備份裡）
+    - 不同步（保留本機的）：使用者、登入與 CLI token、OAuth、進度與觀看紀錄、兒童帳號、修改紀錄、譯文修改歷史、語言設定；課的開放時間 `opened_at` 沿用本機同一個 lesson key 的值
+    - 還原：`docker exec -i evoleap-local-pg pg_restore --clean --if-exists -U <使用者> -d <資料庫> < server/local-backups/<檔名>.dump`
   - 課程結構的增刪排序：`course create|delete|order|outline`、`unit add|set|delete`、`lesson add|delete`（參數見 `evoleap` 不帶指令的說明）。開放中的課要先改成草稿或規劃中才能刪；刪掉的課，腳本移到研發基地。課號不能改名。
   - `evoleap i18n list [-lang en] [-kind K] [-ref ID] [-status S] [-stale] [-n 500]`、`i18n get -kind K -ref ID -path P [-lang en]`、`i18n set -kind K -ref ID -path P [-lang en] (-value 文字 | -value-file 檔案) [-status draft|reviewed|published] [-origin human|ai|import] [-model M] [-reason 原因]`、`i18n missing [-lang en] [-kind K]`：課程資訊的譯文（`set` 預設 `draft`、`human`，要 `-status published` 才會顯示在網站上，每次寫入記一筆異動紀錄；`missing` 列出登記表有、還沒翻或過時的欄位；API 是 `/api/admin/i18n*`，只有管理員）
   - `evoleap script get -path 路徑 [-out 檔案]`、`evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID]`、`evoleap script list [-owners]`

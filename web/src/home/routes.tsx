@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import { HomePage } from './HomePage'
 import { lazyPage } from '../site/lazyPage'
 import { SHOWCASE_PATH } from './paths'
-import { AiAppsTopicPage, SoftwareTopicPage } from './TopicPage'
+import { AiAppsTopicPage, ProfitTopicPage, SoftwareTopicPage } from './TopicPage'
 import { COURSES, coursePath } from '../content/catalog'
 import { LessonRoute } from '../courses/LessonRoute'
 import { TOPIC_PATHS } from '../content/topics'
@@ -28,6 +28,7 @@ export const homeRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/', element: <PageView><HomePage /></PageView> },
   { path: TOPIC_PATHS.software, element: <PageView><SoftwareTopicPage /></PageView> },
   { path: TOPIC_PATHS.aiApps, element: <PageView><AiAppsTopicPage /></PageView> },
+  { path: TOPIC_PATHS.profit, element: <PageView><ProfitTopicPage /></PageView> },
   // 單課頁(課程總覽頁 /courses/<課程> 由 courses/routes.tsx 的 catalog 產生,和其他課共用);能不能上、播哪個腳本看課程地圖 API,草稿只有管理員進得來
   lessonRoute('kids', (id) => <KidsLessonPage id={id} />),
   lessonRoute('launch', (id) => <LaunchLessonPage id={id} />),

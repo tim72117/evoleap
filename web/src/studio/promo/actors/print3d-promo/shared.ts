@@ -1,12 +1,14 @@
 // print3d-promo 兩位演員共用的常數與小工具(版面與時間對齊 v4 影片)。
 export const W = 1080
 export const H = 1920
-/** 七段旁白(字卡)的開始時間,對應腳本 promo/print3d-reel.json 的七段 narration;資料依 v4 的 STARTS */
-export const STARTS = [0, 4200, 7750, 12150, 15350, 21600, 25100]
+/** 七段旁白(字卡)的開始時間,對應腳本 promo/print3d-reel.json 的七段 narration;每段長度 = 整段一次錄的旁白長度 + 約 0.1 秒(腳本 voice.gap),旁白連著念,重錄旁白要一起改 */
+export const STARTS = [0, 3600, 6400, 10050, 12800, 18200, 20650]
+/** 結尾「按讚追蹤」那一句開始的時間(同一張結尾字卡上跳出來) */
+export const OUTRO = 22900
 /** 舞台時間表從 400ms 才開始排第一步(stage.ts 的 t = 400);演員用 ms - LEAD 對齊 v4 的時間軸(v4 的 0 = 腳本第一步開始) */
 export const LEAD = 400
-/** 課程操作畫面框(舞台座標,v4:縮 0.68 放在 (186,696),內縮 16 的白框) */
-export const SCREEN = { x: 186, y: 696, w: 1040, h: 1160, k: 0.68, pad: 16 }
+/** 課程操作畫面框(舞台座標,縮 0.84 水平置中,內縮 16 的白框) */
+export const SCREEN = { x: 103, y: 640, w: 1040, h: 1160, k: 0.84, pad: 16 }
 export const screenW = Math.round(SCREEN.w * SCREEN.k)
 export const screenH = Math.round(SCREEN.h * SCREEN.k)
 

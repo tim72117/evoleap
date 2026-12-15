@@ -20,6 +20,8 @@ server/cmd/server/web/dist/*
 server/*.db
 server/*.db.bak-*
 server/*.db-*
+# evoleap db pull 覆蓋本機 Postgres 前的備份(含使用者資料)
+local-backups/
 
 # ---- 前端／Node(各子目錄另有自己的 .gitignore)----
 node_modules/

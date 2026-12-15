@@ -164,6 +164,7 @@ function neededCourses(s: PageSection): string[] {
 
 export const SoftwareTopicPage = () => <TopicPage id="software" path={TOPIC_PATHS.software} />
 export const AiAppsTopicPage = () => <TopicPage id="ai-apps" path={TOPIC_PATHS.aiApps} />
+export const ProfitTopicPage = () => <TopicPage id="profit" path={TOPIC_PATHS.profit} />
 
 export function TopicPage({ id, path }: { id: string; path: string }) {
   const topics = useTopics()

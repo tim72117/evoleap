@@ -24,12 +24,14 @@ func main() {
 	// 預設只綁 127.0.0.1:本機開發不對外部網路開放,Windows 防火牆不會跳出詢問框。
 	// 雲端(Cloud Run)需要監聽所有介面時,由下方 PORT 環境變數覆寫。
 	addr := flag.String("addr", "127.0.0.1:8190", "HTTP 監聽位址(本機預設 8190,避開其他專案常用的 8080-8082)")
-	dbPath := flag.String("db", "shuttle.db", "DATABASE_URL 未設定時使用的本機 SQLite 檔案")
+	dbPath := flag.String("db", "", "只給測試:DATABASE_URL 未設定時改用這個 SQLite 檔案;沒指定就不啟動(本機開發用 Postgres)")
 	distDir := flag.String("dist", "", "從磁碟目錄提供前端 build(例如 ../web/dist);留空使用內嵌的 build")
 	openStudio := flag.Bool("open-studio", false, "不檢查內部頁(研發基地)與管理後台的權限,只給本機與 E2E 測試用;Cloud Run 上會拒絕啟動")
 	mcpURL := flag.String("mcp-public-url", "", "遠端 MCP 另外接受的對外 https 網址(例如 tailscale serve 給的),不能和 -open-studio 一起用")
 	seed := flag.String("seed", "", "只給測試:含範例腳本 live/ 的目錄,啟動時用內建的測試假資料初始化資料庫(正式與本機開發用 gcs.mjs init)")
 	envFile := flag.String("env", ".env", "本機開發時從這個檔案補上還沒設定的環境變數(Google 登入、管理員等);空字串不讀。Cloud Run 上不讀")
+	backupDir := flag.String("backup-dir", "local-backups", "本機:evoleap db pull 覆蓋前的資料庫備份放哪裡")
+	pgContainer := flag.String("pg-container", "evoleap-local-pg", "本機:PATH 上沒有 pg_dump 時,用這個 Docker 容器備份")
 	flag.Parse()
 
 	// 本機:先讀 .env,下面的 os.Getenv 才拿得到(不用每次手動 source);E2E 傳 -env= 不讀,和 CI 一樣
@@ -52,13 +54,16 @@ func main() {
 	//   - 有 DATABASE_URL:用它(正式環境為 Cloud SQL Postgres,postgresql://…?host=/cloudsql/…)。
 	//   - Cloud Run 上沒設定:不開資料庫,登入功能停用;課程資料與腳本只讀資料庫,所以課程地圖與課程腳本也都不提供、課程相關頁面回 503(沒有種子備援),其餘靜態頁照常
 	//     (Cloud Run 的檔案系統不保存資料,不能退回 SQLite)。
-	//   - 本機沒設定:退回 SQLite 檔案(-db)。
+	//   - 本機沒設定:直接結束,不自動退回 SQLite(避免不知不覺讀寫到另一份資料);測試要用 SQLite 就明確帶 -db。
 	onCloudRun := os.Getenv("K_SERVICE") != ""
 	if onCloudRun && *openStudio {
 		log.Fatal("正式環境不能使用 -open-studio")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" && !onCloudRun {
+		if *dbPath == "" {
+			log.Fatal("未設定 DATABASE_URL:本機開發用 Postgres,請寫在 server/.env(見 README);測試要用 SQLite 請帶 -db 檔案路徑")
+		}
 		dsn = *dbPath
 	}
 	cfg := api.Config{
@@ -112,6 +117,14 @@ func main() {
 		}
 		cfg.Store = st
 		cfg.Signer = auth.NewSigner(secret, 30*24*time.Hour)
+		// 匯入端點(evoleap db pull)只在本機、而且資料庫也在本機時開放
+		if !onCloudRun {
+			if local, err := store.NewLocalDB(dsn, *backupDir, *pgContainer); err != nil {
+				log.Printf("不開放 db pull 的匯入端點:%v", err)
+			} else {
+				cfg.LocalImport = local
+			}
+		}
 	}
 	if onCloudRun {
 		cfg.AuthRateLimit = authRateLimitPerIP

@@ -32,6 +32,9 @@ type Config struct {
 	OpenAdmin bool
 	// LocalMCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go);目前只做本機版,Cloud Run 上不開。
 	LocalMCP bool
+	// LocalImport 不是 nil 時開放 /api/admin/local-import(整份換掉課程資料,見 localimport.go);
+	// 只有本機資料庫才建得出來,Cloud Run 上 main 不設定,端點不存在。
+	LocalImport *store.LocalDB
 	// MCPPublicURL 是本機版另外接受的一個對外 https 網址(例如 Tailscale 給的 https://電腦名.tailnet.ts.net:8443);
 	// 空字串只認本機位址。Host 完全相符才用它組網址。
 	MCPPublicURL string
@@ -185,6 +188,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/overview", s.requireAdmin(s.handleAdminOverview))
 	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
 	mux.HandleFunc("GET /api/admin/users/{id}/progress", s.requireAdmin(s.handleAdminUserProgress))
+	// 本機專用:整份換掉課程資料(evoleap db pull);沒開就不註冊(404)
+	if s.cfg.LocalImport != nil && s.cfg.Store != nil {
+		mux.HandleFunc("GET /api/admin/local-import", localOnlyRequest(s.requireAdmin(s.handleLocalImportInfo)))
+		mux.HandleFunc("POST /api/admin/local-import", localOnlyRequest(s.requireAdmin(s.handleLocalImport)))
+	}
 	return mux
 }
 

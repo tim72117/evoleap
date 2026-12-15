@@ -256,7 +256,9 @@ function splitTake(pcm, rate, texts, prior = []) {
     f = g
   }
   // 每句的預期長度:有逐句合成的舊長度就用它(最準),沒有就用字數
-  const chars = texts.map((t, i) => prior[i] || [...t.replace(/[\s，。、：；？！,.?!:;「」]/g, '')].length)
+  // 舊長度是毫秒、字數是字數,兩種不能混用:有任何一句沒有舊長度(新加或改過的句子)就全部用字數
+  const known = texts.every((_, i) => prior[i] > 0)
+  const chars = texts.map((t, i) => (known ? prior[i] : [...t.replace(/[\s，。、：；？！,.?!:;「」]/g, '')].length))
   const total = chars.reduce((n, c) => n + c, 0)
   // 動態規劃:挑 n-1 個停頓當切點,讓每一句的長度盡量符合字數比例(每個字約佔 rate 毫秒),同時偏好較長的停頓(句號比逗號停得久)
   const n = texts.length

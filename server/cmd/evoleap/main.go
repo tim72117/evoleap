@@ -39,7 +39,7 @@
 //	script delete -path 路徑(刪已發布版本;還有課在用會拒絕)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
-//	db pull [-db shuttle.db]        本機以正式機為準:唯讀讀出 -api 的課程資訊與全部腳本,舊的 SQLite 檔改名備份,寫進新檔(換完重啟後端)
+//	db pull [-to 本機後端]        本機以正式機為準:唯讀讀出 -api 的課程資訊、腳本與草稿,送給本機後端(預設 http://localhost:8190)備份後寫入
 //	backup export -out 目錄         唯讀匯出 lesson_files 與 studio_files 的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
 //	change list [-n 20]             最近的修改紀錄(誰、什麼時候、改了什麼)
 //	schema check                    資料庫結構檢查:資料表定義與實際欄位、主鍵是否一致,有沒有遺留表(有問題時結束碼 1)
@@ -134,7 +134,7 @@ var resources = []resource{
 		{verb: "publish", usage: "evoleap script publish [-force] 路徑…(連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
 	}},
 	{name: "db", commands: []command{
-		{verb: "pull", usage: "evoleap db pull [-db shuttle.db]", run: cmdDBPull},
+		{verb: "pull", usage: "evoleap db pull [-to http://localhost:8190](正式機唯讀,經本機後端寫進本機資料庫)", run: cmdDBPull},
 	}},
 	{name: "backup", commands: []command{
 		{verb: "export", usage: "evoleap backup export -out 目錄", run: cmdBackupExport},

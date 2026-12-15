@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """課程清單:每一課在本機實體檔、本機資料庫、正式機草稿、正式機已發佈的分布。
 
-唯讀:本機 server/shuttle.db 以 mode=ro 開啟;正式機只呼叫 evoleap CLI 的 course list/show、
-script drafts、backup export(匯出到暫存目錄,結束即刪)。CLI 需先登入(evoleap login,token 效期 7 天)。
+唯讀,本機與正式機都走 evoleap CLI 的 course list/show、script drafts、backup export(匯出到暫存目錄,結束即刪),
+不直接讀資料庫。本機打 --local 的後端(預設環境變數 EVOLEAP_LOCAL_API,沒設是 http://localhost:8190,要在跑);
+正式機要先登入(evoleap login,token 效期 7 天),本機後端沒開 -open-studio 時也要(evoleap -api http://localhost:8190 login)。
 
-用法:python3 scripts/course-inventory.py [-o 輸出.md] [--cli evoleap執行檔]
+用法:python3 scripts/course-inventory.py [-o 輸出.md] [--cli evoleap執行檔] [--local 本機後端網址]
 CLI 預設用環境變數 EVOLEAP_CLI,沒設就用 PATH 上的 evoleap。
 """
 import argparse
@@ -14,7 +15,6 @@ import json
 import os
 import pathlib
 import re
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -35,38 +35,32 @@ KIND = "course-inventory"
 FC_COURSE = "full-course"
 
 
-def cli(exe, *args):
-    r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=180)
+def cli(exe, *args, api=None):
+    command = [exe, *(["-api", api] if api else []), *args]
+    r = subprocess.run(command, capture_output=True, text=True, timeout=180)
     if r.returncode != 0:
         raise RuntimeError(f"evoleap {args[0]} {args[1]} 失敗(exit {r.returncode})")
     return json.loads(r.stdout)
 
 
-def read_local():
-    db = sqlite3.connect((ROOT / "server/shuttle.db").as_uri() + "?mode=ro", uri=True)
-    courses = [{"id": i, "title": t} for i, t in db.execute(
-        "select id,title from courses order by position,created_at")]
-    units = {(c, u): {"title": t, "hidden": bool(h), "pos": p} for c, u, t, p, h in db.execute(
-        "select course_id,id,title,position,hidden from course_units")}
-    lessons = [dict(zip(("course", "id", "unit", "title", "pos", "status", "script", "key"), r))
-               for r in db.execute(
-                   "select course_id,id,unit_id,title,position,status,coalesce(script,''),"
-                   "coalesce(lesson_key,'') from lessons order by course_id,position")]
-    files = dict(db.execute("select path,content from lesson_files"))
-    studio = dict(db.execute("select path,content from studio_files"))
-    db.close()
-    return courses, units, lessons, files, studio
+def read_local(exe, api):
+    """本機後端的內容;任何一部分讀不到就結束(不能拿不完整的本機資料比對)。"""
+    data = read_server(exe, api)
+    if data["errors"]:
+        raise SystemExit(f"讀本機後端 {api} 失敗:" + ";".join(data["errors"]))
+    courses = [{"id": c["id"], "title": c["title"]} for c in data["courses"]]
+    return courses, data["units"], data["lessons"], data["files"], data["studio"]
 
 
-def read_prod(exe):
-    """回傳 dict;哪一部分抓不到就是 None,原因放在 errors。"""
+def read_server(exe, api=None):
+    """讀一個 evoleap 伺服器(api 不給就是正式機)。回傳 dict;哪一部分抓不到就是 None,原因放在 errors。"""
     out = {"courses": None, "units": {}, "lessons": None, "drafts": None, "files": None,
            "studio": None, "owners": {}, "errors": []}
     try:
-        courses = cli(exe, "course", "list")["courses"]
+        courses = cli(exe, "course", "list", api=api)["courses"]
         units, lessons = {}, []
         for c in courses:
-            d = cli(exe, "course", "show", "-course", c["id"])
+            d = cli(exe, "course", "show", "-course", c["id"], api=api)
             for n, u in enumerate(d.get("units") or []):
                 units[(c["id"], u["id"])] = {"title": u["title"], "hidden": bool(u.get("hidden")), "pos": n}
                 for m, l in enumerate(u.get("lessons") or []):
@@ -77,12 +71,12 @@ def read_prod(exe):
     except Exception as e:
         out["errors"].append(f"課程結構:{e}")
     try:
-        out["drafts"] = cli(exe, "script", "drafts").get("drafts") or []
+        out["drafts"] = cli(exe, "script", "drafts", api=api).get("drafts") or []
     except Exception as e:
         out["errors"].append(f"腳本草稿:{e}")
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            cli(exe, "backup", "export", "-out", tmp)
+            cli(exe, "backup", "export", "-out", tmp, api=api)
             index = json.loads((pathlib.Path(tmp) / "index.json").read_text())["files"]
             for key, source in (("files", "lesson"), ("studio", "studio")):
                 out[key] = {f["path"]: (pathlib.Path(tmp) / source / f["path"]).read_text()
@@ -403,9 +397,9 @@ def lab_scripts(where, disk, used):
     return rows, sum(bool(demo.match(p)) for p in every), {LIVE + p for p in local}
 
 
-def build(exe):
-    lcourses, lunits, llessons, lfiles, lstudio = read_local()
-    prod = read_prod(exe)
+def build(exe, local_api):
+    lcourses, lunits, llessons, lfiles, lstudio = read_local(exe, local_api)
+    prod = read_server(exe)
     prod["pending"] = drop_pending(prod, set(lfiles) | set(lstudio))
     plessons, pfiles, drafts = prod["lessons"], prod["files"], prod["drafts"]
     disk = disk_files()
@@ -689,8 +683,12 @@ def main():
     ap = argparse.ArgumentParser(description="產生課程清單(唯讀)")
     ap.add_argument("-o", "--out", help="輸出檔;不給就印到標準輸出")
     ap.add_argument("--cli", default=DEFAULT_CLI, help="evoleap CLI 執行檔")
+    ap.add_argument("--local", default=os.environ.get("EVOLEAP_LOCAL_API") or "http://localhost:8190",
+                    help="本機後端網址")
     a = ap.parse_args()
-    text = build(a.cli)
+    if not re.fullmatch(r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/?", a.local):
+        raise SystemExit("--local 只接受本機後端(localhost、127.0.0.1、[::1])")
+    text = build(a.cli, a.local.rstrip("/"))
     if a.out:
         pathlib.Path(a.out).write_text(text)
         print(f"已寫入 {a.out}({len(text)} 字)", file=sys.stderr)

@@ -82,6 +82,8 @@ const topicPage = (path: string, extra: Partial<CoursePageEntry>): CoursePageEnt
 const TOPIC_PAGES: CoursePageEntry[] = [
   topicPage(TOPIC_PATHS.software, { topic: 'software', items: [SOFTWARE_ITEM] }),
   topicPage(TOPIC_PATHS.aiApps, { topic: 'ai-apps', items: AI_APP_ITEMS, courseLd: { course: 'ai-agent' } }),
+  // 還沒上正式站:不收錄
+  topicPage(TOPIC_PATHS.profit, { topic: 'profit', items: [{ course: 'profit', path: '/courses/profit' }], noindex: true }),
   topicPage(COURSE_LIST.path, { kind: 'list', title: COURSE_LIST.seoTitle, description: COURSE_LIST.description, items: [SOFTWARE_ITEM, ...AI_APP_ITEMS] }),
 ]
 

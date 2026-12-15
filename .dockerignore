@@ -33,3 +33,6 @@ web/playwright-report/
 
 # iOS App 不參與映像建置
 ios/
+
+# 本機資料庫備份
+**/local-backups/

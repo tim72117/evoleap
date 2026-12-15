@@ -51,7 +51,7 @@ const MACHINE = ['mode', 'inspect', 'jog', 'dot', 'feed', 'color', 'heat'] as co
 type Kind = 'print' | 'slice' | 'peek' | 'turn' | 'tilt' | (typeof MACHINE)[number]
 type Step = CommonStepFields & {
   print?: number | 'all'; slice?: number; peek?: number | false; turn?: number; tilt?: number
-  mode?: Mode; inspect?: Part | false; jog?: string; dot?: boolean; feed?: boolean; color?: FilamentColor; heat?: boolean
+  tap?: boolean; mode?: Mode; inspect?: Part | false; jog?: string; dot?: boolean; feed?: boolean; color?: FilamentColor; heat?: boolean
 }
 
 /** 這個層高要疊幾層;除不盡就丟錯 */
@@ -112,10 +112,11 @@ function actionMs(kind: Kind, step: Step, prev: Print3dState | undefined): numbe
 }
 
 /**
- * 腳本做這個動作時,虛擬滑鼠要點哪一顆;沒有對應按鈕、按鈕不在目前分頁,或步驟自己寫了長度(ms,滑桿拖曳也是)的回傳 null
+ * 腳本做這個動作時,虛擬滑鼠要點哪一顆;沒有對應按鈕、按鈕不在目前分頁,或步驟自己寫了長度(ms,滑桿拖曳也是)的回傳 null;
+ * 寫了長度又要滑鼠點(例如配合旁白長度排時間)加 tap: true,長度含滑鼠移過去的時間(至少 TAP_AT)
  */
 function clickTarget(kind: string, step: Step, prev: Print3dState | undefined): string | null {
-  if (step.ms != null) return null
+  if (step.ms != null && !step.tap) return null
   if (kind === 'mode') return `mode:${step.mode}`
   const on = (...modes: string[]) => !prev || modes.includes(prev.mode)
   if (kind === 'slice') return on('layers') ? `choice:${step.slice}` : null

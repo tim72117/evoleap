@@ -1,9 +1,9 @@
 // 演員 print3d-promo-back:3D 列印宣傳片的「背景層」(1080×1920 直式;研發基地專用,不進公開 bundle;登記在 ../../registerActors.ts)。
 // 排在演員表最前面:漸層底色(每段一色、交叉淡化)、白點紋、漂浮的色塊、課程操作畫面的彩色框。
-// 同時把課程演員(props.screens 列的代號,預設 a、b)縮成 0.68 倍、放進框裡並切圓角(版面照 v4);
+// 同時把課程演員(props.screens 列的代號,預設 a)縮放後放進框裡並切圓角(位置與倍率看 shared.ts 的 SCREEN);
 // 字卡與貼紙在 print3d-promo(排在演員表最後)。畫面全由時間 ms 算出(不用動畫、不用亂數)。
 //
-// props:{ "screens": ["a", "b"] }  課程演員的代號;這些演員的 place 要寫 { x: 186, y: 696, w: 1040, h: 1160 }(SCREEN 的原尺寸,縮放由這裡做)
+// props:{ "screens": ["a"] }  課程演員的代號;這些演員的 place 寫 w: 1040、h: 1160(SCREEN 的原尺寸);位置與縮放由這裡依 SCREEN 覆蓋
 // 動作:無(整支片依 ms 演出)
 // 目標:window
 import { defineActor, type CommonStepFields } from '../../../../live/types'
@@ -52,7 +52,7 @@ const actor = defineActor<'beat', Step, Props, object, 'window'>({
     const bg = q('bg')
     const frame = q('frame')
     const blobs = Array.from(root.querySelectorAll<HTMLElement>('[data-k="blob"]'))
-    const screens = props.screens ?? ['a', 'b']
+    const screens = props.screens ?? ['a']
     return {
       render(_frame, stageMs) {
         const ms = stageMs - LEAD // 對齊 v4 的時間軸
@@ -88,6 +88,10 @@ const actor = defineActor<'beat', Step, Props, object, 'window'>({
           for (const id of screens) {
             const slot = cast.querySelector<HTMLElement>(`.slot[data-cast="${id}"]`)
             if (!slot) continue
+            // 舞台每格會依腳本的 place 重設 left/top(百分比),所以用 translate 補上到框的位移
+            const dx = SCREEN.x - (parseFloat(slot.style.left) / 100) * W
+            const dy = SCREEN.y - (parseFloat(slot.style.top) / 100) * H
+            slot.style.setProperty('translate', `${dx}px ${dy}px`)
             slot.style.setProperty('scale', String(SCREEN.k))
             slot.style.transformOrigin = '0 0'
             slot.style.clipPath = 'inset(0px round 44px)'

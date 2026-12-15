@@ -198,6 +198,7 @@ interface TimelineEvent {
 type Moving = { from: Place; to: Place; e: ActorEvent }
 /** 觸發式回應的一個動作:at 是在這段回應裡的開始時間;lead 是略過的虛擬滑鼠時間(使用者自己點,動作從點下去開始) */
 type ReactEvent = { rid: number; actor: string; kind: string; s: Step; prev: unknown; state: unknown; at: number; dur: number; lead: number }
+type CursorNow = { plan: CursorPlan; local: number; actor: string; prev: { actor: string; target: string } | null; joined: boolean }
 type Visibility = { shown: boolean; ev: ActorEvent | null; place: Place; move: Moving | null }
 
 export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): Stage {
@@ -454,11 +455,13 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       return steps.length
     }
     const narr = steps.map((x, i) => (x.s.narration ? i : -1)).filter((i) => i >= 0)
+    // 每段旁白後面至少留這麼久才接下一段(毫秒);要連著念完的腳本(宣傳片)寫 voice.gap 改小
+    const gap = (script as { voice?: { gap?: number } }).voice?.gap ?? 500
     for (const i of narr) {
       const j = bound(i)
       const span = steps.slice(i, j).reduce((m, x) => m + x.dur + x.pause, 0)
       const text = steps[i].s.narration as string
-      const need = voice[text] != null ? voice[text] + 500 : speakMs(text)
+      const need = voice[text] != null ? voice[text] + gap : speakMs(text)
       if (span >= need) continue
       if (STRETCH_KINDS.includes(steps[i].kind) && steps[i].s.ms == null) steps[i].dur += need - span
       else {
@@ -621,8 +624,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const cam = $('.st-cam')
     const r = ownScaled(el, kit.rectIn(el, cam))
     const slot = el.closest<HTMLElement>('.slot')
-    const xf = slot?.dataset.cast ? slotXform[slot.dataset.cast] : undefined
-    if (!slot || !xf) return r
+    if (!slot) return r
+    const xf = slot.dataset.cast ? slotXform[slot.dataset.cast] : undefined
+    // 別的演員也可能用 CSS 的 scale / translate 擺放外框(例如宣傳片把課程畫面縮進框裡;原點在左上),offset 量不到,這裡補上
+    if (!xf && (slot.style.scale || slot.style.translate)) {
+      const o = kit.rectIn(slot, cam)
+      const k = parseFloat(slot.style.scale) || 1
+      const [tx = 0, ty = 0] = slot.style.translate.split(' ').map((v) => parseFloat(v) || 0)
+      return { x: o.x + tx + (r.x - o.x) * k, y: o.y + ty + (r.y - o.y) * k, w: r.w * k, h: r.h * k }
+    }
+    if (!xf) return r
     const o = kit.rectIn(slot, cam)
     return { x: o.x + xf.tx + (r.x - o.x) * xf.s, y: o.y + xf.ty + (r.y - o.y) * xf.s, w: r.w * xf.s, h: r.h * xf.s }
   }
@@ -639,7 +650,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     if (root.dataset.selectable !== String(sel)) root.dataset.selectable = String(sel)
     // 1. 演員:每個演員拿到「已經開始的、屬於自己的動作」,自己畫
     const byActor: Record<string, ActorEvent[]> = Object.fromEntries(castOrder.map((id) => [id, []]))
-    const fx: { card: ActorEvent | null; callout: ActorEvent | null; cursor: { plan: CursorPlan; local: number; actor: string } | null } = {
+    const fx: { card: ActorEvent | null; callout: ActorEvent | null; cursor: CursorNow | null } = {
       card: null,
       callout: null,
       cursor: null,
@@ -651,6 +662,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const partsNow: Record<string, Record<string, boolean>> = Object.fromEntries(castOrder.map((id) => [id, cast[id].parts]))
     views = {}
     for (const id in cast0) views[id] = { state: cast0[id], prev: cast0[id], ev: null }
+    // 上一次有虛擬滑鼠的操作:下一次從它點過的地方移過去,不必每次都從畫面角落進來
+    let pointed: { actor: string; target: string; end: number } | null = null
     for (const ev of timeline) {
       if (ms < ev.start) break
       const local = ms - ev.start
@@ -677,7 +690,11 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       } else if (ev.actor) {
         byActor[ev.actor].push(e)
         const plan = cast[ev.actor].def.cursor?.(ev.kind, ev.s, ev.prev)
-        if (plan && local < ev.dur) fx.cursor = { plan, local, actor: ev.actor }
+        if (plan) {
+          if (local < ev.dur) fx.cursor = { plan, local, actor: ev.actor, prev: pointed, joined: !!pointed && ev.start - pointed.end < 100 }
+          const last = plan.moves[plan.moves.length - 1]
+          if (last) pointed = { actor: ev.actor, target: last.target, end: ev.start + ev.dur }
+        }
       } else if (ev.kind === 'card' || ev.kind === 'callout') {
         if (local < ev.dur) fx[ev.kind] = e
       }
@@ -849,7 +866,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     kit.css(bubble, bs)
   }
 
-  function renderCursor(c: { plan: CursorPlan; local: number; actor: string } | null): void {
+  function renderCursor(c: CursorNow | null): void {
     const cur = $('.st-cursor')
     const rip = $('.st-ripple')
     if (!c) {
@@ -871,10 +888,14 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const sw = $('.st-cam').clientWidth
     const sh = $('.st-cam').clientHeight
     const moves = c.plan.moves.map((m, i) => ({ at: m.at, ms: 550, to: points[i] as readonly [number, number], click: i === c.plan.moves.length - 1 }))
-    const k = kit.cursor(c.local, moves, { from: [sw * 0.78, sh * 0.95], clickMs: 220 })
+    // 上一個點過的目標現在量不到(換了面板、演員退場)就照舊從角落進來
+    const before = c.prev ? resolve(`${c.prev.actor}:${c.prev.target}`) : null
+    const at = before && before.offsetWidth ? rectOf(before) : null
+    const from: readonly [number, number] = at ? [at.x + at.w * 0.55, at.y + at.h * 0.6] : [sw * 0.78, sh * 0.95]
+    const k = kit.cursor(c.local, moves, { from, clickMs: 220 })
     cur.hidden = false
     cur.style.transform = `translate(${k.x.toFixed(1)}px, ${k.y.toFixed(1)}px) scale(${k.down ? 0.88 : 1})`
-    cur.style.opacity = kit.progress(c.local, 0, 200).toFixed(3)
+    cur.style.opacity = (at && c.joined ? 1 : kit.progress(c.local, 0, 200)).toFixed(3)
     if (k.ripple) {
       rip.hidden = false
       rip.style.transform = `translate(${k.ripple.x}px, ${k.ripple.y}px) scale(${(0.3 + k.ripple.r * 1.2).toFixed(3)})`
