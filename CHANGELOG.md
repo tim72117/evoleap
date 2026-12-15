@@ -2,9 +2,9 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
-## [Unreleased]
+## [0.87.0] - 2026-12-15
 
-腳本檔改成只走新表(scripts、script_versions、script_tracks、lesson_scripts、collections、collection_scripts、script_aliases),程式碼不再讀寫、不再建立舊表 `lesson_files`、`studio_files`、`script_drafts`(舊表留在資料庫,穩定後手動刪除)。**這一版還沒發佈**;上線前要先備份正式站,停改腳本,用已部署的 v0.86.1 再跑一次 `evoleap script migrate` 補差異,再部署。新版沒有回退到舊表的程式,出問題只能部署舊版並還原備份,切換後的新修改會失去。部署時先讓單一實例起來(啟動會替新欄位做一次性回填),再放量。
+腳本檔改成只走新表(scripts、script_versions、script_tracks、lesson_scripts、collections、collection_scripts、script_aliases),程式碼不再讀寫、不再建立舊表 `lesson_files`、`studio_files`、`script_drafts`(舊表留在資料庫,穩定後手動刪除)。上線前已備份正式站(Cloud SQL 手動備份與腳本匯出)並用 v0.86.1 指令列對帳(`script migrate-check` 差異 0)。新版沒有回退到舊表的程式,出問題只能部署舊版並還原備份,切換後的新修改會失去。部署時先讓單一實例起來(啟動會替新欄位做一次性回填),再放量。
 
 ### 變更(破壞性)
 
