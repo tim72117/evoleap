@@ -168,9 +168,12 @@
       "unit": "後端與 API",
       "state": "已融入(課名)",
       "linked": [
-        "software 7.1"
+        "software 7.1",
+        "web 4.1"
       ],
-      "scripts": {}
+      "scripts": {
+        "ai": "web/4.1.json"
+      }
     },
     {
       "code": "8.3",
@@ -190,9 +193,12 @@
       "unit": "資料庫",
       "state": "已融入(課名)",
       "linked": [
-        "software 7.2"
+        "software 7.2",
+        "web 4.3"
       ],
-      "scripts": {}
+      "scripts": {
+        "ai": "web/4.3.json"
+      }
     },
     {
       "code": "10.1",
@@ -613,6 +619,1141 @@
       ],
       "scripts": {
         "ai": "vibe-coding/fc-25.3-ai.json"
+      }
+    },
+    {
+      "code": "11.4",
+      "title": "發票、退款與帳務",
+      "stage": "開發",
+      "unit": "金流與訂閱",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 2.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "22.2",
+      "title": "讀懂雲端帳單、降低成本",
+      "stage": "營運",
+      "unit": "資料、成本與維護",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 3.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "23.2",
+      "title": "自訂追蹤事件與漏斗",
+      "stage": "營運",
+      "unit": "數據",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.14"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "23.3",
+      "title": "後台報表",
+      "stage": "營運",
+      "unit": "數據",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 3.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "23.4",
+      "title": "用白話問數據",
+      "stage": "營運",
+      "unit": "數據",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 3.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "25.4",
+      "title": "Google Search Console",
+      "stage": "行銷",
+      "unit": "SEO",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.3"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "26.1",
+      "title": "找關鍵字與寫文章",
+      "stage": "行銷",
+      "unit": "內容與社群",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.4"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "26.2",
+      "title": "分享圖與社群貼文",
+      "stage": "行銷",
+      "unit": "內容與社群",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.5"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "26.3",
+      "title": "自動更新粉絲專頁",
+      "stage": "行銷",
+      "unit": "內容與社群",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.6"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "26.4",
+      "title": "短影音腳本",
+      "stage": "行銷",
+      "unit": "內容與社群",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.7"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "26.5",
+      "title": "曝光平台與商家資訊",
+      "stage": "行銷",
+      "unit": "內容與社群",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.8"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "27.1",
+      "title": "電子報與訂閱表單",
+      "stage": "行銷",
+      "unit": "電子報、廣告與轉換",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.9"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "27.2",
+      "title": "自動化信件流程",
+      "stage": "行銷",
+      "unit": "電子報、廣告與轉換",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.10"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "27.3",
+      "title": "UTM 與成效追蹤",
+      "stage": "行銷",
+      "unit": "電子報、廣告與轉換",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.11"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "27.4",
+      "title": "投放廣告",
+      "stage": "行銷",
+      "unit": "電子報、廣告與轉換",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.12"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "27.5",
+      "title": "到達頁與 A/B 測試",
+      "stage": "行銷",
+      "unit": "電子報、廣告與轉換",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 1.13"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "3.5",
+      "title": "帳號安全：雙重驗證與密碼管理",
+      "stage": "準備",
+      "unit": "開發環境與帳號準備",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.6"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "15.2",
+      "title": "相依套件的漏洞",
+      "stage": "測試、偵錯與安全",
+      "unit": "安全",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.7"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "19.4",
+      "title": "機密放進 Secret Manager",
+      "stage": "上線",
+      "unit": "把後端搬上雲端",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.8"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "22.4",
+      "title": "個資匯出與刪除請求",
+      "stage": "營運",
+      "unit": "資料、成本與維護",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.9"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "18.4",
+      "title": "權限與服務帳號",
+      "stage": "上線",
+      "unit": "Google Cloud（GCP）入門",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.10"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "20.2",
+      "title": "不用金鑰檔的部署權限",
+      "stage": "上線",
+      "unit": "自動部署與發版",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.11"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "33.1",
+      "title": "權限模式：哪些事要先問",
+      "stage": "讓 AI 順利工作",
+      "unit": "安全邊界與成本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.12"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "33.2",
+      "title": "給 AI 最小權限",
+      "stage": "讓 AI 順利工作",
+      "unit": "安全邊界與成本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.13"
+      ],
+      "scripts": {}
+    },
+    {
+      "code": "1.1",
+      "title": "AI 程式助手的三種形式",
+      "stage": "準備",
+      "unit": "AI 程式助手：安裝與第一次使用",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 1.6"
+      ],
+      "scripts": {
+        "ai": "software/1.6-ai.json"
+      }
+    },
+    {
+      "code": "1.2",
+      "title": "安裝、登入與權限",
+      "stage": "準備",
+      "unit": "AI 程式助手：安裝與第一次使用",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 1.7"
+      ],
+      "scripts": {
+        "ai": "software/1.7-ai.json"
+      }
+    },
+    {
+      "code": "1.4",
+      "title": "第一次和 AI 一起改程式",
+      "stage": "準備",
+      "unit": "AI 程式助手：安裝與第一次使用",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 1.8"
+      ],
+      "scripts": {
+        "ai": "software/1.8-ai.json"
+      }
+    },
+    {
+      "code": "1.5",
+      "title": "寫給 AI 看的專案說明",
+      "stage": "準備",
+      "unit": "AI 程式助手：安裝與第一次使用",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 10.5"
+      ],
+      "scripts": {
+        "ai": "software/10.5-ai.json"
+      }
+    },
+    {
+      "code": "2.1",
+      "title": "檔案、資料夾與路徑",
+      "stage": "準備",
+      "unit": "開發者的電腦基本功",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 1.9"
+      ],
+      "scripts": {
+        "ai": "software/1.9-ai.json"
+      }
+    },
+    {
+      "code": "2.2",
+      "title": "終端機入門（Windows 與 macOS）",
+      "stage": "準備",
+      "unit": "開發者的電腦基本功",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.3"
+      ],
+      "scripts": {
+        "ai": "vibe-coding/fc-2.2-ai.json"
+      }
+    },
+    {
+      "code": "2.3",
+      "title": "指令從哪來：PATH 與環境變數",
+      "stage": "準備",
+      "unit": "開發者的電腦基本功",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.7"
+      ],
+      "scripts": {
+        "ai": "software/2.7-ai.json"
+      }
+    },
+    {
+      "code": "2.4",
+      "title": "套件管理器：一行指令裝好工具",
+      "stage": "準備",
+      "unit": "開發者的電腦基本功",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.8"
+      ],
+      "scripts": {
+        "ai": "software/2.8-ai.json"
+      }
+    },
+    {
+      "code": "3.1",
+      "title": "VS Code：編輯器與內建終端機",
+      "stage": "準備",
+      "unit": "開發環境與帳號準備",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.9"
+      ],
+      "scripts": {
+        "ai": "software/2.9-ai.json"
+      }
+    },
+    {
+      "code": "3.4",
+      "title": "讓 AI 連上瀏覽器開發者工具",
+      "stage": "準備",
+      "unit": "開發環境與帳號準備",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 2.10"
+      ],
+      "scripts": {
+        "ai": "software/2.10-ai.json"
+      }
+    },
+    {
+      "code": "4.1",
+      "title": "把想法寫成需求清單",
+      "stage": "規劃",
+      "unit": "從想法到規格",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 11.4"
+      ],
+      "scripts": {
+        "ai": "software/11.4-ai.json"
+      }
+    },
+    {
+      "code": "4.2",
+      "title": "畫面草圖與使用流程",
+      "stage": "規劃",
+      "unit": "從想法到規格",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 3.4"
+      ],
+      "scripts": {
+        "ai": "software/3.4-ai.json"
+      }
+    },
+    {
+      "code": "4.3",
+      "title": "選技術與服務",
+      "stage": "規劃",
+      "unit": "從想法到規格",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.7"
+      ],
+      "scripts": {
+        "ai": "software/7.7-ai.json"
+      }
+    },
+    {
+      "code": "4.4",
+      "title": "拆成工作項目",
+      "stage": "規劃",
+      "unit": "從想法到規格",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 12.4"
+      ],
+      "scripts": {
+        "ai": "software/12.4-ai.json"
+      }
+    },
+    {
+      "code": "5.3",
+      "title": "照截圖或設計稿做畫面",
+      "stage": "開發",
+      "unit": "做出畫面",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 3.5"
+      ],
+      "scripts": {
+        "ai": "software/3.5-ai.json"
+      }
+    },
+    {
+      "code": "5.4",
+      "title": "手機版與響應式",
+      "stage": "開發",
+      "unit": "做出畫面",
+      "state": "已融入(腳本)",
+      "linked": [
+        "web 2.6"
+      ],
+      "scripts": {
+        "ai": "web/2.6-ai.json"
+      }
+    },
+    {
+      "code": "5.5",
+      "title": "無障礙與多國語系",
+      "stage": "開發",
+      "unit": "做出畫面",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 8.5"
+      ],
+      "scripts": {
+        "ai": "software/8.5-ai.json"
+      }
+    },
+    {
+      "code": "8.2",
+      "title": "建立第一支 API",
+      "stage": "開發",
+      "unit": "後端與 API",
+      "state": "已融入(腳本)",
+      "linked": [
+        "web 4.2"
+      ],
+      "scripts": {
+        "ai": "web/4.2.json"
+      }
+    },
+    {
+      "code": "8.4",
+      "title": "環境變數與設定",
+      "stage": "開發",
+      "unit": "後端與 API",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 2.10"
+      ],
+      "scripts": {
+        "ai": "launch/2.10-ai.json"
+      }
+    },
+    {
+      "code": "9.2",
+      "title": "設計資料表",
+      "stage": "開發",
+      "unit": "資料庫",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.8"
+      ],
+      "scripts": {
+        "ai": "software/7.8-ai.json"
+      }
+    },
+    {
+      "code": "9.3",
+      "title": "改資料表結構不掉資料",
+      "stage": "開發",
+      "unit": "資料庫",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.9"
+      ],
+      "scripts": {
+        "ai": "software/7.9-ai.json"
+      }
+    },
+    {
+      "code": "9.4",
+      "title": "用白話查資料",
+      "stage": "開發",
+      "unit": "資料庫",
+      "state": "已融入(腳本)",
+      "linked": [
+        "profit 3.6"
+      ],
+      "scripts": {
+        "ai": "profit/3.6-ai.json"
+      }
+    },
+    {
+      "code": "12.3",
+      "title": "檔案與圖片上傳",
+      "stage": "開發",
+      "unit": "寄信、檔案與排程",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.10"
+      ],
+      "scripts": {
+        "ai": "software/7.10-ai.json"
+      }
+    },
+    {
+      "code": "12.4",
+      "title": "排程工作",
+      "stage": "開發",
+      "unit": "寄信、檔案與排程",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 7.11"
+      ],
+      "scripts": {
+        "ai": "software/7.11-ai.json"
+      }
+    },
+    {
+      "code": "14.1",
+      "title": "讀懂錯誤訊息",
+      "stage": "測試、偵錯與安全",
+      "unit": "偵錯",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 14.1"
+      ],
+      "scripts": {
+        "ai": "software/14.1-ai.json"
+      }
+    },
+    {
+      "code": "14.2",
+      "title": "讓 AI 自己重現問題",
+      "stage": "測試、偵錯與安全",
+      "unit": "偵錯",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 14.2"
+      ],
+      "scripts": {
+        "ai": "software/14.2-ai.json"
+      }
+    },
+    {
+      "code": "14.3",
+      "title": "只在手機或某個瀏覽器才壞",
+      "stage": "測試、偵錯與安全",
+      "unit": "偵錯",
+      "state": "已融入(腳本)",
+      "linked": [
+        "software 14.3"
+      ],
+      "scripts": {
+        "ai": "software/14.3-ai.json"
+      }
+    },
+    {
+      "code": "14.4",
+      "title": "網頁很慢",
+      "stage": "測試、偵錯與安全",
+      "unit": "偵錯",
+      "state": "已融入(腳本)",
+      "linked": [
+        "web 5.4"
+      ],
+      "scripts": {
+        "ai": "web/5.4.json"
+      }
+    },
+    {
+      "code": "16.2",
+      "title": "其他平台：Cloudflare Pages、Vercel、Netlify",
+      "stage": "上線",
+      "unit": "靜態網站上線",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 1.10"
+      ],
+      "scripts": {
+        "ai": "launch/1.10-ai.json"
+      }
+    },
+    {
+      "code": "17.5",
+      "title": "子網域、轉址與網域信箱",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 1.7"
+      ],
+      "scripts": {
+        "ai": "launch/1.7-ai.json"
+      }
+    },
+    {
+      "code": "17.6",
+      "title": "把 DNS 交給 Cloudflare 管理",
+      "stage": "上線",
+      "unit": "網域與 DNS",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 1.8"
+      ],
+      "scripts": {
+        "ai": "launch/1.8-ai.json"
+      }
+    },
+    {
+      "code": "18.3",
+      "title": "讓 AI 用 gcloud 操作雲端",
+      "stage": "上線",
+      "unit": "Google Cloud（GCP）入門",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 2.6"
+      ],
+      "scripts": {
+        "ai": "launch/2.6-ai.json"
+      }
+    },
+    {
+      "code": "18.5",
+      "title": "啟用 API 與配額",
+      "stage": "上線",
+      "unit": "Google Cloud（GCP）入門",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 2.7"
+      ],
+      "scripts": {
+        "ai": "launch/2.7-ai.json"
+      }
+    },
+    {
+      "code": "19.1",
+      "title": "用 Docker 打包",
+      "stage": "上線",
+      "unit": "把後端搬上雲端",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 2.8"
+      ],
+      "scripts": {
+        "ai": "launch/2.8-ai.json"
+      }
+    },
+    {
+      "code": "19.3",
+      "title": "雲端資料庫 Cloud SQL",
+      "stage": "上線",
+      "unit": "把後端搬上雲端",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 2.9"
+      ],
+      "scripts": {
+        "ai": "launch/2.9-ai.json"
+      }
+    },
+    {
+      "code": "19.5",
+      "title": "自訂網域接 Cloud Run",
+      "stage": "上線",
+      "unit": "把後端搬上雲端",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 1.9"
+      ],
+      "scripts": {
+        "ai": "launch/1.9-ai.json"
+      }
+    },
+    {
+      "code": "20.3",
+      "title": "CHANGELOG 與版號",
+      "stage": "上線",
+      "unit": "自動部署與發版",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.7"
+      ],
+      "scripts": {
+        "ai": "launch/5.7-ai.json"
+      }
+    },
+    {
+      "code": "21.3",
+      "title": "錯誤追蹤",
+      "stage": "營運",
+      "unit": "監控與紀錄",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.8"
+      ],
+      "scripts": {
+        "ai": "launch/5.8-ai.json"
+      }
+    },
+    {
+      "code": "21.4",
+      "title": "AI 每日營運摘要",
+      "stage": "營運",
+      "unit": "監控與紀錄",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.9"
+      ],
+      "scripts": {
+        "ai": "launch/5.9-ai.json"
+      }
+    },
+    {
+      "code": "22.3",
+      "title": "套件與執行環境更新",
+      "stage": "營運",
+      "unit": "資料、成本與維護",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.10"
+      ],
+      "scripts": {
+        "ai": "launch/5.10-ai.json"
+      }
+    },
+    {
+      "code": "24.2",
+      "title": "Cookie 同意",
+      "stage": "營運",
+      "unit": "法務與客服",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 3.14"
+      ],
+      "scripts": {
+        "ai": "launch/3.14-ai.json"
+      }
+    },
+    {
+      "code": "24.3",
+      "title": "常見問題與客服回覆",
+      "stage": "營運",
+      "unit": "法務與客服",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.11"
+      ],
+      "scripts": {
+        "ai": "launch/5.11-ai.json"
+      }
+    },
+    {
+      "code": "24.4",
+      "title": "意見回饋",
+      "stage": "營運",
+      "unit": "法務與客服",
+      "state": "已融入(腳本)",
+      "linked": [
+        "launch 5.12"
+      ],
+      "scripts": {
+        "ai": "launch/5.12-ai.json"
+      }
+    },
+    {
+      "code": "28.1",
+      "title": "給 AI 眼睛：瀏覽器與截圖",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 看得到、碰得到",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 10"
+      ],
+      "scripts": {
+        "ai": "claude-code/10-ai.json"
+      }
+    },
+    {
+      "code": "28.2",
+      "title": "用 CLI 取代網頁後台",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 看得到、碰得到",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 11"
+      ],
+      "scripts": {
+        "ai": "claude-code/11-ai.json"
+      }
+    },
+    {
+      "code": "28.3",
+      "title": "用 MCP 連接外部工具",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 看得到、碰得到",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 12"
+      ],
+      "scripts": {
+        "ai": "claude-code/12-ai.json"
+      }
+    },
+    {
+      "code": "28.4",
+      "title": "AI 碰不到的頁面：操作步驟與回報",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 看得到、碰得到",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 13"
+      ],
+      "scripts": {
+        "ai": "claude-code/13-ai.json"
+      }
+    },
+    {
+      "code": "28.5",
+      "title": "把最新文件交給 AI",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 看得到、碰得到",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 14"
+      ],
+      "scripts": {
+        "ai": "claude-code/14-ai.json"
+      }
+    },
+    {
+      "code": "29.1",
+      "title": "先說好「怎樣算完成」",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己檢查",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 15"
+      ],
+      "scripts": {
+        "ai": "claude-code/15-ai.json"
+      }
+    },
+    {
+      "code": "29.2",
+      "title": "先寫測試再改",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己檢查",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 16"
+      ],
+      "scripts": {
+        "ai": "claude-code/16-ai.json"
+      }
+    },
+    {
+      "code": "29.3",
+      "title": "請另一個 AI 審查",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己檢查",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 17"
+      ],
+      "scripts": {
+        "ai": "claude-code/17-ai.json"
+      }
+    },
+    {
+      "code": "29.4",
+      "title": "AI 卡住時怎麼辦",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己檢查",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 18"
+      ],
+      "scripts": {
+        "ai": "claude-code/18-ai.json"
+      }
+    },
+    {
+      "code": "30.1",
+      "title": "寫清楚任務：目標、限制、完成條件",
+      "stage": "讓 AI 順利工作",
+      "unit": "交代任務的方法",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 19"
+      ],
+      "scripts": {
+        "ai": "claude-code/19-ai.json"
+      }
+    },
+    {
+      "code": "30.2",
+      "title": "大任務先看方案再動手",
+      "stage": "讓 AI 順利工作",
+      "unit": "交代任務的方法",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 20"
+      ],
+      "scripts": {
+        "ai": "claude-code/20-ai.json"
+      }
+    },
+    {
+      "code": "30.3",
+      "title": "來回修正的技巧",
+      "stage": "讓 AI 順利工作",
+      "unit": "交代任務的方法",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 21"
+      ],
+      "scripts": {
+        "ai": "claude-code/21-ai.json"
+      }
+    },
+    {
+      "code": "30.4",
+      "title": "對話太長時：摘要與接續",
+      "stage": "讓 AI 順利工作",
+      "unit": "交代任務的方法",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 5"
+      ],
+      "scripts": {
+        "ai": "claude-code/5.json"
+      }
+    },
+    {
+      "code": "30.5",
+      "title": "專案規則與記憶",
+      "stage": "讓 AI 順利工作",
+      "unit": "交代任務的方法",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 6"
+      ],
+      "scripts": {
+        "ai": "claude-code/6.json"
+      }
+    },
+    {
+      "code": "31.1",
+      "title": "重複三次就寫成腳本",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己做工具",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 22"
+      ],
+      "scripts": {
+        "ai": "claude-code/22-ai.json"
+      }
+    },
+    {
+      "code": "31.2",
+      "title": "做內部小工具頁",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己做工具",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 23"
+      ],
+      "scripts": {
+        "ai": "claude-code/23-ai.json"
+      }
+    },
+    {
+      "code": "31.3",
+      "title": "把固定流程做成技能",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己做工具",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 24"
+      ],
+      "scripts": {
+        "ai": "claude-code/24-ai.json"
+      }
+    },
+    {
+      "code": "31.4",
+      "title": "自動檢查：Hooks",
+      "stage": "讓 AI 順利工作",
+      "unit": "讓 AI 自己做工具",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 25"
+      ],
+      "scripts": {
+        "ai": "claude-code/25-ai.json"
+      }
+    },
+    {
+      "code": "32.1",
+      "title": "多個 AI 同時做不同的事",
+      "stage": "讓 AI 順利工作",
+      "unit": "長時間與多工作業",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 3"
+      ],
+      "scripts": {
+        "ai": "claude-code/3.json"
+      }
+    },
+    {
+      "code": "32.2",
+      "title": "背景執行與通知",
+      "stage": "讓 AI 順利工作",
+      "unit": "長時間與多工作業",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 7"
+      ],
+      "scripts": {
+        "ai": "claude-code/7.json"
+      }
+    },
+    {
+      "code": "32.3",
+      "title": "用手機看進度與核准",
+      "stage": "讓 AI 順利工作",
+      "unit": "長時間與多工作業",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 8"
+      ],
+      "scripts": {
+        "ai": "claude-code/8-ai.json"
+      }
+    },
+    {
+      "code": "32.4",
+      "title": "排程的 AI 任務",
+      "stage": "讓 AI 順利工作",
+      "unit": "長時間與多工作業",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 9"
+      ],
+      "scripts": {
+        "ai": "claude-code/9-ai.json"
+      }
+    },
+    {
+      "code": "33.3",
+      "title": "看 AI 做了什麼",
+      "stage": "讓 AI 順利工作",
+      "unit": "安全邊界與成本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 26"
+      ],
+      "scripts": {
+        "ai": "claude-code/26-ai.json"
+      }
+    },
+    {
+      "code": "33.4",
+      "title": "AI 的費用與用量",
+      "stage": "讓 AI 順利工作",
+      "unit": "安全邊界與成本",
+      "state": "已融入(腳本)",
+      "linked": [
+        "claude-code 27"
+      ],
+      "scripts": {
+        "ai": "claude-code/27-ai.json"
       }
     }
   ]

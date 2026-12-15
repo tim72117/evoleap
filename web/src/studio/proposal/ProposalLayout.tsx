@@ -6,7 +6,7 @@ import ui from './proposal.module.css'
 type Tab = { to: string; label: string; match?: string; /** 相鄰、同一個 group 的頁籤框在一起,前面標群組名稱 */ group?: string }
 
 /** 一級頁籤:每一個對應一個區塊,第二排再列出該區塊裡的頁面。 */
-type Section = { id: 'members' | 'levels' | 'dev' | 'ideas' | 'docs' | 'tools'; label: string; to: string; tabs?: Tab[]; wrapTabs?: boolean }
+type Section = { id: 'members' | 'levels' | 'dev' | 'docs' | 'tools'; label: string; to: string; tabs?: Tab[]; wrapTabs?: boolean }
 
 /** 課程 */
 const LEVELS: Tab[] = [
@@ -21,8 +21,7 @@ const LEVELS: Tab[] = [
 
 /** 開發中:已有原型或試做、還在做的功能。 */
 const DEV: Tab[] = [
-  { to: '/studio/visuals', label: '即時教學影像' },
-  { to: '/studio/actor-interaction', label: '演員互動', match: '/studio/actor-interaction' },
+  { to: '/studio/actor-interaction/showcase', label: '演員互動', match: '/studio/actor-interaction' },
   { to: '/studio/portrait', label: '直式舞台' },
   { to: '/studio/picture-book', label: '兒童繪本' },
   { to: '/studio/practice', label: '動手練習' },
@@ -31,9 +30,6 @@ const DEV: Tab[] = [
   { to: '/studio/live-script', label: '即時腳本' },
   { to: '/studio/git-sandbox', label: 'Git 練習場' },
 ]
-
-/** 跨等級構想。 */
-const IDEAS: Tab[] = [{ to: '/studio/ai-scenarios', label: 'AI 自動化情境' }]
 
 /** 文件清單與每一份文件。 */
 const DOCS: Tab[] = [
@@ -44,15 +40,13 @@ const DOCS: Tab[] = [
 const SECTIONS: Section[] = [
   { id: 'members', label: '會員', to: '/studio/members' },
   { id: 'levels', label: '課程', to: '/studio/ai-tips', tabs: LEVELS },
-  { id: 'dev', label: '開發', to: '/studio/visuals', tabs: DEV },
-  { id: 'ideas', label: '構想', to: '/studio/ai-scenarios', tabs: IDEAS },
+  { id: 'dev', label: '開發', to: '/studio/portrait', tabs: DEV },
   { id: 'docs', label: '文件', to: '/studio/docs', tabs: DOCS, wrapTabs: true },
   { id: 'tools', label: '工具', to: '/materials' },
 ]
 
 /** 演員互動的子頁面。 */
 const ACTOR_NAV: Tab[] = [
-  { to: '/studio/actor-interaction', label: '構想' },
   { to: '/studio/actor-interaction/showcase', label: '演員展示' },
   { to: '/studio/actor-interaction/scene', label: '互動教學場景' },
   { to: '/studio/actor-interaction/push', label: '把演員推到主畫面' },
@@ -79,7 +73,6 @@ function sectionOf(pathname: string): Section['id'] | null {
   if (DOCS.some((t) => tabActive(t, pathname))) return 'docs'
   if (LEVELS.some((t) => tabActive(t, pathname))) return 'levels'
   if (DEV.some((t) => tabActive(t, pathname))) return 'dev'
-  if (IDEAS.some((t) => tabActive(t, pathname))) return 'ideas'
   if (pathname.startsWith('/materials')) return 'tools'
   return null
 }

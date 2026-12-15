@@ -74,7 +74,7 @@ type Props = {
     /** 上一課、下一課(沒有下一課時 next 是回課程地圖):手機底部工具列用圖示顯示 */
     pager?: { prev?: { to: string; label: string }; next: { to: string; label: string } }
   }
-  /** 研發基地試做頁的返回連結;不寫就回構想 */
+  /** 研發基地試做頁的返回連結;不寫就回研發基地 */
   back?: { to: string; label: string }
   /** 後端的 Git 練習場場景:腳本裡的 git 練習面板接上它,學員的 AI 工具也能操作(嵌入時不接) */
   sandbox?: string
@@ -772,7 +772,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       <ControlPanel box={boxRef} shell={() => ctrl.current?.shell}>
         <header className={styles.head}>
           <Link to={course?.back.to ?? back?.to ?? '/studio'} className={styles.back} data-page-back>
-            {course?.back.label ?? back?.label ?? '← 構想'}
+            {course?.back.label ?? back?.label ?? '← 研發基地'}
           </Link>
           <h1>{course?.heading ?? (title || pageTitle)}</h1>
           {!course && <span className={styles.draft}>試做</span>}

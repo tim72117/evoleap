@@ -319,12 +319,7 @@ test('研發基地:AI 工具技巧在「課程」,直式舞台在「開發」', 
   const dev = page.getByRole('navigation', { name: '開發頁面' })
   await expect(dev.getByRole('link', { name: '直式舞台' })).toHaveAttribute('aria-current', 'page')
   await expect(dev.getByRole('link', { name: '演員互動' })).toBeVisible()
-  await expect(dev.getByRole('link', { name: '即時教學影像' })).toBeVisible()
-  await page.getByRole('navigation', { name: '研發基地' }).getByRole('link', { name: '構想' }).click()
-  const ideas = page.getByRole('navigation', { name: '構想頁面' })
-  await expect(ideas.getByRole('link', { name: '直式舞台' })).toHaveCount(0)
-  await expect(ideas.getByRole('link', { name: 'AI 工具技巧' })).toHaveCount(0)
-  await expect(ideas.getByRole('link', { name: '兒童網頁課' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: '研發基地' }).getByRole('link', { name: '構想' })).toHaveCount(0)
 })
 
 test('直式舞台:試做按下才載入,可換腳本與方向', async ({ page }) => {
@@ -384,7 +379,7 @@ test('互動教學場景:回答後演員回應,回答加進時間軸,可以重�
   await page.getByRole('link', { name: '演員互動' }).first().click()
   await page.getByRole('navigation', { name: '演員互動頁面' }).getByRole('link', { name: '互動教學場景' }).click()
   await expect(page).toHaveURL('/studio/actor-interaction/scene')
-  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction')
+  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction/showcase')
   await ensureLandscape(page)
 
   // 播到第一個互動點:題目與選項浮在播放器上
@@ -448,10 +443,10 @@ test('靜態演員:直式窄視窗播到互動點時,演員畫在舞台外', asy
 test('把演員推到主畫面:直接在 Claude 上選指令與按允許', async ({ page }) => {
   const errors = collectErrors(page)
   // 在開發「演員互動」底下,返回也回到那裡
-  await page.goto('/studio/actor-interaction')
+  await page.goto('/studio/actor-interaction/showcase')
   await page.getByRole('navigation', { name: '演員互動頁面' }).getByRole('link', { name: '把演員推到主畫面' }).click()
   await expect(page).toHaveURL('/studio/actor-interaction/push')
-  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction')
+  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction/showcase')
   await ensureLandscape(page)
 
   const send = page.getByRole('button', { name: '建立 hello.txt，寫一句問候' })
@@ -536,7 +531,6 @@ const PAGES = [
   '/studio/practice',
   '/studio/scenes',
   '/studio/fable-trial',
-  '/studio/ai-scenarios',
   '/studio/kids-web/xray',
   // 兒童課:開放的一課、規劃中的一課
   '/courses/kids/1-1',
@@ -546,7 +540,6 @@ const PAGES = [
   '/studio/actor-interaction/scene',
   '/studio/actor-interaction/push',
   '/studio/actor-interaction/static',
-  '/studio/actor-interaction',
   '/materials/cover-designer',
   '/studio/actor-interaction/showcase',
   '/materials/promo',

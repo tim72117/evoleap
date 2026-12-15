@@ -19,8 +19,8 @@ export function FableTrialPage() {
   return (
     <ProposalLayout title="畫面試作：本機與網路上" footer="試作 · 腳本：資料庫的 fable/0.1.json · 演員：src/studio/fable/actors/" wide>
       <p>
-        <Link className={`${ui.btn} ${ui.ghost}`} to="/studio/visuals">
-          ← 即時教學影像
+        <Link className={`${ui.btn} ${ui.ghost}`} to="/studio">
+          ← 研發基地
         </Link>
       </p>
       <h1>0.1　本機與網路上</h1>
@@ -84,7 +84,7 @@ export function FableTrialPage() {
       </section>
 
       <h2>碰到引擎的限制、怎麼繞</h2>
-      <p>要改舞台引擎的幾項（同一拍多個動作、鏡頭跟拍、演員互相讀狀態、常用手法收進 kit）記在即時教學畫面頁的「引擎優化構想」。</p>
+      <p>要改舞台引擎的幾項（同一拍多個動作、鏡頭跟拍、演員互相讀狀態、常用手法收進 kit）記在文件庫「即時教學影像」（DOC-29）的「引擎優化構想」。</p>
       <section className={ui.card}>
         <ul>
           <li>

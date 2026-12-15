@@ -4,9 +4,9 @@
 
 ## [Unreleased]
 
-## [0.83.0] - 2026-12-14
+## [0.83.0] - 2026-12-15
 
-沒有資料庫結構變更。後端有安全修正。腳本路徑改了(研發基地的腳本不再放在 `lab/` 底下),腳本在資料庫,部署不會自動寫入:新路徑要先用 `evoleap script push` 放進正式機;研發基地的資料檔(`web/src/content/live/data/`)也是一樣。
+沒有資料庫結構變更。後端有安全修正。腳本路徑改了(研發基地的腳本不再放在 `lab/` 底下),腳本在資料庫,部署不會自動寫入:新路徑要先用 `evoleap script push` 放進正式機(正式機已有,舊的 `lab/` 檔還留著,不影響)。研發基地的資料檔(`web/src/content/live/data/`)已沒有頁面讀它,不必推。
 
 ### 不相容變更
 
@@ -14,12 +14,15 @@
 - CLI 登入的核准(`POST /api/cli-auth/{id}/approve`)只認網站登入的 cookie,用 CLI token 核准回 401 `site_login_required`。
 - `POST /api/cli-auth/start`、`exchange` 的本文上限 8 KB;瀏覽器練習場的一行指令上限 500 個字。超過回 400。
 - 測試資料從 `server/internal/store/fixture/` 搬到 `server/internal/store/storetest/fixture/`(Go 套件路徑、`server -seed` 的目錄、Dockerfile 的 COPY 一起換)。
+- 研發基地移除已搬到 omixor 文件庫(DOC-20–35)的頁面:研究文章 /docs/*(只留即時教學畫面規格)、即時教學影像(`/studio/visuals`)、演員互動構想頁(`/studio/actor-interaction`,演員展示在 `/studio/actor-interaction/showcase`)、AI 自動化情境(`/studio/ai-scenarios`,資料檔 `data/ai-scenarios.json` 一併移除)與「構想」分頁。全環節課程清單的資料檔(`data/full-course.json`)清空,逐堂記錄在 `scripts/full-course-removed.json`。
 - 研發基地移除大綱與提案頁:`/studio/ai-tools`、`life-tools`、`l1-ideas`、`vibe-coding`、`ai-agent/fields`、`ai-agent/structure`、`ai-agent/cover`、`advanced`、`kids-family`、`kids-web`、`web-basics`、`print3d-lesson`;`/studio` 改導向 `/studio/docs`。各堂試做的網址(例如 `/studio/vibe-coding/4-1`、`/studio/kids-web/xray`)照舊。
 - 移除課程編排工具(`/materials/course-map` 與開發站的 `/__studio/course-map`)、舊版宣傳影片錄製工具(`npm run record`、`src/studio/recorder/`)、演員 `dom-tree`。
 - `browser` 演員一定要寫 `props.site`(以前沒寫就用第一個版本);網頁版本在 `load` 時才下載,不經舞台直接呼叫 `init` 的程式要先呼叫 `load`。
 
 ### 修正
 
+- 播放器:修 Safari 旁白無聲、游標位置與旁白間隔、整段錄音切割。
+- E2E:先不公開的「如何獲利」頁(`/courses/profit`、`/en/courses/profit`、`/topics/profit`)列入「不收錄」的檢查;`/studio/nope` 不再期待 404(管理員拿到研發基地 HTML,見上方「新增」)。
 - 安全:登入後的導向路徑(`safeNextPath`)擋掉夾控制字元、或解析後變成 `//` 開頭的路徑。
 - 安全:開發站的研發基地把關擋掉大小寫、百分比編碼、多餘斜線與 `/@fs/` 絕對路徑的繞法;dev server 的 `server.fs.deny` 加上本機資料庫、金鑰與研發基地 token。
 - 安全:`.dockerignore` 排除本機資料庫、金鑰、錄影與本機限定的靜態檔;測試 workflow 的 token 改為唯讀(`contents: read`)。
@@ -36,7 +39,11 @@
 - `browser` 演員:`look: "board"`,網頁素材可宣告 `data-bw-signal`、`data-bw-press`、`data-bw-url`、`data-bw-outside`、`data-bw-stage`。
 - 演員 `agent-loop`(AI 助理怎麼呼叫工具)、`fc6-flow`(節點與連線的流程圖解)。
 - 課程示範網頁素材:`content/live/` 的各課 `site/`(含 `ai-tips`、`fb-autopost`、`life-tools`、`full-course`),大多是 React 元件。
-- 研發基地:AI 自動化情境(`/studio/ai-scenarios`),清單是資料庫裡的資料檔,經 `GET /api/scripts/data/…` 讀,只給管理員。全環節課程清單只保留資料檔(`data/full-course.json`)與型別,沒有頁面。沒有預先產生 HTML 的 `/studio/…` 網址,伺服器回研發基地首頁的 HTML,由前端路由決定。
+- 沒有預先產生 HTML 的 `/studio/…` 網址,管理員(含本機 `-open-studio`)拿到研發基地首頁的 HTML,由前端路由決定(不認得就顯示找不到頁面);沒登入導向登入頁、不是管理員回 404,和有預先產生 HTML 的內部頁一樣。
+- 本機固定用 Postgres(`server/.env` 的 `DATABASE_URL`);`evoleap db pull` 改經本機後端匯入(`POST` 匯入端點只在本機、資料庫也在本機時開放,Cloud Run 上不存在)。
+- 示範網頁遠端模組試作(`npm run site:module`,只有開發模式會載入,正式站不多發請求)。
+- 研發基地:3D 列印宣傳片(放大操作畫面、滑鼠操作動畫、結尾追蹤提示)。
+- 「如何獲利」(`profit`)主題頁 `/topics/profit` 與課程頁路由 `/courses/profit`(還沒上正式站:noindex、不進 sitemap)。
 - L2 大綱加單元 6 的「讓 AI 連上瀏覽器開發者工具」、單元 15「串接 Facebook App 自動發文」(含 15.1–15.3 試做頁路由),課程地圖同步。
 - 研發基地「錄 Reel」(`/materials/reel`,只有本機開發站):貼宣傳片預覽網址或腳本路徑,錄成直式 mp4。
 - `scripts/course-inventory.py`:產生課程清單(唯讀);evoleap CLI 用環境變數 `EVOLEAP_CLI`,沒設就用 PATH 上的。已融入正式課的堂記在 `scripts/full-course-removed.json`。

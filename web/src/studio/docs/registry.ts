@@ -1,5 +1,5 @@
 // 仍以 Markdown 呈現的文件:跟著程式一起維護的說明(各模組的 README)以 ?raw 在建置時讀進 bundle 後登記在這裡。
-// 人工撰寫的文章已改寫成 React 頁面,見 src/studio/articles/。
+// 版型與目錄資料在 src/studio/articles/。
 import liveSpec from '../../live/README.md?raw'
 
 export interface Doc {

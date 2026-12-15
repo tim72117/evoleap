@@ -2,7 +2,7 @@
 // 以 L2「Vibe Coding 入門」（content/l2Outline.ts）為底，再補上 DNS、GCP、金流、監控、行銷等完整環節；和現有課程重疊沒關係。
 // 每個環節都是兩堂課：一堂基礎知識（know），一堂用 AI 完成這個項目（ai）；完成的方式不固定，見 Mode。
 // 已融入正式課的堂從清單移除(紀錄在 scripts/full-course-removed.json),其餘保留原號。
-// 最後一個階段「讓 AI 順利工作」接續 AI 自動化情境清單（aiScenarios.ts）。這是選題用的大清單，還沒排進任何課程。研發基地的清單頁已移除。
+// 最後一個階段「讓 AI 順利工作」接續 AI 自動化情境清單（omixor 文件庫 DOC-35）。這是選題用的大清單，還沒排進任何課程。研發基地的清單頁已移除。
 // 清單內容是研發基地的資料檔 content/live/data/full-course.json，這裡只留型別與腳本路徑的規則
 // （scripts/course-inventory.py 讀下面的 FULL_SCRIPT_OVERRIDES）。
 

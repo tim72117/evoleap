@@ -27,8 +27,8 @@ web/                 前端（React + Vite + TypeScript）
     site/            共用版型、404、全站樣式、GA4、複製按鈕等
     seo/             每個網址的 SEO 資料（見下方「SEO」）
     studio/          研發基地（內部頁，限管理員，不列入搜尋）
-      proposal/        文件、演員展示、試做頁與 AI 自動化情境清單等 /studio/*（各課的即時教學畫面直接在研發基地頁播放）
-      articles/        研究文章 /docs/*
+      proposal/        文件、演員展示與試做頁等 /studio/*（各課的即時教學畫面直接在研發基地頁播放）
+      articles/        文件頁的共用版型與目錄資料
       docs/            Markdown 文件頁 /docs/*（即時教學畫面規格）；文件列表在總覽頁 /studio#docs
       materials/       工具總覽 /materials、宣傳影片 /materials/promo（即時教學畫面播放與逐格輸出掛鉤）、封面設計與裁切工具 /materials/*
   scripts/seo.mjs    build 後產生各頁 HTML（課程頁只留空位）、course-pages.json、sitemap-pages.json（可收錄的頁面清單）、robots.txt

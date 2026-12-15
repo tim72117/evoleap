@@ -67,7 +67,8 @@ test('og:image 檔案存在', async ({ request }) => {
 // 一課或一章的頁面:/courses/<課程>/<課號或章節>、/topics/<主題>/<課號>
 // 先不公開的課程(levels.ts 的 hidden)
 // 「做出自己的軟體」的零基礎階段(ai-tools,課號 1.x～3.x,網址 /courses/software/1-0…3-3)先不公開;課程頁本身照常收錄
-const HIDDEN_COURSE_PREFIXES: string[] = []
+// 「如何獲利」(profit)整門課與它的主題頁還沒上正式站,也不收錄(coursePages.ts)
+const HIDDEN_COURSE_PREFIXES = ['/courses/profit', '/en/courses/profit', '/topics/profit']
 const HIDDEN_PAGE = /^\/courses\/software\/[1-3]-\d$/
 const LESSON_PAGE = /^\/(courses|topics)\/[^/]+\/[^/]+$/
 
@@ -190,7 +191,7 @@ test('robots.txt 有 Sitemap、沒有封鎖全站', async ({ request }) => {
   expect(body).not.toMatch(/^Disallow:\s*\/\s*$/m)
 })
 
-for (const path of ['/nope', '/courses/nope', '/courses/software/999', '/courses/web/9-99', '/courses/advanced/1', '/docs/nope', '/studio/nope']) {
+for (const path of ['/nope', '/courses/nope', '/courses/software/999', '/courses/web/9-99', '/courses/advanced/1', '/docs/nope']) {
   test(`不存在的頁面回 404 + noindex:${path}`, async ({ request }) => {
     const r = await request.get(path, { maxRedirects: 0 })
     expect(r.status()).toBe(404)
