@@ -40,7 +40,7 @@ func (s *Server) handleInit(w http.ResponseWriter, r *http.Request, _ store.User
 		writeError(w, http.StatusBadRequest, "bad_request", "請求格式錯誤:"+err.Error())
 		return
 	}
-	err := s.cfg.Store.InitCatalog(r.Context(), in.Catalog, in.Files)
+	report, err := s.cfg.Store.InitCatalogReport(r.Context(), in.Catalog, in.Files)
 	switch {
 	case errors.Is(err, store.ErrCoursesExist):
 		writeError(w, http.StatusConflict, "courses_exist", err.Error())
@@ -49,6 +49,7 @@ func (s *Server) handleInit(w http.ResponseWriter, r *http.Request, _ store.User
 	case err != nil:
 		internalError(w, err)
 	default:
-		writeJSON(w, http.StatusOK, map[string]any{"courses": len(in.Courses), "files": len(in.Files)})
+		// 略過(找不到主腳本的旁白、音軌)與重複的路徑一併回報,不默默略過
+		writeJSON(w, http.StatusOK, map[string]any{"courses": len(in.Courses), "files": len(in.Files) - len(report.Skipped), "skipped": report.Skipped, "duplicates": report.Duplicates})
 	}
 }

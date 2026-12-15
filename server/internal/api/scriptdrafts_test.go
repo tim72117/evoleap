@@ -56,7 +56,7 @@ func TestScriptDrafts(t *testing.T) {
 	expect("GET", "/api/scripts/lab/a.json", "", boss, 404, "")
 }
 
-// 依 script id 刪除:兩份都有時依路徑刪回 400 並列出 id、都不刪;by-id 只刪那一份;companion 要 force;匯出每筆有 scriptId
+// 依 script id 刪除:by-id 刪那一份;companion 要 force;匯出每筆有 scriptId
 func TestAdminScriptDeleteByID(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	boss := env.googleCookie(t, "boss@example.com")
@@ -69,9 +69,8 @@ func TestAdminScriptDeleteByID(t *testing.T) {
 		return rec.Body.String()
 	}
 	expect("PUT", "/api/admin/scripts/kids/d.json?course=kids&lesson=0.1", `{"a":1}`, 200, "")
-	insertStudioFileRaw(t, "kids/d.json", `{"a":1}`, "scstudio0001")
 	var exp struct {
-		Files []struct{ Source, Path, ScriptID string }
+		Files []struct{ Path, ScriptID string }
 	}
 	if err := json.Unmarshal([]byte(expect("GET", "/api/admin/script-export", "", 200, "scriptId")), &exp); err != nil {
 		t.Fatal(err)
@@ -81,17 +80,15 @@ func TestAdminScriptDeleteByID(t *testing.T) {
 		if f.ScriptID == "" {
 			t.Fatalf("匯出沒有 scriptId: %+v", f)
 		}
-		ids[f.Source+":"+f.Path] = f.ScriptID
+		ids[f.Path] = f.ScriptID
 	}
-	lid, sid := ids["lesson:kids/d.json"], ids["studio:kids/d.json"]
-	if lid == "" || sid != "scstudio0001" {
+	lid := ids["kids/d.json"]
+	if lid == "" {
 		t.Fatalf("ids = %v", ids)
 	}
-	expect("DELETE", "/api/admin/scripts/kids/d.json", "", 400, sid)
-	expect("DELETE", "/api/admin/scripts/by-id/"+sid, "", 200, "deleted")
-	expect("DELETE", "/api/admin/scripts/by-id/"+sid, "", 404, "")
 	expect("GET", "/api/scripts/kids/d.json", "", 200, `"a"`)
 	expect("DELETE", "/api/admin/scripts/by-id/"+lid, "", 200, "deleted")
+	expect("DELETE", "/api/admin/scripts/by-id/"+lid, "", 404, "")
 	expect("GET", "/api/scripts/kids/d.json", "", 404, "")
 
 	// 旁白清單:主腳本還是那一課的 script 時要 force

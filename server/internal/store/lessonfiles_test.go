@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// 每一課的腳本檔(script、files 與存在的 .voice.json)讀進 lesson_files,查得到檔案所屬的課、狀態與實際的存取方式
+// 每一課的腳本檔(script、files 與存在的 .voice.json)讀進資料庫,查得到檔案所屬的課、狀態與實際的存取方式
 func TestSyncLessonFiles(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -46,12 +46,12 @@ func TestSyncLessonFiles(t *testing.T) {
 	if _, err := st.LessonFileOf(ctx, "x/0.1.mix.json"); !errors.Is(err, ErrLessonFileNotFound) {
 		t.Errorf("沒有的檔: %v", err)
 	}
-	// 不屬於任何一課的 .json 放進研發基地的表
-	if c, err := st.StudioFileOf(ctx, "lab/demo.json"); err != nil || c != `{"c":3}` {
-		t.Errorf("studio: %q %v", c, err)
+	// 不屬於任何一課的 .json 成為未歸屬的腳本
+	if c, err := st.UnownedScriptOf(ctx, "lab/demo.json"); err != nil || c != `{"c":3}` {
+		t.Errorf("未歸屬: %q %v", c, err)
 	}
-	if _, err := st.StudioFileOf(ctx, "x/0.1.json"); !errors.Is(err, ErrLessonFileNotFound) {
-		t.Errorf("課程的腳本不該在研發基地的表: %v", err)
+	if _, err := st.UnownedScriptOf(ctx, "x/0.1.json"); !errors.Is(err, ErrLessonFileNotFound) {
+		t.Errorf("課程的腳本不該是未歸屬的: %v", err)
 	}
 	// 種子寫到的檔案不存在:啟動要失敗
 	if err := st.SyncLessonFilesJSON(ctx, []byte(`[{"id":"software","title":"t","access":"free","units":[{"id":"0","title":"序章","lessons":[{"id":"0.1","title":"一","status":"open","script":"x/nope.json"}]}]}]`), dir); err == nil {
@@ -90,8 +90,8 @@ func TestLessonFilesOwnership(t *testing.T) {
 	}
 }
 
-// 管理員把研發基地的檔搬到某一課底下之後,再同步也不會把它補回研發基地
-func TestSyncKeepsMovedStudioFile(t *testing.T) {
+// 管理員把未歸屬的檔掛到某一課底下之後,再同步也不會把它放回未歸屬
+func TestSyncKeepsMovedUnownedFile(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -115,8 +115,8 @@ func TestSyncKeepsMovedStudioFile(t *testing.T) {
 	if err := st.SyncLessonFilesJSON(ctx, seed, dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.StudioFileOf(ctx, "lab/x.json"); !errors.Is(err, ErrLessonFileNotFound) {
-		t.Errorf("不該補回研發基地: %v", err)
+	if _, err := st.UnownedScriptOf(ctx, "lab/x.json"); !errors.Is(err, ErrLessonFileNotFound) {
+		t.Errorf("不該變回未歸屬: %v", err)
 	}
 	if f, err := st.LessonFileOf(ctx, "lab/x.json"); err != nil || f.Content != `{"moved":1}` {
 		t.Errorf("還是 kids 0.1 的、內容是搬過去時的: %+v %v", f, err)

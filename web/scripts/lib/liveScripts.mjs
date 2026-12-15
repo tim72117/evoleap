@@ -4,7 +4,7 @@
 // 取不到就報錯,不會默默退回 repo 裡的檔案;要用本機檔案(例如還沒上傳的草稿)明確給 --dir <資料夾>(或 EVOLEAP_SCRIPT_DIR)。
 //
 // 產生的檔(.voice.json、.mix.json):API 模式寫在 web/recordings/live/<主機>/(不進版控),加 --push 上傳成功後刪掉;
-// --dir 模式寫在該資料夾裡腳本旁邊。上傳時沿用腳本的歸屬(課程的掛在同一課、研發基地的留在研發基地),不搬移已經存在的檔。
+// --dir 模式寫在該資料夾裡腳本旁邊。上傳時沿用腳本的歸屬(有歸屬的掛在同一課、未歸屬的維持未歸屬),不搬移已經存在的檔。
 
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -44,7 +44,7 @@ async function cli(api, args) {
     return (await run(bin, ['-api', api, ...args], { maxBuffer: 64 * 1024 * 1024, timeout: 90_000 })).stdout
   } catch (e) {
     const why = String(e.stderr || e.message).trim()
-    const hint = /HTTP 404|沒有登入/.test(why) ? `(沒登入時草稿與研發基地的腳本也當作不存在;先 evoleap -api ${api} login)` : ''
+    const hint = /HTTP 404|沒有登入/.test(why) ? `(沒登入時草稿與未歸屬的腳本也當作不存在;先 evoleap -api ${api} login)` : ''
     const what = args[2] === '-path' ? ` ${args[3]}` : ''
     throw new Error(`evoleap ${args.slice(0, 2).join(' ')}${what} 失敗(${api}):${why}${hint}`)
   }
@@ -173,7 +173,7 @@ export function openSource({ api, dir } = {}) {
     return file
   }
 
-  /** 伺服器上每個檔的歸屬:路徑 → { source: 'lesson'|'studio', courseId, lessonId } */
+  /** 伺服器上每個檔的歸屬:路徑 → { owned, courseId, lessonId }(owned:有掛在某門課底下;false 是未歸屬的腳本) */
   async function owners() {
     const out = await cli(server, ['script', 'list', '-owners'])
     return new Map((JSON.parse(out).files ?? []).map((f) => [f.path, f]))
@@ -189,8 +189,7 @@ export function openSource({ api, dir } = {}) {
     const target = all.get(rel)
     const args = ['script', 'push', '-file', outPath(rel), '-path', rel]
     // 已經存在的檔不給 -course:伺服器只換內容、位置不動。新檔才跟著腳本掛到同一課(簡介影片的檔伺服器自己掛)
-    if (!target && base.source === 'lesson' && base.lessonId) args.push('-course', base.courseId, '-lesson', base.lessonId)
-    if (target?.source === 'studio' && base.source === 'lesson') console.warn(`  注意:${rel} 目前在研發基地,腳本屬於 ${base.courseId} ${base.lessonId};只更新內容,不搬移`)
+    if (!target && base.owned && base.lessonId) args.push('-course', base.courseId, '-lesson', base.lessonId)
     return args
   }
 

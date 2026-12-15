@@ -58,10 +58,10 @@ func cmdDBPull(c *client, args []string) {
 	out := map[string]any{}
 	mustDo(dest.doBody("POST", "/api/admin/local-import", body, &out))
 
-	lessons := 0
+	owned := 0
 	for _, f := range res.Files {
-		if f.Source == store.ScriptSourceLesson {
-			lessons++
+		if f.CourseID != "" {
+			owned++
 		}
 	}
 	out["ok"] = true
@@ -70,9 +70,10 @@ func cmdDBPull(c *client, args []string) {
 	out["topics"] = len(cat.Topics)
 	out["courses"] = len(cat.Courses)
 	out["translations"] = len(cat.Translations)
-	out["lessonFiles"] = lessons
-	out["studioFiles"] = len(res.Files) - lessons
+	out["ownedFiles"] = owned
+	out["unownedFiles"] = len(res.Files) - owned
 	out["drafts"] = len(drafts)
+	warnImport(out)
 	printJSON(out)
 }
 

@@ -12,24 +12,23 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
-// 腳本草稿:改腳本時先存在 script_drafts,管理員用 ?draft=1 預覽,確認後發布才寫進 lesson_files／studio_files。
+// 腳本草稿:改腳本時先存成草稿版本(script_versions 的 draft 版本,見 scriptbackend.go),管理員用 ?draft=1 預覽,確認後發布才成為已發布版本。
 // 一個路徑最多一份草稿。BaseHash 記著建立草稿時已發布版本的指紋,發布時已發布版本被別人改過就拒絕。
-type scriptDraftRow struct {
-	Path string `gorm:"primaryKey;size:200"`
-	// CourseID、LessonID 是發布時要掛到哪一課;空的照發布當下的歸屬(沒有歸屬的是研發基地的檔)
-	CourseID string `gorm:"size:64;not null"`
-	LessonID string `gorm:"size:32;not null"`
-	Content  string `gorm:"type:text;not null"`
-	// BaseHash 是建立草稿時已發布內容的 SHA-256;當時還沒有已發布版本的是空字串
-	BaseHash  string    `gorm:"size:64;not null"`
-	UpdatedBy string    `gorm:"size:255;not null"`
-	UpdatedAt time.Time `gorm:"not null"`
-}
 
-func (scriptDraftRow) TableName() string { return "script_drafts" }
+// scriptDraftRow 是一份草稿(不是資料表,由 sb.getDrafts 從草稿版本組出來)。
+type scriptDraftRow struct {
+	Path string
+	// CourseID、LessonID 是發布時要掛到哪一課;空的照發布當下的歸屬(沒有歸屬的是未歸屬腳本)
+	CourseID string
+	LessonID string
+	Content  string
+	// BaseHash 是建立草稿時已發布內容的 SHA-256;當時還沒有已發布版本的是空字串
+	BaseHash  string
+	UpdatedBy string
+	UpdatedAt time.Time
+}
 
 var (
 	// ErrDraftNotFound 是這個路徑沒有草稿。
@@ -59,14 +58,12 @@ func contentHash(content string) string {
 
 // publishedHash 回傳這個路徑已發布內容的指紋;還沒有已發布版本回空字串。
 func publishedHash(tx *gorm.DB, path string) (string, error) {
-	for _, m := range []any{&lessonFileRow{}, &studioFileRow{}} {
-		var contents []string
-		if err := tx.Model(m).Where("path = ?", path).Pluck("content", &contents).Error; err != nil {
-			return "", err
-		}
-		if len(contents) > 0 {
-			return contentHash(contents[0]), nil
-		}
+		files, err := sb.getFiles(tx, fileFilter{Path: path})
+	if err != nil {
+		return "", err
+	}
+	if len(files) > 0 {
+		return contentHash(files[0].Content), nil
 	}
 	return "", nil
 }
@@ -80,16 +77,18 @@ func (s *Store) PutScriptDraft(ctx context.Context, user, path, courseID, lesson
 	var out ScriptDraft
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row scriptDraftRow
-		err := tx.First(&row, "path = ?", path).Error
-		switch {
-		case errors.Is(err, gorm.ErrRecordNotFound):
+		found, err := sb.getDrafts(tx, []string{path})
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
 			hash, err := publishedHash(tx, path)
 			if err != nil {
 				return err
 			}
 			row = scriptDraftRow{Path: path, BaseHash: hash}
-		case err != nil:
-			return err
+		} else {
+			row = found[0]
 		}
 		if courseID != "" || lessonID != "" {
 			row.CourseID, row.LessonID = courseID, lessonID
@@ -100,7 +99,7 @@ func (s *Store) PutScriptDraft(ctx context.Context, user, path, courseID, lesson
 			}
 		}
 		row.Content, row.UpdatedBy, row.UpdatedAt = string(content), user, now()
-		if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error; err != nil {
+		if err := sb.putDraft(tx, row); err != nil {
 			return err
 		}
 		out, err = draftInfo(tx, row)
@@ -123,8 +122,8 @@ func draftInfo(tx *gorm.DB, row scriptDraftRow) (ScriptDraft, error) {
 // ScriptDrafts 列出所有草稿,依路徑排序。
 func (s *Store) ScriptDrafts(ctx context.Context) ([]ScriptDraft, error) {
 	db := s.db.WithContext(ctx)
-	var rows []scriptDraftRow
-	if err := db.Order("path").Find(&rows).Error; err != nil {
+	rows, err := sb.getDrafts(db, nil)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]ScriptDraft, 0, len(rows))
@@ -140,23 +139,23 @@ func (s *Store) ScriptDrafts(ctx context.Context) ([]ScriptDraft, error) {
 
 // ScriptDraftContent 回傳一個草稿的內容。
 func (s *Store) ScriptDraftContent(ctx context.Context, path string) (string, error) {
-	var row scriptDraftRow
-	if err := s.db.WithContext(ctx).First(&row, "path = ?", path).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", ErrDraftNotFound
-		}
+	rows, err := sb.getDrafts(s.db.WithContext(ctx), []string{path})
+	if err != nil {
 		return "", err
 	}
-	return row.Content, nil
+	if len(rows) == 0 {
+		return "", ErrDraftNotFound
+	}
+	return rows[0].Content, nil
 }
 
 // DropScriptDraft 丟掉一個草稿;已發布版本不受影響。
 func (s *Store) DropScriptDraft(ctx context.Context, path string) error {
-	res := s.db.WithContext(ctx).Where("path = ?", path).Delete(&scriptDraftRow{})
-	if res.Error != nil {
-		return res.Error
+	n, err := sb.deleteDrafts(s.db.WithContext(ctx), []string{path})
+	if err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
+	if n == 0 {
 		return ErrDraftNotFound
 	}
 	return nil
@@ -171,21 +170,22 @@ func (s *Store) PublishScriptDrafts(ctx context.Context, user string, paths []st
 		published = nil
 		var rows []scriptDraftRow
 		for _, p := range paths {
-			var main scriptDraftRow
-			found := tx.Where("path = ?", p).Limit(1).Find(&main)
-			if found.Error != nil {
-				return found.Error
+			mains, err := sb.getDrafts(tx, []string{p})
+			if err != nil {
+				return err
 			}
 			group := []scriptDraftRow{}
-			if found.RowsAffected > 0 {
-				group = append(group, main)
+			if len(mains) > 0 {
+				group = append(group, mains[0])
 			}
 			if !strings.HasSuffix(p, ".voice.json") && !strings.HasSuffix(p, ".mix.json") {
 				base := strings.TrimSuffix(p, ".json")
-				var companions []scriptDraftRow
-				if err := tx.Where("path IN ?", []string{base + ".voice.json", base + ".mix.json"}).Order("path DESC").Find(&companions).Error; err != nil {
+				companions, err := sb.getDrafts(tx, []string{base + ".voice.json", base + ".mix.json"})
+				if err != nil {
 					return err
 				}
+				// 和原本一樣依路徑由大到小(.voice.json 在 .mix.json 前)
+				sort.Slice(companions, func(i, j int) bool { return companions[i].Path > companions[j].Path })
 				group = append(group, companions...)
 			}
 			if len(group) == 0 {
@@ -217,7 +217,7 @@ func (s *Store) PublishScriptDrafts(ctx context.Context, user string, paths []st
 			if err := s.putScript(tx, user, "script.publish", r.Path, r.CourseID, r.LessonID, []byte(r.Content)); err != nil {
 				return err
 			}
-			if err := tx.Where("path = ?", r.Path).Delete(&scriptDraftRow{}).Error; err != nil {
+			if _, err := sb.deleteDrafts(tx, []string{r.Path}); err != nil {
 				return err
 			}
 			published = append(published, r.Path)

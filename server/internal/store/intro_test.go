@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 簡介影片的旁白、音軌清單跟著主腳本掛到課程;換掉或拿掉後移回研發基地。超長欄位回說明而不是寫入。
+// 簡介影片的旁白、音軌清單跟著主腳本掛到課程;換掉或拿掉後解除歸屬(變成未歸屬腳本)。超長欄位回說明而不是寫入。
 func TestIntroScriptFilesFollow(t *testing.T) {
 	ctx := context.Background()
 	st, err := Open(filepath.Join(t.TempDir(), "a.db"))
@@ -22,9 +22,9 @@ func TestIntroScriptFilesFollow(t *testing.T) {
 	}
 	put := func(path string) { must(st.PutScript(ctx, "t", path, "", "", []byte("{}"))) }
 	owned := func() int64 {
-		var n int64
-		must(st.db.Model(&lessonFileRow{}).Where("path LIKE ?", "zz/%").Count(&n).Error)
-		return n
+		fs, err := sb.getFiles(st.db, fileFilter{Owned: true, Paths: []string{"zz/a.json", "zz/a.voice.json", "zz/a.mix.json"}})
+		must(err)
+		return int64(len(fs))
 	}
 	set := func(v string) { must(st.UpdateCourse(ctx, "t", "web", CoursePatch{IntroScript: &v})) }
 	put("zz/a.json")

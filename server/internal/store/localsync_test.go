@@ -24,7 +24,7 @@ func TestReplaceCatalog(t *testing.T) {
 	must(st.db.Create(&progressRow{UserID: "u1", Lesson: "x", Lang: "zh-Hant", PositionMs: 1, DurationMs: 2}).Error)
 
 	cat := Catalog{Courses: []courseSeedRow{{ID: "new", Title: "新課", Access: "free", Units: []unitSeed{}}}}
-	files := []ScriptExportFile{{Source: ScriptSourceStudio, Path: "demo/a.json", Content: `{}`}}
+	files := []ScriptExportFile{{Path: "demo/a.json", Content: `{}`}}
 	drafts := []ImportDraft{
 		{Path: "demo/a.json", Content: `{"v":1}`, UpdatedBy: "a", UpdatedAt: now()},
 		{Path: "demo/b.json", Content: `{}`, UpdatedBy: "a", UpdatedAt: now(), Stale: true},

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // 管理員改課程資料(evoleap CLI 經 /api/admin/courses/*、/api/admin/scripts/*)。
@@ -162,9 +161,9 @@ func (s *Store) UpdateCourse(ctx context.Context, user, courseID string, p Cours
 			return err
 		}
 		c.About = joinAbout(about)
-		// 換掉或拿掉簡介影片:舊檔(含旁白、音軌清單)移回研發基地,免得卡在這門課上誰都讀不到
+		// 換掉或拿掉簡介影片:舊檔(含旁白、音軌清單)解除歸屬(變成未歸屬腳本),免得卡在這門課上誰都讀不到
 		if oldIntro != "" && oldIntro != c.IntroScript {
-			if err := moveFilesToStudio(tx, "course_id = ? AND lesson_id = '' AND path IN ?", courseID, introFiles(oldIntro)); err != nil {
+			if err := unownFiles(tx, fileFilter{CourseID: courseID, Lesson: new(string), Paths: introFiles(oldIntro)}); err != nil {
 				return err
 			}
 		}
@@ -215,30 +214,20 @@ func introOwner(tx *gorm.DB, path string) (string, error) {
 	return "", nil
 }
 
-// attachIntroScript 把研發基地的腳本改掛成這門課的簡介影片(課號是空的);已經掛在別的課底下回錯誤,資料庫沒有這個檔就不處理。
+// attachIntroScript 把未歸屬的腳本改掛成這門課的簡介影片(課號是空的);已經掛在別的課底下回錯誤,資料庫沒有這個檔就不處理。
 func attachIntroScript(tx *gorm.DB, courseID, path string) error {
-	var f lessonFileRow
-	err := tx.First(&f, "path = ?", path).Error
-	if err == nil {
-		if f.CourseID != courseID || f.LessonID != "" {
-			return invalid("%s 已經屬於課程 %s 的 %s,一個檔只能屬於一處", path, f.CourseID, f.LessonID)
-		}
-		return nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	got, err := sb.getFiles(tx, fileFilter{Path: path})
+	if err != nil || len(got) == 0 {
 		return err
 	}
-	var studio studioFileRow
-	if err := tx.First(&studio, "path = ?", path).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		}
-		return err
+	f := got[0]
+	if f.CourseID == "" {
+		return sb.setFileOwner(tx, path, courseID, "")
 	}
-	if err := tx.Create(&lessonFileRow{Path: path, CourseID: courseID, Content: studio.Content, ScriptID: studio.ScriptID}).Error; err != nil {
-		return err
+	if f.CourseID != courseID || f.LessonID != "" {
+		return invalid("%s 已經屬於課程 %s 的 %s,一個檔只能屬於一處", path, f.CourseID, f.LessonID)
 	}
-	return tx.Where("path = ?", path).Delete(&studioFileRow{}).Error
+	return nil
 }
 
 // LessonPatch 是要改的欄位;nil 代表不改。Access 給空字串代表照這門課的。
@@ -350,16 +339,15 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		// 腳本要已經上傳、而且屬於某一課(evoleap script push -course -lesson),否則課程頁會載不到;可以和別一課共用同一份(例如軟體課 3.3 直接用 launch 1.1 的),
 		// 這時照擁有它的那一課的狀態與權限把關
 		if p.Script != nil && l.Script != "" {
-			var f lessonFileRow
-			err := tx.First(&f, "path = ?", l.Script).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return invalid("找不到腳本 %s,請先用 evoleap script push 上傳", l.Script)
-			}
+			owned, err := sb.getFiles(tx, fileFilter{Owned: true, Path: l.Script})
 			if err != nil {
 				return err
 			}
-			if f.LessonID == "" {
-				return invalid("%s 不屬於任何一課(是課程簡介影片或研發基地的檔)", l.Script)
+			if len(owned) == 0 {
+				return invalid("找不到腳本 %s,請先用 evoleap script push 上傳", l.Script)
+			}
+			if owned[0].LessonID == "" {
+				return invalid("%s 不屬於任何一課(是課程簡介影片的檔)", l.Script)
 			}
 		}
 		if l.Minutes < 0 {
@@ -386,7 +374,7 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 
 // PutScript 寫入一個腳本檔(新增或取代內容)並記一筆修改紀錄。
 // 給 courseID、lessonID 時掛在那一課底下(那一課要存在;同一個檔不能屬於別的課);
-// 沒給時:已經是某一課的檔就只換內容,否則當成研發基地的檔。內容必須是 JSON。
+// 沒給時:已經是某一課的檔就只換內容,否則當成未歸屬的腳本。內容必須是 JSON。
 func (s *Store) PutScript(ctx context.Context, user, path, courseID, lessonID string, content []byte) error {
 	if err := validateScript(path, content); err != nil {
 		return err
@@ -396,56 +384,41 @@ func (s *Store) PutScript(ctx context.Context, user, path, courseID, lessonID st
 	})
 }
 
-// scriptRef 是 lesson_files 或 studio_files 裡的一份腳本檔(同一個路徑可以兩邊各有一份,用 script_id 區分)。
+// scriptRef 是一份腳本檔的身分(路徑、script id 與歸屬)。
 type scriptRef struct {
-	Source   string
 	Path     string
 	ScriptID string
 	CourseID string
 	LessonID string
 }
 
-func (r scriptRef) describe() string {
-	if r.Source == ScriptSourceStudio {
-		return fmt.Sprintf("研發基地的(scriptId %s)", r.ScriptID)
-	}
-	return fmt.Sprintf("課程 %s 的 %s(scriptId %s)", r.CourseID, lessonLabel(r.LessonID), r.ScriptID)
-}
-
 func scriptRefs(tx *gorm.DB, col, val string) ([]scriptRef, error) {
-	var lf []lessonFileRow
-	if err := tx.Where(col+" = ?", val).Find(&lf).Error; err != nil {
-		return nil, err
+	f := fileFilter{Path: val}
+	if col == "script_id" {
+		f = fileFilter{ScriptID: val}
 	}
-	var sf []studioFileRow
-	if err := tx.Where(col+" = ?", val).Find(&sf).Error; err != nil {
+	files, err := sb.getFiles(tx, f)
+	if err != nil {
 		return nil, err
 	}
 	var out []scriptRef
-	for _, r := range lf {
-		out = append(out, scriptRef{ScriptSourceLesson, r.Path, r.ScriptID, r.CourseID, r.LessonID})
-	}
-	for _, r := range sf {
-		out = append(out, scriptRef{Source: ScriptSourceStudio, Path: r.Path, ScriptID: r.ScriptID})
+	for _, r := range files {
+		out = append(out, scriptRef{Path: r.Path, ScriptID: r.ScriptID, CourseID: r.CourseID, LessonID: r.LessonID})
 	}
 	return out, nil
 }
 
-// DeleteScript 依路徑刪除一個已發布的腳本檔:同一路徑課程與研發基地各有一份時拒絕並列出兩份的 script id(改用 DeleteScriptByID);
-// 只有一份就刪那一份。規則同 DeleteScriptByID。
+// DeleteScript 依路徑刪除一個已發布的腳本檔;規則同 DeleteScriptByID。
 func (s *Store) DeleteScript(ctx context.Context, user, path string, force bool) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		refs, err := scriptRefs(tx, "path", path)
 		if err != nil {
 			return err
 		}
-		switch len(refs) {
-		case 0:
+		if len(refs) == 0 {
 			return ErrLessonFileNotFound
-		case 1:
-			return s.deleteScriptRef(tx, user, refs[0], force)
 		}
-		return invalid("%s 同時有兩份:%s、%s;請用 script id 指定要刪哪一份", path, refs[0].describe(), refs[1].describe())
+		return s.deleteScriptRef(tx, user, refs[0], force)
 	})
 }
 
@@ -477,7 +450,7 @@ func (s *Store) deleteScriptRef(tx *gorm.DB, user string, ref scriptRef, force b
 	if used > 0 || intro != "" {
 		return invalid("%s 還有課或課程簡介影片在用,先改掉指向再刪", ref.Path)
 	}
-	if ref.Source == ScriptSourceLesson && !force {
+	if ref.CourseID != "" && !force {
 		for ext, name := range map[string]string{".voice.json": "旁白清單", ".mix.json": "音軌清單"} {
 			if !strings.HasSuffix(ref.Path, ext) {
 				continue
@@ -492,14 +465,10 @@ func (s *Store) deleteScriptRef(tx *gorm.DB, user string, ref scriptRef, force b
 			}
 		}
 	}
-	var m any = &studioFileRow{}
-	if ref.Source == ScriptSourceLesson {
-		m = &lessonFileRow{}
-	}
-	if err := tx.Where("script_id = ?", ref.ScriptID).Delete(m).Error; err != nil {
+	if _, err := sb.deleteFiles(tx, fileFilter{ScriptID: ref.ScriptID}); err != nil {
 		return err
 	}
-	return s.recordChange(tx, user, "script.delete", ref.Path, map[string]any{"source": ref.Source, "scriptId": ref.ScriptID})
+	return s.recordChange(tx, user, "script.delete", ref.Path, map[string]any{"scriptId": ref.ScriptID})
 }
 
 func lessonLabel(id string) string {
@@ -521,7 +490,26 @@ func validateScript(path string, content []byte) error {
 }
 
 // checkScriptTarget 檢查腳本能不能掛到這一課:那一課要存在,而且這個檔不屬於別的課。
+// 課號是空的(課程層級的簡介影片)時,檔要已經是這門課的簡介影片(已掛在這門課底下,或是課程目前指定的簡介影片及它的旁白、音軌)。
 func checkScriptTarget(tx *gorm.DB, path, courseID, lessonID string) error {
+	if lessonID == "" {
+		owned, err := sb.getFiles(tx, fileFilter{Owned: true, Path: path})
+		if err != nil {
+			return err
+		}
+		if len(owned) > 0 {
+			if owned[0].CourseID == courseID && owned[0].LessonID == "" {
+				return nil
+			}
+			return invalid("%s 已經屬於課程 %s 的 %s,一個檔只能屬於一課", path, owned[0].CourseID, lessonLabel(owned[0].LessonID))
+		}
+		if intro, err := introOwner(tx, path); err != nil {
+			return err
+		} else if intro == courseID {
+			return nil
+		}
+		return invalid("找不到課程 %s 的簡介影片 %s(課號是空的只能用在課程的簡介影片)", courseID, path)
+	}
 	var l lessonRow
 	if err := tx.First(&l, "course_id = ? AND id = ?", courseID, lessonID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -532,8 +520,8 @@ func checkScriptTarget(tx *gorm.DB, path, courseID, lessonID string) error {
 	if err := validateLesson(l.Status, l.Access, true); err != nil {
 		return invalid("課程 %s 的 %s:%s", courseID, lessonID, err)
 	}
-	var owned []lessonFileRow
-	if err := tx.Where("path = ?", path).Find(&owned).Error; err != nil {
+	owned, err := sb.getFiles(tx, fileFilter{Owned: true, Path: path})
+	if err != nil {
 		return err
 	}
 	if len(owned) > 0 && (owned[0].CourseID != courseID || owned[0].LessonID != lessonID) {
@@ -542,70 +530,89 @@ func checkScriptTarget(tx *gorm.DB, path, courseID, lessonID string) error {
 	return nil
 }
 
-// studioScriptID 回傳研發基地裡這個路徑現有那份的 script id;沒有回空字串(新建時再發)。
-func studioScriptID(tx *gorm.DB, path string) (string, error) {
-	var ids []string
-	if err := tx.Model(&studioFileRow{}).Where("path = ?", path).Limit(1).Pluck("script_id", &ids).Error; err != nil {
-		return "", err
+// checkCompanionOwner 旁白、音軌檔的歸屬就是主腳本的歸屬:帶了課程、課號時要和主腳本(已發布的)現在的歸屬一致,否則回錯誤;
+// 主腳本還沒有已發布版本(只有草稿)或沒帶歸屬時不檢查。
+func checkCompanionOwner(tx *gorm.DB, path, courseID, lessonID string) error {
+	main, kind := splitCompanion(path)
+	if kind == "" || (courseID == "" && lessonID == "") {
+		return nil
 	}
-	if len(ids) == 0 {
-		return "", nil
+	mf, err := sb.getFiles(tx, fileFilter{Path: main})
+	if err != nil || len(mf) == 0 {
+		return err
 	}
-	return ids[0], nil
+	if mf[0].CourseID != courseID || mf[0].LessonID != lessonID {
+		if mf[0].CourseID == "" {
+			return invalid("%s 的主腳本 %s 是未歸屬的,旁白、音軌的歸屬跟著主腳本,不能單獨指定課程 %s 的 %s", path, main, courseID, lessonLabel(lessonID))
+		}
+		return invalid("%s 的主腳本 %s 屬於課程 %s 的 %s,旁白、音軌的歸屬跟著主腳本,不能指定課程 %s 的 %s", path, main, mf[0].CourseID, lessonLabel(mf[0].LessonID), courseID, lessonLabel(lessonID))
+	}
+	return nil
 }
 
 // putScript 在呼叫端的交易裡寫入已發布版本並記一筆修改紀錄(action:script.put 或 script.publish)。
+// 旁白、音軌檔(.voice.json、.mix.json)只換自己的內容,歸屬永遠跟著主腳本:不會因為它改掛整支腳本,帶的課和主腳本不一致時回錯誤。
 func (s *Store) putScript(tx *gorm.DB, user, action, path, courseID, lessonID string, content []byte) error {
-	var owned lessonFileRow
-	err := tx.First(&owned, "path = ?", path).Error
-	exists := err == nil
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	cur, err := sb.getFiles(tx, fileFilter{Path: path})
+	if err != nil {
 		return err
 	}
+	exists := len(cur) > 0
+	_, companion := splitCompanion(path)
+	isCompanion := companion != ""
 	switch {
 	case courseID != "" || lessonID != "":
+		if err := checkCompanionOwner(tx, path, courseID, lessonID); err != nil {
+			return err
+		}
 		if err := checkScriptTarget(tx, path, courseID, lessonID); err != nil {
 			return err
 		}
-		row := lessonFileRow{Path: path, CourseID: courseID, LessonID: lessonID, Content: string(content)}
+		row := fileRow{Path: path, CourseID: courseID, LessonID: lessonID, Content: string(content)}
 		if exists {
-			row.ScriptID = owned.ScriptID
-		} else if row.ScriptID, err = studioScriptID(tx, path); err != nil {
+			row.ScriptID = cur[0].ScriptID
+		}
+		if _, err := sb.putFile(tx, row); err != nil {
 			return err
 		}
-		if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, DoUpdates: clause.AssignmentColumns([]string{"content"})}).Create(&row).Error; err != nil {
-			return err
+		// 已經有的檔(含未歸屬的)改掛到這一課
+		if exists && !isCompanion && (cur[0].CourseID != courseID || cur[0].LessonID != lessonID) {
+			if err := sb.setFileOwner(tx, path, courseID, lessonID); err != nil {
+				return err
+			}
 		}
-		// 從研發基地搬到某一課底下的檔,研發基地那份就不要了
-		if err := tx.Where("path = ?", path).Delete(&studioFileRow{}).Error; err != nil {
-			return err
-		}
-	case exists:
-		if err := tx.Model(&lessonFileRow{}).Where("path = ?", path).Update("content", string(content)).Error; err != nil {
+	case exists && cur[0].CourseID != "":
+		o := cur[0]
+		if _, err := sb.putFile(tx, fileRow{Path: path, CourseID: o.CourseID, LessonID: o.LessonID, Content: string(content), ScriptID: o.ScriptID}); err != nil {
 			return err
 		}
 	default:
-		// 簡介影片的檔(例如課程設好之後才傳的旁白清單)直接掛到那門課
+		// 簡介影片的檔(例如課程設好之後才傳的旁白清單)直接掛到那門課;否則是未歸屬的腳本
 		owner, err := introOwner(tx, path)
 		if err != nil {
 			return err
 		}
-		if owner != "" {
-			sid, err := studioScriptID(tx, path)
+		row := fileRow{Path: path, CourseID: owner, Content: string(content)}
+		if exists {
+			row.ScriptID = cur[0].ScriptID
+		}
+		if _, err := sb.putFile(tx, row); err != nil {
+			return err
+		}
+		// 旁白、音軌檔只有在主腳本還是未歸屬時才跟著掛到簡介影片的課程;主腳本已經有歸屬就不動(不為了旁白把整支腳本改掛)
+		attach := exists && owner != ""
+		if attach && isCompanion {
+			main, _ := splitCompanion(path)
+			mf, err := sb.getFiles(tx, fileFilter{Path: main})
 			if err != nil {
 				return err
 			}
-			if err := tx.Create(&lessonFileRow{Path: path, CourseID: owner, Content: string(content), ScriptID: sid}).Error; err != nil {
-				return err
-			}
-			if err := tx.Where("path = ?", path).Delete(&studioFileRow{}).Error; err != nil {
-				return err
-			}
-			break
+			attach = len(mf) > 0 && mf[0].CourseID == ""
 		}
-		row := studioFileRow{Path: path, Content: string(content)}
-		if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, DoUpdates: clause.AssignmentColumns([]string{"content"})}).Create(&row).Error; err != nil {
-			return err
+		if attach {
+			if err := sb.setFileOwner(tx, path, owner, ""); err != nil {
+				return err
+			}
 		}
 	}
 	return s.recordChange(tx, user, action, path, map[string]any{"course": courseID, "lesson": lessonID, "bytes": len(content)})

@@ -34,16 +34,13 @@
 //	                                寫入一筆譯文(預設 draft、human;只有 published 會顯示在網站上),每次寫入記一筆異動紀錄
 //	i18n missing [-lang en] [-kind K]
 //	                                列出登記表有、譯文沒有(missing)或過時(stale)的欄位
-//	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上 script id、來源(lesson|studio)、所屬課程與課
+//	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上 script id、是否有歸屬(owned:有課或無課的未歸屬腳本)、所屬課程與課
 //	script get -path 路徑 [-out 檔案]
-//	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕;同一路徑兩份都有時要用 -id)
+//	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
-//	script migrate-check            腳本遷移對帳(唯讀):舊表(lesson_files、studio_files、script_drafts)與新表(scripts…)是否一致,輸出 JSON
-//	script migrate                  重跑舊表到新表的全量投影(冪等),輸出對帳報告 JSON
-//	script model-reset              清空腳本新表(只動新表,舊表不改;回退用,之後可再 migrate)
 //	db pull [-to 本機後端]        本機以正式機為準:唯讀讀出 -api 的課程資訊、腳本與草稿,送給本機後端(預設 http://localhost:8190)備份後寫入
-//	backup export -out 目錄         唯讀匯出 lesson_files 與 studio_files 的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
+//	backup export -out 目錄         唯讀匯出全部腳本檔的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
 //	change list [-n 20]             最近的修改紀錄(誰、什麼時候、改了什麼)
 //	schema check                    資料庫結構檢查:資料表定義與實際欄位、主鍵是否一致,有沒有遺留表(有問題時結束碼 1)
 //	mcp                             當成 MCP server(stdio)讓 AI 工具操作即時腳本(見 mcp.go;claude mcp add evoleap -- evoleap mcp)
@@ -128,16 +125,13 @@ var resources = []resource{
 	{name: "script", commands: []command{
 		{verb: "list", usage: "evoleap script list [-owners]", run: cmdScriptList},
 		{verb: "get", usage: "evoleap script get -path 路徑 [-out 檔案]", run: cmdScriptGet},
-		{verb: "delete", usage: "evoleap script delete -id 腳本ID [-force](或 -path 路徑;同一路徑課程與研發基地各有一份時要用 -id;刪已發布版本,還有課在用會拒絕)", run: cmdScriptDelete},
+		{verb: "delete", usage: "evoleap script delete -id 腳本ID [-force](或 -path 路徑;刪已發布版本,還有課在用會拒絕)", run: cmdScriptDelete},
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},
 		{verb: "draft-push", usage: "evoleap script draft-push -file 檔案 [-path 路徑] [-course ID -lesson ID]", run: cmdScriptDraftPush},
 		{verb: "draft-get", usage: "evoleap script draft-get -path 路徑 [-out 檔案]", run: cmdScriptDraftGet},
 		{verb: "draft-drop", usage: "evoleap script draft-drop -path 路徑", run: cmdScriptDraftDrop},
 		{verb: "publish", usage: "evoleap script publish [-force] 路徑…(連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
-		{verb: "migrate-check", usage: "evoleap script migrate-check(唯讀對帳:舊表與新表 scripts… 是否一致,輸出 JSON)", run: cmdScriptMigrateCheck},
-		{verb: "migrate", usage: "evoleap script migrate(重跑舊表到新表的全量投影,冪等;輸出對帳報告)", run: cmdScriptMigrate},
-		{verb: "model-reset", usage: "evoleap script model-reset(清空腳本新表,只動新表、舊表不改;之後可再 script migrate)", run: cmdScriptModelReset},
 	}},
 	{name: "db", commands: []command{
 		{verb: "pull", usage: "evoleap db pull [-to http://localhost:8190](正式機唯讀,經本機後端寫進本機資料庫)", run: cmdDBPull},
@@ -455,7 +449,7 @@ func cmdLessonSet(c *client, args []string) {
 // cmdScriptList 列出腳本檔(本機工具 web/scripts/lib/liveScripts.mjs 也用它);-owners 讀完整匯出但只輸出歸屬,不輸出內容。
 func cmdScriptList(c *client, args []string) {
 	fs := flag.NewFlagSet("script list", flag.ExitOnError)
-	owners := fs.Bool("owners", false, "附上 script id、來源(lesson|studio)、所屬課程與課")
+	owners := fs.Bool("owners", false, "附上 script id、是否有歸屬(owned:有課或無課的未歸屬腳本)、所屬課程與課")
 	parse(fs, args)
 	if !*owners {
 		var out struct {
@@ -467,7 +461,7 @@ func cmdScriptList(c *client, args []string) {
 	}
 	type file struct {
 		Path     string `json:"path"`
-		Source   string `json:"source"`
+		Owned    bool   `json:"owned"`
 		CourseID string `json:"courseId"`
 		LessonID string `json:"lessonId"`
 		ScriptID string `json:"scriptId"`
@@ -476,6 +470,9 @@ func cmdScriptList(c *client, args []string) {
 		Files []file `json:"files"`
 	}
 	mustDo(c.do("GET", "/api/admin/script-export", nil, &out))
+	for i := range out.Files {
+		out.Files[i].Owned = out.Files[i].CourseID != ""
+	}
 	printJSON(out)
 }
 
@@ -546,28 +543,6 @@ func cmdChangeList(c *client, args []string) {
 	parse(fs, args)
 	var out any
 	mustDo(c.do("GET", "/api/admin/course-changes?limit="+strconv.Itoa(*n), nil, &out))
-	printJSON(out)
-}
-
-// cmdScriptMigrateCheck 只輸出對帳報告(不依 ok 改結束碼)
-func cmdScriptMigrateCheck(c *client, args []string) {
-	parse(flag.NewFlagSet("script migrate-check", flag.ExitOnError), args)
-	var out any
-	mustDo(c.do("GET", "/api/admin/script-migrate-check", nil, &out))
-	printJSON(out)
-}
-
-func cmdScriptMigrate(c *client, args []string) {
-	parse(flag.NewFlagSet("script migrate", flag.ExitOnError), args)
-	var out any
-	mustDo(c.do("POST", "/api/admin/script-migrate", nil, &out))
-	printJSON(out)
-}
-
-func cmdScriptModelReset(c *client, args []string) {
-	parse(flag.NewFlagSet("script model-reset", flag.ExitOnError), args)
-	var out any
-	mustDo(c.do("POST", "/api/admin/script-model-reset", nil, &out))
 	printJSON(out)
 }
 

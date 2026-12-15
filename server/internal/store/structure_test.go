@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 新增、排序、搬移、刪除課程結構;刪除時腳本移到研發基地;同步不會蓋掉
+// 新增、排序、搬移、刪除課程結構;刪除時腳本解除歸屬、保留;同步不會蓋掉
 func TestStructure(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
@@ -88,11 +88,11 @@ func TestStructure(t *testing.T) {
 	draft := "draft"
 	must(st.UpdateLesson(ctx, u, "demo", "1.1", LessonPatch{Status: &draft}))
 	must(st.DeleteLesson(ctx, u, "demo", "1.1"))
-	if c, err := st.StudioFileOf(ctx, "demo/1.json"); err != nil || c != `{"a":1}` {
-		t.Errorf("腳本移到研發基地: %q %v", c, err)
+	if c, err := st.UnownedScriptOf(ctx, "demo/1.json"); err != nil || c != `{"a":1}` {
+		t.Errorf("腳本解除歸屬、保留: %q %v", c, err)
 	}
 
-	// 簡介影片:研發基地的檔改掛成課程的
+	// 簡介影片:未歸屬的檔改掛成課程的
 	intro := "demo/1.json"
 	must(st.UpdateCourse(ctx, u, "demo", CoursePatch{IntroScript: &intro}))
 	if f, err := st.LessonFileOf(ctx, intro); err != nil || f.CourseID != "demo" || f.LessonID != "" {

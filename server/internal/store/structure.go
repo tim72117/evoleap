@@ -1,7 +1,7 @@
 package store
 
 // 課程結構的新增、刪除、排序(evoleap CLI 經 /api/admin/*)。課程結構以資料庫為準,空資料庫手動初始化(見 catalog.go)。
-// 每次修改都記一筆 course_changes。刪除只刪結構:掛在底下的腳本檔帶著內容移到研發基地(studio_files),不會遺失。
+// 每次修改都記一筆 course_changes。刪除只刪結構:掛在底下的腳本檔解除歸屬、帶著內容留著(變成未歸屬腳本),不會遺失。
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 var (
@@ -134,7 +133,7 @@ func (s *Store) DeleteCourse(ctx context.Context, user, courseID string) error {
 		} else if ok {
 			return invalid("課程 %s 還有單元,要先刪掉單元", courseID)
 		}
-		if err := moveFilesToStudio(tx, "course_id = ?", courseID); err != nil {
+		if err := unownFiles(tx, fileFilter{CourseID: courseID}); err != nil {
 			return err
 		}
 		if err := tx.Where("id = ?", courseID).Delete(&courseRow{}).Error; err != nil {
@@ -372,8 +371,6 @@ func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID s
 			val   string
 		}{
 			{&lessonRow{}, "course_id = ? AND id = ?", []any{courseID, oldID}, "id", newID},
-			{&lessonFileRow{}, "course_id = ? AND lesson_id = ?", []any{courseID, oldID}, "lesson_id", newID},
-			{&scriptDraftRow{}, "course_id = ? AND lesson_id = ?", []any{courseID, oldID}, "lesson_id", newID},
 			{&i18nTranslationRow{}, "kind = ? AND ref = ?", []any{I18nLesson, oldRef}, "ref", newRef},
 			{&i18nHistoryRow{}, "kind = ? AND ref = ?", []any{I18nLesson, oldRef}, "ref", newRef},
 			// 原文也搬過去,譯文才不會被當成過時(新課號上之前刪掉的課留下的軟刪除原文,上面已經清掉)
@@ -383,6 +380,10 @@ func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID s
 			if err := tx.Model(u.model).Where(u.where, u.args...).Update(u.col, u.val).Error; err != nil {
 				return err
 			}
+		}
+		// 腳本檔與草稿跟著改掛到新課號
+		if err := sb.retargetLesson(tx, courseID, oldID, newID); err != nil {
+			return err
 		}
 		return s.recordChange(tx, user, "lesson.rename", courseID+" "+oldID, map[string]string{"from": oldID, "to": newID})
 	})
@@ -407,7 +408,11 @@ func (s *Store) DeleteLesson(ctx context.Context, user, courseID, lessonID strin
 		} else if topic != "" {
 			return invalid("主題 %s 的「開始第一課」指向 %s,先用 topic set -content-file 改掉", topic, lessonID)
 		}
-		if err := moveFilesToStudio(tx, "course_id = ? AND lesson_id = ?", courseID, lessonID); err != nil {
+		if err := unownFiles(tx, fileFilter{CourseID: courseID, Lesson: &lessonID}); err != nil {
+			return err
+		}
+		// 草稿指定到這一課的目標也清掉(草稿保留,發布時照腳本現在的歸屬)
+		if err := sb.dropLessonTargets(tx, courseID, lessonID, l.Key); err != nil {
 			return err
 		}
 		if err := tx.Where("course_id = ? AND id = ?", courseID, lessonID).Delete(&lessonRow{}).Error; err != nil {
@@ -475,22 +480,18 @@ func renumberLessons(tx *gorm.DB, courseID string) error {
 	return nil
 }
 
-// moveFilesToStudio 把符合條件的課程腳本檔帶著內容移到研發基地(已有同路徑的以課程這份為準)。
-func moveFilesToStudio(tx *gorm.DB, query string, args ...any) error {
-	var files []lessonFileRow
-	if err := tx.Where(query, args...).Find(&files).Error; err != nil || len(files) == 0 {
+// unownFiles 解除符合條件的腳本檔和課的關聯:腳本與內容都保留,變成未歸屬的腳本(課或單元被刪時用)。
+func unownFiles(tx *gorm.DB, f fileFilter) error {
+	files, err := sb.getFiles(tx, f)
+	if err != nil {
 		return err
 	}
-	moved := make([]studioFileRow, len(files))
-	paths := make([]string, len(files))
-	for i, f := range files {
-		moved[i] = studioFileRow{Path: f.Path, Content: f.Content, ScriptID: f.ScriptID}
-		paths[i] = f.Path
+	for _, r := range files {
+		if err := sb.setFileOwner(tx, r.Path, "", ""); err != nil {
+			return err
+		}
 	}
-	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, DoUpdates: clause.AssignmentColumns([]string{"content"})}).Create(&moved).Error; err != nil {
-		return err
-	}
-	return tx.Where("path IN ?", paths).Delete(&lessonFileRow{}).Error
+	return nil
 }
 
 func sameSet(a, b []string) bool {

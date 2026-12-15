@@ -49,6 +49,10 @@ func Connect(dsn string) (*Store, error) {
 	if err := db.AutoMigrate(models()...); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
+	// 舊版投影遷移寫出的草稿版本補欄位(冪等、多實例同時啟動安全,見 scriptbackfill.go)
+	if err := backfillScriptDraftFlags(db); err != nil {
+		return nil, fmt.Errorf("script drafts backfill: %w", err)
+	}
 	if isPostgres(dsn) {
 		sqlDB, err := db.DB()
 		if err != nil {
@@ -66,10 +70,6 @@ func Connect(dsn string) (*Store, error) {
 	// 每一課的唯一 key 與追蹤紀錄的轉換(可重複執行,見 lessonkeys.go)
 	if err := migrateLessonKeys(db); err != nil {
 		return nil, fmt.Errorf("lesson keys: %w", err)
-	}
-	// 每一份腳本檔的唯一 id(可重複執行,不覆蓋已有的值,見 lessonfiles.go)
-	if err := fillScriptIDs(db); err != nil {
-		return nil, fmt.Errorf("script ids: %w", err)
 	}
 	// 開放時間:已開放但還沒有 opened_at 的課,從修改紀錄補(可重複執行,不覆蓋已有的值,見 opened.go)
 	if err := backfillOpenedAt(db); err != nil {

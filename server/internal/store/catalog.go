@@ -3,10 +3,10 @@ package store
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // 課程資訊(主題、課程、單元、課)的匯出與手動初始化:匯出的內容備份到 GCS(見 server/backup/README.md),
@@ -103,54 +103,92 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 	return out, err
 }
 
-// InitCatalog 把課程資訊與腳本檔寫進還沒有任何課程的資料庫;全部在一個交易裡,失敗整批不寫。
-func (s *Store) InitCatalog(ctx context.Context, cat Catalog, files []ScriptExportFile) error {
-	write, err := catalogWriter(cat, files)
-	if err != nil {
-		return err
-	}
-	if err := s.db.WithContext(ctx).Transaction(write); err != nil {
-		return err
-	}
-	s.i18n.clear()
-	return nil
+// CatalogWriteReport 是整批匯入(init、db pull)沒有照原樣寫入的檔:呼叫端要顯示給使用者,不默默略過。
+type CatalogWriteReport struct {
+	// Skipped:略過的旁白、音軌檔(整批裡找不到它的主腳本,不允許孤兒旁白)
+	Skipped []string `json:"skipped"`
+	// Duplicates:同一個路徑出現不只一筆(例如舊格式備份的 lesson/ 與 studio/ 各一筆),只寫了一筆(有歸屬的優先)的路徑
+	Duplicates []string `json:"duplicates"`
 }
 
-// catalogWriter 先檢查內容,回傳在交易裡把課程資訊與腳本寫進空資料庫的動作(InitCatalog、ReplaceCatalog 共用)。
-func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) error, error) {
+// InitCatalog 把課程資訊與腳本檔寫進還沒有任何課程的資料庫;全部在一個交易裡,失敗整批不寫。
+func (s *Store) InitCatalog(ctx context.Context, cat Catalog, files []ScriptExportFile) error {
+	_, err := s.InitCatalogReport(ctx, cat, files)
+	return err
+}
+
+// InitCatalogReport 同 InitCatalog,另外回報略過與重複的檔。
+func (s *Store) InitCatalogReport(ctx context.Context, cat Catalog, files []ScriptExportFile) (CatalogWriteReport, error) {
+	write, report, err := catalogWriter(cat, files)
+	if err != nil {
+		return CatalogWriteReport{}, err
+	}
+	if err := s.db.WithContext(ctx).Transaction(write); err != nil {
+		return CatalogWriteReport{}, err
+	}
+	s.i18n.clear()
+	return *report, nil
+}
+
+// dedupeFileRows 把同一路徑的多筆合成一筆(舊格式備份同一路徑可能在 lesson/ 與 studio/ 各有一筆):有歸屬(CourseID 不是空的)的優先,
+// 同樣有歸屬或同樣沒有歸屬時留先出現的;回傳留下的列(維持原本順序)與有重複的路徑。
+func dedupeFileRows(rows []fileRow) ([]fileRow, []string) {
+	idx := map[string]int{}
+	dup := map[string]bool{}
+	var out []fileRow
+	for _, r := range rows {
+		i, ok := idx[r.Path]
+		if !ok {
+			idx[r.Path] = len(out)
+			out = append(out, r)
+			continue
+		}
+		dup[r.Path] = true
+		if out[i].CourseID == "" && r.CourseID != "" {
+			out[i] = r
+		}
+	}
+	var dups []string
+	for p := range dup {
+		dups = append(dups, p)
+	}
+	sort.Strings(dups)
+	return out, dups
+}
+
+// catalogWriter 先檢查內容,回傳在交易裡把課程資訊與腳本寫進空資料庫的動作(InitCatalog、ReplaceCatalog 共用)與動作做完後會填好的報告。
+func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) error, *CatalogWriteReport, error) {
+	report := &CatalogWriteReport{Skipped: []string{}, Duplicates: []string{}}
 	if len(cat.Courses) == 0 {
-		return nil, invalid("courses 不能是空的")
+		return nil, nil, invalid("courses 不能是空的")
 	}
 	known := map[string]bool{}
 	for _, c := range cat.Courses {
 		known[c.ID] = true
 	}
-	var lessons []lessonFileRow
-	var studio []studioFileRow
+	var rows []fileRow
 	for _, f := range files {
 		if !strings.HasSuffix(f.Path, ".json") || strings.Contains(f.Path, "..") || strings.HasPrefix(f.Path, "/") {
-			return nil, invalid("不合法的腳本路徑 %q", f.Path)
+			return nil, nil, invalid("不合法的腳本路徑 %q", f.Path)
 		}
-		switch f.Source {
-		case ScriptSourceLesson:
-			if !known[f.CourseID] {
-				return nil, invalid("腳本 %s 屬於清單沒有的課程 %q", f.Path, f.CourseID)
-			}
-			lessons = append(lessons, lessonFileRow{Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Content: f.Content, ScriptID: f.ScriptID})
-		case ScriptSourceStudio:
-			studio = append(studio, studioFileRow{Path: f.Path, Content: f.Content, ScriptID: f.ScriptID})
-		default:
-			return nil, invalid("source 只能是 lesson 或 studio:%q", f.Source)
+		if f.CourseID != "" && !known[f.CourseID] {
+			return nil, nil, invalid("腳本 %s 屬於清單沒有的課程 %q", f.Path, f.CourseID)
 		}
+		rows = append(rows, fileRow{Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, Content: f.Content, ScriptID: f.ScriptID})
+	}
+	rows, report.Duplicates = dedupeFileRows(rows)
+	if report.Duplicates == nil {
+		report.Duplicates = []string{}
 	}
 	var trs []i18nTranslationRow
 	for _, t := range cat.Translations {
 		if !validI18nKind(t.Kind) || !validI18nStatus(t.Status) || t.Ref == "" || t.Path == "" || t.Lang == "" {
-			return nil, invalid("不合法的譯文 %s %s %s", t.Kind, t.Ref, t.Path)
+			return nil, nil, invalid("不合法的譯文 %s %s %s", t.Kind, t.Ref, t.Path)
 		}
 		trs = append(trs, i18nTranslationRow{Kind: t.Kind, Ref: t.Ref, Path: t.Path, Lang: t.Lang, Value: t.Value, Status: t.Status, SourceHash: t.SourceHash, Origin: t.Origin, Model: t.Model, UpdatedBy: "init", UpdatedAt: now()})
 	}
 	return func(tx *gorm.DB) error {
+		report.Skipped = []string{}
 		if empty, err := noCourses(tx); err != nil {
 			return err
 		} else if !empty {
@@ -169,22 +207,19 @@ func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) err
 		if _, err := structureTopics(tx, itemIDs); err != nil {
 			return err
 		}
-		// 初始化之前研發基地可能已經有腳本(例如管理員先上傳過):以備份為準蓋掉,
-		// 屬於某一課的路徑也從研發基地拿掉,一個檔只在一處
-		if len(lessons) > 0 {
-			paths := make([]string, len(lessons))
-			for i, r := range lessons {
+		// 初始化之前可能已經有腳本(例如管理員先上傳過):以備份為準整份蓋掉(連 script id 也用備份的),先刪同路徑的再寫,主腳本先寫
+		if len(rows) > 0 {
+			paths := make([]string, len(rows))
+			for i, r := range rows {
 				paths[i] = r.Path
 			}
-			if err := tx.Where("path IN ?", paths).Delete(&studioFileRow{}).Error; err != nil {
-				return err
-			}
-			if err := tx.CreateInBatches(lessons, 20).Error; err != nil {
+			if _, err := sb.deleteFiles(tx, fileFilter{Paths: paths}); err != nil {
 				return err
 			}
 		}
-		if len(studio) > 0 {
-			if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "path"}}, UpdateAll: true}).CreateInBatches(studio, 20).Error; err != nil {
+		sortMainFirst(rows)
+		for _, r := range rows {
+			if err := putFileBatch(tx, r, &report.Skipped); err != nil {
 				return err
 			}
 		}
@@ -194,5 +229,5 @@ func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) err
 			}
 		}
 		return syncI18n(tx)
-	}, nil
+	}, report, nil
 }

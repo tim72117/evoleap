@@ -82,7 +82,7 @@ func TestSyncCoursesDatabaseWins(t *testing.T) {
 	if f, err := st.LessonFileOf(ctx, "c/a.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"pushed":1}` {
 		t.Errorf("課的腳本不變: %+v %v", f, err)
 	}
-	if _, err := st.StudioFileOf(ctx, "c/fresh.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.UnownedScriptOf(ctx, "c/fresh.json"); !errors.Is(err, ErrLessonFileNotFound) {
 		t.Errorf("目錄的新檔不該寫進資料庫: %v", err)
 	}
 }

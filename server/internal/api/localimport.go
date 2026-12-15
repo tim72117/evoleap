@@ -77,7 +77,8 @@ func (s *Server) handleLocalImport(w http.ResponseWriter, r *http.Request, user 
 		writeError(w, http.StatusInternalServerError, "backup_failed", "備份失敗,資料庫沒有變動:"+err.Error())
 		return
 	}
-	if err := s.cfg.Store.ReplaceCatalog(ctx, in.Catalog, in.Files, in.Drafts); err != nil {
+	report, err := s.cfg.Store.ReplaceCatalogReport(ctx, in.Catalog, in.Files, in.Drafts)
+	if err != nil {
 		log.Printf("local import: %v", err)
 		status := http.StatusInternalServerError
 		if errors.Is(err, store.ErrInvalidCourseData) {
@@ -87,12 +88,12 @@ func (s *Server) handleLocalImport(w http.ResponseWriter, r *http.Request, user 
 		return
 	}
 	log.Printf("local import by %q: %d courses, %d files, %d drafts, backup %s", user.Email, len(in.Courses), len(in.Files), len(in.Drafts), backup)
-	writeJSON(w, http.StatusOK, map[string]any{"db": s.cfg.LocalImport.Name(), "backup": backup, "localOnlyRemoved": removed})
+	writeJSON(w, http.StatusOK, map[string]any{"db": s.cfg.LocalImport.Name(), "backup": backup, "localOnlyRemoved": removed, "skipped": report.Skipped, "duplicates": report.Duplicates})
 }
 
 // localOnlyPaths 列出本機有、送來的內容沒有(換掉之後只剩在備份裡)的腳本與草稿。
 func (s *Server) localOnlyPaths(r *http.Request, files []store.ScriptExportFile, drafts []store.ImportDraft) (map[string][]string, error) {
-	local, err := s.cfg.Store.ExportScripts(r.Context(), "")
+	local, err := s.cfg.Store.ExportScripts(r.Context())
 	if err != nil {
 		return nil, err
 	}

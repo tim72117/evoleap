@@ -4,6 +4,23 @@
 
 ## [Unreleased]
 
+腳本檔改成只走新表(scripts、script_versions、script_tracks、lesson_scripts、collections、collection_scripts、script_aliases),程式碼不再讀寫、不再建立舊表 `lesson_files`、`studio_files`、`script_drafts`(舊表留在資料庫,穩定後手動刪除)。**這一版還沒發佈**;上線前要先備份正式站,停改腳本,用已部署的 v0.86.1 再跑一次 `evoleap script migrate` 補差異,再部署。新版沒有回退到舊表的程式,出問題只能部署舊版並還原備份,切換後的新修改會失去。部署時先讓單一實例起來(啟動會替新欄位做一次性回填),再放量。
+
+### 變更(破壞性)
+
+- 移除研發基地(`studio_files`):沒有掛到任何課的腳本就是「未歸屬腳本」;課或單元被刪、換掉簡介影片時,腳本保留、只解除與課的關聯。
+- `/api/admin/script-export` 不再有 `source` 欄位與 `?source=` 參數,有沒有歸屬看 `courseId` 是否為空;備份目錄與 index.json 的 `studio/` 改為 `unowned/`(舊備份的 `studio/` 仍讀得進來,視為未歸屬)。
+- `script list -owners` 的 `source` 欄位改成 `owned`(布林);`db pull` 輸出的 `lessonFiles`/`studioFiles` 改成 `ownedFiles`/`unownedFiles`;`init`、`db pull` 會回報略過的孤兒旁白與重複路徑。
+- 移除 `script migrate`、`migrate-check`、`model-reset` 與對應的管理 API;舊版指令列不能對新版伺服器使用。
+
+### 修正與改進
+
+- 已發布版本的旁白/音軌只增不改;只有草稿的腳本第一次發布時 script id、版本歷史、課關聯都保留;旁白可以先於主腳本上傳(主腳本只有草稿時存成草稿的軌),完全沒有主腳本的孤兒旁白才拒絕。
+- 啟動時對 v0.86.1 遷移出的草稿做一次性、可重複執行的回填(`is_draft_main`、`base_hash`),讓草稿看得到、丟得掉、發布不被當成過期。
+- 課程簡介影片的草稿可存可發布;旁白檔的歸屬跟著主腳本;舊格式備份同一路徑在兩處時以有歸屬的為準。
+- 取單一腳本檔的資料庫查詢從二十幾個降到約 5 個;課改名、刪課時草稿指定的目標同步更新或清除。
+- CI 在 Postgres 上跑腳本相關測試。
+
 ## [0.86.1] - 2026-12-15
 
 沒有資料庫結構變更、沒有破壞性變更。0.86.0 的部署因 e2e(「全部課程」清單應有 7 張卡片,收到 9 張)沒過而中止,沒有上線;這一版修好並一起發佈 0.86.0 的全部內容(見下一節)。

@@ -10,8 +10,8 @@ import (
 
 // handleLessonFile 回傳一個腳本檔(GET /api/scripts/{path},path 例如 l0/0.0-tools.json)。
 // 課程的腳本依所屬那一課把關:管理員都看得到;其他人只拿得到已開放(open)的課,access free 不用登入,login-free 要登入,
-// 訂閱課程等訂閱功能上線前不給。研發基地的腳本(不屬於任何一課)只給管理員。
-// 拿不到的草稿、規劃中的課與研發基地的腳本,對其他人一律當作不存在(404,選用的旁白與章節音軌清單回 null),不透露有這個檔。
+// 訂閱課程等訂閱功能上線前不給。未歸屬的腳本(不屬於任何一課)只給管理員。
+// 拿不到的草稿、規劃中的課與未歸屬的腳本,對其他人一律當作不存在(404,選用的旁白與章節音軌清單回 null),不透露有這個檔。
 // 課程與腳本只讀資料庫,沒有種子備援:沒接資料庫時回 503。
 // writeOptionalNull:旁白清單(.voice.json)、章節音軌清單(.mix.json)是選用的(很多腳本沒有):
 // 沒有或看不到時回 null(200),瀏覽器不會記成載入失敗。是這兩種就回應並回傳 true。
@@ -68,12 +68,12 @@ func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, store.ErrLessonFileNotFound):
-		// 不屬於任何一課:研發基地的腳本(要有資料庫,只給管理員)
+		// 不屬於任何一課:未歸屬的腳本(要有資料庫,只給管理員)
 		if !admin {
 			notFound()
 			return
 		}
-		if content, err = s.cfg.Store.StudioFileOf(r.Context(), path); errors.Is(err, store.ErrLessonFileNotFound) {
+		if content, err = s.cfg.Store.UnownedScriptOf(r.Context(), path); errors.Is(err, store.ErrLessonFileNotFound) {
 			notFound()
 			return
 		}
@@ -110,7 +110,7 @@ func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(content))
 }
 
-// handleScriptPaths 回傳所有腳本檔的路徑(GET /api/scripts,只給管理員):研發基地挑腳本用。
+// handleScriptPaths 回傳所有腳本檔的路徑(GET /api/scripts,只給管理員):管理員挑腳本用。
 func (s *Server) handleScriptPaths(w http.ResponseWriter, r *http.Request, _ store.User) {
 	paths, err := s.cfg.Store.ScriptPaths(r.Context())
 	if err != nil {

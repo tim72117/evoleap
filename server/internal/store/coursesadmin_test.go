@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,7 +14,22 @@ import (
 
 func openSeeded(t *testing.T) *Store {
 	t.Helper()
-	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	dsn := filepath.Join(t.TempDir(), "test.db")
+	if pg := os.Getenv("PG_TEST_DSN"); pg != "" {
+		// 設了 PG_TEST_DSN 就在拋棄式的 Postgres 上跑(會清掉那個資料庫的所有資料表,見 postgres_test.go)
+		db, err := gorm.Open(dialector(pg), &gorm.Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public").Error; err != nil {
+			t.Fatal(err)
+		}
+		if sqlDB, err := db.DB(); err == nil {
+			sqlDB.Close()
+		}
+		dsn = pg
+	}
+	st, err := Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +135,7 @@ func TestUpdateCourseKeptAfterSeed(t *testing.T) {
 	}
 }
 
-// 上傳腳本:掛在某一課底下、只換內容、研發基地的檔;一個檔只能屬於一課;內容要是 JSON
+// 上傳腳本:掛在某一課底下、只換內容、未歸屬的檔;一個檔只能屬於一課;內容要是 JSON
 func TestPutScript(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
@@ -141,8 +157,8 @@ func TestPutScript(t *testing.T) {
 	if err := st.PutScript(ctx, "boss@example.com", "lab/x.json", "", "", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := st.StudioFileOf(ctx, "lab/x.json"); err != nil || c != `{}` {
-		t.Errorf("研發基地的檔: %q %v", c, err)
+	if c, err := st.UnownedScriptOf(ctx, "lab/x.json"); err != nil || c != `{}` {
+		t.Errorf("未歸屬的檔: %q %v", c, err)
 	}
 	for _, c := range []struct{ path, body string }{{"x.txt", `{}`}, {"../x.json", `{}`}, {"x.json", `not json`}} {
 		if err := st.PutScript(ctx, "boss@example.com", c.path, "", "", []byte(c.body)); !errors.Is(err, ErrInvalidCourseData) {
@@ -235,73 +251,51 @@ func TestUpsertUnitsMovesLesson(t *testing.T) {
 	}
 }
 
-// 腳本刪除:每一份有自己的 script id;同一路徑兩份都有時依路徑刪會拒絕(列出兩個 id)、什麼都不刪,依 id 只刪那一份
+// 腳本刪除:每一份有自己的 script id,依 id 或路徑刪,每次刪除記一筆修改紀錄
 func TestDeleteScriptByID(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
 	const u, p = "boss@example.com", "kids/dup.json"
-	setup := func() (lessonID, studioID string) {
+	put := func() string {
 		t.Helper()
 		if err := st.PutScript(ctx, u, p, "kids", "0.1", []byte(`{"a":1}`)); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.db.Create(&studioFileRow{Path: p, Content: `{"a":1}`}).Error; err != nil {
-			t.Fatal(err)
-		}
-		var l lessonFileRow
-		var sr studioFileRow
-		st.db.First(&l, "path = ?", p)
-		st.db.First(&sr, "path = ?", p)
-		return l.ScriptID, sr.ScriptID
+		l, _ := sb.getFiles(st.db, fileFilter{Path: p})
+		return l[0].ScriptID
 	}
-	has := func() (lesson, studio bool) {
-		var a, b int64
-		st.db.Model(&lessonFileRow{}).Where("path = ?", p).Count(&a)
-		st.db.Model(&studioFileRow{}).Where("path = ?", p).Count(&b)
-		return a > 0, b > 0
+	has := func() bool {
+		a, _ := sb.getFiles(st.db, fileFilter{Path: p})
+		return len(a) > 0
 	}
-	lid, sid := setup()
-	if !strings.HasPrefix(lid, "sc") || len(lid) != 12 || lid == sid || sid == "" {
-		t.Fatalf("新增的檔自動有 id: %q %q", lid, sid)
-	}
-	err := st.DeleteScript(ctx, u, p, false)
-	if !errors.Is(err, ErrInvalidCourseData) || !strings.Contains(err.Error(), lid) || !strings.Contains(err.Error(), sid) {
-		t.Fatalf("兩份都有依路徑刪要拒絕並列出兩個 id: %v", err)
-	}
-	if l, s := has(); !l || !s {
-		t.Fatalf("拒絕時不能刪任何一份: %v %v", l, s)
+	id := put()
+	if !strings.HasPrefix(id, "sc") || len(id) != 12 {
+		t.Fatalf("新增的檔自動有 id: %q", id)
 	}
 	if err := st.DeleteScriptByID(ctx, u, "scnope", false); !errors.Is(err, ErrLessonFileNotFound) {
 		t.Errorf("沒有這個 id: %v", err)
 	}
-	if err := st.DeleteScriptByID(ctx, u, sid, false); err != nil {
+	if err := st.DeleteScriptByID(ctx, u, id, false); err != nil {
 		t.Fatal(err)
 	}
-	if l, s := has(); !l || s {
-		t.Fatalf("只刪研發基地那份: lesson=%v studio=%v", l, s)
+	if has() {
+		t.Fatal("依 id 刪掉了")
 	}
-	// 只剩一份:依路徑照舊刪
+	put()
 	if err := st.DeleteScript(ctx, u, p, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.DeleteScript(ctx, u, p, false); !errors.Is(err, ErrLessonFileNotFound) {
 		t.Errorf("都沒了: %v", err)
 	}
-	lid, sid = setup()
-	if err := st.DeleteScriptByID(ctx, u, lid, false); err != nil {
-		t.Fatal(err)
-	}
-	if l, s := has(); l || !s {
-		t.Fatalf("只刪課程那份: lesson=%v studio=%v", l, s)
-	}
 	var n int64
 	st.db.Model(&courseChangeRow{}).Where("action = ?", "script.delete").Count(&n)
-	if n != 3 {
+	if n != 2 {
 		t.Errorf("每次刪除記一筆修改紀錄: %d", n)
 	}
 }
 
-// 刪課程那份的旁白/音軌清單,而主腳本還是那一課的 script:拒絕,除非 force;研發基地那份不受限;主腳本本身 force 也刪不掉
+// 刪課程那份的旁白/音軌清單,而主腳本還是那一課的 script:拒絕,除非 force;主腳本本身 force 也刪不掉
 func TestDeleteScriptCompanionGuard(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
@@ -315,35 +309,24 @@ func TestDeleteScriptCompanionGuard(t *testing.T) {
 	if err := st.UpdateLesson(ctx, u, "kids", "0.1", LessonPatch{Script: &main}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.db.Create(&studioFileRow{Path: "kids/c.voice.json", Content: `{}`}).Error; err != nil {
-		t.Fatal(err)
-	}
-	idOf := func(path string, studio bool) string {
-		var ids []string
-		tbl := "lesson_files"
-		if studio {
-			tbl = "studio_files"
-		}
-		st.db.Table(tbl).Where("path = ?", path).Pluck("script_id", &ids)
-		return ids[0]
+	idOf := func(path string) string {
+		fs, _ := sb.getFiles(st.db, fileFilter{Path: path})
+		return fs[0].ScriptID
 	}
 	for _, f := range []string{"kids/c.voice.json", "kids/c.mix.json"} {
-		if err := st.DeleteScriptByID(ctx, u, idOf(f, false), false); !errors.Is(err, ErrInvalidCourseData) || !strings.Contains(err.Error(), "force") {
+		if err := st.DeleteScriptByID(ctx, u, idOf(f), false); !errors.Is(err, ErrInvalidCourseData) || !strings.Contains(err.Error(), "force") {
 			t.Errorf("%s 要被保護: %v", f, err)
 		}
 	}
-	if err := st.DeleteScriptByID(ctx, u, idOf("kids/c.voice.json", true), false); err != nil {
-		t.Errorf("研發基地那份不用保護: %v", err)
-	}
-	if err := st.DeleteScriptByID(ctx, u, idOf("kids/c.voice.json", false), true); err != nil {
+	if err := st.DeleteScriptByID(ctx, u, idOf("kids/c.voice.json"), true); err != nil {
 		t.Errorf("force 可以刪: %v", err)
 	}
-	if err := st.DeleteScriptByID(ctx, u, idOf(main, false), true); !errors.Is(err, ErrInvalidCourseData) {
+	if err := st.DeleteScriptByID(ctx, u, idOf(main), true); !errors.Is(err, ErrInvalidCourseData) {
 		t.Errorf("在用的主腳本 force 也不能刪: %v", err)
 	}
 }
 
-// 旁白清單屬於課 A,但它的主腳本被課 B 用:播放器照主腳本路徑載入,所以不論哪一課在用都要拒絕,除非 force
+// 旁白清單屬於課 A(旁白的歸屬跟著主腳本),但它的主腳本被課 B 的 script 指到:播放器照主腳本路徑載入,所以不論哪一課在用都要拒絕,除非 force
 func TestDeleteScriptCompanionGuardAnyLesson(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
@@ -351,17 +334,24 @@ func TestDeleteScriptCompanionGuardAnyLesson(t *testing.T) {
 	if err := st.PutScript(ctx, u, "kids/d.json", "kids", "0.1", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutScript(ctx, u, "kids/d.voice.json", "kids", "1.1", []byte(`{}`)); err != nil {
+	if err := st.PutScript(ctx, u, "kids/d.voice.json", "kids", "0.1", []byte(`{}`)); err != nil {
 		t.Fatal(err)
+	}
+	// 旁白的歸屬跟著主腳本:帶別課要拒絕
+	if err := st.PutScript(ctx, u, "kids/d.voice.json", "kids", "1.1", []byte(`{}`)); !errors.Is(err, ErrInvalidCourseData) {
+		t.Fatalf("旁白帶別課: %v", err)
 	}
 	main := "kids/d.json"
-	if err := st.UpdateLesson(ctx, u, "kids", "0.1", LessonPatch{Script: &main}); err != nil {
+	if err := st.UpdateLesson(ctx, u, "kids", "1.1", LessonPatch{Script: &main}); err != nil {
 		t.Fatal(err)
 	}
-	var f lessonFileRow
-	st.db.First(&f, "path = ?", "kids/d.voice.json")
+	vf, _ := sb.getFiles(st.db, fileFilter{Path: "kids/d.voice.json"})
+	if len(vf) == 0 {
+		t.Fatal("旁白清單檔不見了")
+	}
+	f := vf[0]
 	err := st.DeleteScriptByID(ctx, u, f.ScriptID, false)
-	if !errors.Is(err, ErrInvalidCourseData) || !strings.Contains(err.Error(), "force") || !strings.Contains(err.Error(), "0.1") {
+	if !errors.Is(err, ErrInvalidCourseData) || !strings.Contains(err.Error(), "force") || !strings.Contains(err.Error(), "1.1") {
 		t.Fatalf("別課在用主腳本也要拒絕: %v", err)
 	}
 	if err := st.DeleteScriptByID(ctx, u, f.ScriptID, true); err != nil {
@@ -369,35 +359,34 @@ func TestDeleteScriptCompanionGuardAnyLesson(t *testing.T) {
 	}
 }
 
-// script id 在檔案於研發基地與課程之間搬動、草稿發布覆蓋時都不能變
+// script id 在檔案於未歸屬與課程之間搬動、草稿發布覆蓋時都不能變;課被刪時腳本解除歸屬、保留
 func TestScriptIDKeptAcrossMoves(t *testing.T) {
 	st := openSeeded(t)
 	ctx := context.Background()
 	const u = "boss@example.com"
-	idOf := func(path string, studio bool) string {
-		var ids []string
-		tbl := "lesson_files"
-		if studio {
-			tbl = "studio_files"
-		}
-		st.db.Table(tbl).Where("path = ?", path).Pluck("script_id", &ids)
-		if len(ids) == 0 {
+	idOf := func(path string) string {
+		fs, _ := sb.getFiles(st.db, fileFilter{Path: path})
+		if len(fs) == 0 {
 			return ""
 		}
-		return ids[0]
+		return fs[0].ScriptID
 	}
-	// push:研發基地的檔掛到某一課
+	owned := func(path string) bool {
+		fs, _ := sb.getFiles(st.db, fileFilter{Owned: true, Path: path})
+		return len(fs) > 0
+	}
+	// push:未歸屬的檔掛到某一課
 	if err := st.PutScript(ctx, u, "lab/m.json", "", "", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	sid := idOf("lab/m.json", true)
-	if sid == "" {
-		t.Fatal("研發基地的檔要有 id")
+	sid := idOf("lab/m.json")
+	if sid == "" || owned("lab/m.json") {
+		t.Fatal("未歸屬的檔要有 id、沒有歸屬")
 	}
 	if err := st.PutScript(ctx, u, "lab/m.json", "kids", "0.1", []byte(`{"a":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if got := idOf("lab/m.json", false); got != sid || idOf("lab/m.json", true) != "" {
+	if got := idOf("lab/m.json"); got != sid || !owned("lab/m.json") {
 		t.Errorf("搬到課程 id 要不變: %q vs %q", got, sid)
 	}
 	// 草稿發布覆蓋課程已有的檔
@@ -407,72 +396,42 @@ func TestScriptIDKeptAcrossMoves(t *testing.T) {
 	if _, err := st.PublishScriptDrafts(ctx, u, []string{"lab/m.json"}, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := idOf("lab/m.json", false); got != sid {
+	if got := idOf("lab/m.json"); got != sid {
 		t.Errorf("草稿發布後 id 要不變: %q vs %q", got, sid)
 	}
-	// 草稿發布時把研發基地的檔掛到某一課
+	// 草稿發布時把未歸屬的檔掛到某一課
 	if err := st.PutScript(ctx, u, "lab/n.json", "", "", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	nid := idOf("lab/n.json", true)
+	nid := idOf("lab/n.json")
 	if _, err := st.PutScriptDraft(ctx, u, "lab/n.json", "kids", "1.1", []byte(`{"b":1}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.PublishScriptDrafts(ctx, u, []string{"lab/n.json"}, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := idOf("lab/n.json", false); got != nid || idOf("lab/n.json", true) != "" {
+	if got := idOf("lab/n.json"); got != nid || !owned("lab/n.json") {
 		t.Errorf("發布到課程 id 要不變: %q vs %q", got, nid)
 	}
-	// 簡介影片的檔:研發基地的旁白清單掛到課程
+	// 簡介影片的檔:未歸屬的旁白清單(主腳本先在)掛到課程
+	if err := st.PutScript(ctx, u, "kids/intro.json", "", "", []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.PutScript(ctx, u, "kids/intro.voice.json", "", "", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
-	vid := idOf("kids/intro.voice.json", true)
+	vid := idOf("kids/intro.voice.json")
 	if err := st.db.Model(&courseRow{}).Where("id = ?", "kids").Update("intro_script", "kids/intro.json").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutScript(ctx, u, "kids/intro.voice.json", "", "", []byte(`{"v":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if got := idOf("kids/intro.voice.json", false); got != vid {
-		t.Errorf("簡介旁白搬到課程 id 要不變: %q vs %q", got, vid)
+	if got := idOf("kids/intro.voice.json"); got != vid || !owned("kids/intro.voice.json") {
+		t.Errorf("簡介旁白掛到課程 id 要不變: %q vs %q", got, vid)
 	}
-}
-
-// script_id 遷移:補發給沒有 id 的列、不覆蓋已有的、可重複執行;搬到研發基地時 id 跟著走
-func TestScriptIDsBackfillIdempotent(t *testing.T) {
-	st := openSeeded(t)
-	ctx := context.Background()
-	if err := st.PutScript(ctx, "boss@example.com", "kids/m.json", "kids", "0.1", []byte(`{}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.PutScript(ctx, "boss@example.com", "lab/m.json", "", "", []byte(`{}`)); err != nil {
-		t.Fatal(err)
-	}
-	var keep lessonFileRow
-	st.db.First(&keep, "path = ?", "kids/m.json")
-	// 模擬舊資料:studio 那列沒有 id
-	st.db.Model(&studioFileRow{}).Where("path = ?", "lab/m.json").Update("script_id", nil)
-	for i := 0; i < 2; i++ {
-		if err := fillScriptIDs(st.db); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var l lessonFileRow
-	var sr studioFileRow
-	st.db.First(&l, "path = ?", "kids/m.json")
-	st.db.First(&sr, "path = ?", "lab/m.json")
-	if l.ScriptID != keep.ScriptID || sr.ScriptID == "" {
-		t.Errorf("補發只補沒有的: %q→%q、%q", keep.ScriptID, l.ScriptID, sr.ScriptID)
-	}
-	first := sr.ScriptID
-	fillScriptIDs(st.db)
-	st.db.First(&sr, "path = ?", "lab/m.json")
-	if sr.ScriptID != first {
-		t.Errorf("再跑一次 id 不變: %q→%q", first, sr.ScriptID)
-	}
-	files, err := st.ExportScripts(ctx, "")
+	// 匯出帶 id
+	files, err := st.ExportScripts(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

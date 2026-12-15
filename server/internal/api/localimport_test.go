@@ -32,7 +32,7 @@ func TestLocalImport(t *testing.T) {
 	}
 	env := adminEnv{st: st, signer: signer, h: New(Config{Store: st, Signer: signer, AdminEmails: "boss@example.com", LocalImport: local}).Routes()}
 	admin := env.googleCookie(t, "boss@example.com")
-	const body = `{"courses":[{"id":"c","title":"課","access":"free","units":[]}],"files":[{"source":"studio","path":"demo/a.json","content":"{}"}],"drafts":[]}`
+	const body = `{"courses":[{"id":"c","title":"課","access":"free","units":[]}],"files":[{"path":"demo/a.json","content":"{}"}],"drafts":[]}`
 
 	send := func(h http.Handler, cookie *http.Cookie, change func(*http.Request)) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "http://localhost:8190/api/admin/local-import", strings.NewReader(body))

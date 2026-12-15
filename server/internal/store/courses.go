@@ -30,7 +30,7 @@ type courseRow struct {
 	SEOTitle    string `gorm:"size:200"`
 	Description string `gorm:"size:500"`
 	Art         string `gorm:"size:16"`
-	// IntroScript 是課程簡介影片的腳本(web/src/content/live/ 底下的路徑,空的沒有簡介影片):檔案屬於這門課(lesson_files,課號是空的),
+	// IntroScript 是課程簡介影片的腳本(web/src/content/live/ 底下的路徑,空的沒有簡介影片):檔案屬於這門課(課號是空的),
 	// 任何訪客都拿得到(狀態視為 open、access free),不受兒童模式的時段與進度把關
 	IntroScript string `gorm:"size:200"`
 	// TopicID 是這門課所屬主題(topics 表的 id,見 topics.go;全部課程頁依它分組,空的不列在全部課程);

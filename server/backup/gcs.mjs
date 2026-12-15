@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 腳本的 GCS 備份與還原(Mac、Linux、CI;不支援 Windows;說明見同目錄 README.md)。需要 gcloud 已登入。
 //   node server/backup/gcs.mjs export [--cli evoleap執行檔] [--api 網址] [--prefix _test/x/] [--manifest 檔]
-//     唯讀匯出資料庫的 lesson_files / studio_files → 只上傳內容有變的檔 → 更新對照表 gcs-manifest.json。
+//     唯讀匯出資料庫的全部腳本檔(有歸屬放 lesson/,未歸屬放 unowned/)→ 只上傳內容有變的檔 → 更新對照表 gcs-manifest.json。
 //     沒給 --cli 時用 go run ./cmd/evoleap;要先 evoleap login。
 //   node server/backup/gcs.mjs restore [--out 目錄] [--manifest 檔] [--force]
 //     照對照表(含版本號)下載、核對 sha256,寫到 --out(預設 web/recordings/live-restore,不進版控)。
@@ -82,7 +82,7 @@ function exportScripts(work) {
     }
   }
   // gcloud 啟動很慢,所以有變的檔先放暫存目錄,每個來源一次 cp -r 傳完
-  for (const source of ['lesson', 'studio']) {
+  for (const source of ['lesson', 'unowned']) {
     const dir = path.join(stage, source)
     if (fs.existsSync(dir)) gcloud('cp', '-r', JSON_TYPE, dir, `${BUCKET}/${opt.prefix}scripts/`)
   }
@@ -93,13 +93,13 @@ function exportScripts(work) {
     .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
     .map((f) => {
       const object = `${opt.prefix}scripts/${f.source}/${f.path}`
-      const studio = f.source === 'studio'
+      const unowned = f.source !== 'lesson'
       const keep = !changed.has(object) && old.get(object)?.sha256 === f.sha256
       return {
         source: f.source,
         path: f.path,
-        course: studio ? 'studio' : f.courseId ?? '',
-        lesson: studio ? null : f.lessonId ?? '',
+        course: unowned ? '' : f.courseId ?? '',
+        lesson: unowned ? null : f.lessonId ?? '',
         scriptId: f.scriptId ?? '',
         bytes: f.bytes,
         sha256: f.sha256,
@@ -124,11 +124,11 @@ function restoreScripts(work) {
   const manifest = readManifest()
   if (!manifest) throw new Error(`找不到對照表:${opt.manifest}`)
 
-  // 同一路徑可能在 lesson 與 studio 各有一份;網站先看 lesson,所以以 lesson 為準
+  // 舊備份同一路徑可能在 lesson 與 studio(已不用)各有一份;以 lesson 為準
   const byPath = new Map()
   for (const f of manifest.files) {
     const prev = byPath.get(f.path)
-    if (prev && prev.sha256 !== f.sha256) console.warn(`注意:${f.path} 的 lesson 與 studio 內容不同,用 lesson 的`)
+    if (prev && prev.sha256 !== f.sha256) console.warn(`注意:${f.path} 在 lesson 與另一個來源的內容不同,用 lesson 的`)
     if (!prev || f.source === 'lesson') byPath.set(f.path, f)
   }
   const files = [...byPath.values()]

@@ -52,6 +52,7 @@ jobs:
           go vet ./...
           go test ./...
 
+      # 腳本檔與草稿的讀寫都走腳本資料表,API 測試在 Postgres 上跑一遍(含腳本上傳、草稿、發布、刪除、匯出)
       - name: Go API tests on Postgres
         working-directory: server
         env:

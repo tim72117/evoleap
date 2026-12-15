@@ -49,23 +49,6 @@ func openTestStore(t *testing.T) *store.Store {
 	return st
 }
 
-// insertStudioFileRaw 直接在 studio_files 補一列(模擬同一路徑課程與研發基地各有一份);path、content 要是測試常數。
-func insertStudioFileRaw(t *testing.T, path, content, scriptID string) {
-	t.Helper()
-	driver := "sqlite"
-	if os.Getenv("TEST_DATABASE_URL") != "" {
-		driver = "pgx"
-	}
-	db, err := sql.Open(driver, lastTestDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec("INSERT INTO studio_files (path, content, script_id) VALUES ('" + path + "', '" + content + "', '" + scriptID + "')"); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // googleServer 回傳可以用假憑證登入的伺服器:憑證內容就是 identities 的 key。
 func googleServer(t *testing.T, identities map[string]auth.GoogleIdentity) http.Handler {
 	t.Helper()

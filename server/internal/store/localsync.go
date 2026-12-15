@@ -139,12 +139,18 @@ type ImportDraft struct {
 const staleBaseHash = "stale"
 
 // ReplaceCatalog 把課程資料整份換成給定的內容,只給本機用(evoleap db pull),全部在一個交易裡,失敗就完全不動。
-// 換掉的是主題、課程、單元、課、腳本檔(含研發基地的)、腳本草稿與譯文;使用者、登入、進度、兒童帳號、CLI token、
+// 換掉的是主題、課程、單元、課、腳本檔(含未歸屬的)、腳本草稿與譯文;使用者、登入、進度、兒童帳號、CLI token、
 // 修改紀錄、譯文修改歷史與語言設定都不動。課的開放時間匯出裡沒有,沿用本機同一個 lesson key 原本的值。
 func (s *Store) ReplaceCatalog(ctx context.Context, cat Catalog, files []ScriptExportFile, drafts []ImportDraft) error {
-	write, err := catalogWriter(cat, files)
+	_, err := s.ReplaceCatalogReport(ctx, cat, files, drafts)
+	return err
+}
+
+// ReplaceCatalogReport 同 ReplaceCatalog,另外回報略過與重複的檔。
+func (s *Store) ReplaceCatalogReport(ctx context.Context, cat Catalog, files []ScriptExportFile, drafts []ImportDraft) (CatalogWriteReport, error) {
+	write, report, err := catalogWriter(cat, files)
 	if err != nil {
-		return err
+		return CatalogWriteReport{}, err
 	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var opened []lessonRow
@@ -153,12 +159,15 @@ func (s *Store) ReplaceCatalog(ctx context.Context, cat Catalog, files []ScriptE
 		}
 		for _, m := range []any{
 			&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{},
-			&courseRow{}, &unitRow{}, &lessonRow{}, &lessonFileRow{}, &studioFileRow{}, &scriptDraftRow{},
+			&courseRow{}, &unitRow{}, &lessonRow{},
 			&i18nSourceRow{}, &i18nTranslationRow{},
 		} {
 			if err := tx.Where("1 = 1").Delete(m).Error; err != nil {
 				return err
 			}
+		}
+		if err := sb.clearAll(tx); err != nil {
+			return err
 		}
 		if err := write(tx); err != nil {
 			return err
@@ -181,15 +190,21 @@ func (s *Store) ReplaceCatalog(ctx context.Context, cat Catalog, files []ScriptE
 				base = h
 			}
 			row := scriptDraftRow{Path: d.Path, CourseID: d.CourseID, LessonID: d.LessonID, Content: d.Content, BaseHash: base, UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt}
-			if err := tx.Create(&row).Error; err != nil {
+			// 一個路徑只能有一份草稿(putDraft 是整份取代,重複要自己擋)
+			if dup, err := sb.getDrafts(tx, []string{d.Path}); err != nil {
+				return err
+			} else if len(dup) > 0 {
+				return fmt.Errorf("草稿路徑重複:%s", d.Path)
+			}
+			if err := sb.putDraft(tx, row); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return err
+		return CatalogWriteReport{}, err
 	}
 	s.i18n.clear()
-	return nil
+	return *report, nil
 }

@@ -14,8 +14,8 @@ web/src/live/
   actors/index.ts                     演員登記表
   actors/<名稱>/actor.ts、actor.css    演員(2A.1)
   kit.ts / kit.test.ts                舞台與演員共用的動畫工具(第 6 節)
-  scripts.ts                          載入腳本:loadScript / loadVoice / loadMix(向 GET /api/scripts 取)、useScriptPaths()(研發基地的腳本清單)
-資料庫(lesson_files / studio_files)  舞台腳本(2A.2),路徑像 l0/0.0-tools.json;repo 裡沒有
+  scripts.ts                          載入腳本:loadScript / loadVoice / loadMix(向 GET /api/scripts 取)、useScriptPaths()(管理員的腳本清單)
+資料庫(腳本資料表)  舞台腳本(2A.2),路徑像 l0/0.0-tools.json;repo 裡沒有
 web/src/content/live/<課程>/site/    腳本用到的網頁素材
 web/scripts/lib/liveScripts.mjs      本機工具取得、上傳腳本(第 2.0 節)
 ```
@@ -120,7 +120,7 @@ vp.time / vp.playing
 
 1. `createStage(div)` 建立舞台，`mountShell(box, { stage: div, … })` 直接掛在課程頁上。
 2. `loadScript(path)`（`scripts.ts`，向 `GET /api/scripts/{path}` 取；播到那一課才載入），等字型載入後 `stage.load(script)`，再用 `vp.update` 補上長度、章節、字幕、練習點。
-   腳本不打包進前端，放在資料庫（各課的在 `lesson_files`，研發基地的在 `studio_files`）。伺服器依那一課的狀態與存取方式把關（草稿只給管理員、登入後免費的要登入），研發基地的只給管理員。改腳本、掛到哪一課用 `evoleap script push`。線上資料庫是唯一來源。
+   腳本不打包進前端，放在資料庫的腳本資料表（掛在某一課底下的有歸屬，沒有掛的是未歸屬腳本）。伺服器依那一課的狀態與存取方式把關（草稿只給管理員、登入後免費的要登入），未歸屬的只給管理員。改腳本、掛到哪一課用 `evoleap script push`。線上資料庫是唯一來源。
 3. 播放秒數透過 `onTime` 回報給課程頁；腳本裡標了 `lessonStep` 的章節透過 `onCues` 回報，課程頁播到那裡就展開對應的步驟。
 4. 全螢幕、手機橫放滿版與播放器的快捷鍵都由外殼處理（焦點在播放器裡時 ←/→ 是倒退／快轉，在頁面上時由課程頁切換步驟）。
 

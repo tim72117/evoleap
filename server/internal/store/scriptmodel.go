@@ -6,11 +6,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// 腳本 ID 化的新資料表(DOC-37 階段 1 步驟 1,設計見 omixor DOC-38)。
-// 步驟 1 只有「遷移指令寫、對帳指令讀」:lesson_files、studio_files、script_drafts 仍是唯一的讀寫來源,
-// 舊的寫入與讀取行為完全不變;新表只由 MigrateScripts(scriptproject.go,evoleap script migrate)寫入。
-// 這幾張表之間有外鍵(一律 RESTRICT),但不對舊表(courses、lessons…)建外鍵。
-// 回退:evoleap script model-reset 清空新表;最後手段 DROP TABLE script_aliases, collection_scripts, collections, lesson_scripts, script_tracks, script_versions, scripts。
+// 腳本資料表(DOC-37、DOC-38):scripts 一支腳本、script_versions 版本(已發布不可變)、script_tracks 旁白與音軌、
+// lesson_scripts 腳本掛在哪一課(沒有關聯的是未歸屬腳本)、collections 與 collection_scripts 素材分組、script_aliases 路徑對應。
+// 腳本檔與草稿的讀寫一律走這幾張表(見 scriptbackend.go)。表之間有外鍵(一律 RESTRICT),但不對 courses、lessons 建外鍵。
 
 // 版本狀態
 const (
@@ -31,9 +29,6 @@ const (
 	RoleIntro = "intro" // 課程簡介影片(lesson_key 是空的)
 	RoleExtra = "extra" // 掛在這一課底下、但不是主腳本(子腳本、開場、試做)
 )
-
-// StudioCollectionID 是預設的「研發基地」分組:所有不屬於任何一課的腳本。
-const StudioCollectionID = "studio"
 
 // maxDraftVersions 是每個腳本最多保留幾個草稿版本(含目前的草稿)
 const maxDraftVersions = 5
@@ -70,6 +65,16 @@ type scriptVersionRow struct {
 	CreatedBy      string    `gorm:"size:255;not null;default:''"`
 	CreatedAt      time.Time `gorm:"not null"`
 	PublishedAt    *time.Time
+	// IsDraftMain:草稿版本的主腳本內容是不是真的有送草稿(只送旁白草稿時,草稿版本的內容只是已發布內容的副本,不算主腳本草稿)
+	IsDraftMain bool `gorm:"not null;default:false"`
+	// BaseHash:主腳本草稿建立時已發布內容的 SHA-256(空字串是當時還沒有已發布版本,"stale" 是從別處匯入時已經過時)
+	BaseHash string `gorm:"size:64;not null;default:''"`
+	// DraftCourseID、DraftLessonKey:草稿指定的掛載目標(PutScriptDraft 帶的課);空的就用擁有者(getDrafts 優先回傳這裡)
+	DraftCourseID  string `gorm:"size:64;not null;default:''"`
+	DraftLessonKey string `gorm:"size:64;not null;default:''"`
+	// FlagsBackfilled:舊版(只寫投影、不認得上面幾個草稿欄位)寫出的草稿版本,啟動時補一次(backfillScriptDraftFlags);
+	// 新版建立的草稿版本一律是 true,所以補欄位只會處理一次、不會動到新版的草稿
+	FlagsBackfilled bool `gorm:"not null;default:false"`
 }
 
 func (scriptVersionRow) TableName() string { return "script_versions" }
@@ -85,12 +90,16 @@ type scriptTrackRow struct {
 	Hash            string           `gorm:"size:64;not null"`
 	// SourceHash 是錄製時腳本句子集合的雜湊;和版本現在的句子集合不同就是「旁白過期」
 	SourceHash string `gorm:"size:64;not null"`
-	// LegacyScriptID 是舊檔(X.voice.json)自己的 script_id,保留不作廢
+	// LegacyScriptID 是旁白、音軌檔(X.voice.json)自己的 script id,對外的 script id 就是它
 	LegacyScriptID *string `gorm:"size:16;uniqueIndex:idx_script_tracks_legacy"`
 	LegacyPath     string  `gorm:"size:200;not null;default:''"`
 	// ReusesTrackID:草稿版沒有自己的旁白檔時,沿用已發布版的(內容留空)
 	ReusesTrackID *string         `gorm:"size:32"`
 	Reuses        *scriptTrackRow `gorm:"foreignKey:ReusesTrackID;references:ID;constraint:OnDelete:RESTRICT"`
+	// 草稿版本的軌:這份旁白/音軌草稿建立時已發布內容的 SHA-256(同 script_versions.base_hash)與誰、何時改的
+	BaseHash  string `gorm:"size:64;not null;default:''"`
+	UpdatedBy string `gorm:"size:255;not null;default:''"`
+	UpdatedAt *time.Time
 }
 
 func (scriptTrackRow) TableName() string { return "script_tracks" }
@@ -135,7 +144,7 @@ type scriptAliasRow struct {
 	ScriptID  string    `gorm:"primaryKey;size:16"`
 	Script    scriptRow `gorm:"foreignKey:ScriptID;references:ID;constraint:OnDelete:RESTRICT"`
 	TrackKind string    `gorm:"primaryKey;size:8;default:''"`
-	// Source 是這個路徑現在在舊表的哪裡:lesson、studio、draft
+	// Source 是已發布的檔("lesson",其他值一律視同已發布)或草稿專屬的腳本("draft")
 	Source string `gorm:"size:8;not null"`
 }
 

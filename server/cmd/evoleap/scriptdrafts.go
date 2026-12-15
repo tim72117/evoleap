@@ -82,7 +82,7 @@ func cmdScriptPublish(c *client, args []string) {
 func cmdScriptDelete(c *client, args []string) {
 	fs := flag.NewFlagSet("script delete", flag.ExitOnError)
 	id := fs.String("id", "", "腳本檔的 script id(script list -owners 看得到);精確刪那一份")
-	path := fs.String("path", "", "腳本路徑,例如 launch/1.1-ai.json;同一路徑課程與研發基地各有一份時會拒絕,要改用 -id")
+	path := fs.String("path", "", "腳本路徑,例如 launch/1.1-ai.json")
 	force := fs.Bool("force", false, "略過「還在用的腳本的旁白/音軌清單」的保護")
 	parse(fs, args)
 	if (*id == "") == (*path == "") {

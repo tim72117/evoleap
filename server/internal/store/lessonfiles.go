@@ -6,71 +6,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // 每一課的腳本檔(舞台腳本、子腳本、開場與試做),以及各自的旁白清單(.voice.json)與章節音軌清單(.mix.json)。
-// 課的資料只記路徑:一課的 script 加上 files;檔案內容放在這張表(用 evoleap script push 修改)。
-// 一個檔案一列、記著屬於哪一門課的哪一課。前端只透過 GET /api/scripts/{path} 取得,所以能依那一課的狀態與存取方式把關。
-type lessonFileRow struct {
-	// Path 是腳本路徑(例如 l0/0.0-tools.json),前端用它取檔
-	Path     string `gorm:"primaryKey;size:200"`
-	CourseID string `gorm:"size:64;not null;index:idx_lesson_files_lesson"`
-	LessonID string `gorm:"size:32;not null;index:idx_lesson_files_lesson"`
-	Content  string `gorm:"type:text;not null"`
-	// ScriptID 是這一份檔自己的唯一 id(sc 加 10 個十六進位字元,不含語意):新增時產生、永遠不變,搬到另一張表時帶著走;
-	// 同一個路徑可以在 lesson_files、studio_files 各有一份,用它指定要動哪一份(過渡期,主鍵仍是 path)。
-	ScriptID string `gorm:"column:script_id;size:16;uniqueIndex:idx_lesson_files_script_id" json:"scriptId"`
-}
-
-func (lessonFileRow) TableName() string { return "lesson_files" }
-
-func (r *lessonFileRow) BeforeCreate(*gorm.DB) error {
-	if r.ScriptID == "" {
-		r.ScriptID = newScriptID()
-	}
-	return nil
-}
-
-// studioFileRow 是不屬於任何一課、只給研發基地用的腳本檔(lab/、promo/ 與草稿),只有管理員拿得到。
-// 腳本目錄裡沒有掛在任何一課底下的 .json 都放這裡。
-type studioFileRow struct {
-	Path    string `gorm:"primaryKey;size:200"`
-	Content string `gorm:"type:text;not null"`
-	// ScriptID 見 lessonFileRow
-	ScriptID       string `gorm:"column:script_id;size:16;uniqueIndex:idx_studio_files_script_id" json:"scriptId"`
-}
-
-func (studioFileRow) TableName() string { return "studio_files" }
-
-func (r *studioFileRow) BeforeCreate(*gorm.DB) error {
-	if r.ScriptID == "" {
-		r.ScriptID = newScriptID()
-	}
-	return nil
-}
+// 課的資料只記路徑:一課的 script 加上 files;檔案內容放在腳本資料表(scripts 等,見 scriptbackend.go,用 evoleap script push 修改)。
+// 一個檔案記著屬於哪一門課的哪一課(lesson_scripts);沒有掛在任何一課底下的是未歸屬腳本。前端只透過 GET /api/scripts/{path} 取得,所以能依那一課的狀態與存取方式把關。
 
 // newScriptID 產生一份腳本檔的 id(sc 加 10 個十六進位字元)
 func newScriptID() string { return "sc" + newID()[:10] }
-
-// fillScriptIDs 替還沒有 script_id 的腳本檔補上 id;只寫還是空的(可重複執行,多個伺服器同時啟動時後到的不會蓋掉先寫的)。
-func fillScriptIDs(tx *gorm.DB) error {
-	for _, m := range []any{&lessonFileRow{}, &studioFileRow{}} {
-		var paths []string
-		if err := tx.Model(m).Where("script_id IS NULL OR script_id = ''").Pluck("path", &paths).Error; err != nil {
-			return err
-		}
-		for _, p := range paths {
-			if err := tx.Model(m).Where("path = ? AND (script_id IS NULL OR script_id = '')", p).Update("script_id", newScriptID()).Error; err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
 
 // ErrLessonFileNotFound 是查不到這個腳本檔時回傳的錯誤。
 var ErrLessonFileNotFound = errors.New("lesson file not found")
@@ -102,8 +49,8 @@ func lessonFilePaths(dir string, l lessonSeed) []string {
 	return paths
 }
 
-// SyncLessonFilesJSON 依給定的課程資料(格式同固定測試資料 fixture.Courses)把每一課的腳本檔從 dir 讀進 lesson_files,其餘的 .json 讀進 studio_files(測試用)。
-// 資料指定的檔,資料庫沒有就新增,已經有的只改掛到那一課、內容不動;不再指定的檔移到 studio_files。指定的檔不存在,或一個檔寫在兩課底下時回傳錯誤。
+// SyncLessonFilesJSON 依給定的課程資料(格式同固定測試資料 fixture.Courses)把每一課的腳本檔從 dir 讀進資料庫,其餘的 .json 讀成未歸屬的腳本(測試用)。
+// 資料指定的檔,資料庫沒有就新增,已經有的只改掛到那一課、內容不動;不再指定的檔解除歸屬(留著、變成未歸屬)。指定的檔不存在,或一個檔寫在兩課底下時回傳錯誤。
 func (s *Store) SyncLessonFilesJSON(ctx context.Context, seed []byte, dir string) error {
 	seeds, err := parseCourseSeed(seed)
 	if err != nil {
@@ -116,10 +63,10 @@ func (s *Store) SyncLessonFilesJSON(ctx context.Context, seed []byte, dir string
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return syncLessonFiles(tx, seeds, files) })
 }
 
-// seedFiles 是從腳本目錄(只有測試的範例腳本,storetest/fixture/live)讀出來、要寫進資料庫的檔:種子指定給各課的(lessons)與其餘的 .json(others,研發基地的候選)。
+// seedFiles 是從腳本目錄(只有測試的範例腳本,storetest/fixture/live)讀出來、要寫進資料庫的檔:種子指定給各課的(lessons)與其餘的 .json(others,未歸屬的候選)。
 type seedFiles struct {
-	lessons []lessonFileRow
-	others  []studioFileRow
+	lessons []fileRow
+	others  []fileRow
 }
 
 // readLessonFiles 讀出種子指定給各課的腳本檔與目錄裡其餘的 .json,並檢查一個檔只能屬於一課、種子寫到的檔要存在。
@@ -139,7 +86,7 @@ func readLessonFiles(seeds []courseSeedRow, dir string) (seedFiles, error) {
 				if err != nil {
 					return seedFiles{}, fmt.Errorf("課程 %s 的簡介影片:讀不到腳本 %s:%w", c.ID, p, err)
 				}
-				out.lessons = append(out.lessons, lessonFileRow{Path: p, CourseID: c.ID, LessonID: "", Content: string(b)})
+				out.lessons = append(out.lessons, fileRow{Path: p, CourseID: c.ID, LessonID: "", Content: string(b)})
 			}
 		}
 		for _, u := range c.Units {
@@ -157,7 +104,7 @@ func readLessonFiles(seeds []courseSeedRow, dir string) (seedFiles, error) {
 					if err != nil {
 						return seedFiles{}, fmt.Errorf("課程 %s 的 %s:讀不到腳本 %s:%w", c.ID, l.ID, p, err)
 					}
-					out.lessons = append(out.lessons, lessonFileRow{Path: p, CourseID: c.ID, LessonID: l.ID, Content: string(b)})
+					out.lessons = append(out.lessons, fileRow{Path: p, CourseID: c.ID, LessonID: l.ID, Content: string(b)})
 				}
 			}
 		}
@@ -175,28 +122,43 @@ func readLessonFiles(seeds []courseSeedRow, dir string) (seedFiles, error) {
 			return nil
 		}
 		b, err := os.ReadFile(p)
-		out.others = append(out.others, studioFileRow{Path: rel, Content: string(b)})
+		out.others = append(out.others, fileRow{Path: rel, Content: string(b)})
 		return err
 	})
 	if err != nil {
-		return seedFiles{}, fmt.Errorf("讀取研發基地的腳本:%w", err)
+		return seedFiles{}, fmt.Errorf("讀取未歸屬的腳本:%w", err)
 	}
 	return out, nil
 }
 
 // syncLessonFiles 把讀好的檔寫進資料庫(在呼叫端的交易裡),順序要緊:
-//  1. 種子指定的檔寫進 lesson_files:沒有的新增;已經有的只改掛到種子寫的課(course_id、lesson_id),內容不動。
-//  2. 種子裡的課程底下、種子已經不指定的檔移出 lesson_files,帶著資料庫裡的內容放進 studio_files(已經有同路徑的就不動)。
-//  3. 目錄裡其餘的 .json 補進 studio_files(已經有的不動,所以第 2 步移過去的內容不會被檔案蓋掉);
+//  1. 種子指定的檔:沒有的新增;已經有的(含未歸屬的)只改掛到種子寫的課(course_id、lesson_id),內容不動。
+//  2. 種子裡的課程底下、種子已經不指定的檔解除歸屬(帶著內容留著,變成未歸屬)。
+//  3. 目錄裡其餘的 .json 補成未歸屬的腳本(資料庫已經有的路徑不動,所以第 2 步留下的內容不會被檔案蓋掉);
 //     還掛在某一課底下的(例如種子沒寫單元的課程,或種子以外的課程裡用 evoleap script push 掛上的)跳過。
 func syncLessonFiles(tx *gorm.DB, seeds []courseSeedRow, files seedFiles) error {
+	have := map[string]bool{}
+	existing, err := sb.getFiles(tx, fileFilter{})
+	if err != nil {
+		return err
+	}
+	for _, r := range existing {
+		have[r.Path] = true
+	}
 	if len(files.lessons) > 0 {
-		err := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "path"}},
-			DoUpdates: clause.AssignmentColumns([]string{"course_id", "lesson_id"}),
-		}).CreateInBatches(files.lessons, 20).Error
-		if err != nil {
-			return err
+		sortMainFirst(files.lessons)
+		for _, r := range files.lessons {
+			if have[r.Path] {
+				// 已經有的只改掛到種子寫的課,內容不動
+				if err := sb.setFileOwner(tx, r.Path, r.CourseID, r.LessonID); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := putFileBatch(tx, r, nil); err != nil {
+				return err
+			}
+			have[r.Path] = true
 		}
 	}
 	var courses []string
@@ -205,51 +167,32 @@ func syncLessonFiles(tx *gorm.DB, seeds []courseSeedRow, files seedFiles) error 
 			courses = append(courses, c.ID)
 		}
 	}
-	if len(courses) > 0 {
-		q := tx.Where("course_id IN ?", courses)
-		if len(files.lessons) > 0 {
-			paths := make([]string, len(files.lessons))
-			for i, r := range files.lessons {
-				paths[i] = r.Path
-			}
-			q = q.Where("path NOT IN ?", paths)
-		}
-		var dropped []lessonFileRow
-		if err := q.Find(&dropped).Error; err != nil {
+	keep := map[string]bool{}
+	for _, r := range files.lessons {
+		keep[r.Path] = true
+	}
+	for _, c := range courses {
+		rows, err := sb.getFiles(tx, fileFilter{CourseID: c})
+		if err != nil {
 			return err
 		}
-		if len(dropped) > 0 {
-			moved := make([]studioFileRow, len(dropped))
-			paths := make([]string, len(dropped))
-			for i, r := range dropped {
-				moved[i] = studioFileRow{Path: r.Path, Content: r.Content, ScriptID: r.ScriptID}
-				paths[i] = r.Path
-			}
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(moved, 20).Error; err != nil {
-				return err
-			}
-			if err := tx.Where("path IN ?", paths).Delete(&lessonFileRow{}).Error; err != nil {
-				return err
+		for _, r := range rows {
+			if !keep[r.Path] {
+				if err := sb.setFileOwner(tx, r.Path, "", ""); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	// 資料庫裡還掛在某一課底下的檔,不再當成研發基地的檔補一份
-	var inLessons []string
-	if err := tx.Model(&lessonFileRow{}).Pluck("path", &inLessons).Error; err != nil {
-		return err
-	}
-	owned := map[string]bool{}
-	for _, p := range inLessons {
-		owned[p] = true
-	}
-	var studio []studioFileRow
+	sortMainFirst(files.others)
 	for _, f := range files.others {
-		if !owned[f.Path] {
-			studio = append(studio, f)
+		if have[f.Path] {
+			continue
 		}
-	}
-	if len(studio) > 0 {
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(studio, 20).Error
+		if err := putFileBatch(tx, f, nil); err != nil {
+			return err
+		}
+		have[f.Path] = true
 	}
 	return nil
 }
@@ -257,13 +200,14 @@ func syncLessonFiles(tx *gorm.DB, seeds []courseSeedRow, files seedFiles) error 
 // LessonFileOf 回傳一個腳本檔與它那一課的狀態、存取方式;沒有這個檔回 ErrLessonFileNotFound。
 func (s *Store) LessonFileOf(ctx context.Context, path string) (LessonFile, error) {
 	db := s.db.WithContext(ctx)
-	var f lessonFileRow
-	if err := db.First(&f, "path = ?", path).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return LessonFile{}, ErrLessonFileNotFound
-		}
+	got, err := sb.getFiles(db, fileFilter{Owned: true, Path: path})
+	if err != nil {
 		return LessonFile{}, err
 	}
+	if len(got) == 0 {
+		return LessonFile{}, ErrLessonFileNotFound
+	}
+	f := got[0]
 	// 檔案所屬的課或課程已經不在(例如部署交替時另一版的種子拿掉了這一課):當作沒有這個檔
 	var l lessonRow
 	var c courseRow
@@ -302,21 +246,32 @@ func effectiveAccess(lesson, course string) Access {
 	return Access(lesson)
 }
 
-// StudioFileOf 回傳研發基地用的腳本檔內容;沒有這個檔回 ErrLessonFileNotFound。
-func (s *Store) StudioFileOf(ctx context.Context, path string) (string, error) {
-	var f studioFileRow
-	if err := s.db.WithContext(ctx).First(&f, "path = ?", path).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", ErrLessonFileNotFound
-		}
+// UnownedScriptOf 回傳未歸屬(沒有掛在任何一課底下)的腳本檔內容;沒有這個檔回 ErrLessonFileNotFound。
+func (s *Store) UnownedScriptOf(ctx context.Context, path string) (string, error) {
+	got, err := sb.getFiles(s.db.WithContext(ctx), fileFilter{Unowned: true, Path: path})
+	if err != nil {
 		return "", err
 	}
-	return f.Content, nil
+	if len(got) == 0 {
+		return "", ErrLessonFileNotFound
+	}
+	return got[0].Content, nil
 }
 
-// ScriptPaths 回傳所有腳本檔的路徑(課程的與研發基地的),依路徑排序;研發基地的腳本清單用。
+// ScriptPaths 回傳所有腳本檔的路徑(有歸屬的與未歸屬的),依路徑排序;管理員的腳本清單用。
 func (s *Store) ScriptPaths(ctx context.Context) ([]string, error) {
-	var paths []string
-	err := s.db.WithContext(ctx).Raw("SELECT path FROM lesson_files UNION SELECT path FROM studio_files ORDER BY path").Scan(&paths).Error
-	return paths, err
+	rows, err := sb.getFiles(s.db.WithContext(ctx), fileFilter{Light: true})
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	paths := []string{}
+	for _, r := range rows {
+		if !seen[r.Path] {
+			seen[r.Path] = true
+			paths = append(paths, r.Path)
+		}
+	}
+	sort.Strings(paths)
+	return paths, nil
 }

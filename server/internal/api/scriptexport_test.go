@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// 備份匯出:只給管理員;兩張表(lesson_files、studio_files)的內容原樣讀出,來源與課別正確,source 可以篩選
+// 備份匯出:只給管理員;有歸屬與未歸屬的內容原樣讀出,課別正確
 func TestScriptExport(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	dir := t.TempDir()
@@ -44,7 +44,7 @@ func TestScriptExport(t *testing.T) {
 	}
 	type resp struct {
 		Files []struct {
-			Source, Path, CourseID, LessonID, Content string
+			Path, CourseID, LessonID, Content string
 		}
 	}
 	get := func(q string) resp {
@@ -69,24 +69,15 @@ func TestScriptExport(t *testing.T) {
 		}
 		switch f.Path {
 		case "a.json", "a.voice.json":
-			if f.Source != "lesson" || f.CourseID != "software" || f.LessonID != "0.1" {
+			if f.CourseID != "software" || f.LessonID != "0.1" {
 				t.Errorf("%s 來源/課別不對: %+v", f.Path, f)
 			}
 		case "lab/x.json":
-			if f.Source != "studio" || f.CourseID != "" || f.LessonID != "" {
-				t.Errorf("%s 應是研發基地的檔: %+v", f.Path, f)
+			if f.CourseID != "" || f.LessonID != "" {
+				t.Errorf("%s 應是未歸屬的檔: %+v", f.Path, f)
 			}
 		default:
 			t.Errorf("多出的檔 %s", f.Path)
 		}
-	}
-	if n := len(get("?source=lesson").Files); n != 2 {
-		t.Errorf("lesson 篩選: %d", n)
-	}
-	if n := len(get("?source=studio").Files); n != 1 {
-		t.Errorf("studio 篩選: %d", n)
-	}
-	if rec := call(env.h, http.MethodGet, "/api/admin/script-export?source=zzz", "", boss); rec.Code != http.StatusBadRequest {
-		t.Errorf("壞 source: %d", rec.Code)
 	}
 }

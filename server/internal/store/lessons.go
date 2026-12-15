@@ -43,7 +43,7 @@ type lessonRow struct {
 	Access string `gorm:"size:16"`
 	// Status:open(已開放,可以上)、draft(草稿,只有管理員能上)、planned(規劃中)
 	Status string `gorm:"size:16;not null"`
-	// Script 是這一課課程頁要播的舞台腳本(web/src/content/live/ 底下的路徑,例如 launch/0.1.json);檔案內容在 lesson_files(見 lessonfiles.go)。
+	// Script 是這一課課程頁要播的舞台腳本(web/src/content/live/ 底下的路徑,例如 launch/0.1.json);檔案內容在腳本資料表(見 scriptbackend.go)。
 	// 沒有課程頁的課是空的
 	Script string `gorm:"size:200"`
 	// Minutes 是預估的學習時間(分鐘,含影片與跟做);0 代表還沒估
@@ -80,7 +80,7 @@ type lessonSeed struct {
 	Access  string `json:"access,omitempty"`
 	Status  string `json:"status"`
 	Script  string `json:"script,omitempty"`
-	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進 lesson_files(見 lessonfiles.go)
+	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進腳本資料表(見 lessonfiles.go)
 	Files   []string `json:"files,omitempty"`
 	Minutes int      `json:"minutes,omitempty"`
 	// Key 是這一課的唯一識別(匯出時帶著,匯入時沿用;沒有的匯入後產生)

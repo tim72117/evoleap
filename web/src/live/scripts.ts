@@ -1,6 +1,6 @@
 // 即時教學畫面的腳本:以資料庫為準(repo 裡沒有),單課資料以 live: 'l0/0.0-tools.json' 指定腳本路徑。
-// 腳本(與旁白清單、章節音軌清單)不打包進前端:各課的在 lesson_files,研發基地的在 studio_files,用 evoleap script push 修改;
-// 這裡向 GET /api/scripts/{path} 取得。伺服器依那一課的狀態與存取方式把關(草稿只給管理員、登入後免費的要登入),研發基地的只給管理員。
+// 腳本(與旁白清單、章節音軌清單)不打包進前端:在資料庫的腳本資料表(有歸屬的掛在某一課底下,沒有的是未歸屬腳本),用 evoleap script push 修改;
+// 這裡向 GET /api/scripts/{path} 取得。伺服器依那一課的狀態與存取方式把關(草稿只給管理員、登入後免費的要登入),未歸屬的只給管理員。
 import { useEffect, useState } from 'react'
 import { errorText } from '../i18n/errorText'
 import { loadedMessages, messages } from '../i18n/current'
@@ -34,7 +34,7 @@ const loadOptional = (path: string): Promise<unknown> => loadJson(path).catch(()
 
 let pathsRequest: Promise<string[]> | null = null
 
-/** 所有腳本檔的路徑(例如 l0/0.0-tools.json、promo/0.promo-intro.json;只有管理員拿得到,研發基地用);讀到之前是 null */
+/** 所有腳本檔的路徑(例如 l0/0.0-tools.json、promo/0.promo-intro.json;只有管理員拿得到,管理員的腳本清單用);讀到之前是 null */
 export function useScriptPaths(): string[] | null {
   const [paths, setPaths] = useState<string[] | null>(null)
   useEffect(() => {

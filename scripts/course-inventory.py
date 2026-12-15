@@ -379,7 +379,7 @@ def tally(items):
 
 
 def lab_scripts(where, disk, used):
-    """大綱以外的研發課程腳本:只在研發基地(studio_files)、不屬於任何一課的舊課程腳本。"""
+    """大綱以外的研發課程腳本:不屬於任何一課(未歸屬)的舊課程腳本。"""
     demo = re.compile(r"^(promo/|demo/|(actors|read-along|book|fable|scenes)/)")
     course = re.compile(r"^(launch|software|vibe-coding|kids|kids-trial|full-course|l0|web|life-tools|mangrove|elephant|ai-tips)/")
     studio = set(where.lstudio) | set(where.prod["studio"] or {})

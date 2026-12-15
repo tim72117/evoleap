@@ -5,16 +5,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flag"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
-// backupFile 是 backup export 寫進 index.json 的一筆:一個腳本檔的來源、路徑、所屬課與內容的雜湊
+// backupFile 是 backup export 寫進 index.json 的一筆:一個腳本檔的來源目錄、路徑、所屬課與內容的雜湊。
+// Source 是 lesson(掛在某門課底下,檔放 lesson/)或 unowned(未歸屬,檔放 unowned/;舊備份的 studio 目錄同樣照讀)。
 type backupFile struct {
-	Source   string `json:"source"` // lesson 或 studio
+	Source   string `json:"source"`
 	Path     string `json:"path"`
 	CourseID string `json:"courseId,omitempty"`
 	LessonID string `json:"lessonId,omitempty"`
@@ -23,31 +23,33 @@ type backupFile struct {
 	SHA256   string `json:"sha256"`
 }
 
-// cmdBackupExport 唯讀地把正式資料庫裡 lesson_files 與 studio_files 的內容匯到本機目錄:
-// <out>/lesson/<路徑>、<out>/studio/<路徑>(內容與資料庫逐位元組相同),另外 <out>/index.json 列出每個檔的來源、課別、位元組數與 sha256。
+// cmdBackupExport 唯讀地把正式資料庫裡全部腳本檔的內容匯到本機目錄:
+// <out>/lesson/<路徑>(有歸屬的)、<out>/unowned/<路徑>(未歸屬的)(內容與資料庫逐位元組相同),另外 <out>/index.json 列出每個檔的來源、課別、位元組數與 sha256。
 // 只打 GET /api/admin/script-export,不寫伺服器。上傳到 GCS 由 server/backup/gcs.mjs 做。
 func cmdBackupExport(c *client, args []string) {
 	fs := flag.NewFlagSet("backup export", flag.ExitOnError)
-	out := fs.String("out", "", "匯出到這個目錄(會建立 lesson/、studio/ 與 index.json)")
+	out := fs.String("out", "", "匯出到這個目錄(會建立 lesson/、unowned/ 與 index.json)")
 	parse(fs, args, "out")
 	var index []backupFile
-	for _, source := range []string{"lesson", "studio"} {
-		var res struct {
-			Files []struct {
-				Source, Path, CourseID, LessonID, ScriptID, Content string
-			}
+	var res struct {
+		Files []struct {
+			Path, CourseID, LessonID, ScriptID, Content string
 		}
-		mustDo(c.do("GET", "/api/admin/script-export?source="+url.QueryEscape(source), nil, &res))
-		for _, f := range res.Files {
-			if f.Source != source || f.Path == "" || strings.Contains(f.Path, "..") || strings.HasPrefix(f.Path, "/") {
-				fatal("伺服器回了不合法的檔案:%q %q", f.Source, f.Path)
-			}
-			dst := filepath.Join(*out, source, filepath.FromSlash(f.Path))
-			mustDo(os.MkdirAll(filepath.Dir(dst), 0o755))
-			mustDo(os.WriteFile(dst, []byte(f.Content), 0o644))
-			sum := sha256.Sum256([]byte(f.Content))
-			index = append(index, backupFile{Source: source, Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, ScriptID: f.ScriptID, Bytes: len(f.Content), SHA256: hex.EncodeToString(sum[:])})
+	}
+	mustDo(c.do("GET", "/api/admin/script-export", nil, &res))
+	for _, f := range res.Files {
+		if f.Path == "" || strings.Contains(f.Path, "..") || strings.HasPrefix(f.Path, "/") {
+			fatal("伺服器回了不合法的檔案:%q", f.Path)
 		}
+		source := "lesson"
+		if f.CourseID == "" {
+			source = "unowned"
+		}
+		dst := filepath.Join(*out, source, filepath.FromSlash(f.Path))
+		mustDo(os.MkdirAll(filepath.Dir(dst), 0o755))
+		mustDo(os.WriteFile(dst, []byte(f.Content), 0o644))
+		sum := sha256.Sum256([]byte(f.Content))
+		index = append(index, backupFile{Source: source, Path: f.Path, CourseID: f.CourseID, LessonID: f.LessonID, ScriptID: f.ScriptID, Bytes: len(f.Content), SHA256: hex.EncodeToString(sum[:])})
 	}
 	sort.Slice(index, func(i, j int) bool {
 		if index[i].Source != index[j].Source {

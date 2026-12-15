@@ -17,7 +17,7 @@ import (
 func models() []any {
 	return []any{
 		&userRow{}, &progressRow{}, &guestViewRow{},
-		&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{}, &courseRow{}, &unitRow{}, &lessonRow{}, &lessonFileRow{}, &studioFileRow{}, &scriptDraftRow{},
+		&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{}, &courseRow{}, &unitRow{}, &lessonRow{},
 		&cliAuthSessionRow{}, &cliTokenRow{}, &courseChangeRow{},
 		&scriptRow{}, &scriptVersionRow{}, &scriptTrackRow{}, &lessonScriptRow{}, &collectionRow{}, &collectionScriptRow{}, &scriptAliasRow{},
 		&oauthClientRow{}, &oauthCodeRow{}, &oauthGrantRow{},
@@ -25,6 +25,9 @@ func models() []any {
 		&i18nSourceRow{}, &i18nTranslationRow{}, &i18nHistoryRow{}, &i18nLanguageRow{},
 	}
 }
+
+// retiredTables 是已經不用、程式不再建立也不讀寫的舊表(資料留在資料庫裡,之後手動 DROP),不當成遺留表回報。
+var retiredTables = map[string]bool{"lesson_files": true, "studio_files": true, "script_drafts": true}
 
 // SchemaCheck 是一張表的比對結果。
 type SchemaCheck struct {
@@ -69,7 +72,7 @@ func (s *Store) CheckSchema(ctx context.Context) (SchemaReport, error) {
 		return SchemaReport{}, err
 	}
 	for _, t := range tables {
-		if !known[t] && !strings.HasPrefix(t, "sqlite_") {
+		if !known[t] && !retiredTables[t] && !strings.HasPrefix(t, "sqlite_") {
 			report.Orphans = append(report.Orphans, t)
 		}
 	}
