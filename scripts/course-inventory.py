@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""課程清單:每一課在本機實體檔、本機資料庫、正式機草稿、正式機已發佈的分布。
+"""課程清單:每一課在本機資料庫、正式機草稿、正式機已發佈的分布。
 
 唯讀,本機與正式機都走 evoleap CLI 的 course list/show、script drafts、backup export(匯出到暫存目錄,結束即刪),
 不直接讀資料庫。本機打 --local 的後端(預設環境變數 EVOLEAP_LOCAL_API,沒設是 http://localhost:8190,要在跑);
@@ -249,7 +249,8 @@ class Where:
 
 def outline():
     """全課程大綱的堂 = 清單現有的堂 + 移除紀錄裡的堂,依課號排序;回傳 (堂的清單, 紀錄裡的腳本覆寫)。"""
-    data = json.loads((ROOT / LIVE / "data/full-course.json").read_text())
+    list_path = ROOT / LIVE / "data/full-course.json"  # 全課程已搬進主題課程,檔案已移除;有檔才讀
+    data = json.loads(list_path.read_text()) if list_path.is_file() else {"stages": []}
     entries = [{"code": l["code"], "title": l["title"], "unit_title": u["title"], "stage": stage["title"]}
                for stage in data["stages"] for u in stage["units"] for l in u["lessons"]]
     path = ROOT / REMOVED
@@ -268,7 +269,8 @@ def outline():
 def full_course(where, anomalies):
     """全課程大綱(data/full-course.json 加移除紀錄)逐堂的 AI 版與知識版。"""
     entries, removed_override = outline()
-    source = (ROOT / "web/src/studio/proposal/fullCourse.ts").read_text()
+    ts = ROOT / "web/src/studio/proposal/fullCourse.ts"
+    source = ts.read_text() if ts.is_file() else ""
     override = dict(re.findall(r"'(\d+\.\d+-(?:ai|know))':\s*'([^']+)'", source))
     override.update(removed_override)
     dbs = [where.lfiles, where.lstudio, where.prod["files"], where.prod["studio"]]
@@ -538,8 +540,6 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
     meta = {
         "kind": KIND,
         "generated": now,
-        "total_file": s["file"],
-        "note_file": f"原始檔 {k['原始檔']}、研發版 {k['研發版']}、舊副本 {k['舊副本']};無檔 {s['n'] - s['file']}",
         "total_db": s["db"],
         "note_db": s["db_note"],
         "total_draft": s["draft"],
@@ -550,28 +550,19 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
     slots = [x for i in items for x in i["slots"].values()]
     ok = prod["files"] is not None and prod["lessons"] is not None
     meta.update({
-        "fc_file": sum(x["disk"] for x in slots),
-        "fc_file_note": f"大綱 {len(items)} 堂 × 2 版 = {len(slots)};完全沒有腳本 {sum(not x['exists'] for x in slots)}",
         "fc_db": sum(x["db"] for x in slots),
         "fc_draft": sum(x["draft"] for x in slots) if ok else NA,
         "fc_pub": sum(x["pub"] for x in slots) if ok else NA,
     })
     meta["fc_in"], meta["fc_unsure"], meta["fc_out"] = tally(items)
     by_path = sum(i["state"] == "已融入(腳本)" for i in items)
-    done_slots = [x for i in items if i["state"].startswith("已融入") for x in i["slots"].values()]
-    left = sum(x["disk"] for x in done_slots)
-    files_note = f"這 {meta['fc_in']} 堂的全課程實體檔剩 {left} 支、已刪 {len(done_slots) - left} 支(每堂 AI、知識兩支,含改用正式腳本的)"
-    meta["fc_in_note"] = (f"這是融入的堂數,刪檔不會減少。{files_note}。"
-                          f"腳本路徑相同 {by_path}、只有課名相同 {meta['fc_in'] - by_path}")
+    meta["fc_in_note"] = f"腳本路徑相同 {by_path}、只有課名相同 {meta['fc_in'] - by_path}"
     if prod["errors"]:
         meta["warning"] = "正式站有資料未取得(不代表沒有):" + ";".join(prod["errors"]).replace("\n", " ")
     out = ["---", *(f"{key}: {value}" for key, value in meta.items()), "---",
            "# 課程清單:本機與正式站分布", "",
            "由 python3 scripts/course-inventory.py 產生,請勿手改(下次更新會整份覆蓋)。", "",
            "## 圖例", "",
-           f"- 本機實體檔:原始檔 = {LIVE} 下同腳本路徑;研發版 = {LIVE}lab/ 下同名檔(舊配置);舊副本 = 錄製或備份留下的副本(不進 git)",
-           "- (同)/(異)= 與正式站(沒有則本機資料庫)的腳本內容相同或不同;測試假資料不算實體檔,.claude/worktrees 不掃",
-           f"- 路徑縮寫:L/ = {LIVE},B/ = {BACKUP},R/ = {RECORDINGS}",
            "- 本機資料庫:open(公開)、draft、planned",
            "- 正式草稿:草稿 / 規劃中是課的狀態;腳本草稿N = N 個未發布的腳本草稿檔(未掛課 = 草稿沒掛在課上、靠同一腳本路徑歸到這堂;過期 = 存下後正式版又改過)",
            "- 兩邊的課依序用 lesson_key、腳本路徑、課名、課號對應;課號以正式站為準", "",
@@ -580,7 +571,7 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
         mine = [r for r in rows if r["course"] == c["id"]]
         t = stats(mine, prod)
         out += [f"### {c['title']}({c['id']})",
-                f"- 課程:{c['id']}", f"- 課數:{t['n']}", f"- 實體檔:{t['file']}", f"- 資料庫:{t['db']}",
+                f"- 課程:{c['id']}", f"- 課數:{t['n']}", f"- 資料庫:{t['db']}",
                 f"- 正式草稿:{t['draft']}", f"- 已發佈:{t['pub']}"]
         if not mine:
             out += ["- 空:尚無任何課。"]
@@ -607,7 +598,7 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
                 if n == 0:
                     out.append(f"- 單元:{unit}")
                 out += [f"- {label}:{r[field]}" for label, field in
-                        (("檔", "file"), ("本機", "ldb"), ("草稿", "pdraft"), ("發佈", "ppub"))
+                        (("本機", "ldb"), ("草稿", "pdraft"), ("發佈", "ppub"))
                         if r[field] != "—"]
     lab, retired = prod["pending"]
     if lab or retired:
@@ -618,16 +609,12 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
             out.append(f"- 正式站舊稿 {len(retired)} 支(本機已移除),部署後清除:" + "、".join(retired))
     out += ["", "## 異常與差異", ""]
     out += [f"- {a}" for a in anomalies] or ["- 無"]
-    out += ["", "## 只有實體檔、沒有對應任何課", ""]
-    for folder, names in sorted(orphans.items()):
-        more = " …" if len(names) > 3 else ""
-        out.append(f"- {folder}({len(names)} 檔):{', '.join(names[:3])}{more}")
 
     # 全課程:只寫和預設不同的值。預設 = AI 版、知識版都用 full-course/<課號>-<ai|know>.json,其他欄位為無
     names = {"ai": "AI", "know": "知識"}
     out += ["", "## 全課程", "",
             f"- 全環節課程大綱,每堂有 AI 版與知識版;已開成課程 {FC_COURSE} 的堂只在這裡逐堂列,融入判定不把 {FC_COURSE} 這門課算進去",
-            "- AI / 知識沒寫 = 有實體檔 full-course/<課號>-ai.json / -know.json;無檔 = 沒有實體檔(腳本看本機與草稿欄);沒寫本機、草稿、發佈、對應 = 沒有",
+            "- 沒寫本機、草稿、發佈、對應 = 沒有",
             "- 已融入(腳本) = 有正式課(任何狀態)的腳本就是這堂的腳本;已融入(課名) = 腳本不同或沒掛,但正式課的課名相同(忽略空白與標點)",
             "- 不確定 = 腳本相同但課名對不起來,或課名只是相近(相似度 0.6 以上、互相包含)",
             "- 未融入 = 以上都沒有。大綱沒有 lesson_key;意思相近但課名不像的沒有判斷",
@@ -643,7 +630,6 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
             done, unsure, missing = tally([x for x in items if x["number"] == i["number"]])
             out.append(f"- 單元:{i['unit_name']}|已融入 {done}、不確定 {unsure}、未融入 {missing}")
         out.append(f"- 融入:{i['state']}")
-        out += [f"- {names[k]}:{x['text']}" for k, x in i["slots"].items() if x["text"]]
         for label, field in (("本機", "db"), ("草稿", "draft"), ("發佈", "pub")):
             which = [names[k] for k, x in i["slots"].items() if x[field]]
             if which:
@@ -658,20 +644,18 @@ def render(lcourses, lunits, prod, rows, anomalies, orphans, items, labs, demos)
     done, unsure, missing = tally(items)
     out += ["", "## 全課程融入小計", "",
             f"- 合計 {len(items)} 堂:已融入 {done}、不確定 {unsure}、未融入 {missing}",
-            f"- 已融入 {done} 堂是融入堂數,刪掉實體檔不會減少;逐堂表只列不確定與未融入,共 {len(listed)} 堂",
-            f"- {files_note};全部 {len(slots)} 版目前實體檔剩 {meta['fc_file']} 支"]
+            f"- 已融入 {done} 堂是融入堂數;逐堂表只列不確定與未融入,共 {len(listed)} 堂",
+            ]
     for number in dict.fromkeys(i["number"] for i in items):
         mine = [x for x in items if x["number"] == number]
         done, unsure, missing = tally(mine)
         out.append(f"- {mine[0]['unit_name']}:{len(mine)} 堂,已融入 {done}、不確定 {unsure}、未融入 {missing}")
 
     out += ["", "## 研發腳本", "",
-            "- 全課程大綱以外的研發課程腳本;沒寫「檔」= 本機有實體檔(web/src/content/live/ 下同路徑)",
+            "- 全課程大綱以外的研發課程腳本",
             f"- 另有演員示範、互動示範、繪本、跟讀等非課程腳本 {demos} 支未逐支列出", ""]
     for r in labs:
         out.append(f"### {r['path']}" + (f" {r['title']}" if r["title"] else ""))
-        if not r["disk"]:
-            out.append("- 檔:無")
         for label, value in (("本機", r["db"]), ("草稿", r["draft"]), ("發佈", "公開" if r["pub"] else ""),
                              ("對應", "、".join(r["lessons"]))):
             if value:

@@ -7,6 +7,7 @@ import { ApiError, authApi, type User } from './api'
 import { useAuth } from './AuthContext'
 import { LOGIN_PATH, safeNextPath } from './paths'
 import { PAGE_PREFIX, useGuestView } from '../courses/guestActivity'
+import { isJustCreated, trackSignUp } from '../site/analytics'
 import styles from './LoginPage.module.css'
 import { TOPIC_PATHS } from '../content/topics'
 
@@ -211,6 +212,7 @@ export function AuthForm({
       const u = isRegister
         ? await authApi.register(email.trim(), password, name.trim())
         : await authApi.login(email.trim(), password)
+      if (isRegister) trackSignUp('password')
       onSignedIn(u)
     } catch (err) {
       setError(errorMessage(err))
@@ -223,7 +225,9 @@ export function AuthForm({
     setError('')
     setSubmitting(true)
     try {
-      onSignedIn(await authApi.google(credential))
+      const u = await authApi.google(credential)
+      if (isJustCreated(u.createdAt)) trackSignUp('google')
+      onSignedIn(u)
     } catch (err) {
       setError(errorMessage(err))
       onFail(errorMessage(err))

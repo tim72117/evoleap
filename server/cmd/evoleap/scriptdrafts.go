@@ -81,7 +81,7 @@ func cmdScriptPublish(c *client, args []string) {
 
 func cmdScriptDelete(c *client, args []string) {
 	fs := flag.NewFlagSet("script delete", flag.ExitOnError)
-	path := fs.String("path", "", "腳本路徑,例如 full-course/1.1-ai.json")
+	path := fs.String("path", "", "腳本路徑,例如 launch/1.1-ai.json")
 	parse(fs, args, "path")
 	var out any
 	mustDo(c.do("DELETE", "/api/admin/scripts/"+escapePath(*path), nil, &out))

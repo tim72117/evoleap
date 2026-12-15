@@ -57,6 +57,20 @@ export function trackEvent(name: string, params?: Record<string, unknown>): void
   gtag('event', name, params ?? {})
 }
 
+/**
+ * 註冊成功(GA4 建議事件 sign_up)。Google Ads 的「註冊」轉換從 GA4 匯入這個事件,或直接用事件名稱選取。
+ * method:password(信箱密碼註冊)或 google(用 Google 帳號第一次登入)。不帶任何個人資料。
+ */
+export function trackSignUp(method: 'password' | 'google'): void {
+  trackEvent('sign_up', { method })
+}
+
+/** 帳號剛建立(Google 登入時用來分辨是註冊還是登入):建立時間在 2 分鐘內 */
+export function isJustCreated(createdAt: string): boolean {
+  const t = Date.parse(createdAt)
+  return Number.isFinite(t) && Math.abs(Date.now() - t) < 2 * 60 * 1000
+}
+
 /** 在 App 呼叫一次:每次路由切換送出 page_view(延後一個 tick,等各頁更新 document.title)。 */
 export function useAnalyticsPageView(): void {
   const { pathname, search } = useLocation()

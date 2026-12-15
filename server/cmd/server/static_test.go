@@ -178,7 +178,7 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 		t.Errorf("admin /studio: status = %d, Cache-Control = %q", page.Code, page.Header().Get("Cache-Control"))
 	}
 	// 研發基地沒有預先產生 HTML 的網址(例如試做頁):管理員拿到研發基地首頁的 HTML,由前端路由處理
-	for _, path := range []string{"/studio/full-course/17-2/ai", "/studio/no-such-page"} {
+	for _, path := range []string{"/studio/some-trial/17-2/ai", "/studio/no-such-page"} {
 		if rec := get(allowed, http.MethodGet, path, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>studio</title>") {
 			t.Errorf("admin %s: status = %d, body = %q, want 200 studio", path, rec.Code, rec.Body.String())
 		}

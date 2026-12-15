@@ -89,7 +89,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
   page: true,
   bare: true,
   selfPress: true,
-  // 網頁分頁裡的版本(全課程的是用到才下載)要在演出前先載好
+  // 網頁分頁裡的版本(部分課程的是用到才下載)要在演出前先載好
   load: (script) => browser.load!(script),
 
   // 切分頁只是看,不停影片;其他照 claude-desktop(學員自己點的 AI 操作由它自己處理)

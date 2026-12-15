@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-15
+
+沒有資料庫變更、沒有破壞性變更。
+
+### 新增
+
+- 註冊成功時送出 GA4 事件 `sign_up`(`method` 是 `password` 或 `google`),給 Google Ads 的「註冊」轉換匯入;只在設定了 GA4 評估 ID 的正式站送出,不帶個人資料。Google 登入只在帳號剛建立(2 分鐘內)時才算註冊。
+- 全課程已全部搬進主題課程,移除只為它存在的實體檔(`full-course-removed.json`、研發基地的 `data/full-course.json`、`fullCourse.ts` 與測試);`full-course/site/` 示範網頁仍被 profit、launch、software 的腳本使用,保留。
+
 ## [0.83.1] - 2026-12-15
 
 沒有資料庫變更、沒有破壞性變更。0.83.0 的部署因 CI 的 Go 測試(`TestLocalImport`,Postgres)沒過而中止,沒有上線;這一版修好並一起發佈 0.83.0 的全部內容(見下一節)。
