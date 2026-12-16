@@ -292,6 +292,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   const freeRef = useRef<{ from: number; time: number } | null>(null)
   /** 互動模式的快進:示範照順序演、跳過沒有畫面變化的旁白和停頓;to 是要停下來交給學員的那一項(-1 = 演到示範結束) */
   const ffRef = useRef<{ vt: number; to: number; idle: number; time: number } | null>(null)
+  const watchRef = useRef<{ from: number; to: number; pending: boolean } | null>(null)
   /** 學員正在看別的大段(影片停著);anchor 是停下時的影片時間,影片一動就回到主線 */
   const viewRef = useRef<(DemoView & { anchor: number }) | null>(null)
   /** 畫面上的大段|看別段時影片所在的大段 */
@@ -627,6 +628,23 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         shell.pause()
         ffRef.current = { vt: from, to, idle: 0, time: shell.time }
       }
+      // ── watch:互動模式裡照腳本播的一段 ──
+      let watching = watchRef.current
+      if (watching && (!handsFreeRef.current || shell.scrubbing)) watching = watchRef.current = null
+      if (watching?.pending) {
+        release()
+        freeRef.current = ffRef.current = null
+        const from = watching.from
+        const next = cues.find((c) => c.i > from && !plan.items[c.i].watch)
+        watching = watchRef.current = { from, to: next?.i ?? -1, pending: false }
+        shell.seek(d.at + plan.starts[from])
+        shell.play()
+        return
+      }
+      if (watching && watching.to >= 0 && time >= d.at + plan.starts[watching.to] - 80) {
+        watchRef.current = null
+        return handOver(watching.to)
+      }
       let free = freeRef.current
       // 呼吸燈(演員的 .af-attend)只在互動模式停下來等學員時亮:自動播放、快進中都不亮
       rootRef.current?.toggleAttribute('data-hands', !!(handsFreeRef.current && free && !ffRef.current && !shell.playing))
@@ -656,7 +674,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         // 拖曳中不接手(接手會把時間軸拉回這一步的開頭):畫面照一般時間線跟著拖的位置畫,放開才接手
         if (!scrubbed) release()
         scrubbed = true
-      } else if (!ff && handsFreeRef.current && cues.length && time < d.at + plan.total) {
+      } else if (!ff && !watching && handsFreeRef.current && cues.length && time < d.at + plan.total) {
         const dragged = scrubbed
         scrubbed = false
         // 還沒開始播就切互動:當成示範開頭
@@ -762,6 +780,11 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       const cue = (e as CustomEvent<string>).detail
       const j = d.plan.items.findIndex((x, i) => i > free.from && x.cue === cue)
       if (j < 0) return
+      if (d.plan.items[j].watch) {
+        freeRef.current = null
+        watchRef.current = { from: j, to: -1, pending: true }
+        return
+      }
       freeRef.current = { from: j, time: d.at + d.plan.starts[j] }
       shell.pause()
       shell.seek(d.at + d.plan.starts[j])

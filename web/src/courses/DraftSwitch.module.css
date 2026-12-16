@@ -71,3 +71,6 @@
   background: #d97706;
   pointer-events: none;
 }
+
+/* 看草稿時不另外寫字:橘色底和最上緣的線已經看得出來 */
+.box[data-draft] .note { display: none; }

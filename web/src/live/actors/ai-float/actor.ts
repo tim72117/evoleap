@@ -284,6 +284,8 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
         b.classList.toggle('af-attend', tool !== t.pane && !busy && !!t.when && find(t.when).some(visible))
       }
       toolClose.hidden = !tool
+      // toolbar: 'used' 的課:打開過 AI 面板才出現浮動工具列
+      q('.af-bar').hidden = props.toolbar === 'used' && !state.open && !state.chat.length
       wrap.dataset.panel = String(!!tool || wrap.dataset.open === 'true')
       avoid()
     }

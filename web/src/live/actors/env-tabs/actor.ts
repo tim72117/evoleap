@@ -35,6 +35,8 @@ export interface EnvTabsProps {
   tabs: TabDef[]
   runs?: Record<string, Step[]>
   stages?: StageDef[]
+  /** false = 不排分頁列(腳本自己用 pane 切畫面,一次只看用得到的那一個) */
+  bar?: boolean
 }
 type Check = ReturnType<NonNullable<typeof claudeDesktop.init>>
 /** 一個分頁:claude-desktop 的檢查狀態,加上到目前為止演過的步驟(畫面照這份清單畫,所以拖時間軸、接手後回來都對得上) */
@@ -154,7 +156,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
     // 當一般網頁排版:claude-desktop 裡的 webSize 不再自己算位置(live/webSize.ts)
     root.dataset.flow = ''
     const playing = !!root.closest('[data-pressable]')
-    root.innerHTML = `<div class="et-frame" data-pane="${kit.esc(tabs[0].id)}"><div class="et-views" role="tablist" aria-label="切換環境">${tabs
+    root.innerHTML = `<div class="et-frame" data-pane="${kit.esc(tabs[0].id)}"><div class="et-views" role="tablist" aria-label="切換環境"${props.bar === false ? ' hidden' : ''}>${tabs
       .map((t, i) => `<button type="button" role="tab" data-t="et:pane:${kit.esc(t.id)}" aria-selected="${i === 0}">${kit.esc(t.label)}</button>`)
       .join('')}</div><div class="et-body">${tabs.map((t, i) => `<div class="et-panel" role="tabpanel" aria-label="${kit.esc(t.label)}" data-id="${kit.esc(t.id)}" aria-hidden="${i !== 0}"><div class="et-host"></div></div>`).join('')}</div>${Object.keys(props.runs ?? {})
       .map((k) => `<button type="button" hidden tabindex="-1" data-t="et:run:${kit.esc(k)}"></button>`)

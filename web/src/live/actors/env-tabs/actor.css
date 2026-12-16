@@ -8,6 +8,7 @@
 .A-env-tabs *, .A-env-tabs *::before, .A-env-tabs *::after { box-sizing: border-box; }
 .A-env-tabs .et-frame { height: 100%; display: flex; flex-direction: column; gap: 0.8em; padding: 0.2em 0.5em 1em; min-height: 0; max-width: 46em; margin: 0 auto; }
 .A-env-tabs .et-views { flex: none; display: flex; gap: 0.25em; padding: 0.35em; background: #f5f4ee; border: 1.5px solid #e3e2da; border-radius: 999px; }
+.A-env-tabs .et-views[hidden] { display: none; }
 .A-env-tabs .et-views button { flex: 1; min-height: 2.8em; font: inherit; font-weight: 700; color: #5c6057; background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
 .A-env-tabs .et-views button[aria-selected="true"] { color: #151713; background: #fff; box-shadow: 0 1px 2px rgb(30 30 20 / 10%); }
 .A-env-tabs .et-views button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }

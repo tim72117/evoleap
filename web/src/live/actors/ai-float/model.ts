@@ -79,6 +79,8 @@ export interface AiFloatProps {
   asks?: Record<string, Ask>
   triggers?: Trigger[]
   tools?: Tool[]
+  /** 'used' = 浮動工具列等 AI 面板打開過才出現(預設一直都在) */
+  toolbar?: 'used'
 }
 
 /** 基底演過的一步 */

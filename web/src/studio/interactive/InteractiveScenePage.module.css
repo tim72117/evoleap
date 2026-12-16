@@ -1057,6 +1057,11 @@
   }
 }
 
+/* 手機上管理員的草稿切換和標題列同一排:標題讓出它的寬度(課名用省略號) */
+@media (max-width: 600px) {
+  .page:has([data-testid='draft-switch']) .head { max-width: calc(100% - 172px); }
+}
+
 /* ---------- 控制面板(ControlPanel.tsx):標題列與右上角按鈕跟著播放器的控制列一起淡出淡入 ---------- */
 .controlPanel {
   display: contents;
@@ -1281,6 +1286,8 @@
   background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: 0 18px 40px -18px rgb(27 26 22 / 38%), 0 2px 8px rgb(0 0 0 / 8%); text-align: center;
 }
 .bareFooter p { margin: 0; }
+/* 只剩上一課、下一課(已登入、沒有說明文字):不要外面那層底板、框線和陰影,兩顆按鈕直接放著 */
+.bareFooter:not(:has(p)) { padding: 0; border: 0; background: none; box-shadow: none; }
 /* 登入提示:一句說明,下面一顆深色按鈕(和全站按鈕同款);和上一課、下一課之間用細線隔開 */
 .bareFooter .panelLogin { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0; border-top: 0; color: var(--dim); font-size: 14px; line-height: 1.6; }
 .bareFooter .panelLogin a { order: 2; display: inline-flex; align-items: center; justify-content: center; min-width: 140px; min-height: 44px; padding: 6px 28px; border-radius: 999px; background: linear-gradient(180deg, #34322c, #1b1a16); box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 10px 20px -10px rgb(27 26 22 / 60%); color: #fffdf8; font-size: 15px; font-weight: 700; letter-spacing: 0.04em; text-decoration: none; }

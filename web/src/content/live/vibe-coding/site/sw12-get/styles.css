@@ -1,0 +1,61 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #202124; background: #fff; line-height: 1.5; }
+.v-dl { display: none; background: #faf9f5; min-height: 100vh; color: #2b2622; }
+.page[data-v="dl"] .v-search { display: none; }
+.page[data-v="dl"] .v-dl { display: block; }
+/* 搜尋結果 */
+.top { display: flex; align-items: center; gap: 28px; padding: 20px 40px; border-bottom: 1px solid #ebebeb; }
+.logo { font-size: 26px; font-weight: 800; color: #3b6fd8; letter-spacing: 2px; }
+.box { position: relative; flex: 0 1 640px; padding: 11px 22px; border: 1px solid #dfe1e5; border-radius: 26px; font-size: 18px; box-shadow: 0 1px 6px rgba(32, 33, 36, 0.12); }
+.mag { position: absolute; right: 18px; color: #4285f4; }
+.results { max-width: 760px; padding: 10px 40px 40px 196px; }
+.count { margin: 8px 0 14px; font-size: 14px; color: #70757a; }
+.hit { margin-bottom: 20px; padding: 10px 14px; border-radius: 10px; }
+.src { margin: 0; font-size: 14px; color: #4d5156; }
+.tag { display: inline-block; margin-right: 8px; padding: 0 6px; font-weight: 700; color: #202124; border: 1px solid #202124; border-radius: 4px; font-size: 12px; }
+.site { display: inline-block; margin-right: 8px; padding: 0 6px; font-weight: 700; color: #1a7f37; border: 1px solid #1a7f37; border-radius: 4px; font-size: 12px; }
+h3 { margin: 4px 0; font-size: 21px; font-weight: 500; color: #1a0dab; cursor: pointer; }
+.desc { margin: 0; font-size: 15px; color: #4d5156; }
+.hit.official { cursor: pointer; }
+.hit.official.picked { background: #eef6ee; box-shadow: 0 0 0 2px #1a7f37; }
+/* 官方下載頁 */
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 48px; border-bottom: 1px solid #ece4d8; background: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+.spark { width: 22px; height: 22px; background: #d97757; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.links { display: flex; gap: 22px; font-size: 15px; color: #6b625a; }
+.links b { color: #2b2622; }
+.hero { max-width: 900px; margin: 0 auto; padding: 64px 48px; text-align: center; }
+.eyebrow { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #d97757; letter-spacing: 1px; }
+h1 { margin: 0 0 14px; font-family: "Iowan Old Style", "Noto Serif TC", Georgia, serif; font-size: 46px; line-height: 1.2; }
+.lead { margin: 0 0 32px; font-size: 20px; color: #5c544c; }
+.btns { display: flex; justify-content: center; }
+.btn { padding: 16px 44px; border-radius: 14px; font-size: 20px; font-weight: 800; color: #fff; background: #d97757; cursor: pointer; box-shadow: 0 4px 14px rgba(217, 119, 87, .35); }
+.os { margin: 20px 0 0; font-size: 15px; color: #7a7168; }
+.saved { margin: 24px auto 0; width: fit-content; padding: 10px 22px; border-radius: 10px; font-size: 16px; color: #1d6b3a; background: #dcf2e3; visibility: hidden; }
+.saved.on { visibility: visible; }
+.demo { margin: 14px 0 0; font-size: 13px; color: #9a9187; }
+@media (max-width: 700px) {
+  .top { gap: 12px; padding: 14px 16px; }
+  .logo { font-size: 20px; letter-spacing: 0; white-space: nowrap; }
+  .box { flex: 1 1 auto; min-width: 0; padding: 9px 16px; font-size: 16px; }
+  .results { max-width: none; padding: 8px 16px 28px; }
+  h3 { font-size: 18px; }
+  .desc { font-size: 14px; }
+  .nav { padding: 12px 16px; }
+  .links span { display: none; }
+  .hero { padding: 36px 20px; }
+  h1 { font-size: 30px; }
+  .lead { font-size: 16px; }
+  .btn { padding: 14px 30px; font-size: 18px; }
+}
+
+/* 登入頁(示意) */
+.v-login { display: none; min-height: 100vh; background: #faf9f5; color: #2b2622; padding: 40px 20px; }
+.page[data-v="login"] .v-search, .page[data-v="in"] .v-search { display: none; }
+.page[data-v="login"] .v-login, .page[data-v="in"] .v-login { display: block; }
+.v-login .card { max-width: 360px; margin: 0 auto; text-align: center; }
+.v-login .field { margin: 10px 0; padding: 11px 14px; border: 1px solid #d9d5ca; border-radius: 10px; background: #fff; text-align: left; }
+.v-login .btn { margin-top: 14px; padding: 11px; border-radius: 10px; background: #d97757; color: #fff; font-weight: 700; }
+.v-login .ok { display: none; }
+.page[data-v="in"] .v-login .form { display: none; }
+.page[data-v="in"] .v-login .ok { display: block; }

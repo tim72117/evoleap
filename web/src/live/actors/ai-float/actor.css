@@ -67,3 +67,4 @@
   .A-ai-float .af-panel { top: 0.4em; bottom: 0.4em; height: auto; }
 }
 .A-ai-float .af-panel .ask .opt[data-t] { cursor: pointer; }
+.A-ai-float .af-bar[hidden] { display: none; }

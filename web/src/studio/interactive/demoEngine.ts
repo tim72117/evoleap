@@ -13,6 +13,8 @@ export type DemoItem = {
   section?: number | number[]
   /** 互動模式:主幹走到這個代號("sql"、或 AI 做到一半的 "sql:ask")時,從這一項接著念(live/README.md「兩種模式」) */
   cue?: string
+  /** 互動模式走到這個代號:這段沒有要學員做的事,照腳本播,播到下一個代號再交給學員 */
+  watch?: boolean
   /** 寫了 segment 的項目,演員的狀態預設重新開始;false 接著前面的 */
   reset?: boolean
   /** 這一項念的一句(字幕;voice.json 有同一句就有聲音) */
@@ -27,7 +29,7 @@ export type DemoItem = {
   try?: GuideTask
 }
 
-const FIELDS = ['id', 'segment', 'section', 'cue', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
+const FIELDS = ['id', 'segment', 'section', 'cue', 'watch', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
 const isMs = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const isText = (v: unknown): boolean => typeof v === 'string' && !!v.trim()
 
@@ -63,6 +65,7 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
       segments.add(item.segment)
     } else if (i === 0) fail('是第一項,要寫 segment')
     if (item.section !== undefined && ![item.section].flat().every((n) => Number.isInteger(n) && n >= 1)) fail('的 section 要是 1 以上的整數(或整數清單)')
+    if (item.watch !== undefined && (typeof item.watch !== 'boolean' || item.cue === undefined)) fail('的 watch 要是 true 或 false,而且只能寫在有 cue 的項目')
     if (item.reset !== undefined && (typeof item.reset !== 'boolean' || item.segment === undefined)) fail('的 reset 要是 true 或 false,而且只能寫在有 segment 的項目')
     if (item.say !== undefined && !isText(item.say)) fail('的 say 要是一句話')
     if (item.ms !== undefined && !isMs(item.ms)) fail('的 ms 要是 0 以上的毫秒數')
