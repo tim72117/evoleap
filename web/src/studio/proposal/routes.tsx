@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { Navigate } from 'react-router-dom'
+import { TableRedirect } from '../../site/TableRedirect'
 import { ActorsPage } from '../actors/ActorsPage'
 import { InteractiveScenePage } from '../interactive/InteractiveScenePage'
 import { AiTipsPage } from './AiTipsPage'
@@ -20,7 +20,7 @@ import { MembersPage } from './MembersPage'
 
 // 課程 ai-tips 與數學與創客;開發 actor-interaction（演員互動：showcase 演員展示、scene 互動教學場景、push 把演員推到主畫面、static 靜態演員）等。
 export const proposalRoutes: { path: string; element: JSX.Element }[] = [
-  { path: '/studio', element: <Navigate to="/studio/docs" replace /> },
+  { path: '/studio', element: <TableRedirect /> },
   { path: '/studio/members', element: <MembersPage /> },
   { path: '/studio/docs', element: <DocsPage /> },
   { path: '/studio/actor-interaction/showcase', element: <ActorsPage /> },
@@ -59,5 +59,5 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   // 開發 › 即時腳本:AI 透過 MCP(evoleap mcp)改後端的臨時腳本,這一頁即時演出(server/internal/api/livescript.go)
   { path: '/studio/live-script', element: <LiveScriptPage /> },
   // 開發 › Git 練習場:已開放給會員,頁面搬到公開路徑(gitPractice/)
-  { path: '/studio/git-sandbox', element: <Navigate to="/practice/git" replace /> },
+  { path: '/studio/git-sandbox', element: <TableRedirect /> },
 ]

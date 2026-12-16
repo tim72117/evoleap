@@ -25,4 +25,5 @@ const COURSE_LIST_EN: PageMeta = {
 export const EN_PAGES: PageMeta[] = [COURSE_LIST_EN]
 
 /** 可能有英文版的頁面:中文網址 → 英文網址(課程總覽實際有沒有英文版看資料庫,server 沒有時拿掉 hreflang) */
-export const EN_ALTERNATES = new Map([...EN_PAGES, ...EN_COURSE_PAGES].map((p) => [p.path.slice(EN_PREFIX.length), p.path]))
+// 中文的全部課程是首頁 /,英文版仍在 /en/courses
+export const EN_ALTERNATES = new Map([...EN_PAGES, ...EN_COURSE_PAGES].map((p) => [p === COURSE_LIST_EN ? '/' : p.path.slice(EN_PREFIX.length), p.path]))

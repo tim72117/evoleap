@@ -122,6 +122,11 @@ func (s *Server) handleTopicViews(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	lessons, err := s.cfg.Store.LessonViews(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	writeJSON(w, http.StatusOK, map[string]any{"views": views, "opened": opened})
+	writeJSON(w, http.StatusOK, map[string]any{"views": views, "opened": opened, "lessons": lessons})
 }

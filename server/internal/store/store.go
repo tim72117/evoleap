@@ -75,6 +75,10 @@ func Connect(dsn string) (*Store, error) {
 	if err := backfillOpenedAt(db); err != nil {
 		return nil, fmt.Errorf("opened_at: %w", err)
 	}
+	// 舊的改課號、刪課紀錄補進單課網址歷史(可重複執行,要在 lesson key 都有了之後,見 lessonurls.go)
+	if err := backfillLessonURLs(db); err != nil {
+		return nil, fmt.Errorf("lesson url history: %w", err)
+	}
 	// 主題內容的一次性轉換(可重複執行);放在連線時,新版伺服器上線就讀得到,不用等同步工作
 	err = db.Transaction(func(tx *gorm.DB) error {
 		n, err := structureTopics(tx, nil)

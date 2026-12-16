@@ -1,6 +1,6 @@
 // 「做出自己的軟體」(/courses/software)是起步・零基礎・基礎三個階段合併成的一門課:
 // 課程頁每個公開階段是一組可收合的清單(<details id="stage-…">),先不公開的零基礎(ai-tools)階段不列、但各課網址還打得開;
-// 舊的三門課網址(/courses/tools、/courses/ai-tools、/courses/vibe-coding)301 到新網址(server/cmd/server/static.go),站內舊連結也由前端轉址。
+// 舊的三門課網址(/courses/tools、/courses/ai-tools、/courses/vibe-coding)照轉址表(src/content/redirects.json)301 到新網址,站內舊連結也由前端轉址。
 import { expect, test, type Page } from '@playwright/test'
 import { collectErrors, desktopOnly } from './support'
 
@@ -49,10 +49,10 @@ test('舊網址 301 到 /courses/software(帶上階段錨點或課的 slug)', as
     ['/courses/tools', '/courses/software#stage-tools'],
     ['/courses/ai-tools', '/courses/software#stage-ai-tools'],
     ['/courses/vibe-coding', '/courses/software#stage-vibe-coding-basics'],
-    ['/courses/tools/intro', '/courses/software/intro'],
-    ['/courses/tools/0', '/courses/software/0'],
-    ['/courses/ai-tools/1-1', '/courses/software/1-1'],
-    ['/courses/vibe-coding/5-2', '/courses/software/5-2'],
+    ['/courses/tools/intro', '/courses/software/1-1'],
+    ['/courses/tools/0', '/courses/software/1-2'],
+    ['/courses/ai-tools/1-1', '/courses/software'],
+    ['/courses/vibe-coding/5-2', '/courses/software/2-3'],
   ]
   for (const [from, to] of cases) {
     const r = await request.get(from, { maxRedirects: 0 })
@@ -63,8 +63,10 @@ test('舊網址 301 到 /courses/software(帶上階段錨點或課的 slug)', as
 
 for (const [from, to] of [
   ['/courses/tools', '/courses/software'],
-  ['/courses/ai-tools/3-3', '/courses/software/3-3'],
-  ['/courses/vibe-coding/5-2', '/courses/software/5-2'],
+  // 表裡沒有的舊單課網址照前綴轉(假資料的軟體課有 1-0)
+  ['/courses/tools/1-0', '/courses/software/1-0'],
+  // 舊的階段網址落到課程頁的錨點
+  ['/courses/vibe-coding', '/courses/software'],
 ] as const) {
   test(`舊網址在瀏覽器裡落到新頁面:${from}`, async ({ page }) => {
     const errors = collectErrors(page)

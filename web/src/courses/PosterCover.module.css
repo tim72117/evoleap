@@ -9,7 +9,7 @@
   container-type: inline-size;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: calc(var(--site-radius) - 2px);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
 }
@@ -43,6 +43,13 @@
 
 .bg {
   filter: hue-rotate(var(--hue));
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .body {

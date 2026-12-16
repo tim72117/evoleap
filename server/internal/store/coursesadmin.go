@@ -49,11 +49,16 @@ func invalid(format string, args ...any) error {
 }
 
 func (s *Store) recordChange(tx *gorm.DB, user, action, target string, detail any) error {
+	return s.recordChangeAt(tx, now(), user, action, target, detail)
+}
+
+// recordChangeAt 同 recordChange,時間由呼叫的人給(要和同一次改動寫的其他紀錄一致時)。
+func (s *Store) recordChangeAt(tx *gorm.DB, at time.Time, user, action, target string, detail any) error {
 	b, err := json.Marshal(detail)
 	if err != nil {
 		return err
 	}
-	return tx.Create(&courseChangeRow{At: now(), UserEmail: user, Action: action, Target: target, Detail: string(b)}).Error
+	return tx.Create(&courseChangeRow{At: at, UserEmail: user, Action: action, Target: target, Detail: string(b)}).Error
 }
 
 // CourseChanges 回傳最近的修改紀錄(新的在前)。
@@ -236,8 +241,10 @@ type LessonPatch struct {
 	Access  *string `json:"access,omitempty"`
 	Minutes *int    `json:"minutes,omitempty"`
 	Title   *string `json:"title,omitempty"`
-	Summary *string `json:"summary,omitempty"`
-	Script  *string `json:"script,omitempty"`
+	// SEOTitle 給空字串代表拿掉
+	SEOTitle *string `json:"seoTitle,omitempty"`
+	Summary  *string `json:"summary,omitempty"`
+	Script   *string `json:"script,omitempty"`
 	// Unit 把這一課搬到同一門課的另一個單元;位置排在新單元裡課號比它大的第一課前面(沒有就排最後)
 	Unit *string `json:"unit,omitempty"`
 }
@@ -320,6 +327,7 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		set(&l.Status, p.Status)
 		set(&l.Access, p.Access)
 		set(&l.Title, p.Title)
+		set(&l.SEOTitle, p.SEOTitle)
 		set(&l.Summary, p.Summary)
 		set(&l.Script, p.Script)
 		if p.Minutes != nil {
@@ -356,13 +364,18 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 		if l.Title == "" {
 			return invalid("title 不能是空的")
 		}
+		if p.SEOTitle != nil {
+			if err := validateLessonSEOTitle(l.SEOTitle); err != nil {
+				return err
+			}
+		}
 		// 第一次變成 open 就記下開放時間;已經有的不改(改回草稿再開也一樣)
 		if l.Status == LessonOpen && l.OpenedAt == nil {
 			t := now()
 			l.OpenedAt = &t
 		}
 		if err := tx.Model(&lessonRow{}).Where("course_id = ? AND id = ?", courseID, lessonID).
-			Select("status", "access", "minutes", "title", "summary", "script", "opened_at", "unit_id", "position").Updates(&l).Error; err != nil {
+			Select("status", "access", "minutes", "title", "seo_title", "summary", "script", "opened_at", "unit_id", "position").Updates(&l).Error; err != nil {
 			return err
 		}
 		if err := syncI18nSources(tx); err != nil {

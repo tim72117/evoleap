@@ -11,6 +11,8 @@ export interface PlannedChapter {
   /** 顯示用章節編號，例如「4.1」「單元 0」 */
   label: string
   title: string
+  /** 單課頁的搜尋標題(MapLesson.seoTitle):有填時章節頁的 document.title 與 h1 用它 */
+  seoTitle?: string
   summary: string
   /** 完成後會做出的成果 */
   result?: string
@@ -87,7 +89,7 @@ export function lessonLabel(lesson: { id: string }): string {
 /**
  * 任何一門課的一課的網址(課程總覽依資料庫的課列出連結,用這條規則):網址不用小數點（會被伺服器當成靜態檔副檔名）。
  * 課號 1.2 → /courses/web/1-2、3 → /courses/claude-code/3、0.1 → /courses/launch/0-1;
- * 只有「做出自己的軟體」的起步階段(課號 0.N)網址去掉 0. 前綴(lessonNumber):/courses/software/1、/courses/software/intro。軟體課的課號已重排成從 1.1 起,舊的起步網址由 server 轉址(cmd/server/starterredirect.go)
+ * 只有「做出自己的軟體」的起步階段(課號 0.N)網址去掉 0. 前綴(lessonNumber):/courses/software/1、/courses/software/intro。軟體課的課號已重排成從 1.1 起,舊的起步網址照轉址表(content/redirects.json)轉
  */
 export function lessonUrl(courseSlug: string, id: string): string {
   const num = courseSlug === 'software' ? lessonNumber({ id }) : id

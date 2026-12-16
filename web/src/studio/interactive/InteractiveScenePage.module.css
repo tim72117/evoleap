@@ -152,6 +152,8 @@
 }
 
 .head {
+  /* 右上角有主題膠囊:課名太長時在它前面截斷 */
+  z-index: 1;
   position: absolute;
   top: 12px;
   left: 12px;
@@ -1317,7 +1319,7 @@
 .phoneBare :global(.vp.vp-float .vp-knob) { display: none; }
 .phoneBare :global(.vp.vp-float.scrubbing .vp-knob) { display: block; }
 .phoneBare :global(.vp.vp-float .vp-ticks i) { opacity: 0.35; }
-.phoneBare :global(.vp.vp-float .vp-voice) { top: 58px; bottom: auto; left: auto; right: 6px; width: 56px; }
+.phoneBare :global(.vp.vp-float .vp-voice) { top: 58px; bottom: auto; left: max(6px, calc(var(--vp-frame-left, 0px) - 64px)); right: auto; width: 56px; }
 
 /* 互動點的題目與選項浮在控制列上方 */
 .momentPop {
@@ -1458,12 +1460,12 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   display: block;
 }
 
-/* 帶著做的課(操作面板佔滿下半部):旁白的語音圖示移到右上角,不蓋住指令列 */
+/* 帶著做的課(操作面板佔滿下半部):旁白的語音圖示移到畫面左側上方(貼著畫面左緣),不蓋住指令列 */
 .guided :global(.vp.vp-float .vp-voice) {
   top: 58px;
   bottom: auto;
-  left: auto;
-  right: 6px;
+  left: max(6px, calc(var(--vp-frame-left, 0px) - 64px));
+  right: auto;
   width: 56px;
 }
 

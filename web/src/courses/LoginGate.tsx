@@ -1,3 +1,4 @@
+import { useBackTarget } from './listReturn'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -30,6 +31,7 @@ export function LoginGate({ kicker, title, docTitle, back, note, children }: Pro
   // 登入視窗:訪客一到門檻就打開;關掉後按「登入或註冊」再開
   const [dialog, setDialog] = useState(true)
   const t = useT().courses.gate
+  const backTarget = useBackTarget(back)
   // 訪客看到登入門檻也記一筆(gate:<網址>),後台看得出有多少人卡在這裡
   const guest = useGuestView(status === 'guest' && !checkFailed ? GATE_PREFIX + pathname : null, () => false)
   if (status === 'user' || status === 'disabled') return <>{children}</>
@@ -47,7 +49,7 @@ export function LoginGate({ kicker, title, docTitle, back, note, children }: Pro
               <button type="button" className={styles.primary} onClick={() => window.location.reload()}>
                 {t.reload}
               </button>
-              <Link to={back.to}>{back.label}</Link>
+              <Link to={backTarget.to}>{backTarget.label}</Link>
             </div>
           </>
         )}
@@ -65,7 +67,7 @@ export function LoginGate({ kicker, title, docTitle, back, note, children }: Pro
               >
                 {t.signInOrUp}
               </Link>
-              <Link to={back.to}>{back.label}</Link>
+              <Link to={backTarget.to}>{backTarget.label}</Link>
             </div>
             <LoginDialog open={dialog} onClose={() => setDialog(false)} onSignedIn={setUser} subtitle={note} guest={guest} />
           </>

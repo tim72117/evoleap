@@ -36,6 +36,8 @@ type lessonRow struct {
 	ID       string `gorm:"primaryKey;size:32"`
 	UnitID   string `gorm:"size:32;not null"`
 	Title    string `gorm:"size:200;not null"`
+	// SEOTitle 是單課頁搜尋結果的標題(只接站名,不接課程名稱);空的就用課名接課程名稱。卡片與清單仍用 Title
+	SEOTitle string `gorm:"size:200"`
 	// Summary 是這一堂學會什麼(課程地圖上的一句話)
 	Summary  string `gorm:"size:500"`
 	Position int    `gorm:"not null"`
@@ -74,17 +76,26 @@ type unitSeed struct {
 }
 
 type lessonSeed struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Summary string `json:"summary"`
-	Access  string `json:"access,omitempty"`
-	Status  string `json:"status"`
-	Script  string `json:"script,omitempty"`
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	SEOTitle string `json:"seoTitle,omitempty"`
+	Summary  string `json:"summary"`
+	Access   string `json:"access,omitempty"`
+	Status   string `json:"status"`
+	Script   string `json:"script,omitempty"`
 	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進腳本資料表(見 scriptfiles.go)
 	Files   []string `json:"files,omitempty"`
 	Minutes int      `json:"minutes,omitempty"`
 	// Key 是這一課的唯一識別(匯出時帶著,匯入時沿用;沒有的匯入後產生)
 	Key string `json:"key,omitempty"`
+}
+
+// validateLessonSEOTitle:長度限制和課程的 seoTitle 一樣;種子(unitRows)與 CLI(UpdateLesson)共用。
+func validateLessonSEOTitle(seoTitle string) error {
+	if len([]rune(seoTitle)) > 200 {
+		return invalid("seoTitle 最多 200 字")
+	}
+	return nil
 }
 
 // validateLesson 檢查一課的狀態、存取方式,以及「規劃中的課不能有腳本」;種子(unitRows)與 CLI(UpdateLesson、PutScript)共用。
@@ -116,7 +127,10 @@ func unitRows(courseID string, units []unitSeed) ([]unitRow, []lessonRow, error)
 			if err := validateLesson(l.Status, l.Access, l.Script != "" || len(l.Files) > 0); err != nil {
 				return nil, nil, fmt.Errorf("課程 %s 的 %s:%s", courseID, l.ID, err)
 			}
-			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: keyOr(l.Key)})
+			if err := validateLessonSEOTitle(l.SEOTitle); err != nil {
+				return nil, nil, fmt.Errorf("課程 %s 的 %s:%w", courseID, l.ID, err)
+			}
+			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: keyOr(l.Key)})
 		}
 	}
 	return us, ls, nil
@@ -163,7 +177,7 @@ func upsertUnits(tx *gorm.DB, courseID string, units []unitSeed) error {
 		if err := tx.Model(&lessonRow{}).Where("course_id = ? AND status <> ?", courseID, LessonOpen).Pluck("id", &notOpen).Error; err != nil {
 			return err
 		}
-		if err := tx.Clauses(clause.OnConflict{Columns: key, DoUpdates: clause.AssignmentColumns([]string{"unit_id", "title", "summary", "position", "access", "status", "script", "minutes"})}).Create(&ls).Error; err != nil {
+		if err := tx.Clauses(clause.OnConflict{Columns: key, DoUpdates: clause.AssignmentColumns([]string{"unit_id", "title", "seo_title", "summary", "position", "access", "status", "script", "minutes"})}).Create(&ls).Error; err != nil {
 			return err
 		}
 		if len(notOpen) > 0 {
@@ -229,9 +243,11 @@ type MapUnit struct {
 }
 
 type MapLesson struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Summary string `json:"summary"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// SEOTitle 是單課頁搜尋結果的標題(見 lessonRow);沒有設定就沒有這個欄位
+	SEOTitle string `json:"seoTitle,omitempty"`
+	Summary  string `json:"summary"`
 	// Access 是這一堂實際的存取方式(沒有例外時就是這門課的)
 	Access Access `json:"access"`
 	Status string `json:"status"`
@@ -298,7 +314,7 @@ func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (Course
 		if status == LessonDraft && !drafts {
 			status, script = LessonPlanned, ""
 		}
-		ml := MapLesson{ID: l.ID, Title: l.Title, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes, Key: l.Key}
+		ml := MapLesson{ID: l.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Access: access, Status: status, Script: script, Minutes: l.Minutes, Key: l.Key}
 		if status == LessonOpen && l.OpenedAt != nil {
 			ml.OpenedAt = l.OpenedAt.UTC().Format(time.RFC3339)
 		}

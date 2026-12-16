@@ -88,7 +88,7 @@ describe('CourseListPage', () => {
     expect(html.match(/<li/g)).toHaveLength(1)
     expect([...html.matchAll(/<h3[^>]*><a href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/courses/software/1-1'])
     expect(html).toContain('>a<')
-    expect(html).toContain('課 software')
+    expect(html).toContain('>S</p>') // 卡片下方第二行是主題
     expect(html).not.toContain('>b<')
     expect(html).not.toContain('>c<')
   })

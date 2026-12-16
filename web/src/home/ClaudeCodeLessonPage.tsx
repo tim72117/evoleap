@@ -1,9 +1,11 @@
+import { useBackTarget } from '../courses/listReturn'
 import { Link } from 'react-router-dom'
 import type { MapLesson } from '../content/courseMap'
-import { useCourseName, useLessonTitle } from '../content/courseMap'
-import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
+import { useCourseName, useLessonSeoTitle, useLessonTitle } from '../content/courseMap'
+import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { CLAUDE_CODE_EXTRAS, scenarioAnchor, TOPIC_PATHS } from '../content/topics'
 import { LivePlayer } from '../courses/LivePlayer'
+import { TopicPill } from '../courses/TopicPill'
 import { useT } from '../i18n/I18nProvider'
 import { SiteLayout } from '../site/SiteLayout'
 import { useHashScroll } from '../site/useHashScroll'
@@ -25,13 +27,14 @@ export function ClaudeCodeLessonPage({ id }: { id: string }) {
   const title = useLessonTitle('claude-code')(id)
   const courseName = useCourseName('claude-code')
   const t = useT()
-  const docTitle = lessonDocTitle(title, courseName)
+  const seoTitle = useLessonSeoTitle('claude-code', id)
+  const docTitle = lessonDocTitle(title, courseName, seoTitle)
   return (
     <LessonGate
       course="claude-code"
       id={id}
       requireScript
-      login={{ kicker: lessonKicker(courseName, lessonLabelOf('claude-code', id)), title: title, docTitle, back: { to: TOPIC_PATHS.claudeCode, label: t.home.gate.backToMap }, note: t.courses.lesson.loginNote }}
+      login={{ kicker: lessonKicker(courseName, lessonLabelOf('claude-code', id)), title: lessonHeading(title, seoTitle), docTitle, back: { to: TOPIC_PATHS.claudeCode, label: t.home.gate.backToMap }, note: t.courses.lesson.loginNote }}
       blocked={(reason) => <TopicBlocked reason={reason} course="claude-code" topic={{ path: TOPIC_PATHS.claudeCode }} id={id} title={title} />}
     >
       {(lesson, prev, next) => <Scenario id={id} lesson={lesson} prev={prev} next={next} />}
@@ -42,18 +45,22 @@ export function ClaudeCodeLessonPage({ id }: { id: string }) {
 function Scenario({ id, lesson, prev, next }: { id: string; lesson: MapLesson; prev?: MapLesson; next?: MapLesson }) {
   useHashScroll()
   const t = useT()
+  const backTarget = useBackTarget({ to: `${TOPIC_PATHS.claudeCode}#map`, label: t.courses.lesson.backToCourseMap })
   const extra = CLAUDE_CODE_EXTRAS[id]
   const title = lesson.title
   const anchor = scenarioAnchor(lesson.script!)
   const courseName = useCourseName('claude-code')
   return (
-    <SiteLayout title={lessonDocTitle(title, courseName)}>
+    <SiteLayout title={lessonDocTitle(title, courseName, lesson.seoTitle)}>
       <section className={styles.hero}>
         <div className={styles.heroInner}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <TopicPill />
+          </div>
           <p className={styles.kicker}>
             {lessonKicker(courseName, lessonLabelOf('claude-code', id))}
           </p>
-          <h1>{title}</h1>
+          <h1>{lessonHeading(title, lesson.seoTitle)}</h1>
           <p className={styles.pitch}>
             {lesson.summary}{' '}
             <span className={styles.tools}>
@@ -63,8 +70,8 @@ function Scenario({ id, lesson, prev, next }: { id: string; lesson: MapLesson; p
             </span>
           </p>
           <div className={styles.ctas}>
-            <Link className={styles.secondary} to={{ pathname: TOPIC_PATHS.claudeCode, hash: 'map' }}>
-              {t.courses.lesson.backToCourseMap}
+            <Link className={styles.secondary} to={backTarget.to}>
+              {backTarget.label}
             </Link>
           </div>
         </div>
@@ -73,7 +80,7 @@ function Scenario({ id, lesson, prev, next }: { id: string; lesson: MapLesson; p
       <section className={styles.section}>
         <div className={styles.container}>
           <div id={anchor} className={styles.rowPlayer} style={{ scrollMarginTop: 96 }}>
-            <LivePlayer script={lesson.script!} title={extra?.videoTitle ?? title} onTime={() => {}} poster={extra?.videoTitle ? FORK_POSTER : undefined} saveProgress={false} />
+            <LivePlayer script={lesson.script!} title={extra?.videoTitle ?? title} onTime={() => {}} poster={extra?.videoTitle ? FORK_POSTER : undefined} saveProgress={false} trackView />
           </div>
           <nav className={styles.ctas} aria-label={t.courses.lesson.pager}>
             {prev ? <Link to={lessonUrl('claude-code', prev.id)}>{t.courses.lesson.prev(lessonLabelOf('claude-code', prev.id))}</Link> : <span />}

@@ -15,7 +15,7 @@ import (
 	"github.com/tim72117/evoleap/internal/store/storetest"
 )
 
-const testManifest = `{"site":"evoleap","origin":"https://evoleap.io","courseList":{"name":"全部課程","path":"/courses"},"pages":[
+const testManifest = `{"site":"evoleap","origin":"https://evoleap.io","courseList":{"name":"全部課程","path":"/"},"pages":[
 {"path":"/courses/software","course":"software","coursePath":"/courses/software","kind":"overview"},
 {"path":"/courses/web","course":"web","coursePath":"/courses/web","kind":"overview","listLessons":true},
 {"path":"/courses/gone","course":"gone","coursePath":"/courses/gone","kind":"overview"},
@@ -23,7 +23,6 @@ const testManifest = `{"site":"evoleap","origin":"https://evoleap.io","courseLis
 {"path":"/en/courses/gone","course":"gone","coursePath":"/en/courses/gone","kind":"overview","lang":"en"},
 {"path":"/topics/ai-apps","kind":"topic","topic":"ai-apps","items":[{"course":"ai-agent","path":"/topics/ai-apps"},{"course":"gone","path":"/courses/gone"},{"course":"advanced","path":"/courses/advanced"}],"courseLd":{"course":"ai-agent"}},
 {"path":"/topics/gone","kind":"topic","topic":"gone","items":[]},
-{"path":"/courses","kind":"list","title":"清單標題","description":"清單描述","items":[{"course":"software","path":"/courses/software"}]},
 {"path":"/courses/advanced/topic-1","course":"advanced","coursePath":"/courses/advanced","kind":"chapter","chapter":{"unit":"1","label":"主題 1"}},
 {"path":"/courses/advanced/topic-9","course":"advanced","coursePath":"/courses/advanced","kind":"chapter","chapter":{"unit":"9","label":"主題 9"}}],"lessons":[
 {"course":"software","coursePath":"/courses/software","style":"staged","ogType":"article"},
@@ -38,7 +37,7 @@ func courseDist() fstest.MapFS {
 		"404.html":      {Data: []byte(`<title>not found</title>`)},
 		coursePagesFile: {Data: []byte(testManifest)},
 	}
-	for _, p := range []string{"courses/software", "courses/web", "courses/gone", "en/courses/web", "en/courses/gone", "topics/ai-apps", "topics/gone", "courses", "courses/advanced/topic-1", "courses/advanced/topic-9"} {
+	for _, p := range []string{"courses/software", "courses/web", "courses/gone", "en/courses/web", "en/courses/gone", "topics/ai-apps", "topics/gone", "courses/advanced/topic-1", "courses/advanced/topic-9"} {
 		dist[p+"/index.html"] = shell
 	}
 	for _, c := range []string{"software", "web", "gone"} {
@@ -100,7 +99,7 @@ func TestCoursePagesFromDatabase(t *testing.T) {
 	if strings.Contains(list, `"url":"https://evoleap.io/courses/web/1-3"`) || strings.Contains(list, ".json") {
 		t.Errorf("草稿的課不附網址,也不露出腳本: %s", list)
 	}
-	has(body("/courses/web/1-3"), "｜測試課四 · evoleap</title>", `"name":"全部課程"`)
+	has(body("/courses/web/1-3"), "｜測試課四 · evoleap</title>", `"name":"全部課程","item":"https://evoleap.io/"}`)
 	// 沒有英文版的 /en/...:中文頁的資料,標頭 noindex
 	if rec := get(h, http.MethodGet, "/en/courses/web/1-3", nil); rec.Code != 200 || rec.Header().Get("X-Robots-Tag") == "" || strings.Contains(rec.Body.String(), "%SEO_") {
 		t.Errorf("/en 的單課頁: %d %v", rec.Code, rec.Header())
@@ -209,6 +208,39 @@ func TestSEOPageAPI(t *testing.T) {
 	}
 }
 
+// 單課有 seoTitle:<title> 只接站名,結構化資料的頁面名稱也用它;沒有的課不變
+func TestLessonSEOTitlePage(t *testing.T) {
+	st, err := storetest.Open(filepath.Join(t.TempDir(), "lessonseo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	if err := st.ReplaceUnitsJSON("web", `[{"id":"a","title":"a","lessons":[{"id":"1","title":"甲課","seoTitle":"甲課搜尋標題","status":"open","script":"web/x.json"},{"id":"2","title":"乙課","status":"open","script":"web/y.json"}]}]`); err != nil {
+		t.Fatal(err)
+	}
+	c := newCourseSEO(courseDist(), st.CourseMapWithEnglish)
+	page := func(path string) (pageMeta, string) {
+		t.Helper()
+		m, _, err := c.meta(context.Background(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ld, err := json.Marshal(m.JSONLD)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m, string(ld)
+	}
+	m, ld := page("/courses/web/1")
+	if m.Title != "甲課搜尋標題 · evoleap" || strings.Count(ld, `"name":"甲課搜尋標題"`) != 2 {
+		t.Errorf("%q %s", m.Title, ld)
+	}
+	m, ld = page("/courses/web/2")
+	if !strings.HasPrefix(m.Title, "乙課｜") || !strings.Contains(ld, `"name":"乙課"`) {
+		t.Errorf("%q %s", m.Title, ld)
+	}
+}
+
 // sitemap 用的清單:先不公開單元的課、還沒有腳本的課,就算開放了也不收錄
 func TestOpenLessonKeysSkipsHiddenUnits(t *testing.T) {
 	st, err := storetest.Open(filepath.Join(t.TempDir(), "open.db"))
@@ -255,7 +287,7 @@ func TestEnglishCoursePages(t *testing.T) {
 
 	rec := get(h, http.MethodGet, "/en/courses/web", nil)
 	body := rec.Body.String()
-	for _, w := range []string{"<title>Test Course Four: test search title · evoleap</title>", "Test description: web.", `"inLanguage":"en"`, `"All Courses"`, "Test web lesson", `rel="alternate"`} {
+	for _, w := range []string{"<title>Test Course Four: test search title · evoleap</title>", "Test description: web.", `"inLanguage":"en"`, `"name":"All Courses","item":"https://evoleap.io/en/courses"}`, "Test web lesson", `rel="alternate"`} {
 		if !strings.Contains(body, w) {
 			t.Errorf("缺少 %q: %s", w, body)
 		}
@@ -297,7 +329,7 @@ func TestEnglishCoursePages(t *testing.T) {
 	}
 }
 
-// 主題頁、全部課程、規劃中章節:名稱讀資料庫;讀不到 503、資料庫沒有 404,過期後不拿舊資料頂替
+// 主題頁、規劃中章節:名稱讀資料庫;讀不到 503、資料庫沒有 404,過期後不拿舊資料頂替
 func TestTopicAndChapterPages(t *testing.T) {
 	st, err := storetest.Open(filepath.Join(t.TempDir(), "topic.db"))
 	if err != nil {
@@ -335,7 +367,6 @@ func TestTopicAndChapterPages(t *testing.T) {
 	}
 	// 資料庫沒有的課(gone)不列
 	has("/topics/ai-apps", "<title>"+topic.SEOTitle+" · evoleap</title>", `"@type":"ItemList"`, `"name":"測試課二"`, `"url":"https://evoleap.io/courses/advanced"`, `"@type":"Course"`, `"description":"測試課二的簡介。"`)
-	has("/courses", "<title>清單標題 · evoleap</title>", `content="清單描述"`, `"name":"測試課一"`)
 	advanced, _, err := st.CourseMapWithEnglish(context.Background(), "advanced")
 	if err != nil {
 		t.Fatal(err)

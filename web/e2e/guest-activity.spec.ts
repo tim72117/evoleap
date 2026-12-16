@@ -74,7 +74,7 @@ test.describe('訪客上課紀錄', () => {
     await expect(page.getByText('這一課還沒開放')).toBeVisible()
   })
 
-  test('打開首頁記成 page:/(首頁沒有展示影片,不會有 home: 紀錄)', async ({ page }) => {
+  test('打開首頁(全部課程)記成 page:/(首頁沒有展示影片,不會有 home: 紀錄)', async ({ page }) => {
     const lessons: string[] = []
     page.on('request', (r) => {
       if (r.url().endsWith('/api/guest/views') && r.method() === 'POST') lessons.push((JSON.parse(r.postData() ?? '{}') as { lesson: string }).lesson)
@@ -83,6 +83,17 @@ test.describe('訪客上課紀錄', () => {
     await expect.poll(() => lessons).toEqual(['page:/'])
     await page.waitForTimeout(1500)
     expect(lessons).toEqual(['page:/'])
+  })
+
+  test('打開主題課程頁記成 page:/topics', async ({ page }) => {
+    const lessons: string[] = []
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/guest/views') && r.method() === 'POST') lessons.push((JSON.parse(r.postData() ?? '{}') as { lesson: string }).lesson)
+    })
+    await page.goto('/topics')
+    await expect.poll(() => lessons).toEqual(['page:/topics'])
+    await page.waitForTimeout(1500)
+    expect(lessons).toEqual(['page:/topics'])
   })
 
   test('展示頁記成 page:/showcase;展示影片按下播放才另外記(home:)', async ({ page }) => {

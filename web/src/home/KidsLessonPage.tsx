@@ -1,9 +1,10 @@
+import { useBackTarget } from '../courses/listReturn'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { lessonUrl } from '../content/catalog'
-import { useCourseName, useLessonTitle } from '../content/courseMap'
+import { useCourseName, useLessonSeoTitle, useLessonTitle } from '../content/courseMap'
 import { KIDS_PARENT_NOTES } from '../content/kidsCourse'
-import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
+import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { TOPIC_PATHS } from '../content/topics'
 import { KidsPlayer } from '../kids/KidsPlayer'
 import { useKidsMode } from '../kidsMode/KidsModeContext'
@@ -28,13 +29,14 @@ export function KidsLessonPage({ id }: { id: string }) {
   const titleOf = useLessonTitle('kids')
   // 課程名稱讀資料庫(和 server 的 <title> 一致)
   const courseName = useCourseName('kids')
+  const seoTitle = useLessonSeoTitle('kids', id)
   const t = useT()
   const m = t.home.kidsLesson
   // 兒童模式時段外:不載入播放器(伺服器也不會給腳本),直接告訴孩子下一堂什麼時候
   if (mode?.active && !mode.schedule.open) {
     const next = mode.schedule.next
     return (
-      <SiteLayout title={lessonDocTitle(titleOf(id), courseName)} narrow>
+      <SiteLayout title={lessonDocTitle(titleOf(id), courseName, seoTitle)} narrow>
         <section className={own.closed} role="status">
           <p className={own.closedIcon} aria-hidden="true">
             ⏰
@@ -51,7 +53,7 @@ export function KidsLessonPage({ id }: { id: string }) {
   // 兒童模式:進度讀到之前先不載入播放器(免得還沒套上鎖頭就打開了;伺服器也會擋還沒到的課)
   if (mode?.active && !progress) {
     return (
-      <SiteLayout title={lessonDocTitle(titleOf(id), courseName)} narrow>
+      <SiteLayout title={lessonDocTitle(titleOf(id), courseName, seoTitle)} narrow>
         <section className={own.closed} role="status" aria-busy="true">
           <p>{m.preparing}</p>
         </section>
@@ -62,7 +64,7 @@ export function KidsLessonPage({ id }: { id: string }) {
   if (mode?.active && progress && isLockedLesson(progress, id)) {
     const next = progress.next
     return (
-      <SiteLayout title={lessonDocTitle(titleOf(id), courseName)} narrow>
+      <SiteLayout title={lessonDocTitle(titleOf(id), courseName, seoTitle)} narrow>
         <section className={own.closed} role="status">
           <p className={own.closedIcon} aria-hidden="true">
             🔒
@@ -81,7 +83,7 @@ export function KidsLessonPage({ id }: { id: string }) {
       course="kids"
       id={id}
       requireScript
-      login={{ kicker: lessonKicker(courseName, lessonLabelOf('kids', id)), title: titleOf(id), docTitle: lessonDocTitle(titleOf(id), courseName), back: { to: TOPIC_PATHS.kids, label: t.home.gate.backToMap }, note: t.courses.lesson.kidsLoginNote }}
+      login={{ kicker: lessonKicker(courseName, lessonLabelOf('kids', id)), title: lessonHeading(titleOf(id), seoTitle), docTitle: lessonDocTitle(titleOf(id), courseName, seoTitle), back: { to: TOPIC_PATHS.kids, label: t.home.gate.backToMap }, note: t.courses.lesson.kidsLoginNote }}
       blocked={(reason) => <TopicBlocked reason={reason} course="kids" topic={{ path: TOPIC_PATHS.kids }} id={id} title={titleOf(id)} />}
     >
       {(lesson) => <KidsLesson id={id} script={lesson.script!} />}
@@ -92,6 +94,7 @@ export function KidsLessonPage({ id }: { id: string }) {
 function KidsLesson({ id, script }: { id: string; script: string }) {
   const titleOf = useLessonTitle('kids')
   const courseName = useCourseName('kids')
+  const seoTitle = useLessonSeoTitle('kids', id)
   const parentsNotes = KIDS_PARENT_NOTES[id] ?? []
   const [parents, setParents] = useState(false)
   // 切換段落放在右上角的側欄(各種寬度都一樣,手機、平板也收在右上角)
@@ -99,12 +102,13 @@ function KidsLesson({ id, script }: { id: string; script: string }) {
   // 段落面板一開始收起來,按「☰ 段落」才打開
   const [sideOpen, setSideOpen] = useState(false)
   const t = useT()
+  const backTarget = useBackTarget({ to: TOPIC_PATHS.kids, label: t.courses.lesson.backToCourseMap })
   const m = t.home.kidsLesson
 
   // 沒有 SiteLayout,頁面標題自己設(和 server 的 <title> 一致)
   useEffect(() => {
-    document.title = documentTitle(lessonDocTitle(titleOf(id), courseName))
-  }, [id, titleOf, courseName])
+    document.title = documentTitle(lessonDocTitle(titleOf(id), courseName, seoTitle))
+  }, [id, titleOf, courseName, seoTitle])
 
   const page = (
     <div className={`${site.site} ${own.whole}`} lang="zh-Hant">
@@ -113,8 +117,8 @@ function KidsLesson({ id, script }: { id: string; script: string }) {
       </main>
 
       {/* 浮在左上角:回課程地圖(大按鈕,孩子點得到) */}
-      <Link className={own.floatBack} to={TOPIC_PATHS.kids}>
-        {t.courses.lesson.backToCourseMap}
+      <Link className={own.floatBack} to={backTarget.to}>
+        {backTarget.label}
       </Link>
 
       {/* 浮在右上角的側欄:課名、給家長、這一課的段落(可以收起來) */}
@@ -123,7 +127,7 @@ function KidsLesson({ id, script }: { id: string; script: string }) {
           {/* 課名一直都在(頁面的標題);側欄收起來或窄螢幕時只是看不到 */}
           <h1 className={sideOpen ? undefined : own.srOnly}>
             <small>{lessonLabelOf('kids', id)}</small>
-            {titleOf(id)}
+            {lessonHeading(titleOf(id), seoTitle)}
           </h1>
           <div className={own.sideButtons}>
             {parentsNotes.length > 0 && (

@@ -10,6 +10,8 @@ export type CourseAccess = 'free' | 'login-free'
 export type MapLesson = {
   id: string
   title: string
+  /** 單課頁的搜尋標題:有填時單課頁的 document.title(只接站名,不接課程名稱)與 h1 用它;卡片、清單、側欄、上一課/下一課、麵包屑仍用 title */
+  seoTitle?: string
   /** 這一堂學會什麼 */
   summary: string
   /** 實際的存取方式(伺服器已套用這門課的預設) */
@@ -197,6 +199,12 @@ export function useLessonTitle(courseId: string): (id: string) => string {
   const state = useCourseMap(courseId)
   const map = state.status === 'ready' ? state.map : undefined
   return useMemo(() => (id: string) => mapLessonOf(map, id)?.title ?? id, [map])
+}
+
+/** 一課的搜尋標題(MapLesson.seoTitle);地圖還沒讀到、讀不到或沒填是 undefined */
+export function useLessonSeoTitle(courseId: string, id: string): string | undefined {
+  const state = useCourseMap(courseId)
+  return state.status === 'ready' ? mapLessonOf(state.map, id)?.seoTitle : undefined
 }
 
 /** 資料庫裡的課程名稱(單課頁的標籤與 document.title 用,和 server 組的 <title> 同一個來源);地圖還沒讀到或讀不到是空字串 */

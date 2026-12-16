@@ -2,6 +2,25 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.88.0] - 2026-12-16
+
+首頁改成課程清單、清單版面改版、單課可設搜尋標題、舊網址改用轉址表並記錄改號歷史。部署時課程同步工作會加上 `lessons.seo_title` 欄位與 `lesson_url_history` 資料表,並用改課紀錄回填歷史。
+
+### 變更(破壞性)
+
+- 首頁 `/` 改成全部課程清單,原本的首頁改為「主題課程」;導覽列只剩主題課程。
+- 舊網址改由 `web/src/content/redirects.json` 決定目的地:指向未發佈課的舊網址改到階段頁或課程頁;移除的頁面(`/proposal`、刪掉的課)回 410。`legacyCourseTarget` 與 `starterredirect.go` 移除。
+- 後端 `LessonFile` 改名 `ScriptFile`。
+
+### 新增
+
+- 課程清單:單堂課海報封面、左側主題欄、熱門標籤、主題圖示、觀看次數、載入佔位卡、返回時回到原位置。
+- 單課頁右上角的課程主題膠囊;AI 語音頭像移到播放器左側。
+- 單課 `seoTitle` 欄位,指令列 `lesson set -seo-title`。
+- 改課號、刪課時記錄舊網址,舊網址自動轉到新網址(301)或課程頁。
+- `/api/topics/views` 多 `lessons`(單課觀看數)。
+- live 演員 `bill-method`(訂閱收費畫面)。
+
 ## [0.87.0] - 2026-12-15
 
 腳本檔改成只走新表(scripts、script_versions、script_tracks、lesson_scripts、collections、collection_scripts、script_aliases),程式碼不再讀寫、不再建立舊表 `lesson_files`、`studio_files`、`script_drafts`(舊表留在資料庫,穩定後手動刪除)。上線前已備份正式站(Cloud SQL 手動備份與腳本匯出)並用 v0.86.1 指令列對帳(`script migrate-check` 差異 0)。新版沒有回退到舊表的程式,出問題只能部署舊版並還原備份,切換後的新修改會失去。部署時先讓單一實例起來(啟動會替新欄位做一次性回填),再放量。

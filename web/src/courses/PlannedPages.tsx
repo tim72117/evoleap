@@ -39,14 +39,14 @@ export function PlannedChapterPage({ course, chapter, siblings }: { course: Cour
   const p = t.courses.plannedPages
   const label = (c: PlannedChapter) => t.courses.chapterName(c.label)
   return (
-    <SiteLayout title={`${label(chapter)} ${chapter.title}`}>
+    <SiteLayout title={chapter.seoTitle || `${label(chapter)} ${chapter.title}`}>
       <div className={styles.page}>
         <Crumb course={course} chapter={chapter} current={label(chapter)} />
         <header className={styles.head}>
           <p className={styles.kicker}>
             {t.courses.levelName(chapter.level ?? course.level ?? '')} · {label(chapter)} · <span aria-hidden="true">🌱 </span>{t.courses.planned}
           </p>
-          <h1>{chapter.title}</h1>
+          <h1>{chapter.seoTitle || chapter.title}</h1>
         </header>
         <section className={styles.goal}>
           <h2>{p.chapterGoal}</h2>

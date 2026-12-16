@@ -37,6 +37,53 @@ func openSeeded(t *testing.T) *Store {
 	return st
 }
 
+// 單課的 seoTitle:修改、長度檢查、匯出帶著、清掉;英文版不帶中文的搜尋標題
+func TestLessonSEOTitle(t *testing.T) {
+	st := openSeeded(t)
+	ctx := context.Background()
+	lesson := func() MapLesson {
+		t.Helper()
+		m, err := st.CourseMapOf(ctx, "kids", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Units[0].Lessons[0]
+	}
+	long := strings.Repeat("字", 201)
+	if err := st.UpdateLesson(ctx, "boss@example.com", "kids", "0.1", LessonPatch{SEOTitle: &long}); !errors.Is(err, ErrInvalidCourseData) {
+		t.Errorf("太長: %v", err)
+	}
+	seo := " 單課搜尋標題 "
+	if err := st.UpdateLesson(ctx, "boss@example.com", "kids", "0.1", LessonPatch{SEOTitle: &seo}); err != nil {
+		t.Fatal(err)
+	}
+	if l := lesson(); l.SEOTitle != "單課搜尋標題" {
+		t.Errorf("%+v", l)
+	}
+	cat, err := st.ExportCatalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceCatalog(ctx, cat, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l := lesson(); l.SEOTitle != "單課搜尋標題" {
+		t.Errorf("匯出再匯入: %+v", l)
+	}
+	m := CourseMap{ID: "kids", Units: []MapUnit{{Lessons: []MapLesson{{ID: "0.1", Title: "中文", SEOTitle: "中文搜尋"}}}}}
+	m.Localize(&LangPack{Lessons: map[string]i18nLesson{"kids/0.1": {Title: "English"}}})
+	if l := m.Units[0].Lessons[0]; l.Title != "English" || l.SEOTitle != "" {
+		t.Errorf("英文版: %+v", l)
+	}
+	empty := ""
+	if err := st.UpdateLesson(ctx, "boss@example.com", "kids", "0.1", LessonPatch{SEOTitle: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	if l := lesson(); l.SEOTitle != "" {
+		t.Errorf("清掉: %+v", l)
+	}
+}
+
 // 管理員改一課:檢查規則、記一筆修改紀錄;種子再同步一次不會蓋掉(課程結構以資料庫為準)
 func TestUpdateLessonKeptAfterSeed(t *testing.T) {
 	st := openSeeded(t)

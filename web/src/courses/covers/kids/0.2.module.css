@@ -1,0 +1,36 @@
+/* 封面 kids/0.2「網頁是一棵樹」專屬樣式,改這裡不會影響其他封面 */
+.tree {
+  position: absolute;
+  top: 4cqw;
+  right: 4cqw;
+  width: 48cqw;
+  height: auto;
+  color: var(--fg);
+}
+
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+
+.node {
+  fill: color-mix(in srgb, var(--fg) 10%, transparent);
+  stroke: currentColor;
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+
+.root {
+  fill: var(--hl);
+  stroke: none;
+  opacity: 0.9;
+}
+
+.leaf {
+  fill: var(--hl);
+  stroke: none;
+  opacity: 0.6;
+}

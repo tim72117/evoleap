@@ -18,6 +18,7 @@ export const courses = {
   aboutHours: (hours: number, minutes: number) => `約 ${hours} 小時${minutes ? ` ${minutes} 分` : ''}`,
   lessonCount: (n: number) => `${n} 課`,
   minutes: (n: number) => `${n} 分鐘`,
+  views: (n: number) => `觀看 ${n.toLocaleString('zh-TW')} 次`,
   progressLoadFailed: '讀不到學習進度',
 
   // ---------- 共用 ----------
@@ -37,6 +38,8 @@ export const courses = {
   // ---------- 全部課程(CourseListPage) ----------
   list: {
     intro: '依主題列出所有課程。標示「規劃中」的課程名稱與內容仍在規劃，可能調整。',
+    topicsLabel: '課程主題',
+    hotTagsLabel: '熱門主題標籤',
     openN: (n: number) => `已開放 ${n} 課`,
     draftN: (n: number) => `草稿 ${n} 課`,
     otherPlanned: '其他規劃中',

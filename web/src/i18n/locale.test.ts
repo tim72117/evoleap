@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { browserLocale } from './locale'
+import { browserLocale, localeTarget } from './locale'
 import { en } from './en'
 import { zh } from './zh'
 
@@ -10,6 +10,18 @@ describe('browserLocale', () => {
     expect(browserLocale(['en-US', 'zh-TW'])).toBe('en')
     expect(browserLocale(['ja'])).toBe('en')
     expect(browserLocale([])).toBe('zh-Hant')
+  })
+})
+
+describe('localeTarget', () => {
+  it('中文首頁(全部課程)與 /en/courses 互換', () => {
+    expect(localeTarget('en', '/')).toBe('/en/courses')
+    expect(localeTarget('zh-Hant', '/en/courses')).toBe('/')
+    expect(localeTarget('en', '/', '?a=1', '#h')).toBe('/en/courses?a=1#h')
+  })
+  it('單課程頁照舊加減 /en 前綴', () => {
+    expect(localeTarget('en', '/courses/web')).toBe('/en/courses/web')
+    expect(localeTarget('zh-Hant', '/en/courses/web')).toBe('/courses/web')
   })
 })
 

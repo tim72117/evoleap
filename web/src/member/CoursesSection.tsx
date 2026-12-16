@@ -1,6 +1,6 @@
+import { courseListPath } from '../courses/listReturn'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { COURSE_LIST } from '../content/topics'
 import { fetchCourseMap, type CourseMap } from '../content/courseMap'
 import { ApiError } from '../auth/api'
 import { useAuth } from '../auth/AuthContext'
@@ -79,7 +79,7 @@ export function CoursesSection() {
             <p className={styles.emptyTitle}>{c.emptyTitle}</p>
             <p className={styles.muted}>{c.emptyText}</p>
           </div>
-          <Link className={styles.rowCard} to={COURSE_LIST.path}>
+          <Link className={styles.rowCard} to={courseListPath()}>
             <span className={styles.rowCardText}>
               <strong>{t.site.nav.courses}</strong>
               <span>{c.browse}</span>

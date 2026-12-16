@@ -10,8 +10,26 @@ function hash(s: string): number {
   return h >>> 0
 }
 
-const LAYOUTS = ['stack', 'bigmark', 'split', 'frame'] as const
-const TONES = ['dark', 'paper', 'bold'] as const
+export const LAYOUTS = ['stack', 'bigmark', 'split', 'frame'] as const
+export const TONES = ['dark', 'paper', 'bold'] as const
+
+/** 封面可手動指定的欄位;沒給的欄位照課程資料自動產生。 */
+export type CoverOverrides = {
+  /** 小標(大標上方) */
+  kicker?: string
+  /** 大標;預設用課名去掉小標的部分 */
+  head?: string
+  /** 大標裡要用強調色的字 */
+  highlight?: string
+  /** 關鍵詞方塊(最多顯示 3 個) */
+  words?: string[]
+  layout?: (typeof LAYOUTS)[number]
+  tone?: (typeof TONES)[number]
+  /** 背景色相旋轉,0–360 */
+  hue?: number
+  /** 版型 bigmark 的大字底紋;預設是課號 */
+  mark?: string
+}
 
 /** 「準備工具：安裝 AI 程式助手並設定權限」→ 小標「準備工具」、大標「安裝 AI 程式助手並設定權限」 */
 function splitTitle(title: string): { kicker?: string; head: string } {
@@ -19,23 +37,31 @@ function splitTitle(title: string): { kicker?: string; head: string } {
   return m ? { kicker: m[1], head: m[2] } : { head: title }
 }
 
-export function PosterCover({ id, title, summary, mark, children }: { id: string; title: string; summary?: string; mark?: string; children?: React.ReactNode }) {
+export function PosterCover({ id, title, summary, mark, children, art, ...o }: { id: string; title: string; summary?: string; children?: React.ReactNode; art?: React.ReactNode } & CoverOverrides) {
   const seed = hash(id)
-  const layout = LAYOUTS[seed % LAYOUTS.length]
-  const tone = TONES[(seed >>> 4) % TONES.length]
-  const { kicker, head } = splitTitle(title)
-  const words = lessonKeywords(title, summary, 4).filter((w) => w !== kicker)
+  const layout = o.layout ?? LAYOUTS[seed % LAYOUTS.length]
+  const tone = o.tone ?? TONES[(seed >>> 4) % TONES.length]
+  const auto = splitTitle(title)
+  const kicker = o.kicker ?? auto.kicker
+  const head = o.head ?? auto.head
+  const words = o.words ?? lessonKeywords(title, summary, 4).filter((w) => w !== kicker)
   // 大標裡的第一個關鍵詞用強調色
-  const hit = words.find((w) => head.includes(w) && w !== head)
-  const parts = hit ? head.split(hit) : [head]
-  const style = { '--hue': `${((seed >>> 8) % 6) * 60}deg`, '--tilt': `${((seed >>> 12) % 3) * 6 - 6}deg` } as React.CSSProperties
+  const hit = o.highlight ?? words.find((w) => head.includes(w) && w !== head)
+  const parts = hit && head.includes(hit) ? head.split(hit) : [head]
+  const hue = o.hue ?? ((seed >>> 8) % 6) * 60
+  const style = { '--hue': `${hue}deg`, '--tilt': `${((seed >>> 12) % 3) * 6 - 6}deg` } as React.CSSProperties
   return (
     <div className={`${styles.poster} ${styles[layout]} ${styles[tone]}`} style={style}>
       <div className={styles.bg} aria-hidden="true" />
+      {art && (
+        <div className={styles.art} aria-hidden="true">
+          {art}
+        </div>
+      )}
       <div className={styles.body} aria-hidden="true">
         {kicker && <p className={styles.kicker}>{kicker}</p>}
         <p className={styles.head}>
-          {hit ? (
+          {hit && parts.length > 1 ? (
             <>
               {parts[0]}
               <em>{hit}</em>

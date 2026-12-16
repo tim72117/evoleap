@@ -46,12 +46,15 @@ const atEnPath = () => typeof location !== 'undefined' && hasEnPrefix(location.p
 export const routerBasename = (): string | undefined => (atEnPath() ? EN_PREFIX : undefined)
 
 /** 可能收錄英文版的頁面(課程清單與課程總覽,見 seo/enPages.ts);課程總覽實際有沒有英文版看資料庫 */
-export const hasEnglishPage = (pathname: string) => /^\/courses(\/[a-z0-9-]+)?$/.test(pathname)
+export const hasEnglishPage = (pathname: string) => pathname === '/' || /^\/courses(\/[a-z0-9-]+)?$/.test(pathname)
+
+// 中文的全部課程清單是首頁 /,英文版在 /en/courses(/en 本身是沒有英文內容的首頁,回中文頁並 noindex)
+const EN_LIST = '/en/courses'
 
 /** 換語言時要換去的網址(中英文是不同網址);不用換網址(這一頁沒有英文版)就回 null */
 export function localeTarget(next: Locale, pathname: string, search = '', hash = ''): string | null {
-  if (next === 'en' && !hasEnPrefix(pathname) && hasEnglishPage(pathname)) return EN_PREFIX + pathname + search + hash
-  if (next !== 'en' && hasEnPrefix(pathname)) return stripEnPrefix(pathname) + search + hash
+  if (next === 'en' && !hasEnPrefix(pathname) && hasEnglishPage(pathname)) return (pathname === '/' ? EN_LIST : EN_PREFIX + pathname) + search + hash
+  if (next !== 'en' && hasEnPrefix(pathname)) return (pathname === EN_LIST ? '/' : stripEnPrefix(pathname)) + search + hash
   return null
 }
 

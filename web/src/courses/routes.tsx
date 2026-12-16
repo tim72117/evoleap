@@ -1,19 +1,21 @@
 import type { JSX } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { LEGACY_ADMIN_PATH } from '../admin/paths'
 import { useAuth } from '../auth/AuthContext'
 import { COURSES, coursePath, courseMapId, lessonUrl, plannedChapterPath, plannedLabel, plannedSlug, type Course, type PlannedChapter } from '../content/catalog'
-import { useCourseMap, useCourseName, useLessonTitle } from '../content/courseMap'
-import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
+import { useCourseMap, useCourseName, useLessonSeoTitle, useLessonTitle } from '../content/courseMap'
+import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { CourseListPage } from './CourseListPage'
 import { CourseOverviewPage } from './CourseOverviewPage'
 import { OnagentOverviewPage } from './OnagentOverviewPage'
-import { CLAUDE_CODE_ANCHORS, COURSE_LIST, TOPIC_PATHS } from '../content/topics'
-import { stageAnchor } from '../content/levels'
+import { REDIRECT_RULES, resolveRedirect } from '../content/redirects'
+import { COURSE_LIST } from '../content/topics'
 import { useKidsMode } from '../kidsMode/KidsModeContext'
 import { KidsSchedulePanel } from '../kidsMode/KidsSchedulePanel'
 import { useT } from '../i18n/I18nProvider'
 import { lazyPage } from '../site/lazyPage'
-import { safeDecodeURIComponent } from '../site/safeDecode'
+import { isInternalPath } from '../site/internalPaths'
+import { TableRedirect } from '../site/TableRedirect'
 import { NotFoundPage } from '../site/NotFoundPage'
 import { SiteLayout } from '../site/SiteLayout'
 import { LessonListStatus } from './LessonGroup'
@@ -45,7 +47,7 @@ function PlannedLesson({ course, id }: { course: Course; id: string }) {
   const unit = state.status === 'ready' ? state.map.units.find((u) => u.lessons.some((l) => l.id === id)) : undefined
   // 麵包屑的階段名稱:這一課在地圖上的單元(階段)
   const level = unit?.label || unit?.title
-  const chapters: PlannedChapter[] = (unit?.lessons ?? []).map((l) => ({ slug: lessonUrl(course.slug, l.id).split('/').pop()!, label: l.id, id: l.id, level, title: l.title, summary: l.summary }))
+  const chapters: PlannedChapter[] = (unit?.lessons ?? []).map((l) => ({ slug: lessonUrl(course.slug, l.id).split('/').pop()!, label: l.id, id: l.id, level, title: l.title, seoTitle: l.seoTitle, summary: l.summary }))
   const chapter = chapters.find((c) => c.id === id) ?? { slug: lessonUrl(course.slug, id).split('/').pop()!, label: id, id, title: id, summary: '' }
   // 規劃中章節與 chapters 是同一批物件(PlannedChapterPage 用它在清單裡的位置找上一章、下一章)
   const planned = chapters.filter((_, i) => unit!.lessons[i].status === 'planned')
@@ -79,13 +81,14 @@ function CourseLessonGate({ course, id }: { course: Course; id: string }) {
   const t = useT().courses
   const title = useLessonTitle(courseMapId(course))(id)
   const label = lessonLabelOf(course.slug, id)
+  const seoTitle = useLessonSeoTitle(courseMapId(course), id)
   const courseName = useCourseName(courseMapId(course))
   return (
     <LessonGate
       course={courseMapId(course)}
       id={id}
       requireScript
-      login={{ kicker: lessonKicker(courseName, label), title, docTitle: lessonDocTitle(title, courseName), back: { to: coursePath(course), label: t.backToOverview }, note: t.gate.note }}
+      login={{ kicker: lessonKicker(courseName, label), title: lessonHeading(title, seoTitle), docTitle: lessonDocTitle(title, courseName, seoTitle), back: { to: coursePath(course), label: t.backToOverview }, note: t.gate.note }}
       blocked={(reason) => (reason === 'closed' ? <PlannedLesson course={course} id={id} /> : <LessonInfoStatus state={reason} />)}
     >
       {(mapLesson, prev, next) => <InteractiveLessonPage key={mapLesson.id} course={course} lesson={mapLesson} prev={prev} next={next} />}
@@ -98,74 +101,11 @@ function softwareLessonRoute(course: Course): { path: string; element: JSX.Eleme
   return { path: `${coursePath(course)}/:lesson`, element: <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> }
 }
 
-/**
- * 舊網址(三門課合併成「做出自己的軟體」之前):/courses/tools、/courses/ai-tools、/courses/vibe-coding 與底下的單課頁。
- * 伺服器(server/cmd/server/static.go 的 legacyCourseRedirects)直接 301,這裡讓站內舊連結、網頁內導覽也走新網址。單課的網址 slug 沒變,換掉前綴即可。
- */
-export const LEGACY_COURSES: { slug: string; stage: string }[] = [
-  { slug: 'tools', stage: 'tools' },
-  { slug: 'ai-tools', stage: 'ai-tools' },
-  { slug: 'vibe-coding', stage: 'vibe-coding-basics' },
-]
-function LegacyStageRedirect({ stage }: { stage: string }) {
-  const { search } = useLocation()
-  return <Navigate replace to={{ pathname: '/courses/software', search, hash: stageAnchor(stage) }} />
-}
-function LegacyLessonRedirect() {
-  const { lesson } = useParams()
-  const { search, hash } = useLocation()
-  return <Navigate replace to={{ pathname: `/courses/software/${lesson}`, search, hash }} />
-}
-
-/** 舊網址(網頁怎麼運作、從做好到上線搬進課程頁之前):/topics/web、/topics/launch 與底下的單課頁(/topics/web/1-2)。伺服器同樣 301;單課網址的課號段沒變 */
-function LegacyOverviewRedirect({ to }: { to: string }) {
-  const { search, hash } = useLocation()
-  return <Navigate replace to={{ pathname: to, search, hash }} />
-}
-function LegacyWebLessonRedirect() {
-  const { lesson } = useParams()
-  const { search, hash } = useLocation()
-  return <Navigate replace to={{ pathname: `/courses/web/${lesson}`, search, hash }} />
-}
-
-/** 舊網址 /topics/kids 與底下的單課頁(/topics/kids/0-1) */
-function LegacyKidsLessonRedirect() {
-  const { lesson } = useParams()
-  const { search, hash } = useLocation()
-  return <Navigate replace to={{ pathname: `/courses/kids/${lesson}`, search, hash }} />
-}
-
-/** 舊網址 /topics/launch 與底下的單課頁(/topics/launch/1-2) */
-function LegacyLaunchLessonRedirect() {
-  const { lesson } = useParams()
-  const { search, hash } = useLocation()
-  return <Navigate replace to={{ pathname: `/courses/launch/${lesson}`, search, hash }} />
-}
-
-/**
- * 舊的 Claude Code 工作術 /topics/claude-code:一頁列出所有情境、影片錨點(#remote、#fork)展開那一段。
- * 現在是課程總覽加上一個情境一頁:伺服器 301 到 /courses/claude-code(瀏覽器會保留 #錨點),這裡再看錨點,
- * 是某段影片的錨點就轉到那個情境的課頁(/courses/claude-code/2#remote),其他錨點(#scenarios 等)留在總覽頁。
- */
-export function claudeCodeAnchorTarget(hash: string): string | undefined {
-  const anchor = safeDecodeURIComponent(hash.replace(/^#/, ''))
-  const id = Object.hasOwn(CLAUDE_CODE_ANCHORS, anchor) ? CLAUDE_CODE_ANCHORS[anchor] : undefined
-  return id && `${lessonUrl('claude-code', id)}#${anchor}`
-}
-export function LegacyClaudeCodeRedirect() {
-  const { search, hash } = useLocation()
-  const target = claudeCodeAnchorTarget(hash)
-  if (target) return <Navigate replace to={target} />
-  return <Navigate replace to={{ pathname: '/courses/claude-code', search, hash: hash === '#scenarios' ? '#map' : hash }} />
-}
-
-/** /courses/claude-code#remote(伺服器轉址後保留了舊錨點)也轉到那個情境的課頁 */
+/** /courses/claude-code 上的舊錨點(#remote、#fork、#scenarios,轉址表的 hash 規則;伺服器轉址後瀏覽器保留錨點)轉到現在的位置 */
 function ClaudeCodeOverview({ course }: { course: Course }) {
   const { pathname, search, hash } = useLocation()
-  const target = claudeCodeAnchorTarget(hash)
-  if (target) return <Navigate replace to={target} />
-  // 舊的 #scenarios(情境清單)現在是總覽頁的課程內容 #map
-  if (hash === '#scenarios') return <Navigate replace to={{ pathname, search, hash: '#map' }} />
+  const to = resolveRedirect(pathname, hash)
+  if (to) return <Navigate replace to={{ pathname: to.pathname, search, hash: to.hash }} />
   return <CourseOverviewPage course={course} />
 }
 
@@ -183,23 +123,15 @@ function KidsOverview({ course }: { course: Course }) {
   return <CourseOverviewPage course={course} />
 }
 
-/** 舊網址的轉址路由:不是頁面(沒有 SEO 資料、不進 sitemap),所以不放進 courseRoutes(App.tsx 另外掛上) */
-export const legacyCourseRoutes: { path: string; element: JSX.Element }[] = [
-  ...LEGACY_COURSES.flatMap((lc) => [
-  { path: `/courses/${lc.slug}`, element: <LegacyStageRedirect stage={lc.stage} /> },
-  { path: `/courses/${lc.slug}/:lesson`, element: <LegacyLessonRedirect /> },
-  ]),
-  { path: '/topics/web', element: <LegacyOverviewRedirect to="/courses/web" /> },
-  { path: '/topics/web/:lesson', element: <LegacyWebLessonRedirect /> },
-  { path: '/topics/launch', element: <LegacyOverviewRedirect to="/courses/launch" /> },
-  { path: '/topics/launch/:lesson', element: <LegacyLaunchLessonRedirect /> },
-  { path: '/topics/claude-code', element: <LegacyClaudeCodeRedirect /> },
-  { path: '/topics/kids', element: <LegacyOverviewRedirect to="/courses/kids" /> },
-  { path: '/topics/kids/:lesson', element: <LegacyKidsLessonRedirect /> },
-  // AI Agent 中階課沒有自己的頁面(課程介紹在主題頁):/courses/ai-agent 與底下的單元頁都轉到主題頁
-  { path: '/courses/ai-agent', element: <LegacyOverviewRedirect to={TOPIC_PATHS.aiApps} /> },
-  { path: '/courses/ai-agent/:chapter', element: <LegacyOverviewRedirect to={TOPIC_PATHS.aiApps} /> },
-]
+// 這些舊網址不掛在這裡:/courses 是課程清單(/en/courses);/admin、/studio… 由 admin/routes.tsx、studio/proposal/routes.tsx 掛;
+// 現有課程的單課網址形式(/courses/software/1-0)那個網址可能有課,地圖裡找不到時才由 LessonRoute 轉
+const ownRoute = (from: string) =>
+  from === COURSE_LIST.legacyPath || from === LEGACY_ADMIN_PATH || isInternalPath(from) || COURSES.some((c) => from.startsWith(`${coursePath(c)}/`))
+
+/** 舊網址的轉址路由(照 content/redirects.json):不是頁面(沒有 SEO 資料、不進 sitemap),所以不放進 courseRoutes(App.tsx 另外掛上) */
+export const legacyCourseRoutes: { path: string; element: JSX.Element }[] = REDIRECT_RULES.filter(
+  (r) => (r.kind === 'exact' || r.kind === 'prefix') && !ownRoute(r.from),
+).map((r) => ({ path: r.kind === 'prefix' ? `${r.from}/*` : r.from, element: <TableRedirect /> }))
 
 
 /**
@@ -225,7 +157,9 @@ const PAGE_VIEW_COURSES = new Set(['web', 'launch', 'claude-code', 'kids'])
 
 // 依 catalog.ts 產生每門課的總覽頁、規劃中章節頁的路由,和軟體課的單課路由(其他課的單課路由在 home/routes.tsx)。
 export const courseRoutes: { path: string; element: JSX.Element }[] = [
-  { path: COURSE_LIST.path, element: <CourseListPage /> },
+  // 全部課程就是首頁 /(PageView 記訪客路徑);/courses 只給 /en/courses 用(basename 去掉 /en 後是 /courses);中文的 /courses 由 server 301 到 /
+  { path: COURSE_LIST.path, element: <PageView><CourseListPage /></PageView> },
+  { path: COURSE_LIST.legacyPath, element: <PageView><CourseListPage /></PageView> },
   ...COURSES.flatMap((course) => [
   {
           path: coursePath(course),

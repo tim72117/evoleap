@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useCourseName } from '../content/courseMap'
-import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
+import { useCourseName, useLessonSeoTitle } from '../content/courseMap'
+import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { PageView } from '../courses/guestActivity'
 import type { LessonBlock } from '../courses/LessonGate'
 import { useT } from '../i18n/I18nProvider'
@@ -35,15 +35,16 @@ export function TopicBlocked({ reason, course, topic, id, title }: { reason: Les
 
 function Notice({ course, id, title, message, children }: { course: string; id: string; title: string; message: string; children: ReactNode }) {
   const courseName = useCourseName(course)
+  const seoTitle = useLessonSeoTitle(course, id)
   return (
     <PageView>
-      <SiteLayout title={lessonDocTitle(title, courseName)}>
+      <SiteLayout title={lessonDocTitle(title, courseName, seoTitle)}>
         <section className={page.hero}>
           <div className={page.heroInner}>
             <p className={page.kicker}>
               {lessonKicker(courseName, lessonLabelOf(course, id))}
             </p>
-            <h1>{title}</h1>
+            <h1>{lessonHeading(title, seoTitle)}</h1>
             <p className={page.pitch}>{message}</p>
             <div className={page.ctas}>{children}</div>
           </div>

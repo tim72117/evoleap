@@ -208,7 +208,7 @@ func (s *Store) ScriptFileOf(ctx context.Context, path string) (ScriptFile, erro
 		return ScriptFile{}, ErrScriptFileNotFound
 	}
 	f := got[0]
-	// 檔案所屬的課或課程已經不在(例如部署交替時另一版的種子拿掉了這一課):當作沒有這個檔
+	// 檔案所屬的課或課程已經不在(例如這一課剛被 CLI 刪掉):當作沒有這個檔
 	var l lessonRow
 	var c courseRow
 	if err := db.First(&c, "id = ?", f.CourseID).Error; err != nil {

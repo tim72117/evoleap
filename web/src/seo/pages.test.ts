@@ -8,6 +8,7 @@ import { fixtureCourse as seedCourse } from '../test/courseFixture'
 import { hasEnglishPage, localeTarget } from '../i18n/locale'
 import { COURSE_PAGES, courseManifest, EN_COURSE_PAGES, EN_PAGES, LESSON_ROUTES, PAGES, renderCourseShell, renderLessonShell, robotsTxt, sitemapPages } from './build'
 import { isCoursePage } from './coursePages'
+import { COURSE_LIST } from '../content/topics'
 import { findInternalPage } from './internalPages'
 import { absoluteUrl, findPage, headTags, NOT_FOUND, PAGES as PUBLIC_PAGES, resolvePage } from './pages'
 
@@ -23,8 +24,11 @@ describe('課程相關頁面(內容由 server 讀資料庫填,server/cmd/server/
     expect(aiApps.items!.map((i) => i.path)).toEqual(['/courses/onagent', '/topics/ai-apps', '/courses/advanced'])
     // AI Agent 中階課沒有自己的頁面:課程資訊併進主題頁的結構化資料
     expect(aiApps.courseLd!.course).toBe('ai-agent')
-    expect(coursePage('/courses')).toMatchObject({ kind: 'list', items: [{ course: 'software' }, { course: 'onagent' }, { course: 'ai-agent' }, { course: 'advanced' }] })
-    expect(coursePage('/courses').description!.length).toBeLessThanOrEqual(160)
+    // 中文全部課程搬到首頁 /(靜態頁),/courses 由 server 301,不再有 COURSE_PAGES 條目
+    expect(COURSE_PAGES.some((p) => p.path === '/courses')).toBe(false)
+    const home = PAGES.find((p) => p.path === '/')!
+    expect(home.description).toBe(COURSE_LIST.description)
+    expect(home.description!.length).toBeLessThanOrEqual(160)
     expect(PAGES.some((p) => p.path.startsWith('/courses/ai-agent'))).toBe(false)
     expect(sitemapPages()).toContainEqual({ loc: absoluteUrl('/topics/software'), priority: 0.9 })
     expect(isCoursePage('/topics/ai-apps')).toBe(true)
@@ -46,6 +50,7 @@ describe('課程相關頁面(內容由 server 讀資料庫填,server/cmd/server/
       ['claude-code', '/courses/claude-code', 'topic'],
       ['print3d', '/courses/print3d', 'topic'],
       ['onagent', '/courses/onagent', 'topic'],
+      ['profit', '/courses/profit', 'topic'],
     ])
     // 任何單課網址都算課程頁(有沒有這一課由 server 看資料庫);規劃中的進階課沒有單課頁
     expect(['/courses/web/0-1', '/courses/launch/99-9', '/courses/software/intro'].filter((p) => !isCoursePage(p))).toEqual([])
@@ -234,7 +239,9 @@ describe('routes ↔ PAGES', () => {
   })
 
   it('every route has a PAGES entry', () => {
-    expect(routePaths.filter((p) => !pagePaths.includes(p))).toEqual([])
+    // /courses 只給 /en/courses 用(中文由 server 301 到 /),不需要 PAGES 條目
+    const REDIRECT_ONLY = ['/courses']
+    expect(routePaths.filter((p) => !pagePaths.includes(p) && !REDIRECT_ONLY.includes(p))).toEqual([])
   })
 
   it('every PAGES entry has a route', () => {
@@ -252,6 +259,11 @@ describe('英文版(/en/...)', () => {
     expect(en.map((p) => p.loc)).toContain(absoluteUrl('/en/courses'))
     expect(en.map((p) => p.loc)).toContain(absoluteUrl('/en/courses/web'))
     for (const p of enAll) expect(alternates(p).map((t) => t.attrs.hreflang), p.path).toEqual(['zh-Hant', 'en', 'x-default'])
+    // 中文首頁(全部課程)與 /en/courses 互相指,x-default 指中文首頁
+    const hrefs = (p: Parameters<typeof headTags>[0]) => Object.fromEntries(alternates(p).map((t) => [t.attrs.hreflang, t.attrs.href]))
+    const want = { 'zh-Hant': absoluteUrl('/'), en: absoluteUrl('/en/courses'), 'x-default': absoluteUrl('/') }
+    expect(hrefs(PAGES.find((p) => p.path === '/')!)).toEqual(want)
+    expect(hrefs(EN_PAGES.find((p) => p.path === '/en/courses')!)).toEqual(want)
     const zh = alternates({ path: '/courses/web', title: 't', description: 'd' })
     expect(zh.map((t) => t.attrs.href)).toContain(absoluteUrl('/en/courses/web'))
     // server 說這門課沒有英文版:不放 hreflang

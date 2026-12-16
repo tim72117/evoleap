@@ -11,6 +11,7 @@ import { ACTORS } from '../../live/actors'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
 import '../../live/shell.css'
 import { useLocale, useT } from '../../i18n/I18nProvider'
+import { useBackTarget } from '../../courses/listReturn'
 import { ActorPush } from './ActorPush'
 import { StaticActor, type Dock } from './StaticActor'
 import { useFreePress } from './freePress'
@@ -27,6 +28,7 @@ import { ClaudePractice } from '../../courses/ClaudePractice'
 import { useFeature } from '../../site/features'
 import { useMcpLink } from '../../courses/useMcpLink'
 import { McpStatusButton } from './McpStatusButton'
+import { TopicPill } from '../../courses/TopicPill'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動教學場景:整個視窗都是舞台,播放條是浮動的膠囊。
@@ -106,6 +108,10 @@ function useMedia(query: string): boolean {
 export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, sandbox, fillWidth }: Props) {
   const [params] = useSearchParams()
   const t = useT()
+  // 只有正式課程頁(有 course)才套「返回首頁原位置」,研發基地的試做頁照自己的返回
+  const ownBack = course?.back ?? back ?? { to: '/studio', label: '← 研發基地' }
+  const listBack = useBackTarget(ownBack)
+  const backTarget = course ? listBack : ownBack
   const L = t.player.scene
   // 換語言時重建播放器(控制列的文字在建立時決定),從原本的時間接著播
   const { locale } = useLocale()
@@ -771,8 +777,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       {/* 控制面板:標題列、右上角按鈕和播放器的控制列一起淡出淡入(ControlPanel.tsx) */}
       <ControlPanel box={boxRef} shell={() => ctrl.current?.shell}>
         <header className={styles.head}>
-          <Link to={course?.back.to ?? back?.to ?? '/studio'} className={styles.back} data-page-back>
-            {course?.back.label ?? back?.label ?? '← 研發基地'}
+          <Link to={backTarget.to} className={styles.back} data-page-back>
+            {backTarget.label}
           </Link>
           <h1>{course?.heading ?? (title || pageTitle)}</h1>
           {!course && <span className={styles.draft}>試做</span>}
@@ -780,6 +786,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
 
         {/* 右上角:動手試試、播放速度與字幕鈕(手機) */}
         <div className={styles.topRight}>
+          {course && !embed && <TopicPill />}
           {practiceOn && loaded?.practice && (
             <button
               type="button"

@@ -8,7 +8,8 @@ import { useKidsMode } from '../kidsMode/KidsModeContext'
 import { useLocale, useT } from '../i18n/I18nProvider'
 import styles from './SiteLayout.module.css'
 import { SITE_NAME } from './siteInfo'
-import { COURSE_LIST, TOPIC_PATHS } from '../content/topics'
+import { courseListPath } from '../courses/listReturn'
+import { TOPIC_HOME, TOPIC_PATHS } from '../content/topics'
 
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
   title?: string | null
   /** Constrain main content to a readable column (docs). Home page uses full width sections. */
   narrow?: boolean
+  /** 版面鋪滿整個視窗寬(頁首、內容、頁尾都不限寬) */
+  wide?: boolean
   children: ReactNode
 }
 
@@ -35,7 +38,7 @@ const MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'
 const firstPath = typeof window === 'undefined' ? '' : window.location.pathname
 let leftFirstPath = false
 
-export function SiteLayout({ title, narrow = false, children }: Props) {
+export function SiteLayout({ title, narrow = false, wide = false, children }: Props) {
   // 亮/暗色是全站共用的偏好:每一頁都讀同一個設定,換頁不會閃回亮色
   const [dark, setDark] = useState(readDark)
   const canSeeStudio = useCanSeeStudio()
@@ -43,8 +46,7 @@ export function SiteLayout({ title, narrow = false, children }: Props) {
   const t = useT()
   const { locale, setLocale } = useLocale()
   const nav = [
-    { label: t.site.nav.home, to: '/', end: true },
-    { label: t.site.nav.courses, to: COURSE_LIST.path, end: true },
+    { label: t.site.nav.topics, to: TOPIC_HOME.path, end: true },
   ]
 
   // 「<頁名> · evoleap」;首頁(不給頁名)為「evoleap：<副標>」(同 siteInfo.documentTitle,副標依語言)
@@ -79,13 +81,13 @@ export function SiteLayout({ title, narrow = false, children }: Props) {
   }
 
   return (
-    <div className={dark ? `${styles.site} ${styles.dark}` : styles.site} lang={locale}>
+    <div className={[styles.site, dark && styles.dark, wide && styles.wide].filter(Boolean).join(' ')} lang={locale}>
       <a className={styles.skip} href="#main">
         {t.site.skipToMain}
       </a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link className={styles.brand} to="/">
+          <Link className={styles.brand} to={courseListPath()}>
             <img className={styles.brandLogo} src={dark ? '/brand/evoleap-logo-dark.svg' : '/brand/evoleap-logo.svg'} alt="evoleap" width="110" height="32" />
             {/* 兒童模式的標頭只放標誌,不放「從零開始的 AI 課程地圖」 */}
             {kids?.active ? null : <span className={styles.brandTagline}>{t.site.tagline}</span>}

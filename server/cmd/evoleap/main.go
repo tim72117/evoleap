@@ -25,7 +25,7 @@
 //	                                改一個主題;-content-file 是整包換掉的 JSON 物件檔(其餘內容:lede、learn、flow、outcomes、preview…)
 //	lesson rename -course ID -lesson ID -to 新課號
 //	                                改課號(網址跟著換;腳本、草稿、英文譯文一起搬,學習進度用腳本路徑記不受影響;開放中的課舊網址會失效)
-//	lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑]
+//	lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-seo-title 文字] [-summary 文字] [-script 路徑]
 //	i18n list [-lang en] [-kind course|unit|lesson|topic|topic_item|topic_section|page_section|page_block] [-ref ID] [-status draft|reviewed|published] [-stale] [-n 500]
 //	                                列出課程資訊的譯文(附原文;stale 是原文在翻譯之後改過)
 //	i18n get -kind K -ref ID -path P [-lang en]
@@ -111,7 +111,7 @@ var resources = []resource{
 		{verb: "block-order", usage: "evoleap topic block-order -topic ID -section 區塊 [-parent 項目] -ids a,b,c", run: cmdTopicBlockOrder},
 	}},
 	{name: "lesson", commands: []command{
-		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-summary 文字] [-script 路徑] [-unit 單元]", run: cmdLessonSet},
+		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-seo-title 文字] [-summary 文字] [-script 路徑] [-unit 單元]", run: cmdLessonSet},
 		{verb: "add", usage: "evoleap lesson add -course ID -lesson ID -unit ID -title 文字 [-summary 文字] [-status planned|draft|open] [-access …] [-minutes N]", run: cmdLessonAdd},
 		{verb: "rename", usage: "evoleap lesson rename -course ID -lesson ID -to 新課號", run: cmdLessonRename},
 		{verb: "delete", usage: "evoleap lesson delete -course ID -lesson ID", run: cmdLessonDelete},
@@ -422,6 +422,7 @@ func cmdLessonSet(c *client, args []string) {
 	access := fs.String("access", "", "free、login-free,或 inherit(照這門課)")
 	minutes := fs.Int("minutes", 0, "預估學習時間(分鐘)")
 	title := fs.String("title", "", "課名")
+	seoTitle := fs.String("seo-title", "", "單課頁搜尋結果的標題(最多 200 字;給空字串拿掉)")
 	summary := fs.String("summary", "", "課程地圖上的一句話")
 	script := fs.String("script", "", "課程頁要播的腳本路徑(例如 l0/0.0-tools.json);給空字串拿掉")
 	unit := fs.String("unit", "", "搬到同一門課的這個單元(位置排在單元裡課號比它大的第一課前面)")
@@ -432,6 +433,9 @@ func cmdLessonSet(c *client, args []string) {
 			patch[name] = v
 		}
 	}
+	if set["seo-title"] {
+		patch["seoTitle"] = *seoTitle
+	}
 	if set["access"] {
 		patch["access"] = *access
 		if *access == "inherit" {
@@ -439,7 +443,7 @@ func cmdLessonSet(c *client, args []string) {
 		}
 	}
 	if len(patch) == 0 {
-		fatal("沒有要改的欄位(-unit、-status、-access、-minutes、-title、-summary、-script)")
+		fatal("沒有要改的欄位(-unit、-status、-access、-minutes、-title、-seo-title、-summary、-script)")
 	}
 	var out any
 	mustDo(c.do("PATCH", "/api/admin/courses/"+url.PathEscape(*course)+"/lessons/"+url.PathEscape(*lesson), patch, &out))

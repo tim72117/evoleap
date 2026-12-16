@@ -133,6 +133,10 @@ func (m *CourseMap) Localize(b *LangPack) {
 			if tl, ok := b.Lessons[m.ID+"/"+l.ID]; ok {
 				pick(&l.Title, tl.Title)
 				pick(&l.Summary, tl.Summary)
+				// 單課的搜尋標題不翻譯;課名翻了就清掉,不把中文放進英文版
+				if tl.Title != "" {
+					l.SEOTitle = ""
+				}
 			}
 		}
 	}

@@ -18,7 +18,7 @@ func models() []any {
 	return []any{
 		&userRow{}, &progressRow{}, &guestViewRow{},
 		&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{}, &courseRow{}, &unitRow{}, &lessonRow{},
-		&cliAuthSessionRow{}, &cliTokenRow{}, &courseChangeRow{},
+		&cliAuthSessionRow{}, &cliTokenRow{}, &courseChangeRow{}, &lessonURLHistoryRow{},
 		&scriptRow{}, &scriptVersionRow{}, &scriptTrackRow{}, &lessonScriptRow{}, &collectionRow{}, &collectionScriptRow{}, &scriptAliasRow{},
 		&oauthClientRow{}, &oauthCodeRow{}, &oauthGrantRow{},
 		&childRow{}, &childProgressRow{}, &childLessonRow{},

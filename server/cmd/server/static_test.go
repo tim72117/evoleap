@@ -21,12 +21,14 @@ func testDist() fstest.MapFS {
 	return fstest.MapFS{
 		"index.html":                          file(`<title>home</title>`),
 		"courses/software/index.html":         file(`<title>software</title>`),
+		"en/courses/index.html":               file(`<title>en courses</title>`),
 		"studio/index.html":                   file(`<title>studio</title><meta name="robots" content="noindex, nofollow" data-seo>`),
 		"404.html":                            file(`<title>not found</title><meta name="robots" content="noindex, nofollow" data-seo>`),
 		"assets/index-abc123.js":              file(`console.log(1)`),
 		"assets/internal/StudioApp-abc123.js": file(`console.log("secret")`),
 		"docs/live/index.html":                file(`<title>doc</title><meta name="robots" content="noindex, nofollow" data-seo>`),
 		"robots.txt":                          file("User-agent: *\n"),
+		redirectsFile:                         redirectsFixture(),
 		"materials/cover.png":                 file("png"),
 	}
 }
@@ -53,7 +55,8 @@ func TestStaticHandler(t *testing.T) {
 	}{
 		{path: "/", status: 200, body: "<title>home</title>", cache: "no-cache"},
 		{path: "/courses/software", status: 200, body: "<title>software</title>", cache: "no-cache"},
-		{path: "/studio", status: 200, body: "<title>studio</title>", noindex: true},
+		{path: "/studio", status: 301, location: "/studio/docs", cache: "private, max-age=86400"},
+		{path: "/redirects.json", status: 404},
 		// 結尾斜線、實際檔名 → 導向頁面網址(不會出現 FileServer 的目錄斜線導向)
 		{path: "/courses/software/", status: 301, location: "/courses/software"},
 		{path: "/courses/software/?x=1", status: 301, location: "/courses/software?x=1"},
@@ -61,19 +64,23 @@ func TestStaticHandler(t *testing.T) {
 		{path: "/index.html", status: 301, location: "/"},
 		// 沒有對應頁面的路由:404 + 404.html
 		{path: "/nope", status: 404, body: "<title>not found</title>", noindex: true},
-		{path: "/courses", status: 404, body: "<title>not found</title>", noindex: true}, // 目錄存在但不是頁面
+		// 全部課程清單頁搬到首頁:中文 /courses 301 到 /(保留查詢字串);英文 /en/courses 是自己的頁,不轉
+		{path: "/courses", status: 301, location: "/"},
+		{path: "/courses/", status: 301, location: "/"},
+		{path: "/courses?x=1", status: 301, location: "/?x=1"},
+		{path: "/en/courses", status: 200, body: "<title>en courses</title>"},
 		// 三門課合併成 software 之前的舊網址:301 到新網址(單課網址 slug 不變,課程頁帶階段錨點)
 		{path: "/courses/tools", status: 301, location: "/courses/software#stage-tools"},
 		{path: "/courses/tools/", status: 301, location: "/courses/software#stage-tools"},
 		{path: "/courses/tools?x=1", status: 301, location: "/courses/software?x=1#stage-tools"},
 		{path: "/courses/ai-agent", status: 301, location: "/topics/ai-apps"},
 		{path: "/courses/ai-agent/unit-0?x=1", status: 301, location: "/topics/ai-apps?x=1"},
-		{path: "/courses/tools/intro", status: 301, location: "/courses/software/intro"},
-		{path: "/courses/tools/3?x=1", status: 301, location: "/courses/software/3?x=1"},
+		{path: "/courses/tools/intro", status: 301, location: "/courses/software/1-1"},
+		{path: "/courses/tools/3?x=1", status: 301, location: "/courses/software/1-5?x=1"},
 		{path: "/courses/ai-tools", status: 301, location: "/courses/software#stage-ai-tools"},
-		{path: "/courses/ai-tools/3-3", status: 301, location: "/courses/software/3-3"},
+		{path: "/courses/ai-tools/3-3", status: 301, location: "/courses/software"},
 		{path: "/courses/vibe-coding", status: 301, location: "/courses/software#stage-vibe-coding-basics"},
-		{path: "/courses/vibe-coding/5-2/", status: 301, location: "/courses/software/5-2"},
+		{path: "/courses/vibe-coding/5-2/", status: 301, location: "/courses/software/2-3"},
 		// 網頁怎麼運作、從做好到上線、Claude Code 工作術搬到 /courses/<課程>:主題頁與單課頁 301(查詢字串保留、單課的課號段不變)
 		{path: "/topics/web", status: 301, location: "/courses/web"},
 		{path: "/topics/web/", status: 301, location: "/courses/web"},
@@ -81,7 +88,7 @@ func TestStaticHandler(t *testing.T) {
 		{path: "/topics/web/1-2", status: 301, location: "/courses/web/1-2"},
 		{path: "/topics/web/0-1?aspect=landscape", status: 301, location: "/courses/web/0-1?aspect=landscape"},
 		{path: "/topics/launch", status: 301, location: "/courses/launch"},
-		{path: "/topics/launch/2-3/", status: 301, location: "/courses/launch/2-3"},
+		{path: "/topics/launch/2-3/", status: 301, location: "/courses/launch/2-1", cache: "public, max-age=86400"},
 		{path: "/topics/claude-code", status: 301, location: "/courses/claude-code"},
 		{path: "/topics/claude-code?x=1", status: 301, location: "/courses/claude-code?x=1"},
 		// 前綴相近的、Claude Code 底下沒有的舊單課網址不轉
@@ -173,9 +180,9 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 	}
 
 	allowed := as(api.AccessAllowed)
-	page := get(allowed, http.MethodGet, "/studio", nil)
+	page := get(allowed, http.MethodGet, "/studio/members", nil)
 	if page.Code != http.StatusOK || page.Header().Get("Cache-Control") != "private, no-cache" {
-		t.Errorf("admin /studio: status = %d, Cache-Control = %q", page.Code, page.Header().Get("Cache-Control"))
+		t.Errorf("admin /studio/members: status = %d, Cache-Control = %q", page.Code, page.Header().Get("Cache-Control"))
 	}
 	// 研發基地沒有預先產生 HTML 的網址(例如試做頁):管理員拿到研發基地首頁的 HTML,由前端路由處理
 	for _, path := range []string{"/studio/some-trial/17-2/ai", "/studio/no-such-page"} {
@@ -260,8 +267,8 @@ func TestInternalPagesWithRealSessions(t *testing.T) {
 		{"admin", cookieFor("boss@example.com"), http.StatusOK, http.StatusOK},
 	}
 	for _, c := range cases {
-		if got := get(h, http.MethodGet, "/studio", c.hdr).Code; got != c.page {
-			t.Errorf("%s /studio: status = %d, want %d", c.name, got, c.page)
+		if got := get(h, http.MethodGet, "/studio/members", c.hdr).Code; got != c.page {
+			t.Errorf("%s /studio/members: status = %d, want %d", c.name, got, c.page)
 		}
 		if got := get(h, http.MethodGet, chunk, c.hdr).Code; got != c.script {
 			t.Errorf("%s chunk: status = %d, want %d", c.name, got, c.script)

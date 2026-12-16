@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
 import { lessonUrl } from '../content/catalog'
-import { lessonDocTitle, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
-import { useCourseName, useLessonTitle, type MapLesson } from '../content/courseMap'
+import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
+import { useCourseName, useLessonSeoTitle, useLessonTitle, type MapLesson } from '../content/courseMap'
 import { TOPIC_PATHS } from '../content/topics'
 import { WEB_STATIC_LESSONS } from '../content/webCourse'
 import { LessonGate } from '../courses/LessonGate'
@@ -33,7 +33,7 @@ type SceneConfig = {
   sandbox?: (id: string) => string | undefined
 }
 
-type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent'
+type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent' | 'profit'
 
 const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
   // 3D 列印:操作點直接在演員上做(靜態互動)
@@ -51,6 +51,12 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
     interaction: () => 'static',
     markDraft: true,
     autoStart: () => true,
+  },
+  // 如何獲利(還沒上正式站,不收錄):模擬畫面直接在演員上操作
+  profit: {
+    topic: { path: TOPIC_PATHS.profit },
+    interaction: () => 'static',
+    markDraft: true,
   },
   web: {
     topic: { path: TOPIC_PATHS.web },
@@ -71,6 +77,7 @@ export const WebLessonPage = ({ id }: { id: string }) => <TopicScenePage course=
 export const LaunchLessonPage = ({ id }: { id: string }) => <TopicScenePage course="launch" id={id} />
 export const Print3dLessonPage = ({ id }: { id: string }) => <TopicScenePage course="print3d" id={id} />
 export const OnagentLessonPage = ({ id }: { id: string }) => <TopicScenePage course="onagent" id={id} />
+export const ProfitLessonPage = ({ id }: { id: string }) => <TopicScenePage course="profit" id={id} />
 
 function TopicScenePage({ course, id }: { course: SceneCourse; id: string }) {
   const title = useLessonTitle(course)(id)
@@ -78,13 +85,14 @@ function TopicScenePage({ course, id }: { course: SceneCourse; id: string }) {
   const cfg = TOPIC_SCENES[course]
   // 課程名稱讀資料庫(和 server 的 <title> 一致)
   const courseTitle = useCourseName(course)
-  const docTitle = lessonDocTitle(title, courseTitle)
+  const seoTitle = useLessonSeoTitle(course, id)
+  const docTitle = lessonDocTitle(title, courseTitle, seoTitle)
   return (
     <LessonGate
       course={course}
       id={id}
       requireScript
-      login={{ kicker: lessonKicker(courseTitle, lessonLabelOf(course, id)), title, docTitle, back: { to: cfg.topic.path, label: t.home.gate.backToMap }, note: t.courses.lesson.loginNote }}
+      login={{ kicker: lessonKicker(courseTitle, lessonLabelOf(course, id)), title: lessonHeading(title, seoTitle), docTitle, back: { to: cfg.topic.path, label: t.home.gate.backToMap }, note: t.courses.lesson.loginNote }}
       blocked={(reason) => <TopicBlocked reason={reason} course={course} topic={cfg.topic} id={id} title={title} />}
     >
       {(lesson, prev, next) => <Player course={course} cfg={cfg} lesson={lesson} title={title} docTitle={docTitle} prev={prev} next={next} />}
@@ -103,19 +111,19 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
   useEffect(() => {
     if (status !== 'loading' && !memberId) clearGuestProgress()
   }, [status, memberId])
-  const heading = cfg.markDraft && lesson.status === 'draft' ? t.courses.lesson.draft(title) : title
+  const mark = (s: string) => (cfg.markDraft && lesson.status === 'draft' ? t.courses.lesson.draft(s) : s)
   return (
     <InteractiveScenePage
       key={`${lesson.id}:${memberId ?? 'guest'}`}
       script={script}
-      pageTitle={heading}
+      pageTitle={mark(title)}
       interaction={cfg.interaction(lesson.id)}
       autoStart={cfg.autoStart?.(lesson.id)}
       fillWidth={cfg.fillWidth?.(lesson.id)}
       sandbox={cfg.sandbox?.(lesson.id)}
       course={{
         docTitle: documentTitle(docTitle),
-        heading,
+        heading: mark(lessonHeading(title, lesson.seoTitle)),
         back: { to: `${cfg.topic.path}#lesson-${lesson.id}`, label: t.courses.lesson.backToCourseMap }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',

@@ -72,11 +72,20 @@ export function drawVoiceOrb(el: Element, speaking: boolean, t: number, level: n
   el.querySelector('.core')!.setAttribute('r', still ? '19' : (13 + 8 * loud).toFixed(1))
 }
 
+const STAGE_INSET = 0.08
+
 /** 頭像不能蓋到字幕:左右有重疊時,把底緣墊到字幕上方(CSS 的 --vp-voice-min);沒重疊就用 CSS 預設位置 */
 export function placeVoiceOrb(el: HTMLElement, caption: HTMLElement): void {
   const cap = caption.getBoundingClientRect()
   const orb = el.getBoundingClientRect()
   const parent = el.parentElement
+  // 舞台畫面左緣(相對播放器):寬螢幕時畫面置中、兩側留白,放左上角的頭像要貼著畫面而不是貼著視窗。
+  // 舞台的內容框左右各留約 8% 的邊
+  const canvas = parent?.querySelector?.('.vp-canvas')?.getBoundingClientRect()
+  if (parent && canvas && canvas.width > 0) {
+    const x = canvas.left - parent.getBoundingClientRect().left + canvas.width * STAGE_INSET
+    el.style.setProperty('--vp-frame-left', `${Math.round(x)}px`)
+  }
   if (parent && cap.width > 0 && cap.left < orb.right + 4 && cap.right > orb.left - 4) {
     el.style.setProperty('--vp-voice-min', `${Math.ceil(parent.getBoundingClientRect().bottom - cap.top + 6)}px`)
   } else el.style.removeProperty('--vp-voice-min')

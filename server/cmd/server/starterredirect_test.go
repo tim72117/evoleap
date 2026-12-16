@@ -12,6 +12,7 @@ func TestStarterRedirect(t *testing.T) {
 	load := fixtureLoader(t)
 	renamed := false
 	dist := courseDist()
+	dist[redirectsFile] = redirectsFixture()
 	h := newStaticHandlerWithCourses(dist, openAccess, newCourseSEO(dist, func(ctx context.Context, id string) (store.CourseMap, *store.CourseMap, error) {
 		zh, en, err := load(ctx, id)
 		if renamed && id == "software" {
@@ -51,8 +52,8 @@ func TestStarterRedirect(t *testing.T) {
 	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/courses/software/1-1?aspect=portrait" {
 		t.Fatalf("改號後: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
-	// 新網址沒有課的不轉
-	if rec := get(h, http.MethodGet, "/courses/software/3", nil); rec.Code != 404 {
-		t.Fatalf("沒有目標: %d", rec.Code)
+	// 表裡沒有的不存在課號照常 404
+	if rec := get(h, http.MethodGet, "/courses/software/99", nil); rec.Code != 404 {
+		t.Fatalf("不存在: %d", rec.Code)
 	}
 }

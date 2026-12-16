@@ -6,7 +6,7 @@
 //   - LESSON_ROUTES:單課頁的路由樣式 /courses/<課程>/<課號>,build 一門課產生一份 HTML,有哪些課由 server 在請求時看資料庫
 // build(scripts/seo.mjs)把兩者輸出成 dist/course-pages.json。
 import { COURSES, courseMapId, coursePath, plannedChapterPath, plannedLabel, plannedSlug } from '../content/catalog'
-import { COURSE_LIST, TOPIC_PATHS } from '../content/topics'
+import { TOPIC_PATHS } from '../content/topics'
 import { EN_PREFIX } from '../i18n/locale'
 
 /** 單課頁的版型(標題、描述、麵包屑的組法,見 courseseo.go):分階段的軟體課、兒童課、網頁與 Claude Code、從做好到上線 */
@@ -84,7 +84,6 @@ const TOPIC_PAGES: CoursePageEntry[] = [
   topicPage(TOPIC_PATHS.aiApps, { topic: 'ai-apps', items: AI_APP_ITEMS, courseLd: { course: 'ai-agent' } }),
   // 還沒上正式站:不收錄
   topicPage(TOPIC_PATHS.profit, { topic: 'profit', items: [{ course: 'profit', path: '/courses/profit' }], noindex: true }),
-  topicPage(COURSE_LIST.path, { kind: 'list', title: COURSE_LIST.seoTitle, description: COURSE_LIST.description, items: [SOFTWARE_ITEM, ...AI_APP_ITEMS] }),
 ]
 
 const OVERVIEW_PAGES: CoursePageEntry[] = COURSES.flatMap((c) => {

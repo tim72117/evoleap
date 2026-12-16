@@ -91,6 +91,12 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
   let notOpen = 0
   for (const path of pages) {
     if (missing.has(path)) continue
+    // 有預先產生 HTML、但伺服器直接 301 的舊網址(轉址表)
+    if (['/admin', '/studio', '/studio/git-sandbox'].includes(path)) {
+      expect.soft(sitemap.has(path), `${path}:轉址不可在 sitemap`).toBe(false)
+      expect.soft((await request.get(path, { maxRedirects: 0 })).status(), `${path}:狀態碼`).toBe(301)
+      continue
+    }
     if (isInternal(path)) {
       expect.soft(sitemap.has(path), `${path}:內部頁不可在 sitemap`).toBe(false)
       const r = await request.get(path, { maxRedirects: 0 })
@@ -218,7 +224,7 @@ test('研發基地不存在的頁面:管理員拿到研發基地的 HTML,前端�
 test('結尾斜線與 /index.html 以 301 導向正式網址(保留 query)', async ({ request }) => {
   const cases: [string, string][] = [
     ['/courses/software/', '/courses/software'],
-    ['/studio/', '/studio'],
+    ['/studio/', '/studio/docs'],
     ['/courses/software/1/', '/courses/software/1'],
     ['/index.html', '/'],
     ['/courses/software/index.html', '/courses/software'],

@@ -1,3 +1,4 @@
+import { courseListPath } from './listReturn'
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { messages } from "../i18n/current";
@@ -7,7 +8,7 @@ import { ACCESS_LABEL } from "../content/levels";
 import { coursePath, courseMapId, type Course } from "../content/catalog";
 import { useCourseMap } from "../content/courseMap";
 import { useAuth } from "../auth/AuthContext";
-import { COURSE_LIST, topicPathOfCourse } from "../content/topics";
+import { topicPathOfCourse } from "../content/topics";
 import { lazyPage } from "../site/lazyPage";
 import { LevelArt } from "../home/LevelArt";
 import {
@@ -69,7 +70,7 @@ export function CourseOverviewPage({ course }: { course: Course }) {
   // 主題就是這門課自己(網頁怎麼運作):麵包屑接全部課程,不連回自己
   const crumb =
     topicPath === coursePath(course)
-      ? { name: t.site.nav.courses, to: COURSE_LIST.path }
+      ? { name: t.site.nav.courses, to: courseListPath() }
       : { name: topicName, to: `${topicPath}#map` };
   // 管理員(照模擬的身分)連先不公開的單元一起列
   const admin = !!useAuth().user?.isAdmin;

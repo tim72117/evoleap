@@ -274,7 +274,7 @@ type TopicPatch struct {
 }
 
 // UpdateTopic 改一個主題並記一筆修改紀錄(topic.update);主題不存在時回 ErrTopicNotFound。
-// 和課程一樣,種子裡有的主題下次同步會被蓋回種子的內容。清掉 path 時不能還有課程屬於這個主題(全部課程頁要有主題頁網址)。
+// 和課程一樣以資料庫為準,部署時的同步不寫主題,改過的內容不會被蓋掉。清掉 path 時不能還有課程屬於這個主題(全部課程頁要有主題頁網址)。
 func (s *Store) UpdateTopic(ctx context.Context, user, id string, p TopicPatch) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockTopic(tx, id); err != nil {
@@ -363,6 +363,34 @@ func (s *Store) TopicViews(ctx context.Context) (map[string]int, error) {
 		}
 		for _, r := range rows {
 			views[r.TopicID] += r.N
+		}
+	}
+	return views, nil
+}
+
+// LessonViews 回傳每一堂已開放的課的觀看次數(全部課程卡片顯示用),鍵是「課程 id/課號」。
+// 算法同 TopicViews:訪客打開(不含爬蟲)加上會員有播放紀錄的課(同一人同一課只算一次)。
+func (s *Store) LessonViews(ctx context.Context) (map[string]int, error) {
+	const byLesson = " JOIN lessons l ON (%[1]s.lesson = 'lesson:' || l.lesson_key OR %[1]s.lesson = 'live:' || l.script OR %[1]s.lesson = 'kids:' || l.script)" +
+		" JOIN courses c ON c.id = l.course_id JOIN course_units u ON u.course_id = l.course_id AND u.id = l.unit_id" +
+		// 先不公開的單元、沒有主題的課不列:這個 API 是公開的
+		" WHERE l.script IS NOT NULL AND l.script <> '' AND l.status = 'open' AND NOT u.hidden AND c.topic_id IS NOT NULL AND c.topic_id <> ''"
+	type row struct {
+		CourseID string
+		ID       string
+		N        int
+	}
+	views := map[string]int{}
+	for _, q := range []string{
+		"SELECT l.course_id AS course_id, l.id AS id, COUNT(DISTINCT g.id) AS n FROM guest_views g" + fmt.Sprintf(byLesson, "g") + " AND g.device <> 'bot' GROUP BY l.course_id, l.id",
+		"SELECT l.course_id AS course_id, l.id AS id, COUNT(DISTINCT p.user_id) AS n FROM progress p" + fmt.Sprintf(byLesson, "p") + " GROUP BY l.course_id, l.id",
+	} {
+		var rows []row
+		if err := s.db.WithContext(ctx).Raw(q).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			views[r.CourseID+"/"+r.ID] += r.N
 		}
 	}
 	return views, nil

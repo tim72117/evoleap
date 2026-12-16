@@ -75,7 +75,7 @@ type courseEntry struct {
 	Path       string `json:"path"`
 	Course     string `json:"course"`
 	CoursePath string `json:"coursePath"`
-	// Kind:overview、chapter(規劃中章節:資料庫只有單元)、topic(主題頁)、list(全部課程);單課頁由樣式組出,是 lesson
+	// Kind:overview、chapter(規劃中章節:資料庫只有單元)、topic(主題頁);單課頁由樣式組出,是 lesson
 	Kind string `json:"kind"`
 	// Slug:單課網址的最後一段(請求時填入)
 	Slug        string `json:"-"`
@@ -88,14 +88,11 @@ type courseEntry struct {
 	} `json:"chapter"`
 	// Topic:主題頁讀哪一個主題(資料庫的 topics)
 	Topic string `json:"topic"`
-	// Items:主題頁與全部課程的結構化資料列哪些課(課名讀資料庫)與各自的網址
+	// Items:主題頁的結構化資料列哪些課(課名讀資料庫)與各自的網址
 	Items []struct {
 		Course string `json:"course"`
 		Path   string `json:"path"`
 	} `json:"items"`
-	// Title、Description:全部課程頁的標題與描述(資料庫沒有對應的欄位)
-	Title       string `json:"title"`
-	Description string `json:"description"`
 	// CourseLD:主題頁另外附一門課的結構化資料(AI Agent 中階課沒有自己的頁面);描述讀資料庫的課程 description(沒有就用簡介)
 	CourseLD *struct {
 		Course string `json:"course"`
@@ -126,7 +123,7 @@ type courseLoader func(ctx context.Context, id string) (zh store.CourseMap, en *
 // topicLoader 讀一個主題;不存在回 store.ErrTopicNotFound
 type topicLoader func(ctx context.Context, id string) (store.Topic, error)
 
-// courseSnapshot 是某一刻讀到的課程地圖(nil 代表資料庫沒有這門課);主題頁與全部課程用 topic、names
+// courseSnapshot 是某一刻讀到的課程地圖(nil 代表資料庫沒有這門課);主題頁用 topic、names
 type courseSnapshot struct {
 	topic *store.Topic      // nil:資料庫沒有這個主題
 	names map[string]string // 課程 id → 課名(資料庫沒有的課不在裡面)
@@ -152,8 +149,12 @@ type courseSEO struct {
 	load     courseLoader           // nil:沒接資料庫
 	// loadTopic:主題頁用;nil 時主題頁回 503
 	loadTopic topicLoader
-	ttl       time.Duration
-	now       func() time.Time
+	// history 查單課網址的改號、刪課紀錄(store.LessonURLRedirect);nil 時不查
+	history func(ctx context.Context, courseID, slug string) (newSlug string, gone bool, err error)
+	// historySince 查 since 之後的紀錄,給轉址表的目的地用(store.LessonURLMovedSince);nil 時不查
+	historySince func(ctx context.Context, courseID, slug string, since time.Time) (newSlug string, gone, moved bool, err error)
+	ttl          time.Duration
+	now          func() time.Time
 
 	mu       sync.Mutex
 	courses  map[string]*courseSnapshot
@@ -184,6 +185,22 @@ func newCourseSEO(dist fs.FS, load courseLoader) *courseSEO {
 	return c
 }
 
+// lessonSlugPattern:單課網址的 slug(長度同 lesson_url_history.old_slug)
+var lessonSlugPattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
+
+// badLessonSlug 回報 p 是某門課底下的網址,但最後一段不可能是課號(固定網址的頁除外)
+func (c *courseSEO) badLessonSlug(p string) bool {
+	if c == nil {
+		return false
+	}
+	if _, ok := c.entries[p]; ok {
+		return false
+	}
+	dir, slug := path.Split(p)
+	_, ok := c.lessons[strings.TrimSuffix(dir, "/")]
+	return ok && !lessonSlugPattern.MatchString(slug)
+}
+
 // entry 回傳這個路徑的課程頁設定:固定網址的頁,或某門課的單課網址(那一課存不存在要看資料庫)
 func (c *courseSEO) entry(p string) (courseEntry, bool) {
 	if c == nil {
@@ -194,7 +211,8 @@ func (c *courseSEO) entry(p string) (courseEntry, bool) {
 	}
 	dir, slug := path.Split(p)
 	e, ok := c.lessons[strings.TrimSuffix(dir, "/")]
-	if !ok || slug == "" || strings.Contains(slug, ".") {
+	// 不像課號的(亂碼、過長)當成不是單課網址:一般 404,不會拿去查資料庫
+	if !ok || !lessonSlugPattern.MatchString(slug) {
 		return courseEntry{}, false
 	}
 	e.Path, e.Kind, e.Slug = p, "lesson", slug
@@ -247,7 +265,7 @@ func (c *courseSEO) snapshot(ctx context.Context, id string) (*courseSnapshot, e
 	return fresh, nil
 }
 
-// pageSnapshot 是主題頁與全部課程要用的資料(主題與各課的課名),一頁記一份;最舊的來源過期就整份重讀
+// pageSnapshot 是主題頁要用的資料(主題與各課的課名),一頁記一份;最舊的來源過期就整份重讀
 func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSnapshot, error) {
 	key := "page:" + e.Path
 	c.mu.Lock()
@@ -298,17 +316,14 @@ func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSna
 	return fresh, nil
 }
 
-// composePage 組出主題頁、全部課程的 SEO 資料;資料庫沒有這個主題時回 false。
+// composePage 組出主題頁的 SEO 資料;資料庫沒有這個主題時回 false。
 func (c *courseSEO) composePage(e courseEntry, snap *courseSnapshot) (pageMeta, bool) {
 	out := pageMeta{Path: e.Path, Noindex: e.Noindex, OgType: e.OgType}
-	name, title, description := c.manifest.CourseList.Name, e.Title, e.Description
-	if e.Kind == "topic" {
-		t := snap.topic
-		if t == nil {
-			return pageMeta{}, false
-		}
-		name, title, description = t.Name, firstNonEmpty(t.SEOTitle, t.Name), firstNonEmpty(t.Description, t.Slogan, t.Name)
+	t := snap.topic
+	if t == nil {
+		return pageMeta{}, false
 	}
+	name, title, description := t.Name, firstNonEmpty(t.SEOTitle, t.Name), firstNonEmpty(t.Description, t.Slogan, t.Name)
 	out.Title = title + " · " + c.manifest.Site
 	out.Description = description
 	var items []ldElement
@@ -335,12 +350,12 @@ func (c *courseSEO) meta(ctx context.Context, path string) (pageMeta, *courseSna
 	if !ok {
 		return pageMeta{}, nil, errNoSuchPage
 	}
-	if e.Kind == "topic" || e.Kind == "list" {
+	if e.Kind == "topic" {
 		snap, err := c.pageSnapshot(ctx, e)
 		if err != nil {
 			return pageMeta{}, nil, err
 		}
-		// 這兩種頁沒有「這門課有沒有英文版」的問題(全部課程的英文頁是 build 產生的),NoEnglish 不設
+		// 主題頁沒有「這門課有沒有英文版」的問題,NoEnglish 不設
 		m, ok := c.composePage(e, snap)
 		if !ok {
 			return pageMeta{}, nil, errNoSuchPage
@@ -470,7 +485,7 @@ func (c *courseSEO) compose(e courseEntry, m *store.CourseMap) (pageMeta, bool) 
 		crumbs := c.breadcrumb(parent, overview)
 		if english {
 			ld.InLanguage = "en"
-			crumbs = c.breadcrumbFrom("Home", crumb{"All Courses", "/en" + c.manifest.CourseList.Path}, overview)
+			crumbs = c.breadcrumbFrom("Home", crumb{"All Courses", "/en/courses"}, overview)
 		}
 		out.JSONLD = []any{ld, crumbs}
 		if e.ListLessons {
@@ -532,6 +547,11 @@ units:
 	name, summary := lesson.Title, lesson.Summary
 	// 單課頁的 document.title 是「課名｜課程名稱 · 站名」(web/src/content/lessonDisplay.ts)
 	out.Title = title(name + "｜" + m.Title)
+	// 有設定單課的 seoTitle:標題只接站名,結構化資料裡代表這一頁的名稱也用它;描述裡的課名不變
+	seo := lesson.SEOTitle
+	if seo != "" {
+		out.Title = title(seo)
+	}
 
 	if e.Style == "staged" {
 		// 分階段的軟體課:標籤是「序章」「第 N 課」(起步階段 0.N 顯示為 N);規劃中的課是章節頁(「課號 課名」)
@@ -539,7 +559,7 @@ units:
 		switch {
 		case lesson.Status == store.LessonPlanned:
 			label = lesson.ID + " " + name
-			out.Title = title(label)
+			out.Title = title(firstNonEmpty(seo, label))
 		case lesson.ID == "0.intro":
 			label = "序章 " + name
 		default:
@@ -553,12 +573,12 @@ units:
 		default:
 			out.Description = summary + m.Title + "：" + name + "。"
 		}
-		out.JSONLD = []any{c.breadcrumb(parent, overview, crumb{label, e.Path})}
+		out.JSONLD = []any{c.breadcrumb(parent, overview, crumb{firstNonEmpty(seo, label), e.Path})}
 		return out, true
 	}
 
 	full := topic.name + "：" + name
-	crumbs := c.breadcrumb(list, topic, crumb{name, e.Path})
+	crumbs := c.breadcrumb(list, topic, crumb{firstNonEmpty(seo, name), e.Path})
 	switch e.Style {
 	case "launch":
 		out.Description = summary + full + "。"
@@ -570,7 +590,7 @@ units:
 		}
 	}
 	out.Description = firstNonEmpty(summary, description)
-	out.JSONLD = []any{crumbs, c.courseLD(full, out.Description, e.Path)}
+	out.JSONLD = []any{crumbs, c.courseLD(firstNonEmpty(seo, full), out.Description, e.Path)}
 	return out, true
 }
 

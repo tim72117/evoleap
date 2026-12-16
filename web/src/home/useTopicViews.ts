@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react'
 // opened 是主題 id → 底下已開放的課最近一次開放的時間,排序時「開放不到 NEW_DAYS 天」算新課)。
 // 同一份在這個分頁裡只讀一次;讀不到就不顯示(回 null),不影響卡片的其他內容。
 // 讀不到的結果不記住(例如部署中的短暫 503),下次再進首頁或課程列表會重試。
-export type TopicStats = { views: Record<string, number>; opened: Record<string, string> }
+export type TopicStats = { views: Record<string, number>; opened: Record<string, string>; lessons: Record<string, number> }
 let cache: Promise<TopicStats | null> | undefined
 
 function loadTopicViews(): Promise<TopicStats | null> {
   if (!cache) {
     const p: Promise<TopicStats | null> = fetch('/api/topics/views')
       .then((res) => (res.ok ? res.json() : null))
-      .then((body: { views?: Record<string, number>; opened?: Record<string, string> } | null) => (body?.views ? { views: body.views, opened: body.opened ?? {} } : null))
+      .then((body: { views?: Record<string, number>; opened?: Record<string, string>; lessons?: Record<string, number> } | null) => (body?.views ? { views: body.views, opened: body.opened ?? {}, lessons: body.lessons ?? {} } : null))
       .catch(() => null)
     cache = p
     void p.then((v) => {
@@ -36,6 +36,11 @@ function useTopicStats(): TopicStats | null {
 /** 主題 id → 觀看次數;還沒讀到或讀不到是 null */
 export function useTopicViews(): Record<string, number> | null {
   return useTopicStats()?.views ?? null
+}
+
+/** 「課程 id/課號」→ 觀看次數(全部課程卡片);還沒讀到或讀不到是 null */
+export function useLessonViews(): Record<string, number> | null {
+  return useTopicStats()?.lessons ?? null
 }
 
 /** 主題 id → 最近一次開放的時間(RFC3339);還沒讀到、讀不到或沒有紀錄時是空的(當沒有新課) */

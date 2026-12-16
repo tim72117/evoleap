@@ -1,8 +1,8 @@
-// 路由與前端導覽的回歸測試:首頁 → 課程地圖 → 課程總覽 → 單課的點擊流程;
+// 路由與前端導覽的回歸測試:主題課程(/topics)→ 課程地圖 → 課程總覽 → 單課的點擊流程;
 // 前端換頁後 <title> 與 canonical 要和 server 預先產生的 HTML 一致;
 // 每個公開頁與主要內部頁開啟時沒有 console error / 例外 / 失敗的請求。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { collectErrors, reachMoment, distSitemapPages, distSitemapPaths, ensureLandscape, expectLabel, landscape, mapLessons, ORIGIN, parseHead, loginAsNewStudent } from './support'
+import { collectErrors, reachMoment, distSitemapPages, distSitemapPaths, ensureLandscape, expectLabel, landscape, mapLessons, ORIGIN, parseHead, loginAsNewStudent, sitemapPaths } from './support'
 
 /** server 回傳的(預先產生的)HTML 裡的 <title> */
 async function serverTitle(request: APIRequestContext, path: string): Promise<string> {
@@ -21,17 +21,17 @@ async function expectHeadMatches(page: Page, request: APIRequestContext, path: s
   await expect(page.locator('title')).toHaveCount(1)
 }
 
-test('首頁 → 課程地圖卡片 → 課程總覽 → 單課 → 下一課(前端換頁)', async ({ page, request }, testInfo) => {
+test('主題課程 → 課程地圖卡片 → 課程總覽 → 單課 → 下一課(前端換頁)', async ({ page, request }, testInfo) => {
   const errors = collectErrors(page)
   await loginAsNewStudent(page)
-  await page.goto('/')
+  await page.goto('/topics')
   await expect(page.locator('h1')).toBeVisible()
-  await expectHeadMatches(page, request, '/')
+  await expectHeadMatches(page, request, '/topics')
 
-  // 首頁的主打主題 → 主題頁(兒童主題的卡片也有「課程地圖」,限定在主打主題裡找)
+  // 主題課程頁的主打主題 → 主題頁(兒童主題的卡片也有「課程地圖」,限定在主打主題裡找)
   await page.getByRole('article', { name: '測試主題甲' }).getByRole('link', { name: '主題課程', exact: true }).click()
   await expectHeadMatches(page, request, '/topics/software')
-  // 從首頁進主題頁停在最上方,不直接捲到課程地圖
+  // 從主題課程頁進主題頁停在最上方,不直接捲到課程地圖
   await expect(page).not.toHaveURL(/#/)
 
   // 課程地圖的 L0 卡片
@@ -49,11 +49,11 @@ test('首頁 → 課程地圖卡片 → 課程總覽 → 單課 → 下一課(�
   await page.getByRole('link', { name: /^下一課/ }).first().dispatchEvent('click')
   await expectHeadMatches(page, request, '/courses/software/3')
 
-  // 第 2、3 課都是互動版,沒有網站頁首與麵包屑:從左上角「← 課程」回課程總覽,再從頁首回首頁
+  // 第 2、3 課都是互動版,沒有網站頁首與麵包屑:從左上角「← 課程」回課程總覽,再點頁首左上角的標誌回首頁
   await page.getByRole('link', { name: /^← 課程|^課程$/ }).first().click()
   await expectHeadMatches(page, request, '/courses/software')
   const back = '/courses/software'
-  await page.locator('header').getByRole('link', { name: '首頁', exact: true }).click()
+  await page.locator('header a[href="/"]').first().click()
   await expectHeadMatches(page, request, '/')
 
   // 瀏覽器上一頁也要同步 head
@@ -81,36 +81,107 @@ test('課程地圖每張卡片的連結都能開啟(不是 404)', async ({ page,
   expect(errors).toEqual([])
 })
 
-test('全部課程:導覽列可以進入,每張卡片的連結都能開啟(不是 404)', async ({ page, request }) => {
+// 全部課程(首頁 /)以一堂課為一張卡片:資料分批從各課的地圖讀來,等每門課的卡片都出現再操作。
+// 卡片連結在視覺上隱藏的 h3 裡(沒有自己的大小),點擊點 h3,檢查存在用 toHaveCount / not.toHaveCount
+const LIST_PREFIXES = ['/courses/software/', '/courses/ai-agent/', '/courses/advanced', '/courses/web/', '/courses/launch/', '/courses/kids/', '/courses/claude-code/']
+
+async function waitAllCards(page: Page) {
+  for (const prefix of LIST_PREFIXES) await expect(page.locator(`main li h3 a[href^="${prefix}"]`)).not.toHaveCount(0)
+}
+
+test('全部課程(首頁):左上角 logo 可以回到,卡片的連結能開啟(不是 404)', async ({ page, request }) => {
   const errors = collectErrors(page)
-  await page.goto('/')
-  await page.locator('header').getByRole('link', { name: '全部課程', exact: true }).click()
-  await expectHeadMatches(page, request, '/courses')
+  await loginAsNewStudent(page)
+  await page.goto('/topics')
+  await page.locator('header a[href="/"]').click()
+  await expectHeadMatches(page, request, '/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('全部課程')
-  // 清單讀 API,等卡片到齊再收連結
-  await expect(page.locator('main li h3 a')).toHaveCount(7)
+  await waitAllCards(page)
   const links = await page.locator('main li h3 a').evaluateAll((els) => els.map((e) => e.getAttribute('href')!))
-  // 起步・零基礎・基礎合併成一門「做出自己的軟體」(一張卡片,先不公開的零基礎階段不另外列),加上 AI Agent 兩門(ai-agent 沒有自己的總覽頁(overview:false),卡片連到主題頁 /topics/ai-apps;進階課連 /courses/advanced),
-  // 以及網頁怎麼運作、從做好到上線、給孩子的網頁程式、Claude Code 工作術(都是一般課程卡片,和其他課共用課程總覽頁),所以是 7 門
-  expect(links.length).toBe(7)
-  for (const href of ['/courses/software', '/courses/web', '/courses/launch', '/courses/kids', '/courses/claude-code', '/topics/ai-apps', '/courses/advanced']) expect(links).toContain(href)
-  for (const href of links) {
-    await page.goto('/courses')
-    await page.locator(`main li h3 a[href="${href}"]`).first().click()
-    await expectHeadMatches(page, request, href)
-    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('找不到頁面')
+  expect(new Set(links).size, '每張卡片的連結不重複').toBe(links.length)
+  // 每門課挑一張:有開放的課連到課頁;整門還沒有開放的課(advanced)是「規劃中」的課程卡,連到課程頁
+  for (const prefix of LIST_PREFIXES) {
+    const href = links.find((l) => l.startsWith(prefix))!
+    await page.goto('/')
+    await page.locator('main li h3').filter({ has: page.locator(`a[href="${href}"]`) }).click()
+    // ai-agent 沒有自己的課頁路由,會再轉到主題頁,所以只確認離開了清單頁
+    await expect(page).not.toHaveURL((url) => url.pathname === '/')
+    await expect(page.locator('h1').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: '找不到頁面' })).toHaveCount(0)
   }
   expect(errors).toEqual([])
 })
 
-test('Claude Code 工作術:首頁卡片進入課程總覽(共用的總覽頁),列出情境,沒有等級', async ({ page, request }) => {
+test('全部課程:側欄主題與熱門標籤篩選卡片,標籤再按一次取消', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')
+  await waitAllCards(page)
+  const cards = page.locator('main li h3')
+  const total = await cards.count()
+
+  const side = page.getByRole('group', { name: '依分類篩選課程' }).getByRole('button')
+  const all = side.first()
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+  await expect(all.locator('span').last()).toHaveText(String(total))
+  const topic = side.nth(1)
+  const topicCount = Number(await topic.locator('span').last().textContent())
+  await topic.click()
+  await expect(topic).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(topicCount)
+  expect(topicCount).toBeLessThanOrEqual(total)
+  await all.click()
+  await expect(cards).toHaveCount(total)
+
+  // 按鈕文字像「# Claude 2」:結尾的數字是篩選後的卡片數
+  const tag = page.getByRole('group', { name: '熱門主題標籤' }).getByRole('button').first()
+  const tagCount = Number((await tag.textContent())!.match(/(\d+)\s*$/)![1])
+  await tag.click()
+  await expect(tag).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(tagCount)
+  expect(tagCount).toBeLessThanOrEqual(total)
+  await tag.click()
+  await expect(tag).toHaveAttribute('aria-pressed', 'false')
+  await expect(cards).toHaveCount(total)
+  expect(errors).toEqual([])
+})
+
+test('全部課程搬到首頁:/courses 301 到 /,/en/courses 仍是英文清單頁,/topics 是主題課程並進 sitemap', async ({ page, request }) => {
+  const moved = await request.get('/courses', { maxRedirects: 0 })
+  expect(moved.status()).toBe(301)
+  expect(moved.headers()['location']).toBe('/')
+  await page.goto('/courses')
+  await expect(page).toHaveURL('/')
+
+  const home = parseHead(await (await request.get('/')).text())
+  expect(home.titles[0]).toMatch(/^evoleap：/)
+  expect(home.meta('description')[0]).toMatch(/^依主題列出所有 AI 課程/)
+
+  const en = await page.goto('/en/courses')
+  expect(en?.status()).toBe(200)
+  await expect(page).toHaveURL('/en/courses')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('header').getByRole('link', { name: 'Topics', exact: true })).toBeVisible()
+  await expect(page.locator('main li h3 a')).not.toHaveCount(0)
+  await expect(page).toHaveTitle(await serverTitle(request, '/en/courses'))
+
+  const topics = await page.goto('/topics')
+  expect(topics?.status()).toBe(200)
+  expect(await serverTitle(request, '/topics')).toBe('主題課程 · evoleap')
+  await expect(page.getByRole('article', { name: '測試主題甲' })).toBeVisible()
+  const sitemap = sitemapPaths(await (await request.get('/sitemap.xml')).text())
+  expect(sitemap).toContain('/')
+  expect(sitemap).toContain('/topics')
+  expect(sitemap).not.toContain('/courses')
+})
+
+test('Claude Code 工作術:主題課程頁的卡片進入課程總覽(共用的總覽頁),列出情境,沒有等級', async ({ page, request }) => {
+  const errors = collectErrors(page)
+  await page.goto('/topics')
   await page.getByRole('article').filter({ hasText: '測試主題辛' }).getByRole('link', { name: /看課程規劃/ }).click()
   await expectHeadMatches(page, request, '/courses/claude-code')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('測試課六')
   // 總覽頁的麵包屑接全部課程,不連回自己
-  await expect(page.getByRole('navigation', { name: '麵包屑' }).getByRole('link')).toHaveAttribute('href', '/courses')
+  await expect(page.getByRole('navigation', { name: '麵包屑' }).getByRole('link')).toHaveAttribute('href', '/')
   await expect(page.locator('#map li')).toHaveCount(3)
   await expect(page.locator('#main')).not.toContainText('Level')
   // 這門課整門免費:存取標示是「免費」
@@ -190,26 +261,26 @@ test('舊的首頁錨點導到主題頁:/#map、/#level-tools', async ({ page })
   await expect(page.locator('#level-tools')).toBeVisible()
 })
 
-test('首頁:不放影片預覽,開始第一課連到序章', async ({ page }) => {
+test('主題課程頁:不放影片預覽,開始第一課連到序章', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/')
+  await page.goto('/topics')
   await expect(page.getByRole('article', { name: '測試主題甲' })).toBeVisible()
-  // 首頁不放播放器(主打主題的展示影片、兒童課的預覽都拿掉了)
+  // 這一頁不放播放器(主打主題的展示影片、兒童課的預覽都拿掉了)
   await expect(page.locator('.vp')).toHaveCount(0)
   // 主打主題與兒童主題各有一個「開始第一課」;主打主題的連到可以免費預覽的序章
   await expect(page.getByRole('article', { name: '測試主題甲' }).getByRole('link', { name: '開始第一課' })).toHaveAttribute('href', '/courses/software/intro')
   const kids = page.getByRole('region', { name: '測試主題丙' })
   await expect(kids.getByRole('link', { name: '開始第一課' })).toHaveAttribute('href', '/courses/kids/0-1')
   await expect(kids.getByRole('link', { name: '課程地圖' })).toHaveAttribute('href', '/courses/kids')
-  // 首頁不標「開放中」,只有規劃中的主題標「規劃中」
+  // 這一頁不標「開放中」,只有規劃中的主題標「規劃中」
   await expect(page.getByText('開放中', { exact: true })).toHaveCount(0)
   await expect(page.getByText('規劃中').first()).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('網頁怎麼運作:首頁卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }) => {
+test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/')
+  await page.goto('/topics')
   const card = page.locator('article').filter({ has: page.getByRole('heading', { name: '測試主題丁', exact: true }) })
   await expect(card.getByText('測試主題丁的標籤')).toBeVisible()
   await expect(card.getByText('開放中')).toHaveCount(0)
@@ -283,9 +354,12 @@ test('展示頁:播序章、從頭開始;開始播放後播放器和卡片同寬
   expect(errors).toEqual([])
 })
 
-test('首頁與導覽列都沒有連到展示頁', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('a[href="/showcase"]')).toHaveCount(0)
+test('首頁、主題課程頁與導覽列都沒有連到展示頁', async ({ page }) => {
+  for (const [path, ready] of [['/', 'main li h3'], ['/topics', 'main article']] as const) {
+    await page.goto(path)
+    await expect(page.locator(ready)).not.toHaveCount(0)
+    await expect(page.locator('a[href="/showcase"]')).toHaveCount(0)
+  }
 })
 
 test('前端換到不存在的網址顯示找不到頁面,head 為 noindex 且沒有 canonical', async ({ page }) => {
@@ -528,11 +602,11 @@ for (const path of new Set(PAGES)) {
   })
 }
 
-test('首頁與主題頁的主題、課程名稱讀資料庫;讀不到顯示「無法讀取」,不用寫死的內容頂替', async ({ page }) => {
-  await page.goto('/')
+test('主題課程頁與主題頁的主題、課程名稱讀資料庫;讀不到顯示「無法讀取」,不用寫死的內容頂替', async ({ page }) => {
+  await page.goto('/topics')
   await expect(page.getByRole('heading', { level: 2, name: '測試主題甲' })).toBeVisible()
   await page.route('**/api/topics', (r) => r.fulfill({ status: 503, body: '{}' }))
-  for (const path of ['/', '/topics/software']) {
+  for (const path of ['/topics', '/topics/software']) {
     await page.goto(path)
     await expect(page.getByText('無法讀取').first()).toBeVisible()
     await expect(page.getByText('測試主題甲', { exact: true })).toHaveCount(0)

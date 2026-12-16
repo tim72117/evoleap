@@ -5,7 +5,7 @@ import { loginHref } from '../auth/paths'
 import { courseMapId, coursePath, lessonUrl, type Course } from '../content/catalog'
 import type { MapLesson } from '../content/courseMap'
 import { useCourseName } from '../content/courseMap'
-import { lessonDocTitle, lessonLabelOf } from '../content/lessonDisplay'
+import { lessonDocTitle, lessonHeading, lessonLabelOf } from '../content/lessonDisplay'
 import { TOPIC_PATHS } from '../content/topics'
 import { ACTORS } from '../live/actors'
 import { loadScript } from '../live/scripts'
@@ -147,8 +147,8 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
       sandbox={course.slug === 'software' && lesson.id === '2.5' ? 'software-2.5' : undefined}
       prepare={prepare}
       course={{
-        docTitle: documentTitle(lessonDocTitle(lesson.title, courseName)),
-        heading: lesson.title,
+        docTitle: documentTitle(lessonDocTitle(lesson.title, courseName, lesson.seoTitle)),
+        heading: lessonHeading(lesson.title, lesson.seoTitle),
         back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',

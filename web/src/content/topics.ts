@@ -143,10 +143,19 @@ export function topicPathOfCourse(coursePath: string): string {
   return coursePath === '/courses/software' ? TOPIC_PATHS.software : coursePath
 }
 
+/** 主題課程:原本的首頁(依主題挑課的入口),搬到這個網址 */
+export const TOPIC_HOME = {
+  name: '主題課程',
+  path: '/topics',
+}
+
 /** 全部課程的清單頁(不是主題,資料庫沒有對應的欄位):跨主題列出每一門課 */
 export const COURSE_LIST = {
   name: '全部課程',
-  path: '/courses',
+  /** 站內網址:全部課程就是首頁 */
+  path: '/',
+  /** 舊網址:仍可打開(前端導回首頁),SEO 與 server 的課程頁清單還認得它 */
+  legacyPath: '/courses',
   seoTitle: '全部課程：從零基礎到 AI 互動軟體',
   description: '依主題列出所有 AI 課程：從零基礎做出自己的網站與小工具、看懂網頁怎麼運作、給孩子的網頁程式課，到打造會查資料、跑分析的 AI 互動軟體，也整理 Claude Code 的常見使用情境。可以看到每門課目前開放與規劃中的狀態。',
 }
@@ -161,9 +170,6 @@ export const CLAUDE_CODE_EXTRAS: Record<string, { tools: string[]; videoTitle?: 
   '6': { tools: ['CLAUDE.md', '/init'] },
   '7': { tools: ['/background', 'claude agents'] },
 }
-
-/** 舊網址 /topics/claude-code#<錨點> 的影片錨點 → 情境的課號(舊網址的轉址,不隨課程資料改) */
-export const CLAUDE_CODE_ANCHORS: Record<string, string> = { fork: '1', remote: '2' }
 
 /** 影片的錨點:腳本檔名去掉資料夾與副檔名(claude-code/remote.json → remote) */
 export const scenarioAnchor = (script: string): string => script.replace(/^.*\//, '').replace(/\.json$/, '')

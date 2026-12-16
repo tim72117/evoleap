@@ -1,9 +1,8 @@
 /* 全部課程清單頁。Uses the --site-* tokens defined by SiteLayout.module.css. */
 
 .container {
-  max-width: var(--site-max);
-  margin: 0 auto;
-  padding: 48px 20px 64px;
+  /* 全寬自適應 */
+  padding: 32px clamp(16px, 2.5vw, 48px) 64px;
 }
 
 .head h1 {
@@ -53,40 +52,26 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 24px 20px;
+  /* 桌面固定 3 欄,卡片隨版面寬度放大;平板 2 欄、手機 1 欄 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* 卡片:封面在上、資訊在下(手機一張一列,像影片清單) */
+/* 卡片:像影片清單,沒有外框與底色;封面圓角,下面左邊是主題圖示、右邊是課名與主題 */
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 8px 14px;
-  background: var(--site-surface);
-  border: 1px solid var(--site-border);
-  border-radius: var(--site-radius);
-  box-shadow: var(--site-shadow);
-  transition: border-color 0.2s, transform 0.2s;
-}
-
-.card:hover {
-  border-color: var(--site-accent-strong);
 }
 
 .card:focus-within {
   outline: 2px solid var(--site-accent-strong);
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .card:hover {
-    transform: translateY(-3px);
-  }
+  outline-offset: 6px;
+  border-radius: 12px;
 }
 
 /* 封面上的標籤(左上)與課名(左下) */
@@ -149,10 +134,6 @@
   outline: none;
 }
 
-.info {
-  padding: 0 8px;
-}
-
 .level {
   margin: 0 0 4px;
   color: var(--site-accent-strong);
@@ -169,6 +150,12 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 820px) {
@@ -197,7 +184,18 @@
 }
 
 .titleSr a::after {
+  content: '';
+  position: absolute;
   inset: 0;
+}
+
+.titleSr a:focus-visible {
+  outline: none;
+}
+
+.card:has(.titleSr a:focus-visible) {
+  outline: 2px solid var(--site-accent-strong);
+  outline-offset: 2px;
 }
 
 .srOnly {
@@ -214,18 +212,19 @@
   display: flex;
   gap: 8px;
   margin: 0 0 20px;
-  padding: 2px 2px 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.pills::-webkit-scrollbar {
-  display: none;
+  padding: 2px;
+  /* 標籤只排一層:放不下的(熱門度最低的)整顆換到被藏起來的第二行,不會被切一半 */
+  flex-wrap: wrap;
+  gap: 12px 8px;
+  height: 44px;
+  overflow: hidden;
 }
 
 .pill {
   flex: none;
   padding: 7px 16px;
+  line-height: 1.4;
+  white-space: nowrap;
   border: 1px solid var(--site-border);
   border-radius: 999px;
   background: var(--site-surface);
@@ -250,4 +249,252 @@
   border-color: var(--site-accent-solid);
   background: var(--site-accent-solid);
   color: var(--site-accent-contrast);
+}
+
+/* 桌面:左側欄放課程主題,右邊是熱門標籤 + 卡片;窄螢幕側欄變成上方一排會換行的膠囊 */
+.layout {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.layout:not(:has(.side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main {
+  min-width: 0;
+}
+
+.side {
+  position: sticky;
+  /* 頁首固定在上方(約 60px),側欄停在它下面 */
+  top: 80px;
+}
+
+.sideTitle {
+  margin: 0 0 10px;
+  padding: 0 12px;
+  color: var(--site-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.sideList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sideItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--site-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sideItem:hover {
+  background: color-mix(in srgb, var(--site-accent-solid) 8%, transparent);
+}
+
+.sideItem:focus-visible {
+  outline: 2px solid var(--site-accent-strong);
+  outline-offset: 2px;
+}
+
+.sideItem[aria-pressed='true'] {
+  background: var(--site-accent-solid);
+  color: var(--site-accent-contrast);
+}
+
+.sideCount {
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.pillCount {
+  margin-left: 2px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .side {
+    position: static;
+    margin-bottom: 16px;
+  }
+
+  .sideTitle {
+    display: none;
+  }
+
+  .sideList {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sideItem {
+    flex: none;
+    border: 1px solid var(--site-border);
+    border-radius: 999px;
+    background: var(--site-surface);
+    padding: 7px 16px;
+  }
+
+  .sideCount {
+    display: none;
+  }
+}
+
+/* 卡片下方:主題圖示(圓底) + 課名(最多兩行) + 主題 */
+.info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--site-text) 6%, transparent);
+}
+
+.meta {
+  min-width: 0;
+}
+
+.lessonTitle {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.topicLine {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 14px;
+}
+
+.sideName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sideName svg {
+  flex: none;
+}
+
+/* 讀取中的佔位塊(CardGridSkeleton) */
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--site-text) 8%, transparent);
+}
+
+.skeletonSide {
+  height: 34px;
+  margin-bottom: 8px;
+}
+
+.skeletonPill {
+  flex: none;
+  width: 84px;
+  height: 38px;
+  border-radius: 999px;
+}
+
+.skeletonCover {
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+}
+
+.skeletonAvatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.skeletonText {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.skeletonText span {
+  height: 14px;
+}
+
+.skeletonText span:last-child {
+  width: 55%;
+}
+
+@media (max-width: 960px) {
+  /* 窄螢幕的側欄是上方的膠囊列:佔位也排成膠囊,讀到後版面不下跳 */
+  .side .skeletonSide {
+    width: 120px;
+    margin: 0;
+    border-radius: 999px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeletonPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeletonPulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 觀看次數:眼睛 + 數字 */
+.views {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  vertical-align: bottom;
+}
+
+/* 標籤列固定高度並裁掉第二行:焦點框畫在按鈕裡面才不會被裁掉 */
+.pill:focus-visible {
+  outline: 2px solid var(--site-accent-strong);
+  outline-offset: -3px;
+}
+
+.pill[aria-pressed='true']:focus-visible {
+  outline-color: var(--site-accent-contrast);
 }

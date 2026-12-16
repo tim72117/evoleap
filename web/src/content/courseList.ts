@@ -63,7 +63,9 @@ export function useCourseList(): CourseListState {
   // 快取依語言分開:切換語言(頁面不重載時)要重讀,課程名稱才會換
   const { locale } = useLocale()
   // 登入的人也是 key 的一部分:管理員的清單多了整門課都先不公開的課,登入、登出後要重讀
-  const who = useAuth().user?.id ?? 'guest'
+  const user = useAuth().user
+  const who = user?.id ?? 'guest'
+  const admin = !!user?.isAdmin
   const key = `${locale}:${who}`
   const [res, setRes] = useState<{ key: string; state: CourseListState } | null>(null)
   const hit = listCache.get(key)
@@ -79,5 +81,7 @@ export function useCourseList(): CourseListState {
       cancelled = true
     }
   }, [key])
+  // 管理員模擬訪客或會員時,server 仍回管理員的清單(cookie 沒變):沒有主題的課(「尚未分類」,只有管理員能看)在前端拿掉
+  if (!admin && state.status === 'ready') return { status: 'ready', courses: state.courses.filter((c) => c.topicId) }
   return state
 }

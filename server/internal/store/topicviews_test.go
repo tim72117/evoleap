@@ -34,6 +34,13 @@ func TestTopicViews(t *testing.T) {
 	if got["web"] != 3 || got["kids"] != 1 || len(got) != 2 {
 		t.Errorf("觀看次數: %v(預期 web=3、kids=1)", got)
 	}
+	lessons, err := st.LessonViews(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lessons["web/0.1"] != 3 || lessons["kids/0.1"] != 1 || len(lessons) != 2 {
+		t.Errorf("每堂課觀看次數: %v(預期 web/0.1=3、kids/0.1=1)", lessons)
+	}
 }
 
 // 紀錄轉成 lesson:<key> 之後,觀看次數照樣算(中英文版共用同一個 key,同一人同一課的各語言版進度只算一次)

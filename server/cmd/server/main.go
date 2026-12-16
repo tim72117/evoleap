@@ -155,6 +155,8 @@ func main() {
 	courses := newCourseSEO(dist, load)
 	if st := cfg.Store; st != nil && courses != nil {
 		courses.loadTopic = st.TopicOf
+		courses.history = st.LessonURLRedirect
+		courses.historySince = st.LessonURLMovedSince
 	}
 	mux.Handle("GET /api/seo/page", courses.apiHandler())
 	if h := sitemapHandler(dist, open, english); h != nil {

@@ -121,6 +121,7 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 	if body, err := fs.ReadFile(dist, "404.html"); err == nil {
 		notFound = newPage(body, false)
 	}
+	redirects := loadRedirects(dist)
 	fileServer := http.FileServer(http.FS(dist))
 	gzFiles := gzipAssets(dist)
 
@@ -142,12 +143,8 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 		}
 
 		if path.Ext(name) == "" {
-			if to, ok := legacyCourseTarget(name); ok {
-				redirect(w, r, to)
-				return
-			}
-			if to, ok := courses.starterTarget(r.Context(), name); ok {
-				redirect(w, r, to)
+			// 舊網址(轉址表、改課號與刪課的紀錄):redirects.go
+			if serveRedirect(w, r, redirects, courses, name, notFound) {
 				return
 			}
 			// route 是實際提供內容的路由(沒有英文版的 /en/... 頁是對應的中文頁)
@@ -221,13 +218,17 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 
 		// /courses/tools/index.html 之類的實際檔名 → 導向頁面網址,避免重複內容。
 		if path.Base(name) == "index.html" {
-			if dir := path.Dir(name); pages[dir] != nil || courses.lessonShell(dir) != nil {
+			dir := path.Dir(name)
+			if serveRedirect(w, r, redirects, courses, dir, notFound) {
+				return
+			}
+			if pages[dir] != nil || courses.lessonShell(dir) != nil {
 				redirect(w, r, dir)
 				return
 			}
 		}
 		// 建置產物裡只給 server 讀的清單(sitemap 與課程頁,含還沒開放的課):不公開
-		if name == "/"+sitemapPagesFile || name == "/"+coursePagesFile || strings.HasPrefix(name, "/"+lessonShellDir+"/") {
+		if name == "/"+sitemapPagesFile || name == "/"+coursePagesFile || name == "/"+redirectsFile || strings.HasPrefix(name, "/"+lessonShellDir+"/") {
 			http.NotFound(w, r)
 			return
 		}
@@ -270,67 +271,13 @@ func denyInternal(w http.ResponseWriter, r *http.Request, name string, a api.Acc
 	http.NotFound(w, r)
 }
 
-// legacyCourseRedirects:tools(起步)、ai-tools(零基礎)、vibe-coding(基礎)三門課
-// 合併成 /courses/software 一門課,原本的課成為其中的階段(課程頁的 #stage-<階段 id>)。
-// 課程根網址導向對應的階段;單課網址的 slug 在合併後的課程內不重複,/courses/<舊>/<rest> 直接對應 /courses/software/<rest>。
-var legacyCourseRedirects = map[string]string{
-	"/courses/tools":       "/courses/software#stage-tools",
-	"/courses/ai-tools":    "/courses/software#stage-ai-tools",
-	"/courses/vibe-coding": "/courses/software#stage-vibe-coding-basics",
-}
-
-const softwareCourse = "/courses/software"
-
-// AI Agent 本身的頁面換成主題頁(打造 AI 互動軟體)。
-const (
-	aiAgentCourse = "/courses/ai-agent"
-	aiAppsTopic   = "/topics/ai-apps"
-)
-
-// legacyCourseTarget 回傳舊課程網址(name 已 path.Clean,含結尾斜線的變體也會命中)對應的新網址;不是舊網址時回傳 false。
-func legacyCourseTarget(name string) (string, bool) {
-	// AI Agent 沒有自己的課程頁了:課程頁與底下的章節頁都改用主題頁
-	if name == aiAgentCourse || strings.HasPrefix(name, aiAgentCourse+"/") {
-		return aiAppsTopic, true
-	}
-	for old, root := range legacyCourseRedirects {
-		if name == old {
-			return root, true
-		}
-		if rest, ok := strings.CutPrefix(name, old+"/"); ok {
-			return softwareCourse + "/" + rest, true
-		}
-	}
-	for old, root := range legacyTopicRedirects {
-		if name == old {
-			return root, true
-		}
-		if rest, ok := strings.CutPrefix(name, old+"/"); ok && legacyTopicLessons[old] {
-			return root + "/" + rest, true
-		}
-	}
-	return "", false
-}
-
-// legacyTopicRedirects:網頁怎麼運作、從做好到上線、Claude Code 工作術、給孩子的網頁程式原本是 /topics/<主題> 的主題頁,
-// 現在和其他課共用課程總覽頁(/courses/<課程>),一課一頁在 /courses/<課程>/<課號>。
-// 單課網址(/topics/web/1-2、/topics/launch/0-1、/topics/kids/0-1)的課號段沒變;Claude Code 的舊錨點(#remote、#fork)由前端轉到各情境的課頁(瀏覽器轉址會保留 #錨點)。
-var legacyTopicRedirects = map[string]string{
-	"/topics/web":         "/courses/web",
-	"/topics/launch":      "/courses/launch",
-	"/topics/claude-code": "/courses/claude-code",
-	"/topics/kids":        "/courses/kids",
-}
-
-// legacyTopicLessons:舊主題底下有單課頁的(Claude Code 的舊網址只有主題頁本身)。
-var legacyTopicLessons = map[string]bool{
-	"/topics/web":    true,
-	"/topics/launch": true,
-	"/topics/kids":   true,
-}
-
 // redirect 以 301 導向 to,保留查詢字串;to 可帶 #fragment(查詢字串會插在 fragment 之前)。
 func redirect(w http.ResponseWriter, r *http.Request, to string) {
+	redirectWith(w, r, to, http.StatusMovedPermanently)
+}
+
+// redirectWith 轉到 to(可帶 #錨點),保留查詢字串。
+func redirectWith(w http.ResponseWriter, r *http.Request, to string, status int) {
 	frag := ""
 	if i := strings.IndexByte(to, '#'); i >= 0 {
 		to, frag = to[:i], to[i:]
@@ -339,7 +286,7 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) {
 		to += "?" + r.URL.RawQuery
 	}
 	to += frag
-	http.Redirect(w, r, to, http.StatusMovedPermanently)
+	http.Redirect(w, r, to, status)
 }
 
 func setPageHeaders(w http.ResponseWriter, pg *page) {
@@ -367,16 +314,27 @@ func servePage(w http.ResponseWriter, r *http.Request, pg *page) {
 }
 
 func serveNotFound(w http.ResponseWriter, r *http.Request, pg *page) {
+	serveErrorPage(w, r, pg, http.StatusNotFound, "")
+}
+
+// serveErrorPage 以 status 回 404.html(410 也用它);cache 非空時取代頁面預設的 Cache-Control。
+func serveErrorPage(w http.ResponseWriter, r *http.Request, pg *page, status int, cache string) {
 	if pg == nil { // placeholder build 沒有 404.html
-		http.NotFound(w, r)
+		if cache != "" {
+			w.Header().Set("Cache-Control", cache)
+		}
+		http.Error(w, http.StatusText(status), status)
 		return
 	}
 	setPageHeaders(w, pg)
+	if cache != "" {
+		w.Header().Set("Cache-Control", cache)
+	}
 	body := pg.body
 	if useGzip(w, r, pg.gz) {
 		body = pg.gz
 	}
-	w.WriteHeader(http.StatusNotFound)
+	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		w.Write(body)
 	}

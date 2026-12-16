@@ -101,7 +101,7 @@ export function HomePage() {
   const titleTail = comma < 0 ? '' : t.home.introTitle.slice(comma + 1)
 
   return (
-    <SiteLayout>
+    <SiteLayout title={t.site.nav.topics}>
       <div className={styles.home}>
       <section className={styles.hero}>
         <div className={styles.heroGlow} aria-hidden="true" />

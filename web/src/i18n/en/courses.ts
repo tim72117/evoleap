@@ -35,6 +35,7 @@ export const courses: Messages['courses'] = {
   aboutHours: (hours, minutes) => `About ${hours} hr${minutes ? ` ${minutes} min` : ''}`,
   lessonCount: (n) => `${n} ${Number(n) === 1 ? 'lesson' : 'lessons'}`,
   minutes: (n) => `${n} min`,
+  views: (n) => `${n.toLocaleString('en')} ${Number(n) === 1 ? 'view' : 'views'}`,
   progressLoadFailed: "Couldn't load your learning progress",
 
   breadcrumb: 'Breadcrumb',
@@ -51,6 +52,8 @@ export const courses: Messages['courses'] = {
 
   list: {
     intro: 'All courses, grouped by topic. Courses marked “Coming soon” are still being planned, so their names and content may change.',
+    topicsLabel: 'Course topics',
+    hotTagsLabel: 'Popular tags',
     openN: (n) => `${n} ${Number(n) === 1 ? 'lesson' : 'lessons'} available`,
     draftN: (n) => `${n} ${Number(n) === 1 ? 'draft lesson' : 'draft lessons'}`,
     otherPlanned: 'More coming soon',

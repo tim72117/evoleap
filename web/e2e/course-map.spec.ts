@@ -23,7 +23,7 @@ test('兒童課程地圖由資料庫讀取', async ({ page }) => {
   await page.goto(`${gated}/courses/kids/4-1`)
   await expect(page.getByText('這一課還沒開放')).toBeVisible()
 
-  // 4.1 起課程頁與腳本寫好了,但正式機是規劃中(種子沒有掛腳本):管理員看到的也是規劃中,不連到課程頁
+  // 4.1 起課程頁與腳本寫好了,但正式機是規劃中(測試假資料比照:沒有掛腳本):管理員看到的也是規劃中,不連到課程頁
   const adminMap = page.waitForResponse((r) => r.url().endsWith('/api/courses/kids/map'))
   await page.goto('/courses/kids#map')
   const body = (await (await adminMap).json()) as { units: { lessons: { id: string; status: string }[] }[] }
@@ -102,25 +102,26 @@ for (const [name, path, scope] of [
 }
 
 // 全部課程頁的課程清單也只用資料庫(GET /api/courses):讀取中是佔位卡,讀不到是「無法讀取」,不用前端寫死的課程頂替
-test('全部課程:讀取中顯示佔位卡,讀到之後換成課程,兒童課也是一般卡片', async ({ page }) => {
+test('全部課程:讀取中顯示佔位卡,讀到之後換成課程,兒童課的卡片和其他課一樣', async ({ page }) => {
   let release: () => void = () => {}
   const gate = new Promise<void>((r) => (release = r))
   await page.route(/\/api\/courses$/, async (route) => {
     await gate
     await route.continue()
   })
-  await page.goto('/courses')
+  await page.goto('/')
   await expect(page.getByTestId('lesson-list-loading')).toBeVisible()
   await expect(page.locator('main li')).toHaveCount(0)
   release()
   await expect(page.getByTestId('lesson-list-loading')).toHaveCount(0)
-  await expect(page.locator('main li a[href="/courses/kids"]')).toBeVisible()
-  await expect(page.locator('main li a[href="/courses/software"]')).toBeVisible()
+  // 一堂課一張卡片,連結在視覺上隱藏的 h3 裡(用 count 檢查,不用 toBeVisible)
+  await expect(page.locator('main li a[href^="/courses/kids/"]')).not.toHaveCount(0)
+  await expect(page.locator('main li a[href^="/courses/software/"]')).not.toHaveCount(0)
 })
 
 test('全部課程:清單讀不到顯示無法讀取,沒有前端的課程頂替', async ({ page }) => {
   await page.route(/\/api\/courses$/, (route) => route.abort())
-  await page.goto('/courses')
+  await page.goto('/')
   await expect(page.getByTestId('lesson-list-error')).toBeVisible()
   await expect(page.getByText('無法讀取課程資訊')).toBeVisible()
   await expect(page.locator('main li')).toHaveCount(0)

@@ -37,7 +37,8 @@ try {
 const routePaths = new Set(routes.map((r) => r.path))
 const lessonPaths = seo.LESSON_ROUTES.map((r) => `${r.coursePath}/:lesson`)
 const pagePaths = new Set([...[...seo.PAGES, ...seo.COURSE_PAGES].map((p) => p.path), ...lessonPaths])
-const missing = [...routePaths].filter((p) => !pagePaths.has(p))
+// /courses 只給 /en/courses 用(中文由 server 301 到 /),沒有自己的中文 SEO 資料
+const missing = [...routePaths].filter((p) => !pagePaths.has(p) && p !== '/courses')
 const extra = [...pagePaths].filter((p) => !routePaths.has(p))
 if (missing.length || extra.length) {
   if (missing.length) console.error('這些路由在 src/seo/pages.ts、internalPages.ts 沒有 SEO 資料:', missing)
@@ -64,5 +65,7 @@ for (const route of seo.LESSON_ROUTES) {
 await write('course-pages.json', JSON.stringify(seo.courseManifest()))
 await write('sitemap-pages.json', JSON.stringify(seo.sitemapPages()))
 await write('robots.txt', seo.robotsTxt())
+// 舊網址轉址表:和前端同一份,Go server 讀(server/cmd/server/redirects.go)
+await write('redirects.json', await readFile(join(root, 'src/content/redirects.json'), 'utf8'))
 
 console.log(`seo: ${seo.PAGES.length} 頁 + ${seo.COURSE_PAGES.length} 個課程頁 + ${seo.EN_COURSE_PAGES.length} 個英文課程總覽 + ${seo.LESSON_ROUTES.length} 門課的單課頁樣板(內容由 server 填)+ ${seo.EN_PAGES.length} 個英文頁 + 404.html、course-pages.json、sitemap-pages.json、robots.txt`)

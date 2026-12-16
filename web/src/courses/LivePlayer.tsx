@@ -33,13 +33,15 @@ type Props = {
   poster?: { chapter: string; after: number }
   /** 要不要記會員的播放進度,預設要。研發頁的預覽播放器不記,免得把研發時的試播算成學員的進度 */
   saveProgress?: boolean
+  /** 要不要記「打開了這一課」(觀看次數用),預設跟 saveProgress;不存進度但仍算上課的頁(Claude Code 情境)設 true */
+  trackView?: boolean
   /** 外層把播放器隱藏(沒有卸載)時設為 true:暫停播放,免得看不到畫面還聽得到旁白。再顯示時不會自動接著播 */
   paused?: boolean
   /** 腳本載好、可以播了(或載入失敗、畫面顯示錯誤了):外層蓋著封面時,到這時才讓人按 */
   onSettled?: () => void
 }
 
-export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ script, title, onTime, onCues, poster, saveProgress = true, paused = false, onSettled }, ref) {
+export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ script, title, onTime, onCues, poster, saveProgress = true, trackView = saveProgress, paused = false, onSettled }, ref) {
   const boxRef = useRef<HTMLDivElement>(null)
   const shellRef = useRef<Shell | null>(null)
   const onTimeRef = useRef(onTime)
@@ -63,7 +65,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
   const { status, user } = useAuth()
   const memberId = saveProgress ? (user?.id ?? null) : null
   // 訪客打開這一課與播放的時間要記下來;不記進度的預覽播放器也不記
-  const guest = useGuestView(saveProgress ? `live:${script}` : null, () => shellRef.current?.playing ?? false)
+  const guest = useGuestView(trackView ? `live:${script}` : null, () => shellRef.current?.playing ?? false)
   // 載入失敗也回報(訪客紀錄用來找出打開了卻沒有播放的原因)
   useEffect(() => {
     if (error) guest.fail(error)

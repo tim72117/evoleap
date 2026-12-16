@@ -361,3 +361,10 @@
 .site .devLink:hover {
   opacity: 1;
 }
+
+/* 全寬版面(全部課程頁):頁首、頁尾跟著鋪滿,左右留白隨視窗寬度放大 */
+.wide .headerInner,
+.wide .footerInner {
+  max-width: none;
+  padding-inline: clamp(16px, 2.5vw, 48px);
+}

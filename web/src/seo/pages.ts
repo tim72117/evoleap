@@ -7,7 +7,7 @@
 // - 瀏覽器:usePageMeta(App.tsx)在切換頁面時套用同一份資料。
 // 文章、文件從既有的目錄資料推導;新增其他類型的頁面時,在下方 PAGES 加一筆(內部頁加在 internalPages.ts)。
 import { documentTitle, SITE_NAME, SITE_ORIGIN, SITE_TAGLINE } from '../site/siteInfo'
-import { HOME_INTRO } from '../content/topics'
+import { COURSE_LIST, HOME_INTRO, TOPIC_HOME } from '../content/topics'
 import { isCoursePage } from './coursePages'
 import { EN_ALTERNATES, EN_PAGES, EN_PREFIX } from './enPages'
 import { MEMBER_SECTIONS, memberSectionTitle } from '../member/sections'
@@ -57,7 +57,7 @@ const HOME: PageMeta = {
   path: '/',
   sitemapPriority: 1,
   title: documentTitle(),
-  description: HOME_INTRO.description,
+  description: COURSE_LIST.description,
   jsonLd: [
     ld({
       '@graph': [
@@ -144,8 +144,17 @@ const SHOWCASE_PAGE: PageMeta = {
   sitemapPriority: 0.3,
 }
 
+/** 主題課程(home/HomePage.tsx):原本的首頁搬到這裡,依主題挑課的入口 */
+const TOPICS_PAGE: PageMeta = {
+  path: TOPIC_HOME.path,
+  sitemapPriority: 0.9,
+  title: documentTitle(TOPIC_HOME.name),
+  description: HOME_INTRO.description,
+}
+
 export const PAGES: PageMeta[] = [
   HOME,
+  TOPICS_PAGE,
   SHOWCASE_PAGE,
   ...LEGAL_PAGES,
   LOGIN_PAGE,
@@ -208,7 +217,8 @@ export async function resolvePage(pathname: string): Promise<PageMeta | null> {
 
 /** 這一頁的各語言網址(有英文版的頁才有,含自己;hreflang 與 sitemap 用);沒有就空陣列 */
 export function languageAlternates(path: string, lang?: 'en'): { lang: string; path: string }[] {
-  const zh = lang === 'en' ? path.slice(EN_PREFIX.length) : path
+  // 英文的全部課程 /en/courses 對應中文首頁 /(中文 /courses 由 server 301 到 /)
+  const zh = lang === 'en' ? (path === `${EN_PREFIX}/courses` ? '/' : path.slice(EN_PREFIX.length)) : path
   const en = EN_ALTERNATES.get(zh)
   return en ? [{ lang: 'zh-Hant', path: zh }, { lang: 'en', path: en }, { lang: 'x-default', path: zh }] : []
 }

@@ -324,7 +324,7 @@ func (s *Store) CreateLesson(ctx context.Context, user, courseID string, l NewLe
 }
 
 // RenameLesson 改一課的課號(也就是網址裡的那一段):課本身、掛在這一課的腳本與草稿、英文譯文(含原文與修改歷史)一起換成新課號,
-// 順序與單元不變。學習進度用腳本路徑記,不受影響。開放中的課改了舊網址就失效,呼叫的人要自己確定。
+// 順序與單元不變。學習進度用腳本路徑記,不受影響。舊網址記進單課網址歷史,會轉到新的(見 lessonurls.go)。
 func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID string) error {
 	if !itemIDPattern.MatchString(newID) {
 		return invalid("課號只能用小寫英數、. 和 -(最多 32 字)")
@@ -336,10 +336,11 @@ func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID s
 		if err := requireCourse(tx, courseID); err != nil {
 			return err
 		}
-		if ok, err := exists(tx, &lessonRow{}, "course_id = ? AND id = ?", courseID, oldID); err != nil {
-			return err
-		} else if !ok {
+		var old lessonRow
+		if err := tx.First(&old, "course_id = ? AND id = ?", courseID, oldID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
+		} else if err != nil {
+			return err
 		}
 		var ids []string
 		if err := tx.Model(&lessonRow{}).Where("course_id = ?", courseID).Pluck("id", &ids).Error; err != nil {
@@ -385,7 +386,13 @@ func (s *Store) RenameLesson(ctx context.Context, user, courseID, oldID, newID s
 		if err := sb.retargetLesson(tx, courseID, oldID, newID); err != nil {
 			return err
 		}
-		return s.recordChange(tx, user, "lesson.rename", courseID+" "+oldID, map[string]string{"from": oldID, "to": newID})
+		at := now()
+		if slug := LessonSlug(staged, oldID); slug != LessonSlug(staged, newID) {
+			if err := addLessonURL(tx, courseID, slug, old.Key, at); err != nil {
+				return err
+			}
+		}
+		return s.recordChangeAt(tx, at, user, "lesson.rename", courseID+" "+oldID, map[string]string{"from": oldID, "to": newID})
 	})
 }
 
@@ -424,7 +431,11 @@ func (s *Store) DeleteLesson(ctx context.Context, user, courseID, lessonID strin
 		if err := dropTranslations(tx, user, I18nLesson, courseID+"/"+lessonID); err != nil {
 			return err
 		}
-		return s.recordChange(tx, user, "lesson.delete", courseID+" "+lessonID, l)
+		at := now()
+		if err := addLessonURL(tx, courseID, LessonSlug(courseID == stagedCourseID, lessonID), l.Key, at); err != nil {
+			return err
+		}
+		return s.recordChangeAt(tx, at, user, "lesson.delete", courseID+" "+lessonID, l)
 	})
 }
 
