@@ -1,97 +1,152 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { groupByTopic, useCourseList, type CourseListItem } from '../content/courseList'
-import { useCourseMap } from '../content/courseMap'
+import { useCourseList, type CourseListItem } from '../content/courseList'
+import { useCourseMapStates, type CourseAccess, type CourseArtKind } from '../content/courseMap'
+import { lessonLink } from './overviewModel'
 import { ACCESS_LABEL } from '../content/levels'
 import { COURSE_LIST } from '../content/topics'
 import { useT } from '../i18n/I18nProvider'
-import { sortByViews, useTopicOpened, useTopicViews } from '../home/useTopicViews'
 import { SiteLayout } from '../site/SiteLayout'
 import styles from './CourseList.module.css'
+import { PosterCover } from './PosterCover'
 import { LessonListStatus } from './LessonGroup'
 
-// 全部課程:有哪些課、怎麼分組、課名、簡介、主題名稱與標語都讀資料庫(GET /api/courses),依主題一組一組列出。
-// 卡片上的階段、存取方式、已開放幾課照各課的課程地圖(useCourseMap)。規劃中的課不顯示課數(levels.ts:不寫未確認的堂數)。
 
-function CourseCard({ course }: { course: CourseListItem }) {
-  const t = useT()
-  const state = useCourseMap(course.id)
-  const map = state.status === 'ready' ? state.map : undefined
-  // 先不公開的單元(階段)不算;管理員全部算(要逐堂預覽草稿)
+type Card = {
+  key: string
+  seed: string
+  art?: CourseArtKind
+  title: string
+  summary?: string
+  course: string
+  topicId: string
+  /** 單元簡稱(起步、基礎…) */
+  unit?: string
+  to: string | null
+  status: 'open' | 'draft' | 'planned'
+  access: CourseAccess | null
+  minutes?: number
+  /** 大字底紋(課號) */
+  mark?: string
+}
+
+// 全部課程清單以「一堂課」為單位:每門課照課程地圖展開成一堂一堂的卡片(只列已開放的課;管理員多列草稿)。
+// 整門課還沒有任何開放的課時,用一張「規劃中」的課程卡頂替,連到課程頁。
+function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: boolean } {
   const admin = !!useAuth().user?.isAdmin
-  const units = (admin ? map?.units : map?.units.filter((u) => !u.hidden)) ?? []
-  const level = units
-    .filter((u) => u.label)
-    .map((u) => t.courses.levelName(u.label!))
-    .join('・')
-  const access = map ? ACCESS_LABEL[map.access] : null
-  const open = map ? units.flatMap((u) => u.lessons).filter((l) => l.status === 'open').length : null
-  // 草稿的課(伺服器只給管理員,其他人的地圖沒有 draft);只在管理員的卡片上標出有幾堂
-  const drafts = admin && map ? units.flatMap((u) => u.lessons).filter((l) => l.status === 'draft').length : 0
-  // 整門課都先不公開的課,管理員以外(例如模擬訪客時伺服器仍當管理員)不列
-  if (!admin && map && map.units.length > 0 && map.units.every((u) => u.hidden)) return null
-  // 沒有自己總覽頁的課(overview === false,主題頁就是介紹):卡片連到主題頁;其他連 /courses/<id>(不看地圖有沒有讀到)
-  const to = course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`
+  const states = useCourseMapStates(courses.map((c) => c.id))
+  const cards: Card[] = []
+  let loading = false
+  for (const course of courses) {
+    const st = states[course.id]
+    if (!st || st.status === 'loading') {
+      loading = true
+      continue
+    }
+    const map = st.status === 'ready' ? st.map : undefined
+    const units = (admin ? map?.units : map?.units.filter((u) => !u.hidden)) ?? []
+    if (!admin && map && map.units.length > 0 && map.units.every((u) => u.hidden)) continue
+    const lessons = units.flatMap((u) => u.lessons.map((l) => ({ l, u }))).filter(({ l }) => l.status === 'open' || (admin && l.status === 'draft'))
+    for (const { l, u } of lessons) {
+      const to = lessonLink(course.id, l)
+      cards.push({
+        key: `${course.id}/${l.id}`,
+        seed: `${course.id}/${l.id}`,
+        art: course.art,
+        title: l.title,
+        summary: l.summary,
+        course: course.title,
+        topicId: course.topicId,
+        unit: u.label,
+        to: to && (l.status === 'draft' ? `${to}?draft=1` : to),
+        status: l.status,
+        access: l.access,
+        minutes: l.minutes,
+        mark: l.id,
+      })
+    }
+    if (lessons.length === 0) {
+      cards.push({
+        key: course.id,
+        seed: course.id,
+        art: course.art,
+        title: course.title,
+        summary: course.summary,
+        course: course.title,
+        topicId: course.topicId,
+        to: course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`,
+        status: 'planned',
+        access: null,
+      })
+    }
+  }
+  return { cards, loading }
+}
+
+function LessonCard({ card }: { card: Card }) {
+  const t = useT()
+  const tags = (
+    <span className={styles.tags}>
+      {card.status === 'draft' && <span className={styles.tag}>{t.home.map.draft}</span>}
+      {card.status === 'planned' && <span className={styles.tag}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>}
+      {card.status !== 'planned' && card.access && ACCESS_LABEL[card.access] && <span className={styles.tag}>{t.courses.accessName(ACCESS_LABEL[card.access]!)}</span>}
+      {!!card.minutes && <span className={styles.tag}>{t.courses.minutes(card.minutes)}</span>}
+    </span>
+  )
   return (
-    <li className={styles.card}>
-      <p className={styles.badges}>
-        {level && <span className={styles.level}>{level}</span>}
-        {access && <span className={styles.badge}>{t.courses.accessName(access)}</span>}
-      </p>
-      {/* 開放幾課、規劃中的標籤和標題同一行、靠右 */}
-      <div className={styles.titleRow}>
-        <h3>
-          <Link to={to}>{course.title}</Link>
-        </h3>
-        {open === null ? null : open > 0 || drafts > 0 ? (
-          // 已開放(正式)與草稿分開標;草稿只有管理員看得到
-          <span className={styles.badgeEnd}>
-            {open > 0 && <span className={`${styles.badge} ${styles.badgeOpen}`}>{t.courses.list.openN(open)}</span>}
-            {drafts > 0 && <span className={styles.badge}>{t.courses.list.draftN(drafts)}</span>}
-          </span>
-        ) : (
-          <span className={`${styles.badge} ${styles.badgePlanned} ${styles.badgeEnd}`}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>
-        )}
+    <li className={`${styles.card} cardHover`}>
+      <PosterCover id={card.seed} title={card.title} summary={card.summary} mark={card.mark}>
+        {tags}
+        <h3 className={styles.titleSr}>{card.to ? <Link to={card.to}>{card.title}</Link> : card.title}</h3>
+      </PosterCover>
+      <div className={styles.info}>
+        <p className={styles.level}>{[card.course, card.unit && t.courses.levelName(card.unit)].filter(Boolean).join(' · ')}</p>
+        {card.summary && <p className={styles.summary}>{card.summary}</p>}
       </div>
-      {course.summary && <p className={styles.summary}>{course.summary}</p>}
     </li>
+  )
+}
+
+function LessonGrid({ courses }: { courses: CourseListItem[] }) {
+  const t = useT()
+  const { cards, loading } = useLessonCards(courses)
+  const [topic, setTopic] = useState('')
+  if (cards.length === 0) return <LessonListStatus state={loading ? 'loading' : 'error'} />
+  // 主題膠囊:照課程清單的順序列出有卡片的主題
+  const topics = [...new Map(courses.filter((c) => cards.some((k) => k.topicId === c.topicId)).map((c) => [c.topicId, c.topic])).entries()]
+  const shown = topic ? cards.filter((c) => c.topicId === topic) : cards
+  return (
+    <>
+      {topics.length > 1 && (
+        <div className={styles.pills} role="group" aria-label={t.home.home.filterLabel}>
+          {[['', t.home.home.categories.all], ...topics].map(([id, name]) => (
+            <button key={id || 'all'} type="button" className={styles.pill} aria-pressed={topic === id} onClick={() => setTopic(id)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className={styles.grid}>
+        {shown.map((c) => (
+          <LessonCard key={c.key} card={c} />
+        ))}
+      </ul>
+    </>
   )
 }
 
 export function CourseListPage() {
   const t = useT()
   const list = useCourseList()
-  // 觀看次數多的主題排前面(還沒讀到次數時照資料庫的順序)
-  const topicViews = useTopicViews()
-  const topicOpened = useTopicOpened()
   return (
     <SiteLayout title={t.courses.list.seoTitle}>
       <div className={styles.container}>
-        <header className={styles.head}>
-          <h1>{COURSE_LIST.name}</h1>
-          <p>{t.courses.list.intro}</p>
-        </header>
+        <h1 className={styles.srOnly}>{COURSE_LIST.name}</h1>
         {list.status !== 'ready' ? (
           <LessonListStatus state={list.status} />
         ) : (
-          sortByViews(groupByTopic(list.courses), (g) => g.topicId, topicViews, topicOpened).map((g, i) => (
-            <section key={`${g.topic}-${i}`} className={styles.topic} aria-labelledby={`courses-topic-${i}`}>
-              <div className={styles.topicHead}>
-                <div>
-                  <h2 id={`courses-topic-${i}`}>{g.topic}</h2>
-                  <p>{g.topicSlogan}</p>
-                </div>
-                <Link className={styles.mapLink} to={g.topicPath}>
-                  {t.courses.list.viewMap} <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-              <ul className={styles.grid}>
-                {g.courses.map((c) => (
-                  <CourseCard key={c.id} course={c} />
-                ))}
-              </ul>
-            </section>
-          ))
+          <LessonGrid courses={list.courses} />
         )}
       </div>
     </SiteLayout>

@@ -8,8 +8,10 @@ import { zh } from '../i18n/zh'
 
 vi.mock('../content/courseMap', async (orig) => ({
   ...(await orig<typeof import('../content/courseMap')>()),
-  useCourseMap: (id: string): CourseMapState =>
-    id === 'software'
+  useCourseMapStates: (ids: string[]): Record<string, CourseMapState> => Object.fromEntries(ids.map((id) => [id, mapOf(id)])),
+}))
+function mapOf(id: string): CourseMapState {
+  return id === 'software'
       ? {
           status: 'ready',
           map: {
@@ -17,7 +19,7 @@ vi.mock('../content/courseMap', async (orig) => ({
             title: '做出自己的軟體',
             access: 'login-free',
             units: [
-              { id: '1', title: '起步', subtitle: '', label: '起步', lessons: [{ id: '1.1', title: 'a', summary: '', access: 'free', status: 'open' }, { id: '1.2', title: 'b', summary: '', access: 'free', status: 'planned' }] },
+              { id: '1', title: '起步', subtitle: '', label: '起步', lessons: [{ id: '1.1', title: 'a', summary: '', access: 'free', status: 'open', script: 'a.json' }, { id: '1.2', title: 'b', summary: '', access: 'free', status: 'planned' }] },
               { id: '2', title: '藏起來', subtitle: '', hidden: true, lessons: [{ id: '2.1', title: 'c', summary: '', access: 'free', status: 'open' }] },
             ],
           },
@@ -34,8 +36,8 @@ vi.mock('../content/courseMap', async (orig) => ({
                 units: [{ id: '1', title: '待融入', subtitle: '', hidden: true, lessons: [{ id: '1.1', title: 'd', summary: '', access: 'free', status: 'draft', script: 'x.json' }, { id: '1.2', title: 'e', summary: '', access: 'free', status: 'draft', script: 'y.json' }] }],
               },
             }
-          : { status: 'loading' },
-}))
+          : { status: 'loading' }
+}
 let list: CourseListState = { status: 'loading' }
 vi.mock('../content/courseList', async (orig) => ({ ...(await orig<typeof import('../content/courseList')>()), useCourseList: () => list }))
 let admin = false
@@ -72,7 +74,7 @@ describe('CourseListPage', () => {
   it('讀取中顯示佔位', () => {
     const html = render({ status: 'loading' })
     expect(html).toContain('data-testid="lesson-list-loading"')
-    expect(html).not.toContain('<section')
+    expect(html).not.toContain('<li')
   })
 
   it('讀不到顯示「無法讀取課程資訊」', () => {
@@ -81,53 +83,44 @@ describe('CourseListPage', () => {
     expect(html).toContain('無法讀取課程資訊')
   })
 
-  it('依主題分組、課名連到 /courses/<id>、主題連結與卡片標籤', () => {
-    const html = render({ status: 'ready', courses: [item('software', 'S', { summary: '簡介文字', topicPath: '/topics/software' }), item('kids', 'K')] })
-    expect(html.match(/<section/g)).toHaveLength(2)
-    expect([...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1])).toEqual(['S', 'K'])
-    expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/topics/software', '/courses/software', '/courses/kids', '/courses/kids'])
-    expect(html).toContain('簡介文字')
-    expect(html).toContain(zh.courses.list.openN(1))
-    expect(html).toContain(zh.courses.levelName('起步'))
+  it('以單堂課為單位:只列已開放的課,連到單課網址,不列隱藏單元與規劃中的課', () => {
+    const html = render({ status: 'ready', courses: [item('software', 'S', { summary: '簡介文字' })] })
+    expect(html.match(/<li/g)).toHaveLength(1)
+    expect([...html.matchAll(/<h3[^>]*><a href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/courses/software/1-1'])
+    expect(html).toContain('>a<')
+    expect(html).toContain('課 software')
+    expect(html).not.toContain('>b<')
+    expect(html).not.toContain('>c<')
   })
 
-  it('overview:false 的課卡片連主題頁;其他連 /courses/<id>;advanced(無 overview 欄位、單元沒課)連 /courses/advanced', () => {
+  it('整門課沒有開放的課:用一張規劃中的課程卡,連到課程頁(overview:false 連主題頁)', () => {
     const html = render({
       status: 'ready',
-      courses: [
-        item('software', 'S', { topicPath: '/topics/software' }),
-        item('agent', 'A', { topicPath: '/topics/ai-apps', overview: false }),
-        item('advanced', 'A', { topicPath: '/topics/ai-apps' }),
-      ],
+      courses: [item('agent', 'A', { topicPath: '/topics/ai-apps', overview: false })],
     })
-    const hrefs = [...html.matchAll(/<h3><a href="([^"]*)"/g)].map((m) => m[1])
-    expect(hrefs).toEqual(['/courses/software', '/topics/ai-apps', '/courses/advanced'])
+    expect([...html.matchAll(/<h3[^>]*><a href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/topics/ai-apps'])
+    expect(html).toContain(zh.courses.planned)
   })
 
-  it('地圖還在讀時連結不變(overview:false 仍連主題頁、其他仍連 /courses/<id>)', () => {
-    const html = render({
-      status: 'ready',
-      courses: [item('loading1', 'L', { topicPath: '/topics/l', overview: false }), item('loading2', 'L', { topicPath: '/topics/l' })],
-    })
-    const hrefs = [...html.matchAll(/<h3><a href="([^"]*)"/g)].map((m) => m[1])
-    expect(hrefs).toEqual(['/topics/l', '/courses/loading2'])
+  it('地圖還在讀時先不列該門課', () => {
+    const html = render({ status: 'ready', courses: [item('loading1', 'L')] })
+    expect(html).not.toContain('<li')
   })
 })
 
 describe('CourseListPage:管理員與草稿課', () => {
   const courses = [item('software', 'S'), item('dev', 'S')]
-  it('一般人:全部單元都先不公開的課不列、不標草稿', () => {
+  it('一般人:全部單元都先不公開的課不列、不列草稿', () => {
     admin = false
     const html = render({ status: 'ready', courses })
     expect(html).not.toContain('/courses/dev')
-    expect(html).not.toContain(zh.courses.list.draftN(2))
   })
-  it('管理員:列出隱藏的課,卡片標草稿課數,整張卡片連到課程頁', () => {
+  it('管理員:列出隱藏課的草稿,標草稿、連到單課網址(?draft=1)', () => {
     admin = true
     const html = render({ status: 'ready', courses })
     admin = false
-    expect(html).toContain('href="/courses/dev"')
-    expect(html).toContain(zh.courses.list.draftN(2))
+    expect(html).toContain('href="/courses/dev/1-1?draft=1"')
+    expect(html).toContain(zh.home.map.draft)
   })
 })
 

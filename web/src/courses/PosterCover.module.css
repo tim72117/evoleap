@@ -1,0 +1,229 @@
+/* 海報式封面。字級用容器寬度(cqw),窄卡與寬卡都縮放得一致。 */
+.poster {
+  --bg: #111;
+  --fg: #fff;
+  --hl: var(--site-accent);
+  --line: color-mix(in srgb, var(--fg) 45%, transparent);
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: calc(var(--site-radius) - 2px);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.dark {
+  --bg: color-mix(in srgb, var(--site-accent-solid) 88%, #000);
+  --hl: color-mix(in srgb, var(--site-highlight) 38%, #ffe7a8);
+}
+
+.paper {
+  --bg: color-mix(in srgb, var(--site-highlight) 24%, #fbf6ea);
+  --fg: #1d1a14;
+  --hl: var(--site-highlight);
+}
+
+.bold {
+  --bg: color-mix(in srgb, var(--site-highlight) 72%, #000);
+  --hl: color-mix(in srgb, var(--site-highlight) 38%, #ffe7a8);
+}
+
+/* 背景:光暈 + 點陣,深色與主色底再轉色相,讓每張不同色系 */
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(70% 90% at 100% 0%, color-mix(in srgb, var(--hl) 55%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--fg) 16%, transparent) 1px, transparent 1.4px) 0 0 / 4.2cqw 4.2cqw,
+    var(--bg);
+}
+
+.bg {
+  filter: hue-rotate(var(--hue));
+}
+
+.body {
+  position: absolute;
+  inset: 14cqw 5.5cqw 5cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2cqw;
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--hl);
+  font-size: 4.2cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.head {
+  margin: 0;
+  font-size: 7.8cqw;
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.head em {
+  color: var(--hl);
+  font-style: normal;
+}
+
+/* 關鍵詞方塊:細框、小字 */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.8cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.words li {
+  padding: 0.8cqw 2.4cqw;
+  border: 1px solid var(--line);
+  border-radius: 1.2cqw;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: 3.5cqw;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 版型 bigmark:右側超大的課號當底紋 */
+.mark {
+  position: absolute;
+  right: 3cqw;
+  bottom: -6cqw;
+  z-index: -1;
+  color: color-mix(in srgb, var(--hl) 28%, transparent);
+  font-size: 50cqw;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  pointer-events: none;
+}
+
+.stack .mark,
+.frame .mark,
+.split .mark {
+  display: none;
+}
+
+.bigmark .head {
+  max-width: 78%;
+}
+
+.bigmark .words li {
+  border: 0;
+  padding-left: 0;
+  background: none;
+  color: var(--hl);
+}
+
+.bigmark .words li::before {
+  content: '＋ ';
+}
+
+/* 版型 split:右側斜切色塊,關鍵詞直排在色塊上 */
+.split::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 36%;
+  background: color-mix(in srgb, var(--hl) 92%, #000 8%);
+  clip-path: polygon(26% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.split .body {
+  right: 4cqw;
+  display: grid;
+  grid-template-columns: 1fr 26%;
+  align-content: end;
+  column-gap: 5cqw;
+}
+
+.split .kicker,
+.split .head {
+  grid-column: 1;
+}
+
+.split .words {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.6cqw;
+}
+
+.split .words li {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #1d1a14;
+  white-space: normal;
+}
+
+
+/* 版型 frame:細框與角標,關鍵詞用斜線串成一行 */
+.frame::before {
+  content: '';
+  position: absolute;
+  inset: 2.6cqw;
+  z-index: -1;
+  border: 1px solid var(--line);
+  border-radius: 1.6cqw;
+}
+
+.frame .body {
+  inset: 14cqw 7cqw 6.5cqw;
+}
+
+.frame .words {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  gap: 0;
+}
+
+.frame .words li {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--hl);
+}
+
+.frame .words li + li::before {
+  content: '／';
+  margin: 0 1.4cqw;
+  color: var(--line);
+}
+
+/* 窄卡:關鍵詞只留兩個 */
+@container (max-width: 260px) {
+  .words li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .poster .bg {
+    transition: transform 0.5s ease;
+  }
+  :global(.cardHover):hover .bg {
+    transform: scale(1.06) rotate(var(--tilt));
+  }
+}

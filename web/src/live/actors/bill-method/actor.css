@@ -1,0 +1,44 @@
+/* 網頁大小呈現(look: card):字級由 webSize 設在 root 上,這裡全部用 em;窄畫面(bm-narrow)改成較少欄 */
+.A-bill-method { --bm-ink: #3a2e22; --bm-line: #e3d8c8; --bm-on: #c2410c; --bm-soft: #fff1e6; display: block; width: 100%; height: 100%; box-sizing: border-box; padding: 1em; overflow: auto; background: transparent; color: var(--bm-ink); font-family: inherit; }
+.A-bill-method .bm-board { max-width: 60em; margin: 0 auto; display: grid; gap: 1.1em; }
+.A-bill-method .bm-sec { display: grid; gap: 0.9em; }
+.A-bill-method .bm-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; }
+.A-bill-method .bm-lab { font-size: 0.9em; color: #7d6a55; margin-right: 0.2em; }
+.A-bill-method .bm-note { font-size: 0.88em; color: #7d6a55; flex: 1 1 12em; }
+.A-bill-method .bm-chip { padding: 0.35em 1em; min-height: 2.2em; border: 1px solid var(--bm-line); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 0.92em; cursor: default; }
+.A-bill-method button.bm-chip { cursor: pointer; }
+.A-bill-method .bm-chip.is-on { border-color: var(--bm-on); background: var(--bm-on); color: #fff; font-weight: 700; }
+.A-bill-method .bm-track { display: flex; align-items: stretch; gap: 0.2em; }
+.A-bill-method .bm-track .bm-card { flex: 1 1 0; min-width: 0; }
+.A-bill-method .bm-arrow { flex: 0 0 1.4em; align-self: center; height: 0.2em; border-radius: 1em; background: var(--bm-line); position: relative; }
+.A-bill-method .bm-arrow::after { content: ''; position: absolute; right: -0.05em; top: 50%; width: 0.5em; height: 0.5em; border-top: 0.2em solid var(--bm-line); border-right: 0.2em solid var(--bm-line); transform: translateY(-50%) rotate(45deg); }
+.A-bill-method .bm-arrow.is-lit { background: var(--bm-on); }
+.A-bill-method .bm-arrow.is-lit::after { border-color: var(--bm-on); }
+.A-bill-method .bm-card { display: grid; justify-items: center; align-content: start; gap: 0.25em; padding: 0.8em 0.5em 0.7em; border: 2px solid var(--bm-line); border-radius: 0.9em; background: #fff; color: #5c4d3e; font: inherit; text-align: center; cursor: default; transition: border-color 0.2s, background 0.2s, color 0.2s; }
+.A-bill-method button.bm-card { cursor: pointer; }
+.A-bill-method button.bm-card:hover { border-color: var(--bm-on); }
+.A-bill-method button.bm-card:focus-visible, .A-bill-method button.bm-chip:focus-visible { outline: 2px solid var(--bm-on); outline-offset: 2px; }
+.A-bill-method .bm-card .bm-ico { width: 2.8em; height: 2.8em; color: #b8a994; }
+.A-bill-method .bm-card b { font-size: 0.95em; font-weight: 700; }
+.A-bill-method .bm-card span { font-size: 0.82em; color: #7d6a55; }
+.A-bill-method .bm-card.is-lit { border-color: #f0b48a; background: #fffaf5; }
+.A-bill-method .bm-card.is-lit .bm-ico { color: var(--bm-on); }
+.A-bill-method .bm-card.is-on { border-color: var(--bm-on); background: var(--bm-soft); color: var(--bm-on); }
+.A-bill-method .bm-card.is-on .bm-ico { color: var(--bm-on); }
+.A-bill-method .bm-loop { display: flex; align-items: center; gap: 0.5em; font-size: 0.88em; color: #9a8a76; }
+.A-bill-method .bm-loop .bm-ico { width: 1.6em; height: 1.6em; }
+.A-bill-method .bm-loop.is-lit { color: var(--bm-on); }
+.A-bill-method .bm-grid { display: grid; gap: 0.8em; }
+.A-bill-method .bm-grid.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.A-bill-method .bm-grid.is-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.A-bill-method.bm-narrow .bm-grid.is-4, .A-bill-method.bm-narrow .bm-grid.is-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.A-bill-method.bm-narrow .bm-track { flex-wrap: wrap; }
+.A-bill-method.bm-narrow .bm-track .bm-card { flex: 1 1 40%; }
+.A-bill-method.bm-narrow .bm-arrow { display: none; }
+.A-bill-method .bm-detail { margin: 0; min-height: 3.4em; padding: 0.7em 0.9em; border-radius: 0.8em; background: var(--bm-soft); color: var(--bm-ink); font-size: 0.95em; line-height: 1.6; }
+.A-bill-method .bm-detail:empty { background: transparent; }
+.A-bill-method .bm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em; min-height: 2.4em; }
+.A-bill-method .bm-hint { flex: 1 1 14em; margin: 0; color: #7d6a55; font-size: 0.9em; }
+.A-bill-method .bm-again { padding: 0.4em 1em; min-height: 2.4em; border: 1px solid var(--bm-line); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 0.9em; cursor: default; opacity: 0.5; }
+.A-bill-method button.bm-again { cursor: pointer; }
+.A-bill-method .bm-again.is-ready { opacity: 1; }

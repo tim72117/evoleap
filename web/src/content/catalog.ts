@@ -44,7 +44,7 @@ export const COURSES: Course[] = [
   { slug: 'print3d', lessonPages: true, planned: [] },
   { slug: 'onagent', lessonPages: true, planned: [] },
   // 還沒上正式站:網址打得開,但不收錄
-  { slug: 'profit', lessonPages: false, planned: [], hidden: true },
+  { slug: 'profit', lessonPages: true, planned: [], hidden: true },
   { slug: 'advanced', lessonPages: false, planned: ['1', '2', '3', '4'], level: 'AI 互動軟體 進階' },
 ]
 

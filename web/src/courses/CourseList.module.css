@@ -53,19 +53,25 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* 卡片:封面在上、資訊在下(手機一張一列,像影片清單) */
 .card {
   position: relative;
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 8px 14px;
   background: var(--site-surface);
   border: 1px solid var(--site-border);
   border-radius: var(--site-radius);
+  box-shadow: var(--site-shadow);
+  transition: border-color 0.2s, transform 0.2s;
 }
 
 .card:hover {
@@ -74,85 +80,95 @@
 
 .card:focus-within {
   outline: 2px solid var(--site-accent-strong);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.badges {
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* 封面上的標籤(左上)與課名(左下) */
+.tags {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin: 0;
+  gap: 6px;
 }
 
-.level {
-  color: var(--site-accent-strong);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.badge {
+.tag {
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--site-surface-2);
-  color: var(--site-muted);
-  font-size: 13px;
+  background: color-mix(in srgb, var(--site-surface) 88%, transparent);
+  color: var(--site-text);
+  font-size: 12.5px;
   font-weight: 700;
+  backdrop-filter: blur(6px);
 }
 
-.badgeOpen {
+.tagOpen {
   background: var(--site-accent-solid);
   color: var(--site-accent-contrast);
 }
 
-.titleRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px 10px;
-  margin: 10px 0 6px;
-}
-
-.card h3 {
+.title {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
   margin: 0;
-  min-width: 0;
-  font-size: 18px;
-  line-height: 1.45;
+  color: #fff;
+  font-size: clamp(16px, 1.6vw, 19px);
+  line-height: 1.35;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 45%);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-/* 狀態標籤固定在標題那一行的右側,標題太長時只有標題換行 */
-.badgeEnd {
-  flex: none;
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-/* 已開放與草稿兩個標籤並排時隔開一點 */
-.badgeEnd > .badge + .badge {
-  margin-left: 6px;
-}
-
-.card h3 a {
+.title a {
   color: inherit;
   text-decoration: none;
 }
 
-/* 整張卡片都可以點 */
-.card h3 a::after {
+/* 整個封面都可以點(封面本身裁切) */
+.title a::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -400px 0 -12px;
 }
 
-.card h3 a:focus-visible {
+.title a:focus-visible {
   outline: none;
+}
+
+.info {
+  padding: 0 8px;
+}
+
+.level {
+  margin: 0 0 4px;
+  color: var(--site-accent-strong);
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
 .summary {
   margin: 0;
   color: var(--site-muted);
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 820px) {
@@ -162,10 +178,76 @@
 
   .grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .title {
+    font-size: 19px;
   }
 }
 
-/* 規劃中:靠右 */
-.badgePlanned {
-  margin-left: auto;
+/* 海報封面:課名已畫在封面上,h3 只留給讀屏與整張封面的連結 */
+.titleSr {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.titleSr a::after {
+  inset: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 主題篩選膠囊:手機一排可橫向捲動 */
+.pills {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  flex: none;
+  padding: 7px 16px;
+  border: 1px solid var(--site-border);
+  border-radius: 999px;
+  background: var(--site-surface);
+  color: var(--site-text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.pill:hover {
+  border-color: var(--site-accent-strong);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--site-accent-strong);
+  outline-offset: 2px;
+}
+
+.pill[aria-pressed='true'] {
+  border-color: var(--site-accent-solid);
+  background: var(--site-accent-solid);
+  color: var(--site-accent-contrast);
 }
