@@ -39,7 +39,7 @@ func TestRenameLesson(t *testing.T) {
 	if got := lessonSummary(t, st, "demo"); got != "a:甲[4.1=前(draft,) 5.2=後(planned,)]" {
 		t.Errorf("大綱: %s", got)
 	}
-	if f, err := st.LessonFileOf(ctx, "demo/x.json"); err != nil || f.LessonID != "4.1" {
+	if f, err := st.ScriptFileOf(ctx, "demo/x.json"); err != nil || f.LessonID != "4.1" {
 		t.Errorf("腳本要跟著搬: %+v %v", f, err)
 	}
 	item, _, err := st.GetI18n(ctx, I18nLesson, "demo/4.1", "title", "en")

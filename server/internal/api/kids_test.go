@@ -31,7 +31,7 @@ func TestKidsModeFlow(t *testing.T) {
 		}
 	}
 	seed := `[{"id":"kids","title":"k","access":"login-free","introScript":"intro.json","units":` + kidsUnits + `},{"id":"software","title":"t","access":"login-free","units":` + toolUnits + `}]`
-	if err := env.st.SyncLessonFilesJSON(context.Background(), []byte(seed), dir); err != nil {
+	if err := env.st.SyncScriptFilesJSON(context.Background(), []byte(seed), dir); err != nil {
 		t.Fatal(err)
 	}
 	intro := "intro.json"

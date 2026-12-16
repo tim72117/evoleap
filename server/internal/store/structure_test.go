@@ -95,7 +95,7 @@ func TestStructure(t *testing.T) {
 	// 簡介影片:未歸屬的檔改掛成課程的
 	intro := "demo/1.json"
 	must(st.UpdateCourse(ctx, u, "demo", CoursePatch{IntroScript: &intro}))
-	if f, err := st.LessonFileOf(ctx, intro); err != nil || f.CourseID != "demo" || f.LessonID != "" {
+	if f, err := st.ScriptFileOf(ctx, intro); err != nil || f.CourseID != "demo" || f.LessonID != "" {
 		t.Errorf("簡介影片: %+v %v", f, err)
 	}
 

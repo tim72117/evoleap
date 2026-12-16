@@ -92,7 +92,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/topics", s.handleTopicList)
 	mux.HandleFunc("GET /api/topics/{id}/page", s.handleTopicPage)
 	mux.HandleFunc("GET /api/courses/{id}/map", s.handleCourseMap)
-	mux.HandleFunc("GET /api/scripts/{path...}", s.handleLessonFile)
+	mux.HandleFunc("GET /api/scripts/{path...}", s.handleScriptFile)
 	mux.HandleFunc("GET /api/scripts", s.requireAdmin(s.handleScriptPaths))
 	// 兒童模式(kids.go)
 	mux.HandleFunc("GET /api/kids/children", s.requireUser(s.handleChildren))

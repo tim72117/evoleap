@@ -79,10 +79,10 @@ func TestSyncCoursesDatabaseWins(t *testing.T) {
 	if _, err := courseAccess(ctx, st, "c2"); !errors.Is(err, ErrCourseNotFound) {
 		t.Errorf("種子新增的課不寫入: %v", err)
 	}
-	if f, err := st.LessonFileOf(ctx, "c/a.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"pushed":1}` {
+	if f, err := st.ScriptFileOf(ctx, "c/a.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"pushed":1}` {
 		t.Errorf("課的腳本不變: %+v %v", f, err)
 	}
-	if _, err := st.UnownedScriptOf(ctx, "c/fresh.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.UnownedScriptOf(ctx, "c/fresh.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("目錄的新檔不該寫進資料庫: %v", err)
 	}
 }

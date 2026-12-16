@@ -416,7 +416,7 @@ func (s *Store) DeleteScript(ctx context.Context, user, path string, force bool)
 			return err
 		}
 		if len(refs) == 0 {
-			return ErrLessonFileNotFound
+			return ErrScriptFileNotFound
 		}
 		return s.deleteScriptRef(tx, user, refs[0], force)
 	})
@@ -432,7 +432,7 @@ func (s *Store) DeleteScriptByID(ctx context.Context, user, id string, force boo
 			return err
 		}
 		if len(refs) == 0 {
-			return ErrLessonFileNotFound
+			return ErrScriptFileNotFound
 		}
 		return s.deleteScriptRef(tx, user, refs[0], force)
 	})

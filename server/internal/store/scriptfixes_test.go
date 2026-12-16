@@ -552,8 +552,8 @@ func TestSingleFileQueryCount(t *testing.T) {
 			t.Fatalf("%v %v", fs, err)
 		}
 	})
-	check("LessonFileOf", 8, func() {
-		if _, err := st.LessonFileOf(ctx, "kids/q.json"); err != nil {
+	check("ScriptFileOf", 8, func() {
+		if _, err := st.ScriptFileOf(ctx, "kids/q.json"); err != nil {
 			t.Fatal(err)
 		}
 	})

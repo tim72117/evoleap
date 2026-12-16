@@ -166,7 +166,7 @@ func (s *Server) parentOnly(h func(http.ResponseWriter, *http.Request, store.Use
 // kidsGate 在兒童模式下擋腳本:不是兒童課的不給(403 kids_only),兒童課不在上課時段也不給(403 kids_closed,訊息附下一堂時間),
 // 還沒輪到的課也不給(403 kids_locked:只有看完的課和接下來那一課,見 store.KidsLessonOpen)。
 // 回傳 true 代表已經寫出回應。f.CourseID 是空字串代表不屬於任何一課(未歸屬的腳本)。
-func (s *Server) kidsGate(w http.ResponseWriter, r *http.Request, user store.User, loggedIn bool, f store.LessonFile) bool {
+func (s *Server) kidsGate(w http.ResponseWriter, r *http.Request, user store.User, loggedIn bool, f store.ScriptFile) bool {
 	child, ok := s.kidsChild(r, user, loggedIn)
 	if !ok {
 		return false

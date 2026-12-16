@@ -14,7 +14,7 @@ import (
 )
 
 // 腳本檔依所屬那一課把關:免費預覽誰都拿得到、登入後免費要登入、草稿只給管理員(其他人當作不存在)
-func TestLessonFileGate(t *testing.T) {
+func TestScriptFileGate(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "lab"), 0o755); err != nil {
@@ -32,7 +32,7 @@ func TestLessonFileGate(t *testing.T) {
 	if err := env.st.ReplaceUnitsJSON("software", units); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.st.SyncLessonFilesJSON(context.Background(), []byte(`[{"id":"software","title":"t","access":"login-free","units":`+units+`}]`), dir); err != nil {
+	if err := env.st.SyncScriptFilesJSON(context.Background(), []byte(`[{"id":"software","title":"t","access":"login-free","units":`+units+`}]`), dir); err != nil {
 		t.Fatal(err)
 	}
 	amy := registerCookie(t, env.h, "amy@example.com")
@@ -85,7 +85,7 @@ func TestLessonFileGate(t *testing.T) {
 }
 
 // 沒接資料庫:沒有種子備援,回 503(課程與腳本只讀資料庫)
-func TestLessonFileWithoutStore(t *testing.T) {
+func TestScriptFileWithoutStore(t *testing.T) {
 	h := New(Config{}).Routes()
 	if rec := call(h, http.MethodGet, "/api/scripts/l0/0.intro.json", "", nil); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("沒接資料庫: %d %s", rec.Code, rec.Body)
@@ -98,11 +98,11 @@ func TestLessonFileWithoutStore(t *testing.T) {
 
 // 單課存取規則依據資料:每一個腳本檔,訪客拿到什麼由資料庫裡那一課的狀態與存取方式決定,
 // 草稿 404、免費(free)200、其他(登入後免費、訂閱)401。不寫死課號或「前幾課」,資料怎麼設就怎麼驗證。
-func TestLessonFileGateFollowsData(t *testing.T) {
+func TestScriptFileGateFollowsData(t *testing.T) {
 	dir := filepath.Join("..", "store", "storetest", "fixture", "live")
 	env := newAdminEnv(t, "boss@example.com")
 	ctx := context.Background()
-	if err := env.st.SyncLessonFilesJSON(ctx, fixture.Courses, dir); err != nil {
+	if err := env.st.SyncScriptFilesJSON(ctx, fixture.Courses, dir); err != nil {
 		t.Fatal(err)
 	}
 	paths, err := env.st.ScriptPaths(ctx)
@@ -114,8 +114,8 @@ func TestLessonFileGateFollowsData(t *testing.T) {
 		if strings.HasSuffix(p, ".voice.json") || strings.HasSuffix(p, ".mix.json") {
 			continue
 		}
-		f, err := env.st.LessonFileOf(ctx, p)
-		if errors.Is(err, store.ErrLessonFileNotFound) {
+		f, err := env.st.ScriptFileOf(ctx, p)
+		if errors.Is(err, store.ErrScriptFileNotFound) {
 			continue // 研發基地的腳本不屬於任何一課
 		}
 		if err != nil {

@@ -8,7 +8,7 @@ import (
 	"github.com/tim72117/evoleap/internal/store"
 )
 
-// handleLessonFile 回傳一個腳本檔(GET /api/scripts/{path},path 例如 l0/0.0-tools.json)。
+// handleScriptFile 回傳一個腳本檔(GET /api/scripts/{path},path 例如 l0/0.0-tools.json)。
 // 課程的腳本依所屬那一課把關:管理員都看得到;其他人只拿得到已開放(open)的課,access free 不用登入,login-free 要登入,
 // 訂閱課程等訂閱功能上線前不給。未歸屬的腳本(不屬於任何一課)只給管理員。
 // 拿不到的草稿、規劃中的課與未歸屬的腳本,對其他人一律當作不存在(404,選用的旁白與章節音軌清單回 null),不透露有這個檔。
@@ -24,7 +24,7 @@ func writeOptionalNull(w http.ResponseWriter, path string) bool {
 	return true
 }
 
-func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleScriptFile(w http.ResponseWriter, r *http.Request) {
 	path := r.PathValue("path")
 	user, loggedIn := s.currentUser(r)
 	admin := s.cfg.OpenAdmin || (loggedIn && s.isAdmin(user))
@@ -45,9 +45,9 @@ func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
 	}
 	var content string
 	public := false
-	f, err := s.cfg.Store.LessonFileOf(r.Context(), path)
+	f, err := s.cfg.Store.ScriptFileOf(r.Context(), path)
 	// 兒童模式(kids.go):只給兒童課、只在上課時段給;排在管理員之前,家長是管理員也一樣
-	if err == nil || errors.Is(err, store.ErrLessonFileNotFound) {
+	if err == nil || errors.Is(err, store.ErrScriptFileNotFound) {
 		if s.kidsGate(w, r, user, loggedIn, f) {
 			return
 		}
@@ -67,13 +67,13 @@ func (s *Server) handleLessonFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
-	case errors.Is(err, store.ErrLessonFileNotFound):
+	case errors.Is(err, store.ErrScriptFileNotFound):
 		// 不屬於任何一課:未歸屬的腳本(要有資料庫,只給管理員)
 		if !admin {
 			notFound()
 			return
 		}
-		if content, err = s.cfg.Store.UnownedScriptOf(r.Context(), path); errors.Is(err, store.ErrLessonFileNotFound) {
+		if content, err = s.cfg.Store.UnownedScriptOf(r.Context(), path); errors.Is(err, store.ErrScriptFileNotFound) {
 			notFound()
 			return
 		}

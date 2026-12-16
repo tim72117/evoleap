@@ -113,7 +113,7 @@ func TestWebCourseMap(t *testing.T) {
 			}
 		}
 	}
-	// 序章兩課與單元 1 的 1.1、1.2 已開放(存取方式由 api 的 TestLessonFileGateFollowsData 依資料判斷)
+	// 序章兩課與單元 1 的 1.1、1.2 已開放(存取方式由 api 的 TestScriptFileGateFollowsData 依資料判斷)
 	want := []string{"0.1", "0.2", "1.1", "1.2"}
 	if len(open) != len(want) {
 		t.Errorf("open lessons: %+v", open)
@@ -328,7 +328,7 @@ func TestIntroScriptFile(t *testing.T) {
 	if _, err := st.InitFromSeed(ctx, fixture.Topics, fixture.Courses, fixture.I18nEN, dir); err != nil {
 		t.Fatal(err)
 	}
-	f, err := st.LessonFileOf(ctx, "guide/kids.json")
+	f, err := st.ScriptFileOf(ctx, "guide/kids.json")
 	if err != nil || f.CourseID != "kids" || f.LessonID != "" || f.Status != LessonOpen || f.Access != AccessFree || f.Content == "" {
 		t.Fatalf("kids 的簡介影片: %+v %v", f, err)
 	}
@@ -336,7 +336,7 @@ func TestIntroScriptFile(t *testing.T) {
 	if err := st.UpdateCourse(ctx, "boss@example.com", "kids", CoursePatch{IntroScript: &empty}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LessonFileOf(ctx, "guide/kids.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.ScriptFileOf(ctx, "guide/kids.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("拿掉簡介影片後檔案不該再公開: %v", err)
 	}
 }
@@ -349,7 +349,7 @@ func TestIntroScriptOwnedOnce(t *testing.T) {
 	}
 	st := openSeeded(t)
 	seed := `[{"id":"demo","title":"D","access":"free","introScript":"a.json","units":[{"id":"u","title":"U","lessons":[{"id":"1","title":"一","status":"open","script":"a.json"}]}]}]`
-	if err := st.SyncLessonFilesJSON(context.Background(), []byte(seed), dir); err == nil {
+	if err := st.SyncScriptFilesJSON(context.Background(), []byte(seed), dir); err == nil {
 		t.Error("同一個檔又是簡介影片又是某一課的腳本,應該報錯")
 	}
 }

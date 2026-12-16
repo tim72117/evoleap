@@ -126,14 +126,14 @@ func (s *Store) syncSeeds(ctx context.Context, topicSeedJSON, seed, i18nEN []byt
 			return err
 		}
 		if empty {
-			files, err := readLessonFiles(seeds, dir)
+			files, err := readScriptFiles(seeds, dir)
 			if err != nil {
 				return err
 			}
 			if err := seedCourses(tx, seeds); err != nil {
 				return fmt.Errorf("seed courses: %w", err)
 			}
-			if err := syncLessonFiles(tx, seeds, files); err != nil {
+			if err := syncScriptFiles(tx, seeds, files); err != nil {
 				return err
 			}
 		}

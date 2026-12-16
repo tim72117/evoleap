@@ -13,7 +13,7 @@ import (
 
 // 一門課(courses)底下分單元(course_units),單元底下是一堂一堂的課(lessons)。
 // 課程結構以資料庫為準,用 evoleap CLI 修改。
-// 一堂課的存取方式(access)空的就照這門課,只有例外才填(例如依課程順序前五課免費預覽;存取規則由 api 的 TestLessonFileGateFollowsData 依資料判斷)。
+// 一堂課的存取方式(access)空的就照這門課,只有例外才填(例如依課程順序前五課免費預覽;存取規則由 api 的 TestScriptFileGateFollowsData 依資料判斷)。
 // 狀態 draft(草稿)是公開與否的閘口:只有管理員看得到它是草稿、拿得到腳本路徑,其他人看到的是規劃中。
 
 type unitRow struct {
@@ -80,7 +80,7 @@ type lessonSeed struct {
 	Access  string `json:"access,omitempty"`
 	Status  string `json:"status"`
 	Script  string `json:"script,omitempty"`
-	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進腳本資料表(見 lessonfiles.go)
+	// Files 是 script 以外這一課要用的腳本檔(子腳本、開場、試做),和 script 一起讀進腳本資料表(見 scriptfiles.go)
 	Files   []string `json:"files,omitempty"`
 	Minutes int      `json:"minutes,omitempty"`
 	// Key 是這一課的唯一識別(匯出時帶著,匯入時沿用;沒有的匯入後產生)

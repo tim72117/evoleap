@@ -30,7 +30,7 @@ func TestScriptExport(t *testing.T) {
 	if err := env.st.ReplaceUnitsJSON("software", units); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.st.SyncLessonFilesJSON(context.Background(), []byte(`[{"id":"software","title":"t","access":"free","units":`+units+`}]`), dir); err != nil {
+	if err := env.st.SyncScriptFilesJSON(context.Background(), []byte(`[{"id":"software","title":"t","access":"free","units":`+units+`}]`), dir); err != nil {
 		t.Fatal(err)
 	}
 	amy := registerCookie(t, env.h, "amy@example.com")

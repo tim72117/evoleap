@@ -10,7 +10,7 @@ import (
 )
 
 // 每一課的腳本檔(script、files 與存在的 .voice.json)讀進資料庫,查得到檔案所屬的課、狀態與實際的存取方式
-func TestSyncLessonFiles(t *testing.T) {
+func TestSyncScriptFiles(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -34,33 +34,33 @@ func TestSyncLessonFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := st.SyncLessonFilesJSON(ctx, []byte(`[{"id":"software","title":"t","access":"login-free","units":`+units+`}]`), dir); err != nil {
+	if err := st.SyncScriptFilesJSON(ctx, []byte(`[{"id":"software","title":"t","access":"login-free","units":`+units+`}]`), dir); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"x/0.1.json", "x/0.1.voice.json", "x/0.1-sub.json"} {
-		f, err := st.LessonFileOf(ctx, p)
+		f, err := st.ScriptFileOf(ctx, p)
 		if err != nil || f.CourseID != "software" || f.LessonID != "0.1" || f.Status != LessonOpen || f.Access != AccessFree {
 			t.Errorf("%s: %+v %v", p, f, err)
 		}
 	}
-	if _, err := st.LessonFileOf(ctx, "x/0.1.mix.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.ScriptFileOf(ctx, "x/0.1.mix.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("沒有的檔: %v", err)
 	}
 	// 不屬於任何一課的 .json 成為未歸屬的腳本
 	if c, err := st.UnownedScriptOf(ctx, "lab/demo.json"); err != nil || c != `{"c":3}` {
 		t.Errorf("未歸屬: %q %v", c, err)
 	}
-	if _, err := st.UnownedScriptOf(ctx, "x/0.1.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.UnownedScriptOf(ctx, "x/0.1.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("課程的腳本不該是未歸屬的: %v", err)
 	}
 	// 種子寫到的檔案不存在:啟動要失敗
-	if err := st.SyncLessonFilesJSON(ctx, []byte(`[{"id":"software","title":"t","access":"free","units":[{"id":"0","title":"序章","lessons":[{"id":"0.1","title":"一","status":"open","script":"x/nope.json"}]}]}]`), dir); err == nil {
+	if err := st.SyncScriptFilesJSON(ctx, []byte(`[{"id":"software","title":"t","access":"free","units":[{"id":"0","title":"序章","lessons":[{"id":"0.1","title":"一","status":"open","script":"x/nope.json"}]}]}]`), dir); err == nil {
 		t.Error("缺檔應該報錯")
 	}
 }
 
 // 同一課寫了兩次同一個檔就略過;兩課寫到同一個檔要報出是哪兩課。檔案所屬的課不在了就當作沒有這個檔
-func TestLessonFilesOwnership(t *testing.T) {
+func TestScriptFilesOwnership(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -74,18 +74,18 @@ func TestLessonFilesOwnership(t *testing.T) {
 	}
 	ctx := context.Background()
 	twice := `[{"id":"software","title":"t","access":"free","units":[{"id":"0","title":"序章","lessons":[{"id":"9.9","title":"一","status":"open","script":"a.json","files":["a.voice.json"]}]}]}]`
-	if err := st.SyncLessonFilesJSON(ctx, []byte(twice), dir); err != nil {
+	if err := st.SyncScriptFilesJSON(ctx, []byte(twice), dir); err != nil {
 		t.Errorf("同一課寫兩次應該略過: %v", err)
 	}
 	shared := `[{"id":"software","title":"t","access":"free","units":[{"id":"0","title":"序章","lessons":[{"id":"0.1","title":"一","status":"open","script":"a.json"},{"id":"0.2","title":"二","status":"open","files":["a.json"]}]}]}]`
-	if err := st.SyncLessonFilesJSON(ctx, []byte(shared), dir); err == nil || !strings.Contains(err.Error(), "software 0.1") || !strings.Contains(err.Error(), "software 0.2") {
+	if err := st.SyncScriptFilesJSON(ctx, []byte(shared), dir); err == nil || !strings.Contains(err.Error(), "software 0.1") || !strings.Contains(err.Error(), "software 0.2") {
 		t.Errorf("兩課共用一個檔要報出兩課: %v", err)
 	}
 	// 資料庫的 software 沒有 9.9 這一課:檔案在,課不在
-	if err := st.SyncLessonFilesJSON(ctx, []byte(twice), dir); err != nil {
+	if err := st.SyncScriptFilesJSON(ctx, []byte(twice), dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LessonFileOf(ctx, "a.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.ScriptFileOf(ctx, "a.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("課不在要當作沒有這個檔: %v", err)
 	}
 }
@@ -106,19 +106,19 @@ func TestSyncKeepsMovedUnownedFile(t *testing.T) {
 	}
 	ctx := context.Background()
 	seed := []byte(`[]`)
-	if err := st.SyncLessonFilesJSON(ctx, seed, dir); err != nil {
+	if err := st.SyncScriptFilesJSON(ctx, seed, dir); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutScript(ctx, "boss@example.com", "lab/x.json", "kids", "0.1", []byte(`{"moved":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SyncLessonFilesJSON(ctx, seed, dir); err != nil {
+	if err := st.SyncScriptFilesJSON(ctx, seed, dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.UnownedScriptOf(ctx, "lab/x.json"); !errors.Is(err, ErrLessonFileNotFound) {
+	if _, err := st.UnownedScriptOf(ctx, "lab/x.json"); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("不該變回未歸屬: %v", err)
 	}
-	if f, err := st.LessonFileOf(ctx, "lab/x.json"); err != nil || f.Content != `{"moved":1}` {
+	if f, err := st.ScriptFileOf(ctx, "lab/x.json"); err != nil || f.Content != `{"moved":1}` {
 		t.Errorf("還是 kids 0.1 的、內容是搬過去時的: %+v %v", f, err)
 	}
 }

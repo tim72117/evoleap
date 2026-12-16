@@ -100,7 +100,7 @@ func (s *Server) handleAdminScriptDelete(w http.ResponseWriter, r *http.Request,
 		deleted["deleted"] = path
 	}
 	switch {
-	case errors.Is(err, store.ErrLessonFileNotFound):
+	case errors.Is(err, store.ErrScriptFileNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "找不到這個腳本")
 	case err != nil:
 		writeCourseDataError(w, err)

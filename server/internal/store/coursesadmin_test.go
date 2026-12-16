@@ -116,7 +116,7 @@ func TestUpdateCourseKeptAfterSeed(t *testing.T) {
 		t.Errorf("CourseAccess: %s %v", a, err)
 	}
 	// 腳本的把關(GET /api/scripts)每次都讀資料庫,改了立刻生效
-	if f, err := st.LessonFileOf(ctx, "kids/course-set.json"); err != nil || f.Access != AccessFree {
+	if f, err := st.ScriptFileOf(ctx, "kids/course-set.json"); err != nil || f.Access != AccessFree {
 		t.Errorf("腳本照課程的存取方式: %+v %v", f.Access, err)
 	}
 	changes, err := st.CourseChanges(ctx, 10)
@@ -142,13 +142,13 @@ func TestPutScript(t *testing.T) {
 	if err := st.PutScript(ctx, "boss@example.com", "kids/new.json", "kids", "0.1", []byte(`{"a":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if f, err := st.LessonFileOf(ctx, "kids/new.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"a":1}` {
+	if f, err := st.ScriptFileOf(ctx, "kids/new.json"); err != nil || f.LessonID != "0.1" || f.Content != `{"a":1}` {
 		t.Errorf("掛在 kids 0.1: %+v %v", f, err)
 	}
 	if err := st.PutScript(ctx, "boss@example.com", "kids/new.json", "", "", []byte(`{"a":2}`)); err != nil {
 		t.Fatal(err)
 	}
-	if f, _ := st.LessonFileOf(ctx, "kids/new.json"); f.Content != `{"a":2}` || f.LessonID != "0.1" {
+	if f, _ := st.ScriptFileOf(ctx, "kids/new.json"); f.Content != `{"a":2}` || f.LessonID != "0.1" {
 		t.Errorf("只換內容,還是 kids 0.1 的: %+v", f)
 	}
 	if err := st.PutScript(ctx, "boss@example.com", "kids/new.json", "kids", "1.1", []byte(`{}`)); !errors.Is(err, ErrInvalidCourseData) {
@@ -272,7 +272,7 @@ func TestDeleteScriptByID(t *testing.T) {
 	if !strings.HasPrefix(id, "sc") || len(id) != 12 {
 		t.Fatalf("新增的檔自動有 id: %q", id)
 	}
-	if err := st.DeleteScriptByID(ctx, u, "scnope", false); !errors.Is(err, ErrLessonFileNotFound) {
+	if err := st.DeleteScriptByID(ctx, u, "scnope", false); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("沒有這個 id: %v", err)
 	}
 	if err := st.DeleteScriptByID(ctx, u, id, false); err != nil {
@@ -285,7 +285,7 @@ func TestDeleteScriptByID(t *testing.T) {
 	if err := st.DeleteScript(ctx, u, p, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.DeleteScript(ctx, u, p, false); !errors.Is(err, ErrLessonFileNotFound) {
+	if err := st.DeleteScript(ctx, u, p, false); !errors.Is(err, ErrScriptFileNotFound) {
 		t.Errorf("都沒了: %v", err)
 	}
 	var n int64
