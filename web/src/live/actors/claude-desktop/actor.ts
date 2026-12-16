@@ -201,7 +201,15 @@ const DEFAULTS: Omit<Conf, 'ui' | 'labels' | 'title'> = {
   noframe: false,
 }
 const MODES: Record<Mode, string> = { auto: 'Auto', ask: 'Manual', plan: 'Plan mode', accept: 'Accept edits' }
-const ICONS: Record<string, string> = { Read: '▤', Write: '✎', Edit: '✎', Bash: '›_', Grep: '⌕', Glob: '⌕', WebFetch: '◎', WebSearch: '◎' }
+// 工具圖示:線條圖(24×24),外框與後面疊的色片在 actor.css(.tool .icon)
+const FILE = '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M10 12.5h5M10 16h5"/>'
+const PEN = '<path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z"/><path d="m14 7 3 3"/>'
+const FIND = '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
+const WEB = '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17"/>'
+const TERMINAL = '<path d="m5 7.5 5 4.5-5 4.5M12.5 17h6.5"/>'
+const ICONS: Record<string, string> = { Read: FILE, Write: PEN, Edit: PEN, Bash: TERMINAL, Grep: FIND, Glob: FIND, WebFetch: WEB, WebSearch: WEB }
+const toolIcon = (paths: string): string =>
+  `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths || '<circle cx="12" cy="12" r="2.5"/>'}</svg></span>`
 const askOptions = (s: StepOf<'ask'>, ui: ClaudeUi): string[] => s.options || ui.askOptions
 const conf = (props: ClaudeProps): Conf => {
   const ui = uiOf(props.lang)
@@ -534,7 +542,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         ? `<span class="state ${s.tone === 'err' ? 'err' : 'ok'}">${esc(s.result || c.ui.done)}</span>`
         : `<span class="state"><span class="spin" style="--r:${kit.spin(ms, 100).toFixed(1)}deg"></span></span>`
       const out = done && s.out ? `<div class="out">${esc(s.out)}</div>` : ''
-      return `<div class="tool"><div class="row"><span class="icon">${esc(ICONS[s.tool] || '•')}</span><span class="verb">${esc(c.ui.tools[s.tool] || s.tool)}</span><span class="arg">${esc(s.arg || '')}</span>${state}</div>${out}</div>`
+      return `<div class="tool"><div class="row">${toolIcon(ICONS[s.tool])}<span class="verb">${esc(c.ui.tools[s.tool] || s.tool)}</span><span class="arg">${esc(s.arg || '')}</span>${state}</div>${out}</div>`
     }
     function editHtml(s: StepOf<'edit'>, p: number): string {
       const shown = Math.ceil(kit.clamp(p * 1.15) * s.lines.length)
@@ -547,7 +555,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           return `<div class="ln ${cls}"><span class="no">${no ?? ''}</span><span class="sg">${sg === ' ' ? '' : esc(sg)}</span><span>${esc(text)}</span></div>`
         })
         .join('')
-      return `<div class="card edit"><div class="card-head"><span class="icon">✎</span><span class="file">${esc(s.edit)}</span>${plus ? `<span class="plus-n">+${plus}</span>` : ''}${minus ? `<span class="minus-n">−${minus}</span>` : ''}</div><div class="diff">${rows}</div></div>`
+      return `<div class="card edit"><div class="card-head">${toolIcon(PEN)}<span class="file">${esc(s.edit)}</span>${plus ? `<span class="plus-n">+${plus}</span>` : ''}${minus ? `<span class="minus-n">−${minus}</span>` : ''}</div><div class="diff">${rows}</div></div>`
     }
     const todosHtml = (items: StepOf<'todos'>['todos']): string =>
       `<div class="card todos-card"><div class="card-head"><span>${esc(c.ui.todos)}</span></div><div class="todos">${items.map(([text, st]) => `<div class="todo ${st}"><span class="box">${st === 'done' ? '✓' : ''}</span><span class="txt">${esc(text)}</span></div>`).join('')}</div></div>`
@@ -592,6 +600,19 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
 
     let lastLog = ''
     let popHtml = ''
+    // card:對話區的內容或高度一變就貼到最新(輸入框長高、建議按鈕出現、面板剛打開時,畫面不一定會重畫);
+    // 學員自己往上捲著看就不拉,捲回底部或有新輸出時再跟上
+    let stick = true
+    if (card && typeof ResizeObserver === 'function') {
+      el.scroll.addEventListener('scroll', () => {
+        stick = el.scroll.scrollHeight - el.scroll.clientHeight - el.scroll.scrollTop < 40
+      }, { passive: true })
+      const follow = new ResizeObserver(() => {
+        if (stick) el.scroll.scrollTop = el.scroll.scrollHeight
+      })
+      follow.observe(el.scroll)
+      follow.observe(el.log)
+    }
     const paint = (events: Ev[], ms: number, view: View): void => {
         // card:版面的尺寸都照 --u 算,跟著網頁大小的字級走;手機是 iOS 版,其他是 macOS 版
         if (fit) {
@@ -798,6 +819,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         }
         // 對話貼齊底部(像真的捲到最新);card 的對話區可以自己捲
         if (card) {
+          if (changed) stick = true
           if (el.win.dataset.held === undefined || changed) el.scroll.scrollTop = el.scroll.scrollHeight
         } else el.log.style.top = `${kit.stickBottom(el.scroll.clientHeight, el.log.scrollHeight)}px`
         // 最新內容帶:貼在對話內容的底部(內容不夠高就從頂端算起)

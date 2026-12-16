@@ -132,6 +132,13 @@ describe('CourseListPage:管理員與草稿課', () => {
     expect(html).toContain('href="/courses/dev/1-1?draft=1"')
     expect(html).toContain(zh.home.map.draft)
   })
+  it('管理員:規劃中的課也各列一張卡;一般人不列', () => {
+    admin = true
+    const html = render({ status: 'ready', courses: [item('software', 'S')] })
+    admin = false
+    expect(html).toContain(zh.courses.planned)
+    expect(render({ status: 'ready', courses: [item('software', 'S')] })).not.toContain(zh.courses.planned)
+  })
 })
 
 describe('CourseListPage:未發布主題', () => {
@@ -139,8 +146,8 @@ describe('CourseListPage:未發布主題', () => {
     admin = true
     const html = render({ status: 'ready', courses: [item('software', 'S', { draft: true }), item('agent', 'A')] })
     admin = false
-    // 軟體課兩張卡片、側欄一個主題
-    expect(html.split(`>${zh.home.map.draft}<`)).toHaveLength(4)
+    // 軟體課三張卡片(含規劃中的一堂)、側欄一個主題
+    expect(html.split(`>${zh.home.map.draft}<`)).toHaveLength(5)
   })
 })
 

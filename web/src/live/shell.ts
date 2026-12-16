@@ -100,6 +100,8 @@ export interface Shell {
   readonly playing: boolean
   /** 播到結尾了(播放鈕要顯示重播) */
   readonly ended: boolean
+  /** 學員正按著時間軸拖曳:這段期間外層不要自己改播放位置(會把把手拉回去) */
+  readonly scrubbing: boolean
   destroy(): void
 }
 
@@ -868,6 +870,9 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     },
     get playing() {
       return state.playing
+    },
+    get scrubbing() {
+      return state.scrubbing
     },
     holdControls(on) {
       state.held = on

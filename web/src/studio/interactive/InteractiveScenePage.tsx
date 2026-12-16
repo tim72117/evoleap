@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aspect } from '../../live/types'
@@ -13,6 +13,8 @@ import '../../live/shell.css'
 import { useLocale, useT } from '../../i18n/I18nProvider'
 import { useBackTarget } from '../../courses/listReturn'
 import { ActorPush } from './ActorPush'
+import { PhaseBar, phaseAt } from './PhaseBar'
+import { enterPhase, instances, jumpPhase, newPhaseKeep, phasesAt, recordPhase, type PhaseKeep } from './phaseKeep'
 import { StaticActor, type Dock } from './StaticActor'
 import { useFreePress } from './freePress'
 import { ResumeButton } from '../../courses/ResumeButton'
@@ -29,6 +31,7 @@ import { useFeature } from '../../site/features'
 import { useMcpLink } from '../../courses/useMcpLink'
 import { McpStatusButton } from './McpStatusButton'
 import { TopicPill } from '../../courses/TopicPill'
+import { DraftSlot } from '../../courses/draftSlot'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動教學場景:整個視窗都是舞台,播放條是浮動的膠囊。
@@ -614,9 +617,12 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const canHandsFree = !!current?.demo?.some((x) => x.cue) && !embed
   // 互動模式不出旁白聲音和字幕,時間軸照走
   const silent = handsFree && canHandsFree
-  useEffect(() => ctrl.current?.shell.setSilent(silent), [silent])
+  // 播放器重建(切換直橫、換語言)後是新的一支,pushHost 跟著換:要再設一次,不然字幕和聲音會回來
+  useEffect(() => ctrl.current?.shell.setSilent(silent), [silent, pushHost])
   /** 互動點的「繼續」選項:和「恢復播放」共用下方膠囊 */
   const [dock, setDock] = useState<Dock | null>(null)
+  /** 腳本宣告的段落(phases):從它指的互動點(或互動點的某個示範項目)開始;時間軸排好之後才知道位置 */
+  const phases = useMemo(() => (embed ? [] : phasesAt(loaded?.phases, timeline.momentAt, timeline.demos)), [embed, loaded, timeline.momentAt, timeline.demos])
   /** 學員在哪個互動點動過手;開始播放就清掉(畫面回到播放進度) */
   const [touchedAt, setTouchedAt] = useState<string | undefined>(undefined)
   useEffect(() => {
@@ -630,7 +636,49 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const linked = !embed && (focused?.actor === 'fc2-git' || focused?.actor === 'devtools') && focused.props?.play ? sandbox : undefined
   const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={() => ctrl.current?.shell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
+  // 段落進度(phases)的課:各段的畫面、學員做過的操作和播放位置分開保留(phaseKeep.ts),切段不重置
+  const keptRef = useRef<{ of: unknown; keep: PhaseKeep<Moment> }>({ of: null, keep: newPhaseKeep<Moment>() })
+  if (keptRef.current.of !== loaded) keptRef.current = { of: loaded, keep: newPhaseKeep<Moment>() }
+  const keeps = !embed && interaction === 'static' && !!loaded?.phases?.length && phases.length > 0
+  // 段落交界:下一個互動點還沒換上來前,仍算目前這個互動點的段落
+  const inPhase = keeps && current?.demo ? phaseAt(phases.filter((p) => p.moment === current.id || p.at <= timeline.momentAt[current.id]), now.t) : -1
+  const restore = inPhase >= 0 ? enterPhase(keptRef.current.keep, inPhase, current!, now, phases[inPhase].at) : undefined
+  useLayoutEffect(() => {
+    if (restore === undefined) return
+    keptRef.current.keep.pending = undefined
+    seekTo(restore)
+  }, [restore])
+  useLayoutEffect(() => {
+    if (inPhase >= 0 && restore === undefined) recordPhase(keptRef.current.keep, inPhase, ctrl.current?.shell.time ?? now.t, touchedAt === current!.id)
+  })
+  const keptStage = keeps && loaded && instances(keptRef.current.keep).map(({ key, moment: m, review }) => {
+    const parked = m.id !== current?.id || key !== keptRef.current.keep.active || restore !== undefined
+    // 回報給播放頁的(繼續選項、動手、沙盒、提示)只有畫面上那一個給
+    return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={() => ctrl.current?.shell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
+  })
+  /** 點段落 */
+  const pickPhase = (at: number) => {
+    const c = ctrl.current
+    if (!c) return
+    pressed.current = undefined
+    const i = phases.findIndex((p) => p.at === at)
+    if (!keeps) {
+      setTouchedAt(undefined)
+      return seekTo(at + 1)
+    }
+    if (inPhase >= 0) recordPhase(keptRef.current.keep, inPhase, c.shell.time, touchedAt === current!.id)
+    if (i === inPhase) return
+    const to = jumpPhase(keptRef.current.keep, i, at)
+    // 停在學員手上、或看已經做完的段落:停著,不然馬上又播走了
+    // 那一段已經走到尾端:停在尾端裡面(不越過下一段的開頭),也不接著播,不然立刻又跳到下一段
+    const end = phases[i + 1]?.at
+    if (to.pause || (end !== undefined && to.t >= end - 1500)) c.shell.pause()
+    seekTo(end === undefined ? to.t : Math.min(to.t, end - 300))
+    setTouchedAt(to.touched ? keptRef.current.keep.slots.get(i)?.moment.id : undefined)
+  }
+
   const [shellOf] = useState(() => () => ctrl.current?.shell)
+  const draftSwitch = useContext(DraftSlot)
   const freeHeld = useFreePress(pushHost, shellOf, interaction === 'static' && !current && !!timeline.loaded)
   const docked = dock && current && staticActor && dock.moment === current.id ? dock : undefined
   const canResume = !now.playing && !now.ended && (freeHeld || (!!current && touchedAt === current.id))
@@ -761,6 +809,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     // 換上靜態演員的舞台時,主舞台先藏起來(不是壓暗)
     staticActor && styles.staticOn,
     interaction === 'stage' && styles.pushable,
+    phases.length > 0 && styles.phased,
   ]
     .filter(Boolean)
     .join(' ')
@@ -772,11 +821,12 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       {practiceOn && loaded?.practice && practiceOpen && <ClaudePractice props={loaded.practice.props} onClose={() => setPracticeOpen(false)} />}
 
       {/* 在標題列之前:標題列才會在靜態舞台的上面 */}
-      {staticActor}
+      {/* 分段課程裡沒有示範的互動點(選擇題)不保留,照一般方式掛上 */}
+      {keeps && keptStage ? [...keptStage, current && !current.demo ? staticActor : null] : staticActor}
 
       {/* 控制面板:標題列、右上角按鈕和播放器的控制列一起淡出淡入(ControlPanel.tsx) */}
       <ControlPanel box={boxRef} shell={() => ctrl.current?.shell}>
-        <header className={styles.head}>
+        <header className={styles.head} data-page-top>
           <Link to={backTarget.to} className={styles.back} data-page-back>
             {backTarget.label}
           </Link>
@@ -785,7 +835,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         </header>
 
         {/* 右上角:動手試試、播放速度與字幕鈕(手機) */}
-        <div className={styles.topRight}>
+        <div className={styles.topRight} data-page-top>
+          {!embed && draftSwitch}
           {course && !embed && <TopicPill />}
           {practiceOn && loaded?.practice && (
             <button
@@ -805,6 +856,15 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           </div>
         </div>
       </ControlPanel>
+
+      {phases.length > 0 && (
+        <PhaseBar
+          page={pageRef}
+          phases={phases}
+          now={now.t}
+          onPick={pickPhase}
+        />
+      )}
 
       {/* 播完時:登入提示浮在播放條上方(上一課、下一課在底部工具列) */}
       {(!current || (current.keep && now.ended)) && !now.playing && timeline.loaded && course?.footer && <div className={styles.bareFooter}>{course.footer}</div>}

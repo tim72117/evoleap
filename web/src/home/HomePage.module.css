@@ -1192,3 +1192,9 @@
   margin-top: 0;
   padding-top: 0;
 }
+
+/* 先不公開的單元(只有管理員看得到) */
+.ladder li.ladderHidden {
+  border: 1px dashed currentColor;
+  opacity: 0.65;
+}

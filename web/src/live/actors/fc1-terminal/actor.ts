@@ -9,7 +9,7 @@
 //   title   視窗標題(預設 mac「終端機」、win「PowerShell」)
 //   embed   true 時不畫視窗外框與標題列(放在別的畫面裡當「內建終端機」用)
 //   look    "card":和 git 練習面板(fc2-git)的終端機同一個樣子——暖深色圓角卡片、沒有標題列、輸出由上往下,
-//           正在打的指令在底部的指令列(只是畫面,不能輸入)。呈現方式也相同:字在螢幕上維持一般網頁大小(16–18px,
+//           正在打的指令在底部的指令列(只是畫面,不能輸入)。呈現方式也相同:字在螢幕上維持一般網頁大小(16px,
 //           不跟著舞台縮小),寬畫面是置中的一欄(40em),手機鋪滿
 //
 // 動作:
@@ -33,6 +33,8 @@ import './actor.css'
 type TermKind = 'type' | 'print' | 'secret' | 'clear' | 'restart'
 type Tone = 'err' | 'ok' | 'dim'
 type TermStep = CommonStepFields & {
+  /** true:指令整行貼上,不一個字一個字打(env-tabs 給學員自己挑的指令用) */
+  paste?: boolean
   type?: string
   out?: string
   tone?: Tone
@@ -67,6 +69,12 @@ type TermTarget = 'window' | 'screen' | 'prompt' | `cmd:${string}` | `out:${stri
 
 const KINDS: readonly TermKind[] = ['type', 'print', 'secret', 'clear', 'restart']
 const ENTER = 280
+/** 整行貼上(step.paste:學員自己挑的指令)時,指令停在命令列上多久才執行(毫秒) */
+const PASTE = 200
+/** 示範打字速度(每秒幾個字):至少每秒 55 字,長指令也在 1.2 秒內打完;腳本寫了 cps 就照腳本 */
+const cpsOf = (s: { type?: string; cps?: number }): number => s.cps || Math.max(55, (s.type || '').length / 1.2)
+/** 指令出現在命令列上花的時間:一個字一個字打,或整行貼上 */
+const typeMs = (s: { type?: string; cps?: number; paste?: unknown }): number => (s.paste ? PASTE : kit.typeDuration(s.type || '', cpsOf(s)))
 const LINE = 140
 const TAIL = 500
 const TONES = new Set(['err', 'ok', 'dim'])
@@ -144,7 +152,7 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
   },
 
   duration(kind, s) {
-    if (kind === 'type') return kit.typeDuration(s.type || '', s.cps || 13) + ENTER + outLines(s.out || '').length * LINE + TAIL
+    if (kind === 'type') return typeMs(s) + ENTER + outLines(s.out || '').length * LINE + TAIL
     if (kind === 'print') return outLines(s.print || '').length * LINE + TAIL
     if (kind === 'secret') return 2200
     return 600
@@ -218,11 +226,11 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
             if (b.note) return `<div class="ft-block"><div class="ft-out dim">${kit.esc(b.note)}</div></div>`
             if (b.cmd !== null) {
               cmdN++
-              const tw = kit.typewriter(b.cmd, local, { cps: step.cps || 13 })
-              const typing = local < kit.typeDuration(b.cmd, step.cps || 13) + ENTER * 0.5
+              const tw = step.paste ? { text: b.cmd } : kit.typewriter(b.cmd, local, { cps: cpsOf({ ...step, type: b.cmd }) })
+              const typing = local < typeMs({ ...step, type: b.cmd }) + ENTER * 0.5
               if (typing) typingLive = true
               lineHtml = `<div class="ft-line ft-cmd" data-n="${cmdN}">${prompt(cwds[i])} <span class="ft-text">${kit.esc(tw.text)}</span>${typing ? caret(kit.blink(ms)) : ''}</div>`
-              afterType = kit.typeDuration(b.cmd, step.cps || 13) + ENTER
+              afterType = typeMs({ ...step, type: b.cmd }) + ENTER
               if (card && typing) {
                 typingLine = lineHtml
                 lineHtml = ''

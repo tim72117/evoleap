@@ -1,5 +1,5 @@
 import { useBackTarget } from '../courses/listReturn'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { lessonUrl } from '../content/catalog'
 import { useCourseName, useLessonSeoTitle, useLessonTitle } from '../content/courseMap'
@@ -16,6 +16,7 @@ import { documentTitle } from '../site/siteInfo'
 import site from '../site/SiteLayout.module.css'
 import own from './KidsTopicPage.module.css'
 import { LessonGate } from '../courses/LessonGate'
+import { DraftSlot } from '../courses/draftSlot'
 import { TopicBlocked } from './TopicBlocked'
 
 // 兒童課的一課:整個視窗都是兒童版的互動播放器(沒有網站標頭與頁尾),給孩子自己上:大按鈕、不能跳過還沒回答的題目。
@@ -101,6 +102,8 @@ function KidsLesson({ id, script }: { id: string; script: string }) {
   const [side, setSide] = useState<HTMLElement | null>(null)
   // 段落面板一開始收起來,按「☰ 段落」才打開
   const [sideOpen, setSideOpen] = useState(false)
+  // 管理員的「已發布 / 草稿」切換(LessonGate 放進來)
+  const draftSwitch = useContext(DraftSlot)
   const t = useT()
   const backTarget = useBackTarget({ to: TOPIC_PATHS.kids, label: t.courses.lesson.backToCourseMap })
   const m = t.home.kidsLesson
@@ -130,6 +133,7 @@ function KidsLesson({ id, script }: { id: string; script: string }) {
             {lessonHeading(titleOf(id), seoTitle)}
           </h1>
           <div className={own.sideButtons}>
+            {draftSwitch}
             {parentsNotes.length > 0 && (
               <button type="button" className={own.bigButton} aria-expanded={parents} onClick={() => setParents(!parents)}>
                 {m.forParents}

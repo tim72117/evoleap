@@ -47,6 +47,16 @@ export const courses = {
     viewMap: '看課程地圖',
   },
 
+  // ---------- 單課頁的已發布/草稿切換(DraftSwitch,只有管理員看得到) ----------
+  draftSwitch: {
+    label: '腳本版本',
+    published: '已發布',
+    draft: '草稿',
+    viewing: '正在看草稿',
+    onlyDraft: '尚未發布，只有草稿',
+    noDraft: '沒有草稿，目前是已發布版本',
+  },
+
   // ---------- 課程總覽(CourseOverviewPage) ----------
   overview: {
     start: '開始學習',

@@ -1,5 +1,5 @@
 // webSize.ts — 舞台演員的「網頁大小」呈現(props.look: 'card'):舞台整個縮放到畫面上,字級反過來除掉縮放倍率,
-// 螢幕上才是一般網頁的 16–18px(和 fc2-git 練習面板一樣);頂端讓開播放頁的標題列與裝置瀏海。
+// 螢幕上才是一般網頁的 16px;頂端讓開播放頁的標題列與裝置瀏海。
 // 倍率只看舞台畫布(.live-stage),不含鏡頭,運鏡時字才不會跟著重排。演員在每次 render 呼叫回傳的函式。
 
 /** 面板頂端和畫面上緣至少隔多少螢幕 px(播放頁標題列高約 48) */
@@ -36,6 +36,9 @@ function floorY(): number {
   return Math.max(safeTop() + SAFE_TOP, real)
 }
 
+/** 網頁元件的字級上限(螢幕 px):寬螢幕上瀏覽器外框、後台、浮動工具列、終端機、Claude 畫面都不超過它 */
+const MAX_PX = 16
+
 export function webSize(root: HTMLElement): () => void {
   let watched: Element | null = null
   const fit = (): void => {
@@ -43,7 +46,7 @@ export function webSize(root: HTMLElement): () => void {
     if (!canvas?.offsetWidth) return
     const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth
     if (!scale) return
-    const size = `${(webFontPx() / scale).toFixed(2)}px`
+    const size = `${(Math.min(webFontPx(), MAX_PX) / scale).toFixed(2)}px`
     if (root.style.fontSize !== size) root.style.fontSize = size
     // 只有播放器鋪滿視窗上緣時才讓開標題列與瀏海;嵌在可捲動頁面裡的播放器不留(不然留白會跟著捲動位置變)。
     // 演員的位置用版面座標(offsetTop),不含鏡頭與出場動畫的位移

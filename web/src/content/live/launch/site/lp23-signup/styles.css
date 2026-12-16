@@ -4,13 +4,11 @@ button{font:inherit;color:inherit;cursor:pointer;margin:0}
 .guide{flex:1;display:flex;flex-direction:column}
 .coach{max-width:720px;margin:0 auto;font-family:-apple-system,"Noto Sans TC",sans-serif;color:#202124;line-height:1.4;text-align:center}
 .coach.above{padding:0 0 5px}
-nav{display:flex;justify-content:space-between;align-items:center;position:relative;width:100%;max-width:340px;margin:0 auto}
-nav:before{content:"";position:absolute;left:10px;right:10px;top:50%;height:2px;background:#cfd4dd}
-nav button{position:relative;width:24px;height:24px;padding:0;border-radius:50%;border:2px solid #c5cad3;background:#fff;color:#5f6368;font-size:12px;line-height:1;pointer-events:auto}
+/* 網頁上方不顯示步驟列與步驟標題:進度統一用播放器上方的膠囊(腳本的 phases)。元素留在頁面裡給程式跳步 */
+.coach{display:none!important}
 .screen,.coach h3{display:none}
 .guide[data-step="1"] .s1,.guide[data-step="2"] .s2,.guide[data-step="3"] .s3,.guide[data-step="4"] .s4,.guide[data-step="5"] .s5,.guide[data-step="6"] .s6,.guide[data-step="7"] .s7{display:flex;flex:1;flex-direction:column}
 .coach[data-step="1"] h3.s1,.coach[data-step="2"] h3.s2,.coach[data-step="3"] h3.s3,.coach[data-step="4"] h3.s4,.coach[data-step="5"] h3.s5,.coach[data-step="6"] h3.s6,.coach[data-step="7"] h3.s7{display:flex}
-.coach[data-step="1"] #go1,.coach[data-step="2"] #go2,.coach[data-step="3"] #go3,.coach[data-step="4"] #go4,.coach[data-step="5"] #go5,.coach[data-step="6"] #go6,.coach[data-step="7"] #go7{background:#d9610a;border-color:#d9610a;color:#fff;font-weight:700;box-shadow:0 0 0 3px rgba(217,97,10,.22)}
 h3{display:flex;align-items:center;justify-content:center;gap:7px;margin:4px 0;font-size:16px;line-height:22px}
 h3 b{width:20px;height:20px;line-height:20px;border-radius:50%;background:#202124;color:#fff;font-size:12px;text-align:center}
 h4{margin:0;font-size:16px;font-weight:600}
@@ -50,13 +48,12 @@ label{display:block;margin:5px 0 2px;font-size:13px;font-weight:600}
 .warn{margin:3px 0 0;color:#b3261e;font-weight:600;font-size:13px}
 .auth{display:flex;flex-direction:column;justify-content:center;background:#f0f4f9;padding:10px 14px}
 .authcard{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;background:#fff;border-radius:22px;padding:22px 20px}
-.brandline{display:block;font-size:13px;color:#5f6368;font-weight:600}.authhead h4{margin:8px 0 4px;font-size:24px;font-weight:400;line-height:1.25}.authhead p{margin:0;font-size:13px}
+.brandline{display:block;font-size:13px;color:#5f6368;font-weight:600}.authhead h4{margin:8px 0 4px;font-size:16px;font-weight:700;line-height:1.35}.authhead p{margin:0;font-size:13px}
 .at{display:none}
 .scopes{margin:6px 0 0;padding-left:18px;font-size:13px}.scopes li{margin-bottom:4px}
 .acct{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-bottom:1px solid #e0e3e7;text-align:left;font-size:14px}
 .hot.at{display:none}
 .scopes{margin:6px 0 0;padding-left:18px;font-size:13px}.scopes li{margin-bottom:4px}
-.acct{border-bottom:3px solid #d9610a}
 .who{min-width:0;flex:1}.who b,.who small{display:block}
 .authfoot{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding:0 6px;font-size:12px;color:#5f6368}
 .signup{display:flex;gap:16px;padding:8px 16px}
@@ -99,7 +96,6 @@ button.burger{border:0;background:#ffe2c6}
 .guide[data-sub="menu"] .s4 .v-menu{display:flex}.guide[data-sub="menu"] .s4 .v-home,.guide[data-sub="bill"] .s4 .v-home{display:none}
 .guide[data-sub="bill"] .s4 .v-bill{display:flex}
 @media (max-width:560px){
-nav button{width:23px;height:23px}
 h3{font-size:15px}
 .coach.above{padding-bottom:3px}
 .gbar{gap:6px;padding:0 6px;font-size:12px}
@@ -107,7 +103,7 @@ h3{font-size:15px}
 .gbar.simple .brand{display:inline}
 .search{padding:0 7px}.search .short{display:inline}
 .pick,.pickbtn{font-size:12px;padding:3px 6px;gap:4px}
-.authcard{grid-template-columns:1fr;gap:10px;padding:16px 12px;border-radius:16px}.authhead h4{font-size:21px}
+.authcard{grid-template-columns:1fr;gap:10px;padding:16px 12px;border-radius:16px}.authhead h4{font-size:16px}
 .auth{padding:8px}
 .signup{display:block;padding:8px 12px}.aside{margin-top:8px;padding:7px 10px;font-size:12px}
 .pay{padding:6px 12px}.cols{grid-template-columns:1fr;gap:4px}

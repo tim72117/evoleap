@@ -1,0 +1,16 @@
+/* 互動模式的互動點提示(attend.ts):蓋在目標上的一圈框,不擋點擊。
+   出現時往外擴大淡出三下,之後柔和呼吸;減少動態時只用固定光圈 */
+.attend-ring { position: absolute; z-index: 60; box-sizing: border-box; pointer-events: none; animation: attend-breathe 1.8s ease-in-out 3.3s infinite; }
+.attend-ring::after { content: ""; position: absolute; inset: 0; border: 3px solid rgb(217 119 87); border-radius: inherit; opacity: 0; animation: attend-ripple 1.1s ease-out 3; }
+@keyframes attend-ripple {
+  0% { inset: 0; opacity: 1; box-shadow: 0 0 0 0 rgb(217 119 87 / 45%); }
+  100% { inset: -48px; opacity: 0; box-shadow: 0 0 16px 6px rgb(217 119 87 / 45%); }
+}
+@keyframes attend-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(217 119 87 / 0%); }
+  50% { box-shadow: 0 0 0 5px rgb(217 119 87 / 70%), 0 0 22px 12px rgb(217 119 87 / 45%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attend-ring { animation: none; box-shadow: 0 0 0 4px rgb(217 119 87 / 90%); }
+  .attend-ring::after { content: none; }
+}

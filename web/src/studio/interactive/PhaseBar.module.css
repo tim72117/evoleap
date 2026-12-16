@@ -1,0 +1,17 @@
+/* 段落進度(PhaseBar.tsx):一整排,中間一顆分段膠囊 */
+.row { position: absolute; top: var(--phase-top, 56px); left: 0; right: 0; z-index: 2; display: flex; justify-content: center; padding: 0 12px; }
+.capsule { display: flex; width: min(520px, 100%); margin: 0; box-sizing: border-box; height: var(--phase-h, 35.5px); padding: 2px; gap: 3px; list-style: none; border-radius: 999px; background: #fffefc; border: 1px solid #e2ddd0; box-shadow: 0 2px 10px rgb(0 0 0 / 10%); }
+.capsule li { flex: 1 1 0; min-width: 0; display: flex; }
+.capsule button { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #6f6c64; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.capsule button:hover { background: #efebe0; }
+.capsule button:focus-visible { outline: 3px solid #2563c9; outline-offset: 1px; }
+.capsule button[aria-current] { background: #1f1e1b; color: #fffdf8; }
+.num { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; }
+.done .num { background: #d97757; border-color: #d97757; color: #fff; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  .capsule { background: #22211d; border-color: #45433c; }
+  .capsule button { color: #c9c6ba; }
+  .capsule button:hover { background: #2e2d28; }
+  .capsule button[aria-current] { background: #f4f2ea; color: #1b1a16; }
+}

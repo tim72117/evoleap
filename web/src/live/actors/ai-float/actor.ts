@@ -1,0 +1,433 @@
+// 演員 ai-float:「基底鋪滿畫面,AI 介面浮在上面」的通用外框。基底是任何一位演員,AI 介面就是現有的 claude-desktop 演員(look: card,同 env-tabs 的 AI 分頁)。
+// 全部靠腳本的 props 設定,不綁課程;用法與介面見 README「浮動 AI(ai-float)」。
+//
+// 動作:base(基底的一個動作)、ai(對話多一則)、aiOpen(打開;帶代號就填入提示詞)、aiClose、aiSend(送出並回覆)、aiChoose(按確認卡)、aiApply(結果送回基底)。
+// 目標:window、fab、panel、prompt、send、apply、base:<基底的目標>、其他是 AI 對話裡 claude-desktop 的目標。
+import { defineActor, type ActorFrame, type ActorInstance, type ScriptStep } from '../../types'
+import { kit } from '../../kit'
+import claudeDesktop from '../claude-desktop/actor'
+import { SPARK } from '../../aiAsks'
+import { webSize } from '../../webSize'
+import { isForwarded, isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
+import { ensureActors } from '../lazy'
+import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, typedPart, typeMs, unsent, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
+import './actor.css'
+
+export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
+
+/** 腳本裡所有 ai-float 用到的基底演員 */
+function baseNames(script: unknown): string[] {
+  const cast = (script as { cast?: Record<string, { actor?: string; props?: { base?: { actor?: string } } }> } | null)?.cast
+  return Object.values(cast ?? {}).flatMap((c) => (c.actor === 'ai-float' && c.props?.base?.actor ? [c.props.base.actor] : []))
+}
+
+const icon = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+const ICONS = { terminal: icon('M5 7l5 5-5 5M13 17h6'), chevron: icon('M15 6l-6 6 6 6'), box: icon('M5 5h14v14H5z') }
+
+const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
+  name: 'ai-float',
+  kinds: KINDS,
+  page: true,
+  bare: true,
+  selfPress: true,
+  // 基底演員不在腳本的 cast 裡,要自己載入(連同它的素材)
+  load: (script) => ensureActors(baseNames(script), script),
+  // 收起面板、基底自己說不用停的動作,照常播放
+  interrupts(step) {
+    if ('aiClose' in step) return false
+    if (!('base' in step)) return true
+    const inner = step.base as Step
+    return Object.values(baseInterrupts).every((ask) => ask(inner) !== false)
+  },
+  init: initState,
+  apply: applyStep,
+  duration: (kind, step, props, prev) => durationOf(kind, step, props, prev),
+  autoFocus: () => undefined,
+
+  mount(root, props) {
+    const def = baseDef(props.base.actor)
+    if (def.interrupts) baseInterrupts[def.name] = def.interrupts.bind(def) as (s: Step) => boolean
+    const asks = props.asks ?? {}
+    const { button, ...ai } = props.ai ?? {}
+    root.classList.add('A-ai-float')
+    const esc = kit.esc
+    // 藏著的按鈕:觸發、網頁素材的 data-bw-press="af:ask:代號" 都點它,走一般的自由操作
+    const tools = props.tools ?? []
+    const hidden = ['af:send', ...Object.keys(asks).map((id) => `af:ask:${id}`)].map((n) => `<button type="button" hidden tabindex="-1" data-t="${esc(n)}"></button>`).join('')
+    root.innerHTML = `${hidden}<div class="af-wrap" data-open="false">
+      <div class="af-base"><div class="af-base-host" data-flow></div></div>
+      <div class="af-bar" role="toolbar" aria-label="浮動工具" aria-orientation="vertical" data-expanded="false">
+        <button type="button" class="af-tool af-bar-toggle" aria-expanded="false" aria-label="展開工具列">${ICONS.chevron}<span>收合</span></button>
+        <button type="button" class="af-tool af-fab" data-t="af:open" aria-expanded="false" aria-label="${esc(button ?? '交給 AI')}">${SPARK}<span>${esc(button ?? '交給 AI')}</span><i class="af-dot" hidden></i></button>
+        ${tools.map((t) => `<button type="button" class="af-tool" data-t="af:tool:${esc(t.pane)}" aria-expanded="false" aria-label="${esc(t.label)}">${ICONS[t.icon ?? 'box']}<span>${esc(t.label)}</span></button>`).join('')}
+      </div>
+      <button type="button" class="af-close af-tool-close" data-t="af:tool-close" aria-label="收合" hidden>✕</button>
+      <section class="af-panel" aria-label="AI 對話" data-flow>
+        <div class="af-chat-host"></div>
+        <button type="button" class="af-close" data-t="af:close" aria-label="收合">✕</button>
+      </section>
+    </div>`
+    const q = <E extends HTMLElement = HTMLElement>(s: string): E => root.querySelector<E>(s)!
+    const wrap = q('.af-wrap')
+    const fab = q('.af-fab')
+    const dot = q('.af-dot')
+    const panel = q('.af-panel')
+    const baseHost = q('.af-base-host')
+    const chatHost = q('.af-chat-host')
+    // 照固定舞台尺寸設計的基底(不是一般網頁排版的演員):照 1920×1080 掛上,整個縮放進來
+    const look = props.base.props?.look
+    const fixed = !def.page && look !== 'card' && look !== 'board'
+    if (fixed) baseHost.classList.add('af-fixed')
+    // 浮動工具的分頁交給基底畫成浮動面板(env-tabs 的 float)
+    const base = def.mount(baseHost, { ...props.base.props, ...(tools.length ? { float: tools.map((t) => t.pane) } : {}) }) as ActorInstance<unknown>
+    // 和 env-tabs 的 AI 分頁一樣直接掛 claude-desktop(card);送出鈕、輸入框用它自己的
+    chatHost.style.fontSize = '16px'
+    const claudeProps = { ...ai, look: 'card' as const }
+    const claude = claudeDesktop.mount(chatHost, claudeProps)
+    const typed = chatHost.querySelector<HTMLElement>('.cd-typed')!
+    const placeholder = chatHost.querySelector<HTMLElement>('.cd-placeholder')!
+    const send = chatHost.querySelector<HTMLElement>('.cd-send')!
+    // 建議提問與套用按鈕放在輸入框上方
+    const foot = document.createElement('div')
+    foot.className = 'af-foot'
+    const dock = chatHost.querySelector<HTMLElement>('.cm-dock')!
+    dock.prepend(foot)
+    const input = chatHost.querySelector<HTMLElement>('.cd-input')!
+    const emptyText = ai.labels?.placeholder ?? placeholder.textContent ?? ''
+    // 選擇清單只在學員自己點輸入框時出現(影片停下);播放時不出現
+    markLive(dock)
+    let menu = false
+    // 工具列:預設收成膠囊(只有圖示),展開時顯示文字
+    const bar = q('.af-bar')
+    const toggle = q('.af-bar-toggle')
+    const toolClose = q('.af-tool-close')
+    markLive(bar)
+    const onResize = (): void => (bar.isConnected ? avoid() : window.removeEventListener('resize', onResize))
+    window.addEventListener('resize', onResize)
+    toggle.addEventListener('click', (e) => {
+      markHandled(e)
+      const open = bar.dataset.expanded !== 'true'
+      bar.dataset.expanded = String(open)
+      toggle.setAttribute('aria-expanded', String(open))
+      toggle.setAttribute('aria-label', open ? '收合工具列' : '展開工具列')
+      avoid()
+    })
+    input.addEventListener('click', (e) => {
+      markHandled(e)
+      if (!choices().length || !takeOver(dock)) return
+      menu = !menu
+      refresh()
+    })
+    send.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || !send.dataset.t) return
+      e.preventDefault()
+      e.stopPropagation()
+      send.click()
+    })
+    /** 帶入輸入框的提示詞(null:輸入框照 claude-desktop 自己畫的);ready 時送出鈕才能按 */
+    const fillComposer = (text: string | null, ready: boolean): void => {
+      if (text !== null) {
+        kit.setIf(typed, 'text', text)
+        kit.setIf(placeholder, 'text', text ? '' : emptyText)
+        send.classList.toggle('on', !!text)
+      }
+      if (text !== null && ready) {
+        send.dataset.t = 'af:send'
+        send.tabIndex = 0
+        send.setAttribute('role', 'button')
+        send.setAttribute('aria-label', '送出')
+      } else {
+        delete send.dataset.t
+        send.removeAttribute('tabindex')
+        send.removeAttribute('role')
+        send.removeAttribute('aria-label')
+      }
+    }
+    /** 送出鈕按下的效果(q:0–1;null 沒在按)。縮一下再彈回、外圈波紋;減少動態時只變暗 */
+    const pressSend = (q: number | null): void => {
+      send.classList.toggle('af-pressing', q !== null)
+      if (q === null) send.style.transform = send.style.boxShadow = send.style.filter = ''
+      else if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) send.style.filter = 'brightness(0.75)'
+      else {
+        send.style.transform = `scale(${(1 - 0.22 * Math.sin(Math.PI * Math.min(1, q * 1.6))).toFixed(3)})`
+        send.style.boxShadow = `0 0 0 ${(q * 0.9).toFixed(3)}em color-mix(in srgb, var(--claude) ${Math.round((1 - q) * 55)}%, transparent)`
+      }
+    }
+    const drawChat = (chat: AiFloatState['chat'], p: number, ms: number): void => {
+      const events = chat.map((step, i) => {
+        const dur = chatStepMs(step)
+        const k = i === chat.length - 1 ? p : 1
+        return { kind: chatKindOf(step)!, step, start: ms - k * dur, dur, local: k * dur, p: k }
+      })
+      claude.render({ events, view: null } as unknown as Parameters<typeof claude.render>[0], ms)
+    }
+    const fit = webSize(root)
+
+    let state: AiFloatState | null = null
+    let logShown = 0
+    /** 已經替學員自動送出過的基底詢問、通知過基底的送出 */
+    let autoSent = ''
+    let told = ''
+    // 基底自己發的詢問(base:ask):基底依它的狀態發出,重新掛載時從頭算
+    let asked: BaseAsk | null = null
+    baseHost.addEventListener('base:ask', (e) => void (asked = (e as CustomEvent<BaseAsk | null>).detail))
+    /** 面板現在要主動顯示的基底詢問 */
+    const incoming = (st: AiFloatState): BaseAsk | null => (asked && showsBaseAsk(st, asked) ? asked : null)
+    const doable = (st: AiFloatState, step: Step): boolean => {
+      try {
+        applyStep(st, KINDS.find((k) => k in step)!, step)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const baseView = () => (state ? baseFrameAt(state, null, 0).view : null)
+
+    const press = (name: string): void => q<HTMLButtonElement>(`button[data-t="${CSS.escape(name)}"]`).click()
+    baseHost.addEventListener('click', (e) => {
+      if (!e.isTrusted && !isForwarded(e)) return
+      const path = e.composedPath()
+      const inside = path.slice(0, path.indexOf(baseHost))
+      const hit = (props.triggers ?? []).find((t) =>
+        t.on ? inside.some((n) => n instanceof Element && n.matches(t.on!)) : inside.includes(base.target(t.target!, baseView()) as HTMLElement),
+      )
+      if (!hit) return
+      markHandled(e)
+      press(hit.ask ? `af:ask:${hit.ask}` : 'af:open')
+    })
+    chatHost.addEventListener('keydown', (e) => {
+      const option = (e.target as HTMLElement).closest<HTMLElement>('[data-t^="af:choose:"]')
+      if (!option || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      e.stopPropagation()
+      option.click()
+    })
+    root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || wrap.dataset.open !== 'true') return
+      e.stopPropagation()
+      press('af:close')
+      fab.focus()
+    })
+
+    // ---------- 建議提問只列目前基底畫面適用的 ----------
+    /** 基底的畫面,連同裡面的網頁(shadow root) */
+    const baseRoots = (): (HTMLElement | ShadowRoot)[] => [baseHost, ...[...baseHost.querySelectorAll('*')].flatMap((e) => (e.shadowRoot ? [e.shadowRoot] : []))]
+    const find = (selector: string): Element[] => baseRoots().flatMap((root) => [...root.querySelectorAll(selector)])
+    const visible = (e: Element): boolean => !e.matches(':disabled, .is-off') && (e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
+    /** 用 base:ask 協定的基底:按鈕不在畫面上就是現在不適用 */
+    const asksItself = def.kinds.some((k) => k.endsWith('AskClose'))
+    /** asks.when 有寫就照它;沒寫看這個提示詞的觸發點(triggers、data-bw-press、基底的 …:ask:代號)看不看得到;完全沒有觸發點的一直列 */
+    const applies = (id: string): boolean => {
+      const when = asks[id]?.when
+      if (when) return find(when).some(visible)
+      const own = (props.triggers ?? []).filter((t) => t.ask === id)
+      const found = [
+        ...own.flatMap((t) => (t.on ? find(t.on) : [base.target(t.target!, baseView())].filter((e) => !!e))),
+        ...find(`[data-bw-press="af:ask:${CSS.escape(id)}"], [data-t$=":ask:${CSS.escape(id)}"]`),
+      ]
+      return found.length ? found.some(visible) : !own.length && !asksItself
+    }
+
+    /** 現在可以交代的事(AI 正在忙、等按確認卡、已經帶入提示詞時沒有) */
+    const choices = (): string[] => (!state || busy || asking(state) || state.pending || incoming(state) ? [] : unsent(state).filter(applies))
+    /** 輪到用 AI 了(腳本寫了 when 的提示詞現在適用):浮動按鈕呼吸,點開直接列出這一句 */
+    const due = (): boolean => choices().some((id) => !!asks[id].when)
+    fab.addEventListener('click', () => {
+      if (due() && takeOver(dock)) menu = true
+    })
+    const footHtml = (st: AiFloatState, busy: boolean): string => {
+      if (busy || asking(st) || st.pending || incoming(st)) return ''
+      const chip = (id: string): string => `<button type="button" class="af-chip" data-t="af:ask:${esc(id)}">${esc(st.asks[id].label ?? st.asks[id].prompt)}</button>`
+      // 基底已經換畫面、結果套不回去時不給按
+      const apply = st.ready && doable(st, { aiApply: st.ready }) ? `<button type="button" class="af-main" data-t="af:apply:${esc(st.ready)}">${esc(st.asks[st.ready].resultLabel ?? '套用到畫面')}</button>` : ''
+      return apply + (menu ? choices().map(chip).join('') : '')
+    }
+
+    /** 工具列不要蓋到基底自己的按鈕(連網頁裡的):垂直置中會蓋到就往上或往下挪 */
+    const avoid = (): void => {
+      // 工具列固定在視窗右緣(這一格左右有留白時往外挪,只在它佔了大半個視窗時),開合面板不移動
+      const box = wrap.getBoundingClientRect()
+      const scale = box.width / (wrap.offsetWidth || 1) || 1
+      const page = document.documentElement.clientWidth
+      const gap = box.width > page * 0.6 ? Math.max(0, (page - box.right) / scale) : 0
+      bar.style.right = gap ? `calc(${-gap.toFixed(1)}px + max(0.4em, env(safe-area-inset-right)))` : ''
+      // 浮動面板讓出工具列伸進這一格的寬度
+      const reserve = bar.offsetWidth + 14 - gap
+      root.style.setProperty('--af-reserve', `max(1em, calc(${reserve.toFixed(1)}px + env(safe-area-inset-right)))`)
+      if (wrap.dataset.panel === 'true') return
+      bar.style.marginTop = ''
+      const buttons = find('button').filter(visible).map((b) => b.getBoundingClientRect()).filter((r) => r.width)
+      const covered = (): number => {
+        const f = bar.getBoundingClientRect()
+        return buttons.filter((r) => r.right > f.left && r.left < f.right && r.bottom > f.top && r.top < f.bottom).length
+      }
+      let best = { n: covered(), at: '' }
+      for (const k of [-0.27, 0.27]) {
+        if (!best.n) break
+        bar.style.marginTop = `${Math.round(wrap.offsetHeight * k)}px`
+        const n = covered()
+        if (n < best.n) best = { n, at: bar.style.marginTop }
+      }
+      bar.style.marginTop = best.at
+    }
+    let busy = false
+    /** 建議提問與浮動按鈕的位置都看基底現在的畫面:每次重畫,以及基底自己變了(學員點了網頁、切分頁)都重算 */
+    const refresh = (): void => {
+      if (!state) return
+      kit.setIf(foot, 'html', footHtml(state, busy))
+      if (!typed.textContent) kit.setIf(placeholder, 'text', choices().length ? '點這裡挑要交代的事' : emptyText)
+      fab.classList.toggle('af-attend', !(state.open || incoming(state)) && due())
+      const tool = openTool(state)
+      for (const t of tools) {
+        const b = q(`.af-tool[data-t="af:tool:${CSS.escape(t.pane)}"]`)
+        b.setAttribute('aria-expanded', String(tool === t.pane))
+        b.classList.toggle('af-attend', tool !== t.pane && !busy && !!t.when && find(t.when).some(visible))
+      }
+      toolClose.hidden = !tool
+      wrap.dataset.panel = String(!!tool || wrap.dataset.open === 'true')
+      avoid()
+    }
+    const observer = new MutationObserver(() => refresh())
+    const watched = new WeakSet<Node>()
+    const watch = (): void => {
+      for (const node of baseRoots()) {
+        if (watched.has(node)) continue
+        watched.add(node)
+        observer.observe(node, { subtree: true, childList: true, attributes: true })
+      }
+    }
+
+    return {
+      render(frame, ms) {
+        fit()
+        const v = frame.view
+        if (!v?.state) return
+        state = v.state
+        const ev = v.ev
+        const kind = ev ? KINDS.find((k) => k in (ev.step as Step)) : undefined
+
+        // 基底
+        if (fixed) {
+          const k = Math.min(baseHost.parentElement!.clientWidth / 1920, baseHost.parentElement!.clientHeight / 1080) || 1
+          baseHost.style.transform = `translate(-50%, -50%) scale(${k.toFixed(4)})`
+        }
+        const bf = baseFrameAt(state, kind === 'base' || kind === 'aiApply' ? ev!.p : null, ms)
+        // 工具列的安全區要在基底排版之前就定好,不然基底先寬後窄(或相反),內容會橫向跳一下
+        avoid()
+        // 結果送回基底時,學員自己操作過的網頁(data-held)要讓出來,改動才看得到。其他時候不動:那是學員手上的畫面
+        if (kind === 'aiApply' && state.base.log.length > logShown) for (const el of baseHost.querySelectorAll<HTMLElement>('[data-held]')) delete el.dataset.held
+        logShown = state.base.log.length
+        base.render(bf as ActorFrame<unknown>, ms)
+
+        // AI 面板
+        const open = state.open || !!incoming(state)
+        const toggled = ev && state.open !== state.from.open ? kit.ease.inOutCubic(kit.progress(ev.local, 0, 260)) : 1
+        const shown = state.open ? toggled : open ? 1 : 1 - toggled
+        wrap.dataset.open = String(open)
+        fab.setAttribute('aria-expanded', String(open))
+        dot.hidden = !state.ready
+        panel.style.visibility = shown > 0 ? 'visible' : 'hidden'
+        panel.style.opacity = shown.toFixed(3)
+        panel.style.transform = shown < 1 ? `translateY(${((1 - shown) * 2).toFixed(3)}em)` : 'none'
+        panel.inert = !open
+        chatHost.classList.toggle('dark', ai.dark ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
+        const sending = kind === 'aiSend' && ev!.p < 1 ? sendAt(state, ev!.p) : null
+        const talk = sending ?? chatAt(state, kind === 'ai' || (kind === 'aiChoose' && ev!.p < 1) ? ev!.p : null)
+        drawChat(talk.chat, talk.p, ms)
+        busy = (kind === 'aiSend' || kind === 'aiChoose') && ev!.p < 1
+        if (!isHeld(dock)) menu = false
+        watch()
+        const from = incoming(state)
+        // 輸入框與送出鈕:送出中照時間表;腳本帶入提示詞時逐字打;其他時候整段放著等人按
+        let composer = from ? inlineAsk(from, asks).prompt : state.pending ? state.asks[state.pending].prompt : null
+        let pressing: number | null = null
+        if (sending) {
+          composer = sending.composer
+          pressing = sending.press
+        } else if (kind === 'aiOpen' && state.from.lead === 'type' && ev!.p < 1) {
+          const prompt = state.asks[state.pending!].prompt
+          composer = typedPart(prompt, ev!.p * (TOGGLE_MS + typeMs(prompt)) - TOGGLE_MS)
+        } else if (kind === 'ai' && ev!.p < 1 && 'user' in (ev!.step as { ai: object }).ai) {
+          // 腳本直接寫的發話:claude-desktop 自己打字,送出前一樣按一下
+          const left = ev!.dur * (1 - ev!.p)
+          if (left < PRESS_MS) pressing = 1 - left / PRESS_MS
+        }
+        fillComposer(composer, !sending && !(kind === 'aiOpen' && ev!.p < 1))
+        pressSend(pressing)
+        refresh()
+        // 確認卡由學員按:選項掛上可以點的名稱
+        const options = [...(chatHost.querySelectorAll<HTMLElement>('.cd-log .ask.pending'))].at(-1)?.querySelectorAll<HTMLElement>('[data-opt]')
+        for (const o of options ?? []) {
+          if (busy || !asking(state)) {
+            delete o.dataset.t
+            continue
+          }
+          o.dataset.t = `af:choose:${o.dataset.opt}`
+          o.tabIndex = 0
+          o.setAttribute('role', 'button')
+        }
+        // 學員自己做的:做到哪告訴基底(env-tabs 收到 ai:state 會讓主幹跟著走)與互動模式的時間軸。
+        // 看狀態不看事件:演完之後舞台不再帶事件
+        if (!state.flow) told = ''
+        else if (!sending?.composer) {
+          const phase = ev && (kind === 'aiSend' || kind === 'aiChoose') && ev.p < 1 ? 'work' : asking(state) ? 'ask' : 'done'
+          const key = `${state.chat.length}:${phase}`
+          if (told !== key) {
+            told = key
+            const done = phase === 'done' ? asks[state.flow]?.cue : undefined
+            setTimeout(() => {
+              if (phase !== 'done') baseHost.dispatchEvent(new CustomEvent('ai:state', { detail: phase }))
+              else if (done) root.dispatchEvent(new CustomEvent('bw:cue', { bubbles: true, detail: done }))
+            })
+          }
+        }
+        // 學員點基底引出的詢問:不用再按送出
+        if (from && state.byLearner && autoSent !== inlineAsk(from).key) {
+          autoSent = inlineAsk(from).key
+          setTimeout(() => press('af:send'))
+        }
+      },
+      press(name) {
+        if (!state) return null
+        const from = incoming(state)
+        if (from && name === 'af:send') return [{ aiSend: inlineAsk(from, asks), auto: true }] as unknown as ScriptStep[]
+        if (name === 'af:close') {
+          // 基底還在問的話一起收掉(套用過的基底自己會收)
+          const inner = asked && closeStep(asked, def.kinds)
+          const steps = [...(inner ? [{ base: inner }] : []), ...(state.open || !inner ? [{ aiClose: true }] : [])]
+          return steps as unknown as ScriptStep[]
+        }
+        const step = ((): Step | null => {
+          if (name === 'af:open') return { aiOpen: true }
+          const home = { base: { pane: state!.float.home }, auto: true }
+          if (name === 'af:tool-close') return openTool(state!) ? home : null
+          if (name.startsWith('af:tool:')) return openTool(state!) === name.slice(8) ? home : { base: { pane: name.slice(8) }, auto: true }
+          if (name === 'af:send') return { aiSend: true, auto: true }
+          // 學員選的提示詞直接帶入並送出;送過的只打開面板
+          if (name.startsWith('af:ask:')) return state!.sent.includes(name.slice(7)) ? { aiOpen: true } : { aiSend: name.slice(7), auto: true }
+          if (name.startsWith('af:choose:')) return { aiChoose: Number(name.slice(10)), auto: true }
+          if (name.startsWith('af:apply:')) return { aiApply: name.slice(9) }
+          return null
+        })()
+        if (!step) return (base.press?.(name)?.map((s) => ({ base: s, auto: true })) ?? null) as ScriptStep[] | null
+        // 現在做不了(例如沒有待送出的提示詞、結果套用過了):不動
+        return doable(state, step) ? [step as ScriptStep] : null
+      },
+      target(name) {
+        if (name === 'window') return root
+        if (name === 'fab') return fab
+        if (name === 'panel') return panel
+        if (name === 'prompt') return chatHost.querySelector<HTMLElement>('.cd-input')
+        if (name === 'send') return send
+        if (name === 'apply') return root.querySelector<HTMLElement>('.af-foot [data-t^="af:apply:"]')
+        if (name.startsWith('base:')) return base.target(name.slice(5), baseView())
+        return claude.target(name as never, null as never)
+      },
+    }
+  },
+})
+
+/** 掛載過的基底演員的 interrupts(這個演員的 interrupts 拿不到 props) */
+const baseInterrupts: Record<string, (s: Step) => boolean> = {}
+
+export default actor

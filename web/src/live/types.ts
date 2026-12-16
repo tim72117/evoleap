@@ -86,6 +86,8 @@ export interface StageScript {
   blocking?: BlockingSpecJson | { landscape?: BlockingSpecJson; portrait?: BlockingSpecJson }
   cast: Record<string, CastEntry>
   steps: ScriptStep[]
+  /** 課程播放頁頂列下方的段落進度:顯示名稱,和這一段從哪個互動點(id,或「互動點id/示範項目id」)開始;第一段從頭算。沒寫就沒有這一排 */
+  phases?: { label: string; from: string }[]
   /** 播放中提供「動手試試」按鈕,打開靜態的 Claude Code(claude-desktop)讓學員按標籤按鈕練習;props 是演員的登場設定(沒寫就用預設) */
   practice?: { props?: Record<string, unknown> }
   /** 影片開頭的老師介紹(所有課程共用,見 teacher.ts):say 是對話泡泡,line 是旁白「今天要來…」 */

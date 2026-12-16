@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { createAttend } from './attend'
+import { createCursor, operates } from './cursor'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
 import { placeOf } from '../../live/place'
@@ -11,7 +13,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { useCourseSandbox } from '../../gitPractice/courseSandbox'
 import { GuideLayer } from '../../gitPractice/GuideLayer'
 import { canPerform, isViewStep } from '../../gitPractice/courseGuide'
-import { actionsOf, locate, screenAfter, screenOf, startOf, type DemoPlan, type DemoTail, type DemoView } from './demoEngine'
+import { actionsOf, locate, placesOf, screenAfter, screenOf, startOf, type DemoPlan, type DemoTail, type DemoView } from './demoEngine'
 import type { Shell } from '../../live/shell'
 import { TAKE } from '../../live/liveSurface'
 import styles from './InteractiveScenePage.module.css'
@@ -233,6 +235,13 @@ type Props = {
   /** 提示放在這裡(小播放器放不下,不要蓋住演員);不寫就在演員上方 */
   hintSlot?: HTMLElement | null
   onAnswer: (a: Answer) => void
+  /** 有段落進度(phases)的課:切到別段時這一段不卸載,藏起來凍結,切回來是原本做到的樣子 */
+  keepAlive?: boolean
+  parked?: boolean
+  /** 點了別段、畫面還沒重畫的那一下:這個實體已經不是現用的(parked 要等重畫才會變) */
+  gone?: () => boolean
+  /** 回頭看已經走過的段落:互動模式下只照位置顯示,不接手、不快進到下一步(那一步在下一段,會把畫面帶走) */
+  review?: boolean
 }
 
 /** 互動點上可以直接按演員的操作(data-t 冒號前):換看的東西,以及虛擬檔案夾的存檔、選檔(不會讓後面的回應演不出來) */
@@ -240,7 +249,7 @@ const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'f
 
 export type Dock = { moment: string; option: number; label: string; locked: boolean }
 
-export function StaticActor({ handsFree = false, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer }: Props) {
+export function StaticActor({ handsFree = false, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
   const L = useT().player.scene
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -259,8 +268,8 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   /** 同一格畫面裡可能連演好幾步:下一步要看得到上一步的結果,不能等 React 重畫 */
   const historyRef = useRef(history)
   // 帶著做(學員做過的結果保留,只往前演,GuideLayer):git、DevTools 這類練習面板。env-tabs(網頁版課)的畫面只看播放位置,
-  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep
-  const guided = !!moment.keep && script.cast[(moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0]) ?? '']?.actor !== 'env-tabs'
+  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-float(浮動 AI)同 env-tabs
+  const guided = !!moment.keep && !['env-tabs', 'ai-float'].includes(script.cast[(moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0]) ?? '']?.actor ?? '')
   const record = (steps: ScriptStep[], reset = false): void => {
     if (!guided) return
     historyRef.current = reset ? steps : [...historyRef.current, ...steps]
@@ -268,8 +277,17 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   }
   const demoRef = useRef(demo)
   demoRef.current = demo
+  const keepRef = useRef({ keepAlive, parked, gone })
+  keepRef.current = { keepAlive, parked, gone }
+  /** 保留中的段落:藏起來,或播放位置已經不在這一段(切段那一格 React 還沒更新):什麼都不做,畫面和學員的操作原樣留著 */
+  const away = (): boolean => {
+    const d = demoRef.current
+    const s = d?.shell()
+    if (!keepRef.current.keepAlive || !d || !s) return false
+    return keepRef.current.parked || !!keepRef.current.gone?.() || s.time >= d.at + d.plan.total || (d.at > 5000 && s.time < d.at - 50)
+  }
   const handsFreeRef = useRef(handsFree)
-  handsFreeRef.current = handsFree
+  handsFreeRef.current = handsFree && !review
   /** 互動模式中:目前在第幾項開始的那一段、影片時間走到哪(跳掉了代表學員拖了時間軸) */
   const freeRef = useRef<{ from: number; time: number } | null>(null)
   /** 互動模式的快進:示範照順序演、跳過沒有畫面變化的旁白和停頓;to 是要停下來交給學員的那一項(-1 = 演到示範結束) */
@@ -488,16 +506,95 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     let prev = performance.now()
     let drawn: { stage: Stage; key: string; id: number; duration: number; t: number } | null = null
     let broken = ''
+    // ── 互動模式:學員點到、做到哪一步,時間軸跟到哪(live/README.md)──
+    /** 網頁步驟圖(shadow root 裡帶 data-step、有 data-go 按鈕的元素) */
+    let guide: Element | null = null
+    let step: string | undefined
+    let stepFree: typeof freeRef.current = null
+    /** 接手時重播示範也會換步驟,這段時間不算學員的 */
+    let quietUntil = 0
+    /** 互動模式中拖過時間軸:畫面已經跟著拖的位置重畫,放開後要重新接手 */
+    let scrubbed = false
+    const findGuide = (node: ParentNode): Element | null => {
+      for (const el of node.querySelectorAll('*')) {
+        if (el.hasAttribute('data-step') && el.querySelector('[data-go]')) return el
+        const inner = el.shadowRoot && findGuide(el.shadowRoot)
+        if (inner) return inner
+      }
+      return null
+    }
+    const shadowRoots = (node: ParentNode): ShadowRoot[] => [...node.querySelectorAll('*')].flatMap((el) => (el.shadowRoot ? [el.shadowRoot, ...shadowRoots(el.shadowRoot)] : []))
+    const moveTo = (place: { index: number; ms: number }): void => {
+      const d = demoRef.current
+      const shell = d?.shell()
+      if (!d || !shell) return
+      freeRef.current = { from: place.index, time: d.at + place.ms }
+      shell.pause()
+      shell.seek(d.at + place.ms)
+    }
+    const followStep = (plan: DemoPlan, at: number): void => {
+      if (!guide?.isConnected) guide = rootRef.current && findGuide(rootRef.current)
+      const now = guide?.getAttribute('data-step') ?? undefined
+      const before = step
+      step = now
+      const free = freeRef.current
+      // 上次看過之後是主幹代號把時間軸移走的
+      const moved = free !== stepFree
+      stepFree = free
+      if (!free || now === undefined || before === undefined || now === before || performance.now() < quietUntil) return
+      // 走到這一步的第一個操作;第 1 步是開頭
+      // 步驟圖和頁面按鈕可能在不同的 shadow root,每一個都找
+      const roots = shadowRoots(rootRef.current!)
+      const place = placesOf(plan).find((p) => roots.some((root) => root.querySelector(p.sel)?.getAttribute('data-go') === now)) ?? (now === '1' ? { index: 0, ms: 0 } : null)
+      if (!place) return
+      // 往前走但時間軸已經在更後面(主幹代號先到了):不倒退
+      if (moved && Number(now) > Number(before) && at + place.ms <= free.time) return
+      moveTo(place)
+      stepFree = freeRef.current
+    }
+    // 步驟沒變的小操作(開選單、勾選):點到示範也點的元素,往前跟到那裡
+    const onClick = (e: Event): void => {
+      const free = freeRef.current
+      const d = demoRef.current
+      if (!e.isTrusted || !handsFreeRef.current || !free || ffRef.current || !d) return
+      const path = e.composedPath().filter((x): x is Element => x instanceof Element)
+      window.setTimeout(() => {
+        // 同一下已經讓主幹或步驟換過位置就不管
+        if (freeRef.current !== free) return
+        const place = placesOf(d.plan).find((p) => p.index > free.from && path.some((el) => el.matches(p.sel) && !el.hasAttribute('data-go')))
+        if (place) moveTo(place)
+      }, 100)
+    }
+    // 互動點的提示:停下來等學員時,目標上疊呼吸擴散波紋(attend.ts)
+    const attend = rootRef.current ? createAttend(rootRef.current, () => [rootRef.current!, ...shadowRoots(rootRef.current!)]) : null
+    let attendAt = 0
+    // 自動撥放時的示範游標(cursor.ts)
+    const pointer = rootRef.current ? createCursor(rootRef.current, () => [rootRef.current!, ...shadowRoots(rootRef.current!)]) : null
+    let pointerAt = 0
     const frame = (now: number): void => {
       raf = requestAnimationFrame(frame)
+      if (now - attendAt > 120) {
+        attendAt = now
+        attend?.update(!!rootRef.current?.hasAttribute('data-hands'))
+      }
       const dt = Math.min(250, now - prev)
       prev = now
       const stage = stageRef.current
       const d = demoRef.current
       const shell = d?.shell()
       if (!stage || !d || !shell || loadedStage.current !== stage) return
+      if (away()) {
+        // 這一段不動了:游標和互動點的波紋不要停在畫面上
+        pointer?.clear()
+        rootRef.current?.removeAttribute('data-hands')
+        return
+      }
       const { plan } = d
       const time = shell.time
+      if (now - pointerAt > 60) {
+        pointerAt = now
+        pointer?.update(shell.playing && !freeRef.current && !ffRef.current ? plan : null, time - d.at)
+      }
       // ── 互動模式 ──(live/README.md「兩種模式」)
       const cues = plan.items.flatMap((x, i) => (x.cue ? [{ i, cue: x.cue }] : []))
       const release = (): void => {
@@ -516,6 +613,8 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         const run = stage.react(screen.steps as never)
         stage.reactAt(run.id, run.duration)
         const time = d.at + Math.max(plan.starts[from], at)
+        quietUntil = performance.now() + 900
+        step = undefined
         freeRef.current = { from, time }
         shell.pause()
         shell.seek(time)
@@ -529,9 +628,11 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         ffRef.current = { vt: from, to, idle: 0, time: shell.time }
       }
       let free = freeRef.current
+      // 呼吸燈(演員的 .af-attend)只在互動模式停下來等學員時亮:自動播放、快進中都不亮
+      rootRef.current?.toggleAttribute('data-hands', !!(handsFreeRef.current && free && !ffRef.current && !shell.playing))
       if (!handsFreeRef.current && (free || ffRef.current)) {
         // 切回自動播放:從做到的地方接著播
-        const vt = ffRef.current?.vt ?? plan.starts[free!.from]
+        const vt = ffRef.current?.vt ?? free!.time - d.at
         freeRef.current = ffRef.current = null
         release()
         shell.seek(d.at + vt)
@@ -539,7 +640,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         return
       }
       // 快進中拖了時間軸或按了播放:放掉快進,從拖到的那一步重新接手
-      if (ffRef.current && (shell.playing || Math.abs(time - ffRef.current.time) > 300)) {
+      if (ffRef.current && (shell.scrubbing || shell.playing || Math.abs(time - ffRef.current.time) > 300)) {
         freeRef.current = ffRef.current = free = null
       }
       let ff = ffRef.current
@@ -551,25 +652,35 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         shell.play()
         return
       }
-      if (!ff && handsFreeRef.current && cues.length && time < d.at + plan.total) {
+      if (!ff && handsFreeRef.current && cues.length && shell.scrubbing) {
+        // 拖曳中不接手(接手會把時間軸拉回這一步的開頭):畫面照一般時間線跟著拖的位置畫,放開才接手
+        if (!scrubbed) release()
+        scrubbed = true
+      } else if (!ff && handsFreeRef.current && cues.length && time < d.at + plan.total) {
+        const dragged = scrubbed
+        scrubbed = false
         // 還沒開始播就切互動:當成示範開頭
         const at = Math.max(0, time - d.at)
         const stageCues = cues.filter((c) => !c.cue.includes(':'))
         const here = [...stageCues].reverse().find((c) => plan.starts[c.i] <= at + 50) ?? stageCues[0]
         if (!free) {
-          // 剛切到互動:示範已經把這一步的事交出去(進到 :work)就快進到下一步,不然原地接手
-          const sent = cues.some((c) => c.i > here.i && c.cue === `${here.cue}:work` && plan.starts[c.i] <= at)
-          const target = sent ? (stageCues.find((c) => c.i > here.i) ?? here) : here
-          if (target.cue === 'end') return fastForward(at, -1)
+          // 剛切到互動:一律播到下一個互動點。這一步的示範已經動手了就快進做完;還沒動手,眼前就是互動點,原地接手
+          const next = stageCues.find((c) => c.i > here.i)
+          const acts = plan.items.slice(here.i, next?.i).flatMap((x, i) => actionsOf(x).filter((a) => operates(a.step)).map((a) => plan.starts[here.i + i] + a.at))
+          const started = acts.length > 0 && at > Math.min(...acts) + 50
+          const target = started ? (next ?? here) : here
+          if (target.cue === 'end' || (started && !next)) return fastForward(at, -1)
           if (plan.starts[target.i] > at + 50) return fastForward(at, target.i)
           // 還在這一步裡:就在目前的畫面接手,不倒回這一步的開頭
           return handOver(target.i, at)
         }
+        followStep(plan, d.at)
+        if (freeRef.current !== free) return
         const next = cues.find((c) => c.i > free.from)
         const start = d.at + plan.starts[free.from]
         const end = next ? d.at + plan.starts[next.i] : d.at + plan.total
         // 拖了時間軸:從拖到的那一步重新接手
-        if (time < start - 300 || time > end + 300 || (!shell.playing && Math.abs(time - free.time) > 300)) return handOver(here.i)
+        if (dragged || time < start - 300 || time > end + 300 || (!shell.playing && Math.abs(time - free.time) > 300)) return handOver(here.i)
         free.time = time
         if (shell.playing && time >= end - 80) shell.pause()
         return
@@ -647,7 +758,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       const free = freeRef.current
       const d = demoRef.current
       const shell = d?.shell()
-      if (!free || ffRef.current || !d || !shell) return
+      if (!free || ffRef.current || !d || !shell || away()) return
       const cue = (e as CustomEvent<string>).detail
       const j = d.plan.items.findIndex((x, i) => i > free.from && x.cue === cue)
       if (j < 0) return
@@ -664,10 +775,14 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       }, 2500)
     }
     root?.addEventListener('bw:cue', onCue)
+    root?.addEventListener('click', onClick, true)
     return () => {
+      root?.removeEventListener('click', onClick, true)
       cancelAnimationFrame(raf)
       window.clearTimeout(later)
       root?.removeEventListener('bw:cue', onCue)
+      attend?.clear()
+      pointer?.clear()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moment])
@@ -683,7 +798,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     let raf = 0
     const watch = (): void => {
       const s = takeRef.current.shell()
-      if (!s || freeRef.current || (!s.playing && s.time === heldAt)) {
+      if (!s || freeRef.current || away() || (!s.playing && Math.abs(s.time - heldAt) < 1)) {
         raf = requestAnimationFrame(watch)
         return
       }
@@ -797,7 +912,9 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     let ro: ResizeObserver | null = null
     // 大小上限是演員在主舞台上的大小
     const place = placeOf(script.cast[actor]?.place)
-    host.style.maxWidth = `${place.w}px`
+    // 浮動 AI 外框(ai-float)的基底撐滿畫面寬度:不限寬,也不跟影片舞台的寬度(那要等版面排好才量得準,內容會先窄後寬跳一下)
+    const fills = script.cast[actor]?.actor === 'ai-float'
+    host.style.maxWidth = fills ? 'none' : `${place.w}px`
     if (place.h != null) host.style.maxHeight = `${place.h}px`
     // 自己處理點擊的演員當一般網頁排版:限制在好讀的寬度,高度用滿,放不下在演員裡捲動
     const asPage = interactive && !interact && !!ACTORS[script.cast[actor]?.actor]?.page
@@ -810,7 +927,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     const selfHandled = asPage || (interactive && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
     /** 當一般網頁時,寬度跟影片舞台上這位演員一樣,開場和後面才不會一寬一窄;找不到影片舞台(量不到)用 PAGE_WIDTH */
     const matchVideoWidth = (): void => {
-      if (!asPage) return
+      if (!asPage || fills) return
       const layer = host.parentElement
       const video = [...(layer?.parentElement?.querySelectorAll<HTMLElement>('.live-stage') ?? [])].find((el) => !layer?.contains(el))
       const scale = video?.offsetWidth ? video.getBoundingClientRect().width / video.offsetWidth : 0
@@ -945,6 +1062,8 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         ro = new ResizeObserver(measure)
         ro.observe(host)
         ro.observe(root) // 提示換行時,舞台變矮但外框不變
+        // 外框與舞台的寬度被 matchVideoWidth 的上限卡住,視窗拉寬時它們不會變:要看外層,不然窄過一次就回不去
+        if (host.parentElement) ro.observe(host.parentElement)
         // 剛放下的那一步:從那一步開始的時間播到結尾(移動的動畫),播完再量一次位置
         const fresh = drops.length > playedDrops.current
         playedDrops.current = drops.length
@@ -1016,7 +1135,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     onDock?.(docked ? { moment: moment.id, option: docked.option, label: docked.label, locked } : null)
     // onDock 是播放頁的 setState:只在內容變了才回報
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moment.id, docked?.option, docked?.label, locked])
+  }, [moment.id, docked?.option, docked?.label, locked, !!onDock])
   const hint = interactive && withHint && (
     <div className={moment.demo ? styles.staticHint : `${styles.staticHint} ${styles.staticQuiz}`}>
       <h2 ref={headRef} tabIndex={-1} className={moment.hideTitle ? styles.srOnly : undefined}>
@@ -1033,7 +1152,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   )
 
   return (
-    <div className={controls.length ? `${styles.staticLayer} ${styles.withRail}` : styles.staticLayer} data-testid="static-actor">
+    <div className={controls.length ? `${styles.staticLayer} ${styles.withRail}` : styles.staticLayer} data-testid={parked ? 'static-actor-parked' : 'static-actor'} style={parked ? { opacity: 0, zIndex: -1 } : undefined} inert={parked}>
       {controls.length > 0 && (
         <div className={styles.staticRail} role="group">
           {controls.map((c) => (

@@ -173,13 +173,21 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
         return [t.id, VIEWS[viewOf(t)].mount(host, tabProps(t) as never) as ReturnType<typeof claudeDesktop.mount>] as const
       }),
     )
+    // float(外框 ai-float 傳的):這些分頁不排頁籤,改成浮在第一頁上面的面板
+    const float = (props as { float?: string[] }).float ?? []
+    const home = float.length ? tabs.find((t) => !float.includes(t.id))?.id : undefined
+    if (float.length) {
+      root.dataset.floating = ''
+      frameEl.dataset.float = ''
+      for (const id of float) q(`.et-panel[data-id="${CSS.escape(id)}"]`).dataset.float = ''
+    }
     let pane = tabs[0].id
     let lastSeq = 0
     const setPane = (id: string): void => {
       pane = id
       frameEl.dataset.pane = id
       for (const b of root.querySelectorAll<HTMLElement>('.et-views button')) b.setAttribute('aria-selected', String(b.dataset.t === `et:pane:${id}`))
-      for (const p of root.querySelectorAll<HTMLElement>('.et-panel')) p.setAttribute('aria-hidden', String(p.dataset.id !== id))
+      for (const p of root.querySelectorAll<HTMLElement>('.et-panel')) p.setAttribute('aria-hidden', String(p.dataset.id !== id && p.dataset.id !== home))
     }
     if (!playing) for (const b of root.querySelectorAll<HTMLButtonElement>('.et-views button')) b.tabIndex = -1
 
@@ -241,6 +249,8 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
     let demoAi = ''
     /** 終端機的命令列:主幹走到要打指令的步驟時,學員點命令列挑這一步的指令、送出(props.runs 代號) */
     let cmdRun: string | undefined
+    /** 這一次 et:run 是學員在命令列自己挑的:指令整行貼上,不打字(示範照舊打字) */
+    let picked = false
     const bars = !(props.stages ?? []).some((x) => x.run)
       ? []
       : tabs
@@ -260,6 +270,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
             const set = (picked: boolean): void => {
               bar.hidden = !cmdRun
               el('.et-menu').hidden = true
+              el('.et-go').classList.remove('press')
               el('.et-pick').textContent = picked ? text() : '點這裡挑指令'
               bar.classList.toggle('on', picked)
             }
@@ -275,13 +286,23 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
                 menu.firstElementChild!.textContent = text()
                 menu.hidden = !menu.hidden
               } else if (b.classList.contains('et-item')) {
+                // 挑了就整行貼上命令列,送出鈕演一下按下去再自動執行
                 set(true)
                 el('.et-go').focus()
+                const run = cmdRun
+                const still = (): boolean => cmdRun === run && !bar.hidden && bar.classList.contains('on')
+                setTimeout(() => {
+                  if (!still()) return
+                  el('.et-go').classList.add('press')
+                  setTimeout(() => still() && el('.et-go').click(), 320)
+                }, 450)
               }
               else if (b.classList.contains('et-go') && takeOver(bar)) {
                 const run = cmdRun
                 bar.hidden = true
+                picked = true
                 q<HTMLElement>(`[data-t="et:run:${CSS.escape(run)}"]`).click()
+                picked = false
               }
             })
             // 挑好之後按 Enter 就執行
@@ -388,7 +409,8 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
           setTimeout(() => (views.get(signal[1]) as unknown as { signal?: (name: string) => void }).signal?.(signal[2]))
           return [{ pane: signal[1] }]
         }
-        return pressSteps(tabs, name, props.runs) as Step[] | null
+        const steps = pressSteps(tabs, name, props.runs)
+        return (picked && steps ? steps.map((s) => (typeof s.type === 'string' ? { ...s, paste: true } : s)) : steps) as Step[] | null
       },
       target(name, view) {
         if (name === 'window') return root

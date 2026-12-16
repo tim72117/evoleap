@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>雲端主控台（教學模擬）</title><link rel="stylesheet" href="styles.css"></head><body>
+<div class="page" data-v="api" data-tab="brand" data-bw-stage="api" data-bw-url="console.example/apis/library/googleads">
+<i hidden data-bw-signal="ai-work"></i><i hidden data-bw-signal="ai-ask"></i><i hidden data-bw-signal="term-done"></i>
+<header class="top"><span class="logo" aria-hidden="true">☰</span><strong>雲端主控台</strong><span class="project">komori-bakery-demo ▾</span><span class="search">搜尋資源、文件、產品</span><span class="tag">教學模擬</span><span class="avatar" aria-label="帳號">森</span></header>
+<div class="shell">
+<nav class="side"><p>API 和服務</p><button type="button" id="nav-enabled" data-set="v=enabled" data-url="console.example/apis/dashboard">已啟用的 API</button><button type="button" id="nav-api" data-set="v=api" data-url="console.example/apis/library/googleads">API 程式庫</button><button type="button" id="nav-level" data-set="v=level" data-url="console.example/apis/googleads/overview">Google Ads API 總覽</button><p>Google Auth Platform</p><button type="button" id="nav-oauth" data-set="v=oauth" data-url="console.example/auth/branding">OAuth 同意畫面</button><button type="button" id="nav-auth" data-set="v=auth" data-url="console.example/auth/clients">用戶端（憑證）</button><p>安全性</p><button type="button" id="nav-secret" data-set="v=secrets" data-url="console.example/security/secret-manager">Secret Manager</button><p>廣告平台</p><button type="button" id="nav-test" data-set="v=test" data-url="ads.example.com/accounts">廣告帳戶</button></nav>
+<main>
+
+<section data-view="enabled"><h2>已啟用的 API 和服務</h2>
+<div class="box"><p class="empty off">還沒有啟用任何廣告相關的 API。到「API 程式庫」搜尋。</p><div class="on"><div class="table "><div class="tr th"><span>名稱</span><span>狀態</span></div><div class="tr "><span data-h="名稱">Google Ads API</span><span data-h="狀態">已啟用</span></div></div></div></div></section>
+
+<section data-view="api">
+<div class="library"><h2>API 程式庫</h2><div class="input">🔍 google ads api</div>
+<button type="button" class="result" data-set="lib=0"><b>Google Ads API</b><small>Google</small></button></div>
+<div class="detail"><button type="button" class="link" data-set="lib=1">← API 程式庫</button>
+<div class="hero"><span class="api-icon" aria-hidden="true">API</span><div><h2>Google Ads API</h2><small>Google</small></div></div>
+<div class="actions"><button type="button" id="enable" class="primary off" data-attend data-set="enabled=1">啟用</button><span class="loading"><i class="spin"></i>啟用中…</span><span class="on ok">✓ API 已啟用</span><button type="button" class="on" data-set="v=enabled" data-url="console.example/apis/dashboard">管理</button></div>
+<div class="box"><h3>總覽</h3><p>用程式管理廣告帳戶、廣告活動與成效報表。</p></div></div></section>
+
+<section data-view="oauth"><h2>Google Auth Platform</h2>
+<div class="tabs"><button type="button" id="tab-brand" data-set="tab=brand">品牌 Branding</button><button type="button" id="tab-aud" data-set="tab=aud">目標對象 Audience</button><button type="button" id="tab-scope" data-set="tab=scope">資料存取 Data Access</button><button type="button" id="tab-client" data-set="tab=client">用戶端 Clients</button></div>
+<div class="box" data-pane="brand"><h3>應用程式資訊</h3><div class="field"><span>應用程式名稱 <small>App name</small></span><b>komori-ads-report</b></div><div class="field"><span>使用者支援電子郵件 <small>User support email</small></span><b>owner@example.com</b></div><div class="field"><span>聯絡電子郵件 <small>Contact Information</small></span><b>owner@example.com</b></div></div>
+<div class="box" data-pane="aud"><h3>使用者類型</h3><div class="field"><span>User type</span><b>外部 External</b></div><h3>測試使用者 <small>Test users</small></h3><div class="table "><div class="tr th"><span>使用者</span></div><div class="tr "><span data-h="使用者">owner@example.com</span></div></div></div>
+<div class="box" data-pane="scope"><h3>範圍 <small>Scopes</small></h3><div class="table "><div class="tr th"><span>範圍</span><span>API</span></div><div class="tr "><span data-h="範圍"><code>https://www.googleapis.com/auth/adwords</code></span><span data-h="API">Google Ads API</span></div></div></div>
+<div class="box" data-pane="client"><div class="new"><h3>建立 OAuth 用戶端</h3><div class="field"><span>應用程式類型 <small>Application type</small></span><b>電腦版應用程式 Desktop app ▾</b></div><div class="field"><span>名稱 <small>Name</small></span><b>komori-ads-cli</b></div><div class="actions"><button type="button" id="client" class="primary off-client" data-attend data-set="client=1">建立</button><span class="loading"><i class="spin"></i>建立中…</span></div></div>
+<div class="dialog" role="dialog" aria-label="用戶端已建立"><h3>用戶端已建立</h3><div class="field"><span>用戶端 ID <small>Client ID</small></span><b>••••••••••••.apps.example</b></div><div class="field"><span>用戶端密鑰 <small>Client secret</small></span><b>••••••••</b></div><p>密鑰只在建立時顯示。下載的 JSON 放在專案資料夾外面。</p><div class="actions end"><button type="button">下載 JSON</button><button type="button" class="primary" data-attend data-set="closed=1">確定</button></div></div></div></section>
+
+<section data-view="level"><h2>Google Ads API 總覽</h2>
+<div class="box"><div class="field"><span>目前的存取等級</span><b><span class="chip">測試 Test</span></b></div><div class="field"><span>可存取的帳戶</span><b>只限測試帳戶</b></div><div class="field"><span>每日操作上限</span><b>15,000</b></div></div>
+<div class="box"><h3>升級存取等級 <small>Upgrade access level</small></h3><div class="table "><div class="tr th"><span>等級</span><span>帳戶</span><span>正式帳戶每日上限</span><span>申請</span></div><div class="tr "><span data-h="等級">Explorer</span><span data-h="帳戶">測試與正式</span><span data-h="正式帳戶每日上限">2,880</span><span data-h="申請">由本人按 Apply for access</span></div><div class="tr "><span data-h="等級">Basic</span><span data-h="帳戶">測試與正式</span><span data-h="正式帳戶每日上限">15,000</span><span data-h="申請">先完成品牌驗證</span></div><div class="tr "><span data-h="等級">Standard</span><span data-h="帳戶">測試與正式</span><span data-h="正式帳戶每日上限">不限</span><span data-h="申請">人工審查</span></div></div></div></section>
+
+<section data-view="auth"><h2>用戶端 <small>Clients</small></h2>
+<div class="box"><h3>OAuth 2.0 用戶端 ID</h3><div class="has-client"><div class="table "><div class="tr th"><span>名稱</span><span>類型</span><span>用戶端 ID</span></div><div class="tr "><span data-h="名稱">komori-ads-cli</span><span data-h="類型">電腦版應用程式</span><span data-h="用戶端 ID">••••••••.apps.example</span></div></div></div><p class="empty no-client">還沒有用戶端。</p></div>
+<div class="box note"><b>下一步在終端機做</b><p>由你本人執行登入指令（右側工具列的終端機），再到瀏覽器確認授權。</p></div></section>
+
+<section data-view="consent"><div class="consent"><span class="avatar">森</span><h2>komori-ads-report 想要存取你的帳號</h2><p>owner@example.com</p><div class="box"><p>查看、編輯、建立和刪除你的廣告帳戶與資料</p><code>https://www.googleapis.com/auth/adwords</code></div><p class="hint">確認是你自己剛剛執行的登入，才按允許。</p><div class="actions end"><button type="button">取消</button><button type="button" id="allow" class="primary" data-attend data-set="v=secrets" data-url="console.example/security/secret-manager">允許</button></div></div></section>
+
+<section data-view="secrets"><h2>Secret Manager</h2><p class="ok authed">✓ 授權完成</p>
+<div class="box"><div class="table "><div class="tr th"><span>名稱</span><span>值</span><span>由誰放入</span></div><div class="tr "><span data-h="名稱">GOOGLE_ADS_CLIENT_ID</span><span data-h="值">••••••••</span><span data-h="由誰放入">你本人</span></div><div class="tr "><span data-h="名稱">GOOGLE_ADS_CLIENT_SECRET</span><span data-h="值">••••••••</span><span data-h="由誰放入">你本人</span></div><div class="tr "><span data-h="名稱">GOOGLE_ADS_REFRESH_TOKEN</span><span data-h="值">••••••••</span><span data-h="由誰放入">你本人</span></div></div></div></section>
+
+<section data-view="test"><div class="badge">Test account</div><h2>廣告帳戶</h2>
+<div class="box"><div class="table "><div class="tr th"><span>帳戶</span><span>類型</span></div><div class="tr "><span data-h="帳戶">小森烘焙（測試管理者）</span><span data-h="類型">測試管理者帳戶</span></div><div class="tr sub"><span data-h="帳戶">小森烘焙（測試廣告帳戶）</span><span data-h="類型">測試帳戶</span></div></div></div>
+<div class="box"><h3>廣告活動</h3><div class="table "><div class="tr th"><span>名稱</span><span>狀態</span><span>每日預算</span></div><div class="tr "><span data-h="名稱">栗子季（測試）</span><span data-h="狀態">已暫停</span><span data-h="每日預算">NT$500</span></div></div><p class="hint">測試帳戶不投放，沒有曝光、點擊和花費。</p></div></section>
+
+</main></div></div>
+<script src="script.js"></script>
+</body></html>

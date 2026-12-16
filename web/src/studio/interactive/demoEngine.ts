@@ -31,12 +31,13 @@ const FIELDS = ['id', 'segment', 'section', 'cue', 'reset', 'say', 'ms', 'do', '
 const isMs = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const isText = (v: unknown): boolean => typeof v === 'string' && !!v.trim()
 
-export const actionsOf = (item: DemoItem): { at: number; step: ScriptStep }[] =>
+/** 一個動作:at 幾毫秒、step 給舞台演的內容;point 是示範游標要指的地方(cursor.ts),舞台看不到 */
+export const actionsOf = (item: DemoItem): { at: number; step: ScriptStep; point?: string | false }[] =>
   [item.do ?? []]
     .flat()
     .map((a) => {
-      const { at = 0, ...step } = a as DemoAction
-      return { at, step: step as ScriptStep }
+      const { at = 0, point, ...step } = a as DemoAction & { point?: string | false }
+      return { at, step: step as ScriptStep, ...(point !== undefined ? { point } : {}) }
     })
     .sort((a, b) => a.at - b.at)
 
@@ -128,6 +129,20 @@ export function planDemo(items: DemoItem[], sayMs: (line: string) => number): De
   })
   return plan
 }
+
+/** 示範裡會改變畫面位置的操作:點擊、主幹訊號;sel 是畫面上被點的元素。互動模式用它把「學員做到哪」換算回時間軸 */
+export const placesOf = (plan: DemoPlan): { index: number; ms: number; sel: string }[] =>
+  plan.items.flatMap((item, index) =>
+    actionsOf(item).flatMap((a) => {
+      const step = a.step as { click?: unknown; signal?: unknown; base?: { click?: unknown; signal?: unknown } }
+      const click = step.click ?? step.base?.click
+      const signal = step.signal ?? step.base?.signal
+      const sel = typeof click === 'string' ? click : typeof signal === 'string' ? `[data-bw-signal="${signal}"]` : null
+      // 做完那一下再多一點(看得到結果),但不跨到下一項
+      const ms = Math.max(plan.starts[index], Math.min(plan.starts[index] + a.at + 600, (plan.starts[index + 1] ?? plan.total) - 100))
+      return sel ? [{ index, ms, sel }] : []
+    }),
+  )
 
 export type Position = { index: number; offsetMs: number }
 

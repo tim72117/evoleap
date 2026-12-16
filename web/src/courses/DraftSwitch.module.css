@@ -1,0 +1,73 @@
+/* 單課頁的「已發布 / 草稿」切換(只有管理員):排在播放頁右上角、主題膠囊旁邊 */
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(31 30 27 / 82%);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 22%);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.options {
+  display: flex;
+  gap: 2px;
+}
+
+.options button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.options button:hover:not(:disabled, [aria-pressed='true']) {
+  background: rgb(255 255 255 / 16%);
+}
+
+.options button[aria-pressed='true'] {
+  background: #fff;
+  color: #1f1e1b;
+  font-weight: 700;
+  cursor: default;
+}
+
+.options button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.options button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.note {
+  padding-right: 10px;
+}
+
+/* 正在看草稿:整塊橘色,畫面最上緣另有一條同色的線 */
+.box[data-draft] {
+  background: #b45309;
+  font-weight: 600;
+}
+
+.strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  height: 4px;
+  background: #d97706;
+  pointer-events: none;
+}

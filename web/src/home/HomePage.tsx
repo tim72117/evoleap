@@ -4,6 +4,7 @@ import { introPathOf } from '../content/catalog'
 import { useCourseMap } from '../content/courseMap'
 import { LessonListStatus } from '../courses/LessonGroup'
 import { DraftTag } from '../courses/DraftTag'
+import { TopicUnits, UnitLadder } from './UnitLadder'
 import { findTopic, topicStartLabel, TOPIC_PATHS, useTopicListed, useTopics, type Topic } from '../content/topics'
 import { useT } from '../i18n/I18nProvider'
 import { rankTopics, useTopicOpened, useTopicViews } from './useTopicViews'
@@ -83,10 +84,6 @@ export function HomePage() {
   const featured = findTopic(topicsState, FEATURED)
   const software = featured && inCategory(category, FEATURED) ? featured : undefined
   const softwareViews = topicViews?.[FEATURED]
-  // 階段(起步、基礎;先不公開的不列)的名稱與開放與否照資料庫課程地圖的單元;還在讀、讀不到時不列
-  const ladder = softwareState.status === 'ready'
-    ? softwareState.map.units.filter((u) => !u.hidden && u.label).map((u) => ({ name: u.label!, open: u.lessons.some((l) => l.status === 'open') }))
-    : []
   const topics = topicsState.status === 'ready' ? topicsState.topics : []
   const shown = topics.filter((p) => inCategory(category, p.id))
   const ranked = rankTopics(shown.filter((p) => p.id !== FEATURED), topicViews, topicOpened)
@@ -152,14 +149,7 @@ export function HomePage() {
                     </li>
                   ))}
                 </ul>
-                <ol className={styles.ladder} aria-label={t.home.home.ladderLabel}>
-                  {ladder.map((s, i) => (
-                    // 不同單元的階段名稱可能一樣(資料庫的 label),名稱不能單獨當 key
-                    <li key={`${i}:${s.name}`} className={s.open ? styles.ladderOpen : undefined}>
-                      {t.home.levelName(s.name)}
-                    </li>
-                  ))}
-                </ol>
+                <UnitLadder units={softwareState.status === 'ready' ? softwareState.map.units.filter((u) => u.label) : []} />
                 <div className={styles.ctas}>
                   <Link className={styles.primary} to={introPath}>
                     {t.home.startFirstLesson}
@@ -277,6 +267,7 @@ export function ThemeCard({ t: data, aside, below, art }: { t: Topic; aside?: Re
         )}
       </div>
       <p className={styles.themeSlogan}>{topic.slogan}</p>
+      <TopicUnits topic={topic.id} />
       {topic.intro && <p className={styles.themeIntro}>{topic.intro}</p>}
       {topic.pains && (
         <>

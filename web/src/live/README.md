@@ -454,6 +454,21 @@ export default {
 
 ---
 
+### 2A.8 互動模式的共通行為（自動撥放游標、互動點提示、播到互動點）
+
+任何 `interaction: static` 的示範都有，不用寫程式，照下面設定即可。
+
+| 要什麼 | 怎麼設定 |
+|---|---|
+| 出現「自動撥放／互動」切換 | 示範（`demo`）裡至少一項寫 `cue` |
+| 互動點 | 在「輪到學員動手」那一項寫 `"cue": "名稱"`。切到互動時：這一步示範已經動手就播完到下一個互動點，還沒動手就原地交給學員 |
+| 互動點的呼吸波紋 | 示範網頁的元素寫 `data-attend`，或 `data-attend="CSS 選擇器"`（元素符合時才亮）；`.hot` 不用另寫。演員自己的目標列在 `studio/interactive/attend.ts` |
+| 自動撥放的游標與點擊 | `click`、`aiOpen`、`aiSend` 等動作自動指到目標；推不出來的在動作上寫 `"point": "CSS 選擇器"`，不要游標寫 `"point": false` |
+| 上方段落膠囊 | 腳本頂層 `phases` |
+| 網頁主幹記錄學員做到哪 | 頁面的 `data-bw-stage`（多步驟流程）或 `data-go`（步驟編號） |
+
+互動點的名稱不含 `:`；`名稱:work`、`名稱:ask` 是 AI 進行中與等確認，最後一段用 `end`。
+
 ## 3. 繪製層 Layer（規劃，尚未實作）
 
 > 第 3–5 節是之後把場景畫法與外觀分開的規劃；目前的畫面都由舞台與演員（2A）畫出，腳本格式以 2A.2 為準。
@@ -841,7 +856,7 @@ packs/<name>/
 - 桌機:畫成瀏覽器視窗,網頁照視窗的實際寬度排版。
 - 網頁要自己做 RWD(`@media` 的寬度條件);學員可以直接捲動、點擊(下面的自由操作)。
 - 沒寫 `look` 的是舊的呈現(整個舞台縮放),只留給既有課程。
-- 同一種網頁大小呈現(字維持 16–18px、頂端讓開標題列,`live/webSize.ts`)的還有 `fc1-terminal`、`chat`(畫成手機)、`net-trip`(瀏覽器、DNS、伺服器由上到下);指到它們的說明框字級也跟著放大。
+- 同一種網頁大小呈現(字維持 16px、頂端讓開標題列,`live/webSize.ts`)的還有 `fc1-terminal`、`chat`(畫成手機)、`net-trip`(瀏覽器、DNS、伺服器由上到下);指到它們的說明框字級也跟著放大。
 
 整課都是 live(演員表每一位都寫 `look: "card"`)時,互動課頁沒有中央大播放鍵:播放、暫停用控制列;還沒開始播時下方是「開始播放」膠囊,學員操作過是「恢復播放」;還有選擇題時,略過也是這顆「恢復播放」(接著演腳本 `skip` 的內容),不另外放文字連結。
 
@@ -913,6 +928,73 @@ packs/<name>/
 
 兒童版:腳本(主腳本或子腳本)頂層寫 `"promptOnce": true`,互動時題目只念第一次,點完回到同一題不重念(`kids/KidsPlayer.tsx`)。
 
+## 浮動 AI(`ai-float`)
+
+基底鋪滿畫面、AI 介面浮在上面的通用外框(`live/actors/ai-float`)。任何課程只要在腳本的演員表設定,不用寫程式;沒用到它的腳本不受影響。試看:`/studio/actor-interaction/ai-float`(示範腳本在 `studio/actors/aiFloatDemos.ts`)。
+
+**啟用**(腳本 JSON):
+
+```json
+{
+  "title": "浮動 AI 範例",
+  "cast": {
+    "a": {
+      "actor": "ai-float",
+      "place": "full",
+      "props": {
+        "base": { "actor": "browser", "props": { "look": "card", "site": "v3", "url": "bakery.example.com" } },
+        "ai": { "title": "AI 助手", "button": "交給 AI" },
+        "asks": {
+          "redo": {
+            "label": "請 AI 改這一頁",
+            "prompt": "幫我把預約取貨改清楚一點。",
+            "reply": [{ "say": "改好了，按下面的按鈕套用。" }],
+            "result": [{ "site": "v4" }],
+            "resultLabel": "套用到網頁"
+          }
+        },
+        "triggers": [{ "on": ".btn.small", "ask": "redo" }]
+      }
+    }
+  },
+  "steps": [{ "aiOpen": "redo" }, { "aiSend": true }, { "aiApply": true }]
+}
+```
+
+架構圖當基底只換 `base`(例如 `{ "actor": "browser", "props": { "look": "board", "site": "fs4-3k-arch" } }`,`result` 寫 `{ "click": "[data-set=\"v=back\"]" }`)。
+
+**props**
+
+| 欄位 | 內容 |
+|---|---|
+| `base` | `{ actor, props }`:任何演員。一般網頁排版(`page`)或 `look: card`/`board` 的直接填滿;其他照 1920×1080 掛上再整個縮放 |
+| `ai` | 選用:`button`(浮動按鈕的字),其他同 claude-desktop 的 props(`title`、`folder`、`branch`、`mode`、`model`、`dark`;固定 `look: card`,不支援 `try`)。面板裡就是 claude-desktop 本身,只收掉側欄;待送出的提示詞放在它的輸入框,用它的送出鈕 |
+| `asks` | 代號 → `{ prompt, label?, reply?, result?, resultLabel? }`。`reply` 是 claude-desktop 的 thinking、say、tool、edit、todos、ask(要寫 `select`)、choose、mode;`result` 是基底演員的動作 |
+| `triggers` | 選用:`{ on \| target, ask? }`。`on` 是 CSS 選擇器(網頁裡的元素也比得到),`target` 是基底演員的目標名稱;沒寫 `ask` 只打開面板 |
+
+**動作**(腳本步驟;學員按按鈕走同一套)
+
+| 動作 | 效果 | 學員的按鈕(`data-t`) |
+|---|---|---|
+| `{ "aiOpen": true \| "代號" }` | 打開面板;帶代號就填入提示詞 | `af:open`、`af:ask:代號` |
+| `{ "aiClose": true }` | 收合(不停影片) | `af:close`(Esc) |
+| `{ "aiSend": true \| "代號" }` | 送出提示詞(送出鈕演出按下效果),AI 依 `reply` 回覆。腳本播放時提示詞逐字打(`aiOpen` 帶代號時在那一步打);學員點建議提問或觸發按鈕是 `"auto": true`:整段直接出現在輸入框、停一下就自己送出,並對基底發 `ai:state`(`work`) | `af:send` |
+| `{ "aiApply": true \| "代號" }` | 把 `result` 演在基底上並收合;每個代號一次 | `af:apply:代號` |
+| `{ "base": { … } }` | 基底自己的動作 | 基底的 `press` 照常 |
+| `{ "ai": { … } }` | 對話直接多一則(claude-desktop 的步驟) | |
+
+**基底主動提問(`base:ask`)**:基底演員的根元素發 `CustomEvent('base:ask', { bubbles: true, detail })` 時,面板自動打開並帶入提示詞(`ads-console` 就是這樣);`detail` 是 `{ id, seq, title?, prompt, reply, applyLabel, apply, close? }`,收起時是 `null`。學員按送出走 `{ "aiSend": { "key": "id@seq", "prompt": …, "reply": […], "result": [apply] } }`,套用就是在基底上演 `apply`;按收合時演 `close`(沒給就找基底名稱結尾是 `AskClose` 的動作)。腳本的 `asks` 有同一個 `id` 時,用它寫的欄位蓋過事件的內容。
+
+**清單與確認卡**:建議提問只在學員點輸入框時出現(影片停下),播放中不出現。學員送出的那一輪,回覆裡的確認卡(`ask`,不管有沒有寫 `select`)停著等他按(`aiChoose`),按拒絕後同一句可以再交代一次;腳本播放照腳本寫的。`asks.代號.cue` 是這一輪做完時發的互動模式代號(下面「兩種模式」,例如 `"end"`)。
+
+**建議提問只列目前適用的**:送過的不列。`asks` 寫了 `when`(CSS 選擇器,含網頁裡的元素)就看得到它才列;沒寫就看這個代號的觸發點(`triggers`、網頁的 `data-bw-press="af:ask:代號"`、基底的 `data-t="…:ask:代號"`)現在看不看得到;完全沒有觸發點的一直列(用 `base:ask` 的基底例外:沒有按鈕就不列)。
+
+**工具列**:靠右垂直置中的膠囊,最上面是展開/收合(預設只有圖示),下面是「交給 AI」和 `tools` 宣告的浮動面板工具;面板開著時讓到面板旁邊。`tools`: `[{ "pane": "term", "label": "終端機", "icon": "terminal", "when": "CSS 選擇器" }]` 把 `env-tabs` 基底的那個分頁改成浮動面板(頁籤列收起,基底停在其他第一個分頁);腳本照舊用基底的 `pane` 或該分頁的步驟打開、切回。AI 面板和工具面板同時間只開一個。`when` 看得到時圖示呼吸(前三下是往外擴散的波紋)。呼吸燈只在互動模式停下來等學員時出現,自動播放不出現。沒寫 `tools` 只有「交給 AI」。
+
+**輪到用 AI 的提示(呼吸燈)**:基底上不放觸發按鈕時,在 `asks` 寫 `when`。有寫 `when` 的提示詞現在適用(沒問過、面板沒開、AI 沒在忙),浮動按鈕就呼吸;點開直接列出這一句,選了照上面的規則送出。
+
+網頁素材也可以寫 `data-bw-press="af:ask:代號"`。目標:`window`、`fab`、`panel`、`prompt`、`send`、`apply`、`base:基底的目標`,其他是對話裡的 `log`、`latest`、`say`、`user` 等。寬度 640px 以下面板改成底部抽屜。基底的虛擬滑鼠與 `callout` 不會畫。
+
 ## AI 對話框(共通,`live/aiDock.ts`)
 
 要讓課程畫面有「請 AI 幫忙」的模擬對話,演員不要自己刻,用共通的 `mountAiDock(host, { icon, ask, onAsk })`:
@@ -940,5 +1022,6 @@ packs/<name>/
 
 - **自動播放**(原本的):示範照時間軸演;學員動手就暫停、畫面交給他,按「恢復播放」回到原本的播放進度。沒寫 `cue` 的課只有這一種。
 - **互動**:示範項目寫了 `"cue": "代號"` 的互動點,控制列上方出現「自動播放/互動」切換。切過去時直接快進到下一個要學員動手的地方(前面的步驟都是做完的樣子,時間軸跟著跳),一路做到底,旁白聲音和字幕都不出現,動畫、AI 回覆、終端機結果、架構狀態照順序演;主幹走到一個代號,時間軸就跳到那一項停著。快進只跳掉旁白和純停頓,不把畫面直接跳成完成的樣子。代號是 `stages` 的 key,AI 做到一半的是 `key:work`、`key:ask`。最後一段寫 `"cue": "end"`:沒有要學員做的事,示範快進演完,接著往下。
+- 學員點步驟圖(往前或往回)、點到示範也點的元素、或做完讓網頁換步驟的操作,時間軸跟到那一步(示範裡做到同樣位置的那個 `click`/`signal`;步驟圖認 `data-step`+`data-go`)。
 - 切回自動播放:從目前這一步接著播,不倒回原本暫停的地方。互動中拖時間軸:從拖到的那一步重新接手。
 - 旁白只在自動播放出現,不描述介面;每一段只講已經發生的事和現在要做的事。

@@ -44,7 +44,7 @@ type Card = {
   mark?: string
 }
 
-// 全部課程清單以「一堂課」為單位:每門課照課程地圖展開成一堂一堂的卡片(只列已開放的課;管理員多列草稿)。
+// 全部課程清單以「一堂課」為單位:每門課照課程地圖展開成一堂一堂的卡片(只列已開放的課;管理員多列草稿與規劃中)。
 // 整門課還沒有任何開放的課時,用一張「規劃中」的課程卡頂替,連到課程頁。看不到的課(地圖 404、單元全部先不公開)記在 skipped。
 function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: boolean; skipped: Set<string> } {
   const admin = !!useAuth().user?.isAdmin
@@ -69,9 +69,10 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
       skipped.add(course.id)
       continue
     }
-    const lessons = units.flatMap((u) => u.lessons.map((l) => ({ l, u }))).filter(({ l }) => l.status === 'open' || (admin && l.status === 'draft'))
+    const lessons = units.flatMap((u) => u.lessons.map((l) => ({ l, u }))).filter(({ l }) => l.status === 'open' || (admin && (l.status === 'draft' || l.status === 'planned')))
     for (const { l, u } of lessons) {
-      const to = lessonLink(course.id, l)
+      // 規劃中的課(只有管理員列得到)沒有單課頁,連到課程頁
+      const to = lessonLink(course.id, l) ?? (course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`)
       cards.push({
         key: `${course.id}/${l.id}`,
         seed: `${course.id}/${l.id}`,
@@ -82,7 +83,7 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         topicId: course.topicId || UNASSIGNED,
         topic: course.topic,
         unit: u.label,
-        to: to && (l.status === 'draft' ? `${to}?draft=1` : to),
+        to: l.status === 'draft' && l.script ? `${to}?draft=1` : to,
         status: l.status,
         unpublished: course.draft,
         mark: l.id,

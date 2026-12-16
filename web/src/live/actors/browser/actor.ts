@@ -511,10 +511,13 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
 
     // 目前頁面上載入的是哪個版本、第幾次載入、已經重播了幾次點擊
     const page = { site: '', loads: -1, applied: 0, typing: false }
+    /** 腳本上一格要網頁停在哪 */
+    let scriptY = NaN
     function load(id: string, loads: number): void {
       const p = prepare(id)
       body.innerHTML = p.body
       doc.scrollTop = 0
+      delete doc.dataset.revealed
       page.site = id
       page.loads = loads
       page.applied = 0
@@ -584,7 +587,9 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         const canvas = card ? root.closest<HTMLElement>('.live-stage') : null
         const shrink = canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 1
         // 畫成手機時機身比較窄:網頁至少照 320 寬排版(再窄一般網頁會擠壞),整頁等比縮進螢幕
-        const across = phone ? Math.max(320, vw * shrink) : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
+        // 浮動 AI 外框(ai-float)的基底:桌面寬度不設 1280 上限,跟著畫面寬度
+        const fills = !board && state.width === 'desktop' && !!root.closest('.A-ai-float')
+        const across = phone ? Math.max(320, vw * shrink) : fills ? vw * shrink : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
         const lw = card ? across : kit.lerp(from.w, to.w, wp)
         const lh = card ? (phone ? (vh * across) / (vw || 1) : vh * shrink) : kit.lerp(from.h, to.h, wp)
         const m = card ? 0 : kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)
@@ -656,7 +661,12 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
           const span = k === 'go' ? T.goScrollMs : T.scroll
           y = kit.lerp(pxOf(prev.scroll), y, kit.ease.inOutCubic(kit.progress(local, start, span)))
         }
-        if (Math.abs(doc.scrollTop - y) > 0.5) doc.scrollTop = y
+        // 示範游標為了露出目標捲過(studio/interactive/cursor.ts):腳本的捲動位置沒變就先留著
+        if (doc.dataset.revealed === undefined || !(Math.abs(y - scriptY) < 1)) {
+          delete doc.dataset.revealed
+          if (Math.abs(doc.scrollTop - y) > 0.5) doc.scrollTop = y
+        }
+        scriptY = y
       },
 
       target(name) {

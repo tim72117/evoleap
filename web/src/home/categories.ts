@@ -3,7 +3,7 @@
 
 export const CATEGORIES = {
   build: ['software', 'web', 'ai-apps'],
-  ship: ['launch', 'monetize'],
+  ship: ['launch', 'monetize', 'profit'],
   kids: ['kids', 'print3d'],
   tools: ['claude-code', 'life-data'],
 } as const

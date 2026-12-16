@@ -1,0 +1,130 @@
+/* 教學模擬的廣告後台。字級跟著 root(env-tabs 裡是 16px),全部用 em;窄畫面(容器查詢)收起側欄、改單欄。不用 transition(畫面是時間的純函式) */
+.A-ads-console {
+  --ad-bg: #f4f6f8; --ad-surface: #fff; --ad-ink: #1f2933; --ad-sub: #5f6b7a; --ad-line: #dde2e8;
+  --ad-accent: #1f5fd1; --ad-on-accent: #fff; --ad-soft: #e8f0fd; --ad-mark: #d9730d; --ad-good: #0f7a4d;
+  display: block; width: 100%; height: 100%; box-sizing: border-box; color: var(--ad-ink); font-family: inherit; line-height: 1.45; text-align: left;
+  container: ads / inline-size;
+}
+@media (prefers-color-scheme: dark) {
+  .A-ads-console {
+    --ad-bg: #14181d; --ad-surface: #1d232a; --ad-ink: #e6eaf0; --ad-sub: #a2adbb; --ad-line: #333c47;
+    --ad-accent: #8ab4ff; --ad-on-accent: #0d1b33; --ad-soft: #22324d; --ad-mark: #ffa552; --ad-good: #6fd3a4;
+  }
+}
+.A-ads-console *, .A-ads-console *::before, .A-ads-console *::after { box-sizing: border-box; }
+.A-ads-console .ad-app { height: 100%; display: flex; flex-direction: column; background: var(--ad-bg); border: 1px solid var(--ad-line); border-radius: 0.8em; overflow: hidden; }
+.A-ads-console .ad-top { flex: none; display: flex; align-items: center; gap: 0.6em; padding: 0.55em 0.8em; background: var(--ad-surface); border-bottom: 1px solid var(--ad-line); }
+.A-ads-console .ad-mark { display: inline-flex; align-items: flex-end; gap: 0.15em; height: 1.1em; }
+.A-ads-console .ad-mark i { width: 0.28em; border-radius: 0.1em; background: var(--ad-accent); height: 45%; }
+.A-ads-console .ad-mark i:nth-child(2) { height: 70%; }
+.A-ads-console .ad-mark i:nth-child(3) { height: 100%; }
+.A-ads-console .ad-account { margin-left: auto; font-size: 0.85em; color: var(--ad-sub); }
+.A-ads-console .ad-sim { font-size: 0.75em; padding: 0.15em 0.6em; border: 1px solid var(--ad-mark); border-radius: 999px; color: var(--ad-mark); font-weight: 700; white-space: nowrap; }
+.A-ads-console .ad-body { flex: 1; min-height: 0; display: flex; }
+.A-ads-console .ad-nav { flex: 0 0 7.5em; display: flex; flex-direction: column; gap: 0.2em; padding: 0.7em 0.5em 0.7em 0; background: var(--ad-surface); border-right: 1px solid var(--ad-line); }
+.A-ads-console .ad-nav span { padding: 0.45em 0.8em; border-radius: 0 999px 999px 0; font-size: 0.9em; color: var(--ad-sub); }
+.A-ads-console .ad-nav span.is-on { background: var(--ad-soft); color: var(--ad-accent); font-weight: 700; }
+.A-ads-console .ad-main { flex: 1; min-width: 0; overflow: auto; padding: 0.9em 0.9em 0; position: relative; }
+.A-ads-console h3 { margin: 0 0 0.6em; font-size: 1em; }
+.A-ads-console h4 { margin: 0 0 0.5em; font-size: 0.9em; color: var(--ad-sub); }
+
+.A-ads-console .ad-wizard { display: flex; gap: 0.9em; align-items: flex-start; }
+.A-ads-console .ad-steps { flex: 0 0 10.5em; margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5em; }
+.A-ads-console .ad-steps li { display: flex; align-items: center; gap: 0.5em; font-size: 0.85em; color: var(--ad-sub); }
+.A-ads-console .ad-steps i { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border: 1px solid var(--ad-line); border-radius: 50%; background: var(--ad-surface); font-style: normal; font-size: 0.9em; }
+.A-ads-console .ad-steps li.is-now { color: var(--ad-ink); font-weight: 700; }
+.A-ads-console .ad-steps li.is-now i { border-color: var(--ad-accent); background: var(--ad-accent); color: var(--ad-on-accent); }
+.A-ads-console .ad-steps li.is-done i { border-color: var(--ad-accent); color: var(--ad-accent); }
+.A-ads-console .ad-panel { flex: 1; min-width: 0; padding: 0.9em; background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: 0.7em; }
+.A-ads-console .ad-progress { display: none; margin: 0 0 0.5em; font-size: 0.82em; color: var(--ad-sub); }
+
+.A-ads-console .ad-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: 0.6em; margin-bottom: 0.8em; }
+.A-ads-console .ad-card { display: grid; align-content: start; gap: 0.2em; padding: 0.7em 0.8em; border: 1.5px solid var(--ad-line); border-radius: 0.7em; background: var(--ad-surface); color: inherit; font: inherit; text-align: left; }
+.A-ads-console .ad-card span { font-size: 0.82em; color: var(--ad-sub); }
+.A-ads-console .ad-card.is-on { border-color: var(--ad-accent); background: var(--ad-soft); box-shadow: inset 0 0 0 1px var(--ad-accent); }
+.A-ads-console .ad-field { margin-bottom: 0.8em; border-radius: 0.6em; }
+.A-ads-console .ad-flabel { margin-bottom: 0.25em; font-size: 0.82em; font-weight: 700; color: var(--ad-sub); }
+.A-ads-console .ad-input { min-height: 2.4em; padding: 0.45em 0.7em; border: 1px solid var(--ad-line); border-radius: 0.45em; overflow-wrap: anywhere; }
+.A-ads-console .ad-input.is-empty { color: var(--ad-sub); font-size: 0.9em; }
+.A-ads-console .ad-chips { display: flex; flex-wrap: wrap; gap: 0.4em; margin-top: 0.4em; }
+.A-ads-console .ad-chip { min-height: 2.2em; padding: 0.3em 0.8em; border: 1px solid var(--ad-line); border-radius: 999px; background: var(--ad-surface); color: inherit; font: inherit; font-size: 0.85em; }
+.A-ads-console .ad-chip.is-on { border-color: var(--ad-accent); background: var(--ad-soft); color: var(--ad-accent); font-weight: 700; }
+.A-ads-console .ad-estimate { margin: 0 0 0.9em; padding: 0.55em 0.7em; border-radius: 0.5em; background: var(--ad-soft); font-size: 0.9em; }
+
+.A-ads-console .ad-split { display: flex; flex-wrap: wrap; gap: 0.9em; align-items: flex-start; }
+.A-ads-console .ad-split > div { flex: 1 1 15em; min-width: 0; }
+.A-ads-console .ad-version { margin: 0 0 0.7em; padding: 0.6em 0.7em 0; border: 1px solid var(--ad-line); border-radius: 0.6em; min-width: 0; }
+.A-ads-console .ad-version legend { font-weight: 700; font-size: 0.9em; padding: 0 0.3em; }
+.A-ads-console .ad-preview { flex: 1 1 13em; min-width: 0; padding: 0.7em; border: 1px dashed var(--ad-line); border-radius: 0.6em; }
+.A-ads-console .ad-query { margin-bottom: 0.7em; padding: 0.4em 0.9em; border: 1px solid var(--ad-line); border-radius: 999px; font-size: 0.9em; }
+.A-ads-console .ad-result { margin-bottom: 0.8em; overflow-wrap: anywhere; }
+.A-ads-console .ad-sponsor { font-size: 0.75em; color: var(--ad-sub); }
+.A-ads-console .ad-sponsor b { color: var(--ad-ink); }
+.A-ads-console .ad-sponsor i { float: right; font-style: normal; }
+.A-ads-console .ad-rtitle { color: var(--ad-accent); font-size: 1em; font-weight: 700; }
+.A-ads-console .ad-rdesc { font-size: 0.85em; color: var(--ad-sub); }
+
+.A-ads-console .ad-summary { margin: 0 0 0.8em; border-radius: 0.6em; }
+.A-ads-console .ad-summary > div { display: flex; gap: 0.7em; padding: 0.35em 0.2em; border-bottom: 1px solid var(--ad-line); font-size: 0.9em; }
+.A-ads-console .ad-summary dt { flex: 0 0 6.5em; color: var(--ad-sub); }
+.A-ads-console .ad-summary dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.A-ads-console .ad-pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.7em; border: 1px solid var(--ad-line); border-radius: 0.6em; }
+.A-ads-console .ad-pay > div:first-child { display: grid; flex: 1 1 14em; }
+.A-ads-console .ad-pay span { font-size: 0.82em; color: var(--ad-sub); }
+
+.A-ads-console .ad-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6em; margin: 0.8em -0.9em 0; padding: 0.6em 0.9em; background: var(--ad-surface); border-top: 1px solid var(--ad-line); }
+.A-ads-console .ad-lack { flex: 1 1 8em; font-size: 0.82em; color: var(--ad-sub); }
+.A-ads-console .ad-btn { display: inline-block; min-height: 2.4em; padding: 0.45em 1.1em; border: 1px solid var(--ad-line); border-radius: 0.5em; background: var(--ad-surface); color: inherit; font: inherit; font-size: 0.9em; font-weight: 700; }
+.A-ads-console .ad-btn.is-primary { border-color: var(--ad-accent); background: var(--ad-accent); color: var(--ad-on-accent); }
+.A-ads-console .ad-btn.is-tonal { border-color: var(--ad-soft); background: var(--ad-soft); color: var(--ad-accent); }
+.A-ads-console .ad-btn.is-off, .A-ads-console .ad-btn.is-on { opacity: 0.55; }
+.A-ads-console button { cursor: pointer; }
+.A-ads-console button:disabled { cursor: default; }
+.A-ads-console button:focus-visible { outline: 3px solid var(--ad-accent); outline-offset: 2px; }
+.A-ads-console button.ad-card:hover, .A-ads-console button.ad-chip:hover, .A-ads-console button.ad-btn:not(:disabled):hover { border-color: var(--ad-accent); }
+
+.A-ads-console .ad-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em; margin-bottom: 0.7em; }
+.A-ads-console .ad-head h3 { margin: 0; }
+.A-ads-console .ad-range { font-size: 0.82em; padding: 0.2em 0.7em; border: 1px solid var(--ad-line); border-radius: 999px; }
+.A-ads-console .ad-empty { display: grid; gap: 0.3em; justify-items: center; padding: 2.5em 1em; text-align: center; background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: 0.7em; }
+.A-ads-console .ad-empty span, .A-ads-console .ad-note { font-size: 0.85em; color: var(--ad-sub); }
+.A-ads-console .ad-campaign { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.8em; background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: 0.7em; }
+.A-ads-console .ad-campaign > div { display: grid; }
+.A-ads-console .ad-campaign span { font-size: 0.82em; color: var(--ad-sub); }
+.A-ads-console .ad-status { font-style: normal; font-size: 0.75em; padding: 0.1em 0.6em; border-radius: 999px; background: var(--ad-soft); color: var(--ad-accent); white-space: nowrap; }
+.A-ads-console .ad-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; margin-bottom: 0.8em; }
+.A-ads-console .ad-stat { display: grid; padding: 0.5em 0.7em; background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: 0.6em; }
+.A-ads-console .ad-stat span { font-size: 0.78em; color: var(--ad-sub); }
+.A-ads-console .ad-stat b { font-size: 1em; font-variant-numeric: tabular-nums; }
+.A-ads-console .ad-rows { display: grid; gap: 0.6em; margin-bottom: 0.8em; }
+.A-ads-console .ad-row { display: grid; gap: 0.5em; justify-items: start; padding: 0.7em; background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: 0.6em; }
+.A-ads-console .ad-row.is-paused dl { opacity: 0.55; }
+.A-ads-console .ad-row.is-new { border-color: var(--ad-good); }
+.A-ads-console .ad-rname { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; }
+.A-ads-console .ad-row dl { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4em; }
+.A-ads-console .ad-row dt { font-size: 0.72em; color: var(--ad-sub); }
+.A-ads-console .ad-row dd { margin: 0; font-weight: 700; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+.A-ads-console .ad-actions { display: flex; flex-wrap: wrap; gap: 0.6em; }
+.A-ads-console .ad-ask { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.3em; padding: 0.35em 0.9em; border: 1.5px solid var(--ad-accent); border-radius: 999px; background: var(--ad-surface); color: var(--ad-accent); font: inherit; font-size: 0.85em; font-weight: 700; }
+.A-ads-console .ad-ask i { font-style: normal; }
+.A-ads-console .ad-ask.is-on { background: var(--ad-accent); color: var(--ad-on-accent); }
+.A-ads-console .is-mark { outline: 3px solid var(--ad-mark); outline-offset: 2px; }
+
+/* 窄畫面:收起側欄、改單欄。用容器寬度判斷(不靠演員重畫時掛 class),視窗拉回寬就跟著恢復 */
+@container ads (max-width: 620px) {
+  .A-ads-console .ad-nav { display: none; }
+  .A-ads-console .ad-account { display: none; }
+  .A-ads-console .ad-sim { margin-left: auto; }
+  .A-ads-console .ad-main { padding: 0.6em 0.6em 0; }
+  .A-ads-console .ad-steps { display: none; }
+  .A-ads-console .ad-progress { display: block; }
+  .A-ads-console .ad-foot { margin: 0.6em -0.6em 0; padding: 0.5em 0.6em; }
+  .A-ads-console .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .A-ads-console .ad-row dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* 放在浮動 AI(ai-float)底下當基底時:右下角讓給浮動按鈕,不要蓋住「下一步」「發布」 */
+.A-ai-float .A-ads-console .ad-foot { padding-right: 9em; }
+.A-ai-float .A-ads-console .ad-main { scroll-padding-bottom: 5em; }
+/* props.url:外面包瀏覽器視窗(browser 的外框),後台填滿視窗內容區 */
+.A-ads-console .ad-chrome.A-browser.card { height: 100%; padding: 0 0 0.6em; font-size: inherit; color: inherit; }
+.A-ads-console .ad-chrome .ad-app { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; }

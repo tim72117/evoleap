@@ -113,7 +113,7 @@ export default function Lp23Signup() {
                 <span>Taiwan</span>
                 <em>▾</em>
               </div>
-              <button type="button" className="check" id="agree" aria-pressed="false">
+              <button type="button" className="check" id="agree" aria-pressed="false" data-attend=".guide:not([data-agreed]) *">
                 <u>2</u>
                 <span className="box">✓</span>
                 <span>
@@ -122,7 +122,7 @@ export default function Lp23Signup() {
                 </span>
               </button>
               <div className="actions">
-                <button type="button" className="hot btn" id="t2" data-go="3">
+                <button type="button" className="hot btn" id="t2" data-go="3" data-attend=".guide[data-agreed] *">
                   Continue
                   <i>點這裡</i>
                 </button>
@@ -206,7 +206,7 @@ export default function Lp23Signup() {
         {" "}
         <div className="screen s4">
           <div className="gbar">
-            <button type="button" className="burger on" id="menu4" data-sub-set="menu" data-url="console.cloud.google.com/welcome" aria-label="導覽選單">
+            <button type="button" className="burger on" id="menu4" data-attend='.guide:not([data-sub="menu"]):not([data-sub="bill"]) *' data-sub-set="menu" data-url="console.cloud.google.com/welcome" aria-label="導覽選單">
               <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
