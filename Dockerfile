@@ -50,6 +50,9 @@ COPY server/ /src/server/
 RUN rm -rf /src/server/cmd/server/web/dist/*
 COPY --from=web-build /repo/web/dist/. /src/server/cmd/server/web/dist/
 
+# 轉址測試讀前端的轉址表與共用案例(相對路徑 ../../../web/src/content/)
+COPY web/src/content/redirects.json web/src/content/redirects.cases.json /src/web/src/content/
+
 RUN cd /src/server && go test ./...
 
 # 靜態編譯:關 CGO 產出不依賴 libc 的單一執行檔,可放進極小的 base image。
