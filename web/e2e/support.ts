@@ -229,3 +229,24 @@ export async function reachMoment(page: Page, option: Locator): Promise<void> {
   }
   await expect(option).toBeVisible()
 }
+
+/**
+ * 資料庫裡未發布的主題與它們的課(讀 -open-studio 的 server,管理員看得到)。
+ * isDraft:這個頁面路徑是不是它們的(主題頁、課程頁與底下的單課頁,含英文版),訪客打開是 404、不進 sitemap。
+ */
+export async function unpublished(request: APIRequestContext) {
+  const list = async <T>(url: string, key: string) => {
+    const res = await request.get(url)
+    expect(res.status(), url).toBe(200)
+    return ((await res.json()) as Record<string, T[]>)[key]
+  }
+  const all = await list<{ id: string; path?: string; draft?: boolean }>('/api/topics', 'topics')
+  const courses = (await list<{ id: string; topicId: string; draft?: boolean }>('/api/courses', 'courses')).filter((c) => c.draft)
+  const topics = all.filter((t) => t.draft)
+  const topicPaths = new Set(topics.flatMap((t) => [`/topics/${t.id}`, ...(t.path ? [t.path] : [])]))
+  const isDraft = (path: string) => {
+    const p = path.replace(/^\/en(?=\/)/, '')
+    return topicPaths.has(p) || courses.some((c) => p === `/courses/${c.id}` || p.startsWith(`/courses/${c.id}/`))
+  }
+  return { topics, published: all.filter((t) => !t.draft), courses, topicPaths, isDraft }
+}

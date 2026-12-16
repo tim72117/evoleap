@@ -43,7 +43,7 @@ func TestSitemapFollowsDatabase(t *testing.T) {
 	}
 	dist := fstest.MapFS{"sitemap-pages.json": {Data: []byte(`[{"loc":"https://evoleap.io/","priority":1},{"loc":"https://evoleap.io/a&b"},` + page(open) + `,` + page(closed) + `]`)}}
 
-	h := sitemapHandler(dist, st.OpenLessonKeys, nil)
+	h := sitemapHandler(dist, st.OpenLessonKeys, nil, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
 	body := rec.Body.String()
@@ -63,12 +63,12 @@ func TestSitemapFollowsDatabase(t *testing.T) {
 
 	// 沒接資料庫:沒有種子備援,只列非課頁
 	rec = httptest.NewRecorder()
-	sitemapHandler(dist, nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
+	sitemapHandler(dist, nil, nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
 	if strings.Contains(rec.Body.String(), "/p/") || !strings.Contains(rec.Body.String(), "https://evoleap.io/</loc>") {
 		t.Errorf("沒接資料庫:\n%s", rec.Body)
 	}
 	// 沒有頁面清單時不註冊
-	if sitemapHandler(fstest.MapFS{}, nil, nil) != nil {
+	if sitemapHandler(fstest.MapFS{}, nil, nil, nil) != nil {
 		t.Error("沒有 sitemap-pages.json 應該回 nil")
 	}
 }
@@ -79,7 +79,7 @@ func TestSitemapUnavailableAndHiddenPagesFile(t *testing.T) {
 		"index.html":         {Data: []byte("<title>home</title>")},
 		"sitemap-pages.json": {Data: []byte(`[{"loc":"https://evoleap.io/"}]`)},
 	}
-	bad := sitemapHandler(dist, func(context.Context) (map[string]bool, error) { return nil, context.DeadlineExceeded }, nil)
+	bad := sitemapHandler(dist, func(context.Context) (map[string]bool, error) { return nil, context.DeadlineExceeded }, nil, nil)
 	rec := httptest.NewRecorder()
 	bad.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
 	if rec.Code != http.StatusServiceUnavailable {
@@ -99,7 +99,7 @@ func TestSitemapAlternates(t *testing.T) {
 		Lang string `json:"lang"`
 		Loc  string `json:"loc"`
 	}{{"zh-Hant", "https://evoleap.io/courses/web"}, {"en", "https://evoleap.io/en/courses/web"}}}}
-	got := sitemapXML(pages, nil, nil)
+	got := sitemapXML(pages, nil, nil, nil)
 	for _, want := range []string{`xmlns:xhtml="http://www.w3.org/1999/xhtml"`, `<xhtml:link rel="alternate" hreflang="en" href="https://evoleap.io/en/courses/web"/>`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("sitemap 缺 %s:\n%s", want, got)
@@ -116,7 +116,7 @@ func TestSitemapEnglishCourses(t *testing.T) {
 {"loc":"https://evoleap.io/en/courses/kids","english":"kids","englishOnly":true}]`)}}
 	body := func(english openLessons) string {
 		rec := httptest.NewRecorder()
-		sitemapHandler(dist, nil, english).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
+		sitemapHandler(dist, nil, english, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
 		return rec.Body.String()
 	}
 	got := body(func(context.Context) (map[string]bool, error) { return map[string]bool{"web": true}, nil })

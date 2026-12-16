@@ -21,7 +21,7 @@
 //	topic show -topic ID            一個主題
 //	topic section-add|section-set|section-delete|section-order、block-add|block-set|block-delete|block-order(主題頁的區塊)
 //	topic create|delete|order、topic item-add|item-set|item-delete|item-order(清單項目,id 見 topic show)
-//	topic set -topic ID [-name 文字] [-slogan 文字] [-path 網址] [-seo-title 文字] [-description 文字] [-content-file 路徑]
+//	topic set -topic ID [-name 文字] [-slogan 文字] [-path 網址] [-seo-title 文字] [-description 文字] [-content-file 路徑] [-published true|false](topic create 建出來的是未發佈)
 //	                                改一個主題;-content-file 是整包換掉的 JSON 物件檔(其餘內容:lede、learn、flow、outcomes、preview…)
 //	lesson rename -course ID -lesson ID -to 新課號
 //	                                改課號(網址跟著換;腳本、草稿、英文譯文一起搬,學習進度用腳本路徑記不受影響;開放中的課舊網址會失效)
@@ -93,7 +93,7 @@ var resources = []resource{
 	{name: "topic", commands: []command{
 		{verb: "list", usage: "evoleap topic list", run: cmdTopicList},
 		{verb: "show", usage: "evoleap topic show -topic ID", run: cmdTopicShow},
-		{verb: "set", usage: "evoleap topic set -topic ID [-name 文字] [-slogan 文字] [-path 網址] [-seo-title 文字] [-description 文字] [-content-file 路徑]", run: cmdTopicSet},
+		{verb: "set", usage: "evoleap topic set -topic ID [-name 文字] [-slogan 文字] [-path 網址] [-seo-title 文字] [-description 文字] [-content-file 路徑] [-published true|false]", run: cmdTopicSet},
 		{verb: "create", usage: "evoleap topic create -topic ID -name 文字 [-slogan 文字] [-path 網址]", run: cmdTopicCreate},
 		{verb: "delete", usage: "evoleap topic delete -topic ID", run: cmdTopicDelete},
 		{verb: "order", usage: "evoleap topic order -ids a,b,c", run: cmdTopicOrder},
@@ -355,8 +355,13 @@ func cmdCourseSet(c *client, args []string) {
 
 func cmdTopicList(c *client, args []string) {
 	parse(flag.NewFlagSet("topic list", flag.ExitOnError), args)
-	var out any
+	var out struct {
+		Topics []json.RawMessage `json:"topics"`
+	}
 	mustDo(c.do("GET", "/api/admin/topics", nil, &out))
+	for i := range out.Topics {
+		out.Topics[i] = withPublished(out.Topics[i])
+	}
 	printJSON(out)
 }
 
@@ -373,7 +378,7 @@ func cmdTopicShow(c *client, args []string) {
 			ID string `json:"id"`
 		}
 		if json.Unmarshal(raw, &head) == nil && head.ID == *topic {
-			printJSON(raw)
+			printJSON(withPublished(raw))
 			return
 		}
 	}
@@ -389,8 +394,16 @@ func cmdTopicSet(c *client, args []string) {
 	seoTitle := fs.String("seo-title", "", "搜尋結果的標題(最多 200 字)")
 	description := fs.String("description", "", "搜尋結果的描述(最多 500 字)")
 	contentFile := fs.String("content-file", "", "主題其餘內容的 JSON 物件檔(整包換掉,先用 topic show 取得現在的內容再改)")
+	published := fs.String("published", "", "true 發佈、false 收回(未發佈的主題與底下的課只有管理員看得到)")
 	set := parse(fs, args, "topic")
 	patch := map[string]any{}
+	if set["published"] {
+		v, err := strconv.ParseBool(*published)
+		if err != nil {
+			fatal("-published 要是 true 或 false")
+		}
+		patch["draft"] = !v
+	}
 	for flagName, f := range map[string]struct{ key, val string }{"name": {"name", *name}, "slogan": {"slogan", *slogan}, "path": {"path", *path}, "seo-title": {"seoTitle", *seoTitle}, "description": {"description", *description}} {
 		if set[flagName] {
 			patch[f.key] = f.val
@@ -407,7 +420,7 @@ func cmdTopicSet(c *client, args []string) {
 		patch["content"] = json.RawMessage(body)
 	}
 	if len(patch) == 0 {
-		fatal("沒有要改的欄位(-name、-slogan、-path、-seo-title、-description、-content-file)")
+		fatal("沒有要改的欄位(-name、-slogan、-path、-seo-title、-description、-content-file、-published)")
 	}
 	var out any
 	mustDo(c.do("PATCH", "/api/admin/topics/"+url.PathEscape(*topic), patch, &out))

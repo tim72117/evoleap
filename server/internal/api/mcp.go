@@ -186,7 +186,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 func (s *Server) callGitTool(ctx context.Context, user store.User, t gittools.Tool, args map[string]any, base string, caller mcpCaller) (string, error) {
 	loc := s.git.location(user.ID)
 	if !loc.interactive {
-		where, err := s.describePlace(ctx, loc, base)
+		where, err := s.describePlace(ctx, user, loc, base)
 		if err != nil {
 			return "", err
 		}

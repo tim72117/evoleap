@@ -33,8 +33,6 @@ export interface Course {
   planned: string[]
   /** 章節頁麵包屑的等級名稱(資料庫沒有這個欄位) */
   level?: string
-  /** 先不公開：列表與 sitemap 都不列，網址還打得開（noindex） */
-  hidden?: boolean
 }
 
 export const COURSES: Course[] = [
@@ -45,8 +43,7 @@ export const COURSES: Course[] = [
   { slug: 'claude-code', lessonPages: true, planned: [] },
   { slug: 'print3d', lessonPages: true, planned: [] },
   { slug: 'onagent', lessonPages: true, planned: [] },
-  // 還沒上正式站:網址打得開,但不收錄
-  { slug: 'profit', lessonPages: true, planned: [], hidden: true },
+  { slug: 'profit', lessonPages: true, planned: [] },
   { slug: 'advanced', lessonPages: false, planned: ['1', '2', '3', '4'], level: 'AI 互動軟體 進階' },
 ]
 

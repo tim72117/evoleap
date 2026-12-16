@@ -46,6 +46,28 @@ func (s *Server) handleScriptFile(w http.ResponseWriter, r *http.Request) {
 	var content string
 	public := false
 	f, err := s.cfg.Store.ScriptFileOf(r.Context(), path)
+	// 未發佈主題的課,它的腳本對其他人當作不存在(排在兒童模式之前,不透露有這個檔)
+	if err == nil && !admin {
+		drafts, derr := s.cfg.Store.DraftTopics(r.Context())
+		if derr != nil {
+			internalError(w, derr)
+			return
+		}
+		if drafts.Courses[f.CourseID] {
+			// 已發佈課程的課也可能共用這支腳本(見 UpdateLesson):改照那一課的狀態與權限把關
+			shared, ok, serr := s.cfg.Store.PublishedUseOf(r.Context(), path, drafts)
+			if serr != nil {
+				internalError(w, serr)
+				return
+			}
+			if !ok {
+				notFound()
+				return
+			}
+			shared.Content = f.Content
+			f = shared
+		}
+	}
 	// 兒童模式(kids.go):只給兒童課、只在上課時段給;排在管理員之前,家長是管理員也一樣
 	if err == nil || errors.Is(err, store.ErrScriptFileNotFound) {
 		if s.kidsGate(w, r, user, loggedIn, f) {

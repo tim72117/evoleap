@@ -9,7 +9,7 @@ import { LOGIN_PATH, safeNextPath } from './paths'
 import { PAGE_PREFIX, useGuestView } from '../courses/guestActivity'
 import { isJustCreated, trackSignUp } from '../site/analytics'
 import styles from './LoginPage.module.css'
-import { TOPIC_PATHS } from '../content/topics'
+import { useSoftwareMapLink } from '../content/useSoftwareMapLink'
 
 // 登入／註冊頁:Google 登入(有設定 client ID 時)+ Email 密碼。
 
@@ -52,6 +52,7 @@ export function LoginPage() {
   // 剛在本頁完成登入時不顯示「你已登入」畫面,直接導頁
   const [justSignedIn, setJustSignedIn] = useState(false)
   const t = useT()
+  const mapLink = useSoftwareMapLink()
 
   // 訪客打開登入頁也記一筆(page:/login):從哪一課被帶過來(next)、登入失敗的訊息;登入成功由伺服器記(store.NoteGuestLogin)
   const guest = useGuestView(PAGE_PREFIX + LOGIN_PATH, () => false)
@@ -77,7 +78,7 @@ export function LoginPage() {
           <div className={styles.card}>
             <h1 className={styles.title}>{t.auth.disabledTitle}</h1>
             <p className={styles.subtitle}>{t.auth.disabledText}</p>
-            <Link className={styles.submit} to={`${TOPIC_PATHS.software}#map`}>
+            <Link className={styles.submit} to={mapLink}>
               {t.auth.toCourseMap}
             </Link>
           </div>
@@ -100,6 +101,7 @@ export function LoginPage() {
 function SignedIn({ user, next, onLogout }: { user: User; next: string; onLogout: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const t = useT()
+  const mapLink = useSoftwareMapLink()
   return (
     <div className={styles.card}>
       <div className={styles.avatar} aria-hidden="true">
@@ -114,7 +116,7 @@ function SignedIn({ user, next, onLogout }: { user: User; next: string; onLogout
       </p>
       <div className={styles.actions}>
         {next === '/' ? (
-          <Link className={styles.primary} to={`${TOPIC_PATHS.software}#map`}>
+          <Link className={styles.primary} to={mapLink}>
             {t.auth.toCourseMap}
           </Link>
         ) : (

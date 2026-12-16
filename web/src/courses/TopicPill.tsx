@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useCourseList } from '../content/courseList'
 import { TopicIcon } from './TopicIcon'
+import { DraftTag } from './DraftTag'
 import styles from './TopicPill.module.css'
 
 // 單課觀看頁右上角的課程主題膠囊(圖示 + 主題名),樣式與左上角的返回膠囊一致,點了到主題頁。
@@ -15,6 +16,7 @@ export function TopicPill({ className }: { className?: string }) {
     <Link className={className ? `${styles.pill} ${className}` : styles.pill} to={course.topicPath || `/courses/${course.id}`} title={course.topic}>
       <TopicIcon topicId={course.topicId} />
       <span className={styles.name}>{course.topic}</span>
+      {course.draft && <DraftTag />}
     </Link>
   )
 }

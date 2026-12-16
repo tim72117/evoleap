@@ -3,7 +3,10 @@ package main
 // 主題與清單項目的新增、刪除、排序。
 
 import (
+	"bytes"
+	"encoding/json"
 	"flag"
+	"fmt"
 	"net/url"
 	"strings"
 )
@@ -23,6 +26,7 @@ func cmdTopicCreate(c *client, args []string) {
 	slogan := fs.String("slogan", "", "主題的一句話")
 	path := fs.String("path", "", "主題頁網址;還沒有主題頁就留空")
 	parse(fs, args, "topic", "name")
+	// 新主題是未發佈的,用 topic set -published true 發佈
 	send(c, "POST", "/api/admin/topics", map[string]any{"id": *topic, "name": *name, "slogan": *slogan, "path": *path})
 }
 
@@ -93,6 +97,18 @@ func cmdTopicItemOrder(c *client, args []string) {
 var sectionFields = []string{"eyebrow", "title", "lead", "source", "variant"}
 
 var blockFields = []string{"title", "text", "note", "ref", "variant", "label"}
+
+// withPublished 在主題 JSON 前面加上發佈狀態 published(API 只在未發佈時給 "draft": true)。
+func withPublished(raw json.RawMessage) json.RawMessage {
+	var head struct {
+		Draft bool `json:"draft"`
+	}
+	rest, ok := bytes.CutPrefix(bytes.TrimSpace(raw), []byte("{"))
+	if !ok || json.Unmarshal(raw, &head) != nil {
+		return raw
+	}
+	return json.RawMessage(fmt.Sprintf(`{"published":%t,%s`, !head.Draft, rest))
+}
 
 // stringFlags 定義一組字串旗標,回傳取值的函式。
 func stringFlags(fs *flag.FlagSet, names []string) map[string]*string {

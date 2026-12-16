@@ -277,16 +277,19 @@ type ListedCourse struct {
 	TopicSlogan string `json:"topicSlogan,omitempty"`
 	TopicPath   string `json:"topicPath"`
 	Overview    *bool  `json:"overview,omitempty"`
+	// Draft:所屬主題還沒發佈(只有管理員的清單會有)
+	Draft bool `json:"draft,omitempty"`
 }
 
 // ListCourses 回傳公開的課程清單,依 position 排序(同順位依 id);單元全部先不公開(hidden)的課不列。
 // 沒有單元的課照列(還沒排單元不算「全部不公開」)。沒有主題的課(topicId 空的或找不到主題)不列。
 func (s *Store) ListCourses(ctx context.Context) ([]ListedCourse, error) {
-	return s.ListCoursesFor(ctx, false)
+	return s.ListCoursesFor(ctx, false, false)
 }
 
 // ListCoursesFor 同 ListCourses;includeHidden 為 true(管理員)時連單元全部先不公開的課、沒有主題的課(例如研發素材)也列出,方便逐堂預覽草稿。
-func (s *Store) ListCoursesFor(ctx context.Context, includeHidden bool) ([]ListedCourse, error) {
+// includeDraft 為 true(管理員)時連未發佈主題的課也列出(Draft 標記)。
+func (s *Store) ListCoursesFor(ctx context.Context, includeHidden, includeDraft bool) ([]ListedCourse, error) {
 	var rows []courseRow
 	if err := s.db.WithContext(ctx).Order("position, id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -321,10 +324,13 @@ func (s *Store) ListCoursesFor(ctx context.Context, includeHidden bool) ([]Liste
 			}
 			t = topicRow{Name: UnassignedTopicName}
 		}
+		if t.Draft && !includeDraft {
+			continue
+		}
 		if !includeHidden && total[c.ID] > 0 && hidden[c.ID] == total[c.ID] {
 			continue
 		}
-		lc := ListedCourse{ID: c.ID, Title: c.Title, Summary: c.Summary, Access: Access(c.Access), Art: c.Art, TopicID: t.ID, Topic: t.Name, TopicSlogan: t.Slogan, TopicPath: t.Path}
+		lc := ListedCourse{ID: c.ID, Title: c.Title, Summary: c.Summary, Access: Access(c.Access), Art: c.Art, TopicID: t.ID, Topic: t.Name, TopicSlogan: t.Slogan, TopicPath: t.Path, Draft: t.Draft}
 		if !c.Overview {
 			f := false
 			lc.Overview = &f

@@ -233,7 +233,8 @@ func TestCourseListHiddenForAdmin(t *testing.T) {
 	// -open-studio 的訪客仍是訪客
 	open := New(Config{Store: st, OpenAdmin: true}).Routes()
 	og := call(open, http.MethodGet, "/api/courses", "", nil)
-	if strings.Contains(og.Body.String(), `"id":"claude-code"`) || og.Header().Get("Cache-Control") != "public, max-age=60" {
+	if strings.Contains(og.Body.String(), `"id":"claude-code"`) || og.Header().Get("Cache-Control") != "private, no-store" {
+		// -open-studio 看得到未發布主題的課,所以不能共用快取
 		t.Fatalf("-open-studio 的訪客不該拿到管理員清單: %s", og.Body)
 	}
 	cookie := env.googleCookie(t, "boss@example.com")

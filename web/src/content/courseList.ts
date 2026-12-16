@@ -3,6 +3,7 @@ import { langQuery } from '../i18n/current'
 import { useLocale } from '../i18n/I18nProvider'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { contentKey } from './cacheEpoch'
 import type { CourseAccess, CourseArtKind } from './courseMap'
 
 export type CourseListItem = {
@@ -19,6 +20,8 @@ export type CourseListItem = {
   topicPath?: string
   /** false 表示這門課沒有自己的總覽頁 /courses/<id>(卡片連到主題頁);省略視為 true */
   overview?: boolean
+  /** true:所屬主題還沒發布(伺服器只把這種課給管理員) */
+  draft?: boolean
 }
 
 export type CourseTopicGroup = { topicId: string; topic: string; topicSlogan: string; topicPath: string; courses: CourseListItem[] }
@@ -40,7 +43,7 @@ export function groupByTopic(courses: CourseListItem[]): CourseTopicGroup[] {
   return groups
 }
 
-export type CourseListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; courses: CourseListItem[] }
+export type CourseListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; courses: CourseListItem[]; /** 目前身分看不到的未發布課程 id(管理員模擬訪客或會員時) */ hidden?: string[] }
 
 // 讀過的清單記在記憶體(回到上一頁先用記住的,背景再讀一次更新);同時間只打一個請求
 const listCache = new Map<string, CourseListItem[]>()
@@ -66,7 +69,7 @@ export function useCourseList(): CourseListState {
   const user = useAuth().user
   const who = user?.id ?? 'guest'
   const admin = !!user?.isAdmin
-  const key = `${locale}:${who}`
+  const key = contentKey(locale, who)
   const [res, setRes] = useState<{ key: string; state: CourseListState } | null>(null)
   const hit = listCache.get(key)
   const state: CourseListState = res?.key === key ? res.state : hit ? { status: 'ready', courses: hit } : { status: 'loading' }
@@ -82,6 +85,9 @@ export function useCourseList(): CourseListState {
     }
   }, [key])
   // 管理員模擬訪客或會員時,server 仍回管理員的清單(cookie 沒變):沒有主題的課(「尚未分類」,只有管理員能看)在前端拿掉
-  if (!admin && state.status === 'ready') return { status: 'ready', courses: state.courses.filter((c) => c.topicId) }
+  // 未發布主題的課(draft)同樣拿掉,並記下 id 讓單課網址也擋得住(site/PublishGate.tsx)
+  if (!admin && state.status === 'ready') {
+    return { status: 'ready', courses: state.courses.filter((c) => c.topicId && !c.draft), hidden: state.courses.filter((c) => c.draft).map((c) => c.id) }
+  }
   return state
 }

@@ -40,7 +40,7 @@ func (s *Store) AdminTopics(ctx context.Context) ([]Topic, error) {
 	return topics, nil
 }
 
-// CreateTopic 新增一個主題,排在最後;內容之後用 UpdateTopic 或 AddTopicItem 加。
+// CreateTopic 新增一個主題(未發佈,用 UpdateTopic 發佈),排在最後;內容之後用 UpdateTopic 或 AddTopicItem 加。
 func (s *Store) CreateTopic(ctx context.Context, user, id, name, slogan, path string) error {
 	name, slogan, path = strings.TrimSpace(name), strings.TrimSpace(slogan), strings.TrimSpace(path)
 	if !topicIDPattern.MatchString(id) || len(id) > 64 {
@@ -60,7 +60,7 @@ func (s *Store) CreateTopic(ctx context.Context, user, id, name, slogan, path st
 			return err
 		}
 		at := now()
-		row := topicRow{ID: id, Position: last + 1, Name: name, Slogan: slogan, Path: path, Content: "{}", Structured: true,
+		row := topicRow{ID: id, Position: last + 1, Name: name, Slogan: slogan, Path: path, Content: "{}", Structured: true, Draft: true,
 			TopicFields: TopicFields{Status: topicStatusPlanned}, CreatedAt: at, UpdatedAt: at}
 		if err := tx.Create(&row).Error; err != nil {
 			return err

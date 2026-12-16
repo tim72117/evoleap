@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { langQuery } from '../i18n/current'
 import { useLocale } from '../i18n/I18nProvider'
+import { contentKey } from './cacheEpoch'
 
 export type CourseAccess = 'free' | 'login-free'
 
@@ -61,13 +62,21 @@ export type CourseMap = {
   units: MapUnit[]
 }
 
+/** 伺服器說沒有這門課(404):不存在,或所屬主題還沒發布而看的人不是管理員 */
+export class MissingCourseError extends Error {
+  constructor() {
+    super('課程地圖讀取失敗(404)')
+  }
+}
+
 export async function fetchCourseMap(id: string): Promise<CourseMap> {
   const res = await fetch(`/api/courses/${encodeURIComponent(id)}/map${langQuery()}`, { credentials: 'same-origin' })
+  if (res.status === 404) throw new MissingCourseError()
   if (!res.ok) throw new Error(`課程地圖讀取失敗(${res.status})`)
   return (await res.json()) as CourseMap
 }
 
-export type CourseMapState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; map: CourseMap }
+export type CourseMapState = { status: 'loading' } | { status: 'error'; /** 伺服器回 404(MissingCourseError) */ missing?: boolean } | { status: 'ready'; map: CourseMap }
 
 /**
  * 草稿的課當成規劃中(沒有腳本、不能點)。伺服器本來就只把草稿給管理員,但管理員在會員空間「模擬身分」時
@@ -91,6 +100,11 @@ function loadCourseMap(key: string, id: string): Promise<CourseMap> {
         mapCache.set(key, map)
         return map
       })
+      .catch((err) => {
+        // 404:記住的舊地圖不能再用(例如主題取消發布)
+        if (err instanceof MissingCourseError) mapCache.delete(key)
+        throw err
+      })
       .finally(() => inflight.delete(key))
     inflight.set(key, p)
   }
@@ -103,7 +117,7 @@ export function useCourseMap(id: string): CourseMapState {
   const who = useAuth().user?.id ?? 'guest'
   // 語言也是 key 的一部分:切換語言(頁面不重載時)要重讀,課程名稱才會換
   const { locale } = useLocale()
-  const key = `${locale}:${who}:${id}`
+  const key = contentKey(locale, who, id)
   // 結果記著是哪一組(key)讀到的:課程或登入的人換了的那一個 render,不能拿上一組的結果(例如管理員登出後還看到草稿)
   const [res, setRes] = useState<{ key: string; state: CourseMapState } | null>(null)
   const hit = mapCache.get(key)
@@ -115,7 +129,13 @@ export function useCourseMap(id: string): CourseMapState {
     loadCourseMap(key, id).then(
       (map) => !cancelled && setRes({ key, state: { status: 'ready', map } }),
       // 已經有記住的就繼續用,沒有才是讀不到
-      () => !cancelled && setRes((r) => (r?.key === key && r.state.status === 'ready') || mapCache.has(key) ? r : { key, state: { status: 'error' } }),
+      (err) =>
+        !cancelled &&
+        setRes((r) => {
+          const missing = err instanceof MissingCourseError
+          if (!missing && ((r?.key === key && r.state.status === 'ready') || mapCache.has(key))) return r
+          return { key, state: { status: 'error', missing } }
+        }),
     )
     return () => {
       cancelled = true
@@ -130,7 +150,7 @@ export function useCourseMap(id: string): CourseMapState {
  */
 export function useCourseMaps(ids: string[]): Record<string, CourseMap | undefined> {
   const { locale } = useLocale()
-  const who = `${locale}:${useAuth().user?.id ?? 'guest'}`
+  const who = contentKey(locale, useAuth().user?.id ?? 'guest')
   const idsKey = ids.join(',')
   const [maps, setMaps] = useState<Record<string, CourseMap | undefined>>({})
   useEffect(() => {
@@ -155,7 +175,7 @@ export function useCourseMaps(ids: string[]): Record<string, CourseMap | undefin
 export function useCourseMapStates(ids: string[]): Record<string, CourseMapState> {
   const { locale } = useLocale()
   const auth = useAuth()
-  const who = `${locale}:${auth.user?.id ?? 'guest'}`
+  const who = contentKey(locale, auth.user?.id ?? 'guest')
   const simulating = auth.simulation !== 'admin'
   const idsKey = ids.join(',')
   const [res, setRes] = useState<Record<string, CourseMapState>>({})
@@ -165,7 +185,7 @@ export function useCourseMapStates(ids: string[]): Record<string, CourseMapState
       const key = `${who}:${id}`
       loadCourseMap(key, id).then(
         (map) => !cancelled && setRes((r) => ({ ...r, [key]: { status: 'ready', map } })),
-        () => !cancelled && setRes((r) => ({ ...r, [key]: mapCache.has(key) ? { status: 'ready', map: mapCache.get(key)! } : { status: 'error' } })),
+        (err) => !cancelled && setRes((r) => ({ ...r, [key]: mapCache.has(key) ? { status: 'ready', map: mapCache.get(key)! } : { status: 'error', missing: err instanceof MissingCourseError } })),
       )
     }
     return () => {

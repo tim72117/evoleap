@@ -284,7 +284,10 @@ func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSna
 		t, err := c.loadTopic(ctx, e.Topic)
 		switch {
 		case err == nil:
-			fresh.topic = &t
+			// 未發佈的主題當成沒有這一頁(404,不透露標題與描述)
+			if !t.Draft {
+				fresh.topic = &t
+			}
 		case !errors.Is(err, store.ErrTopicNotFound):
 			log.Printf("讀取主題 %s 失敗:%v", e.Topic, err)
 			return nil, errUnavailable

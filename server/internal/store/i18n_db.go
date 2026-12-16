@@ -657,10 +657,14 @@ func (s *Store) EnglishCourseIDs(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
+	drafts, err := s.DraftTopics(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]bool{}
 	if pack != nil {
 		for id := range pack.Courses {
-			if hasCourseTitle(pack, id) {
+			if hasCourseTitle(pack, id) && !drafts.Courses[id] {
 				out[id] = true
 			}
 		}

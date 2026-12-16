@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { bumpContentEpoch } from '../content/cacheEpoch'
 import { isInternalPath } from '../site/internalPaths'
 import { authApi, type User } from './api'
 
@@ -95,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const sessionExpired = useCallback(() => {
+    bumpContentEpoch()
     setUserState(null)
     setStatus((s) => (s === 'user' ? 'guest' : s))
     setCheckFailed(false)
@@ -103,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {})
+    bumpContentEpoch()
     // 登出時一併結束模擬(下一個登入的人不會接著用到上一位管理員的模擬身分)
     try {
       sessionStorage.removeItem(SIM_KEY)

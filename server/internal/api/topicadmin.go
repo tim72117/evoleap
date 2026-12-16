@@ -115,6 +115,16 @@ func (s *Server) handleTopicPage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "no_store", "課程資料庫尚未設定")
 		return
 	}
+	drafts, err := s.cfg.Store.DraftTopics(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	draft := drafts.Topics[r.PathValue("id")]
+	if draft && !s.isAdminRequest(r) {
+		writeCourseDataError(w, store.ErrTopicNotFound)
+		return
+	}
 	sections, err := s.cfg.Store.TopicPage(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeCourseDataError(w, err)
@@ -126,7 +136,11 @@ func (s *Server) handleTopicPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store.LocalizeTopicPage(r.PathValue("id"), sections, pack)
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	if draft {
+		w.Header().Set("Cache-Control", "private, no-store")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"sections": sections})
 }
 

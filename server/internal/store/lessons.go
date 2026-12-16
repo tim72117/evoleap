@@ -228,7 +228,7 @@ type CourseMap struct {
 	TopicPath   string    `json:"topicPath,omitempty"`
 	Overview    *bool     `json:"overview,omitempty"`
 	Units       []MapUnit `json:"units"`
-	// hasDrafts:這門課有沒有草稿的課(不論看的人能不能看到)
+	// hasDrafts:這門課有沒有草稿的課(不論看的人能不能看到),或所屬主題還沒發佈
 	hasDrafts bool
 }
 
@@ -262,7 +262,8 @@ type MapLesson struct {
 }
 
 // CourseMapOf 回傳一門課的課程地圖;課程不存在時回 ErrCourseNotFound。
-// drafts 為 false 時(不是管理員),草稿的課當成規劃中:狀態改成 planned、不給腳本路徑。
+// drafts 為 false 時(不是管理員),草稿的課當成規劃中:狀態改成 planned、不給腳本路徑;
+// 所屬主題還沒發佈的整門課當成不存在。
 func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (CourseMap, error) {
 	db := s.db.WithContext(ctx)
 	var c courseRow
@@ -288,6 +289,12 @@ func (s *Store) CourseMapOf(ctx context.Context, id string, drafts bool) (Course
 	if c.TopicID != "" {
 		var t topicRow
 		if err := db.First(&t, "id = ?", c.TopicID).Error; err == nil {
+			if t.Draft {
+				if !drafts {
+					return CourseMap{}, ErrCourseNotFound
+				}
+				m.hasDrafts = true // 回應依看的人不同
+			}
 			m.Topic, m.TopicSlogan, m.TopicPath = t.Name, t.Slogan, t.Path
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return CourseMap{}, err
@@ -350,9 +357,13 @@ func (s *Store) OpenLessonKeys(ctx context.Context) (map[string]bool, error) {
 	for _, u := range units {
 		hidden[u.CourseID+"/"+u.ID] = true
 	}
+	drafts, err := s.DraftTopics(ctx)
+	if err != nil {
+		return nil, err
+	}
 	open := make(map[string]bool, len(rows))
 	for _, r := range rows {
-		if !hidden[r.CourseID+"/"+r.UnitID] {
+		if !hidden[r.CourseID+"/"+r.UnitID] && !drafts.Courses[r.CourseID] {
 			open[r.CourseID+"/"+r.ID] = true
 		}
 	}

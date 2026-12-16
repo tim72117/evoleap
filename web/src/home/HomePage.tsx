@@ -3,7 +3,8 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { introPathOf } from '../content/catalog'
 import { useCourseMap } from '../content/courseMap'
 import { LessonListStatus } from '../courses/LessonGroup'
-import { findTopic, topicStartLabel, TOPIC_PATHS, useTopics, type Topic } from '../content/topics'
+import { DraftTag } from '../courses/DraftTag'
+import { findTopic, topicStartLabel, TOPIC_PATHS, useTopicListed, useTopics, type Topic } from '../content/topics'
 import { useT } from '../i18n/I18nProvider'
 import { rankTopics, useTopicOpened, useTopicViews } from './useTopicViews'
 import { SiteLayout } from '../site/SiteLayout'
@@ -63,6 +64,7 @@ export function HomePage() {
   const { hash } = useLocation()
   const t = useT()
   const topicsState = useTopics()
+  const listed = useTopicListed()
   const softwareState = useCourseMap('software')
   // 「開始第一課」從序章開始(不用登入就能看)
   const introPath = introPathOf(softwareState.status === 'ready' ? softwareState.map : undefined)
@@ -93,7 +95,7 @@ export function HomePage() {
   // 沒有任何主題的分類不列(例如主題還沒建)
   const categories = (Object.keys(CATEGORIES) as CategoryId[]).filter((id) => topics.some((p) => inCategory(id, p.id)))
   const facts = [t.home.home.facts.free, t.home.home.facts.noCode]
-  if (/^#(map|level-)/.test(hash)) return <Navigate replace to={{ pathname: TOPIC_PATHS.software, hash }} />
+  if (/^#(map|level-)/.test(hash) && listed('software')) return <Navigate replace to={{ pathname: TOPIC_PATHS.software, hash }} />
 
   // 大標在第一個逗號後換行,後半句用漸層字(和主題頁的主視覺一樣);沒有逗號就整句一行
   const comma = t.home.introTitle.search(/[，,]/)
@@ -136,6 +138,7 @@ export function HomePage() {
               <div className={styles.featuredText}>
                 <div className={styles.themeHead}>
                   <h2 id="theme-software">{software.name}</h2>
+                  {software.draft && <DraftTag />}
                   {softwareViews ? <ViewsLine text={t.home.themeCard.views(softwareViews)} /> : null}
                 </div>
                 <p className={styles.slogan}>{software.slogan}</p>
@@ -262,6 +265,7 @@ export function ThemeCard({ t: data, aside, below, art }: { t: Topic; aside?: Re
           {topic.icon && TOPIC_ICONS[topic.icon]}
           {topic.name}
         </h3>
+        {data.draft && <DraftTag />}
         {viewCount ? <ViewsLine text={m.views(viewCount)} /> : null}
         {!topic.open && (
           <p className={styles.planned}>

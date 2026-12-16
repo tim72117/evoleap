@@ -407,6 +407,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+/* 主題名稱超過一行就省略(滑鼠停在上面看全名) */
+.sideText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sideName svg {

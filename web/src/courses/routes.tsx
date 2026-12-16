@@ -17,6 +17,7 @@ import { lazyPage } from '../site/lazyPage'
 import { isInternalPath } from '../site/internalPaths'
 import { TableRedirect } from '../site/TableRedirect'
 import { NotFoundPage } from '../site/NotFoundPage'
+import { CourseGate } from '../site/PublishGate'
 import { SiteLayout } from '../site/SiteLayout'
 import { LessonListStatus } from './LessonGroup'
 import { PageView } from './guestActivity'
@@ -144,7 +145,7 @@ function DbCoursePage({ lesson }: { lesson?: boolean }) {
   const admin = !!user?.isAdmin
   if (status === 'loading') return <LessonInfoStatus state="loading" />
   if (!admin) return <NotFoundPage />
-  const course: Course = { slug, lessonPages: true, planned: [], hidden: true }
+  const course: Course = { slug, lessonPages: true, planned: [] }
   return lesson ? <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> : <CourseOverviewPage course={course} />
 }
 export const adminCourseRoutes: { path: string; element: JSX.Element }[] = [
@@ -156,7 +157,7 @@ export const adminCourseRoutes: { path: string; element: JSX.Element }[] = [
 const PAGE_VIEW_COURSES = new Set(['web', 'launch', 'claude-code', 'kids'])
 
 // 依 catalog.ts 產生每門課的總覽頁、規劃中章節頁的路由,和軟體課的單課路由(其他課的單課路由在 home/routes.tsx)。
-export const courseRoutes: { path: string; element: JSX.Element }[] = [
+const pageRoutes: { path: string; element: JSX.Element }[] = [
   // 全部課程就是首頁 /(PageView 記訪客路徑);/courses 只給 /en/courses 用(basename 去掉 /en 後是 /courses);中文的 /courses 由 server 301 到 /
   { path: COURSE_LIST.path, element: <PageView><CourseListPage /></PageView> },
   { path: COURSE_LIST.legacyPath, element: <PageView><CourseListPage /></PageView> },
@@ -180,3 +181,10 @@ export const courseRoutes: { path: string; element: JSX.Element }[] = [
   })),
 ]),
 ]
+
+/** 所屬主題還沒發布的課:總覽、章節與單課網址對管理員以外的人都是找不到頁面(CourseGate) */
+export const courseRoutes: { path: string; element: JSX.Element }[] = pageRoutes.map((r) => {
+  const slug = COURSES.find((c) => r.path === coursePath(c) || r.path.startsWith(`${coursePath(c)}/`))?.slug
+  // 同一個路由表裡的 / 與 /courses(全部課程)不屬於任何一門課
+  return slug ? { path: r.path, element: <CourseGate course={slug}>{r.element}</CourseGate> } : r
+})

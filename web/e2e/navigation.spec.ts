@@ -2,7 +2,7 @@
 // 前端換頁後 <title> 與 canonical 要和 server 預先產生的 HTML 一致;
 // 每個公開頁與主要內部頁開啟時沒有 console error / 例外 / 失敗的請求。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { collectErrors, reachMoment, distSitemapPages, distSitemapPaths, ensureLandscape, expectLabel, landscape, mapLessons, ORIGIN, parseHead, loginAsNewStudent, sitemapPaths } from './support'
+import { collectErrors, reachMoment, distSitemapPages, distSitemapPaths, ensureLandscape, expectLabel, landscape, mapLessons, ORIGIN, parseHead, loginAsNewStudent, sitemapPaths, unpublished } from './support'
 
 /** server 回傳的(預先產生的)HTML 裡的 <title> */
 async function serverTitle(request: APIRequestContext, path: string): Promise<string> {
@@ -579,6 +579,11 @@ const PAGES = [
 // 清單裡手寫的網址可能已經在 sitemap 裡(課程開放後):去掉重複,Playwright 不允許同名測試
 for (const path of new Set(PAGES)) {
   test(`開啟無錯誤:${path}`, async ({ page, request }) => {
+    // 未發布主題的頁(依資料庫):404
+    if ((await unpublished(request)).isDraft(path)) {
+      expect((await request.get(path)).status()).toBe(404)
+      return
+    }
     const errors = collectErrors(page)
     const res = await page.goto(path)
     expect(res?.status()).toBe(200)

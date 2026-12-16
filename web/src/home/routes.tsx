@@ -7,6 +7,7 @@ import { COURSES, coursePath } from '../content/catalog'
 import { LessonRoute } from '../courses/LessonRoute'
 import { TOPIC_HOME, TOPIC_PATHS } from '../content/topics'
 import { PageView } from '../courses/guestActivity'
+import { CourseGate, TopicGate } from '../site/PublishGate'
 
 // 有播放器的頁面(課程頁、展示頁)用到才下載:舞台引擎與演員(src/live)不放進首頁、課程地圖就要下載的主程式
 const KidsLessonPage = lazyPage(() => import('./KidsLessonPage').then((m) => m.KidsLessonPage))
@@ -21,15 +22,15 @@ const ShowcasePage = lazyPage(() => import('./ShowcasePage').then((m) => m.Showc
 /** 一門課的單課路由 /courses/<課程>/:lesson:哪一課照課程地圖(LessonRoute),版型照課程 */
 function lessonRoute(slug: string, render: (id: string) => JSX.Element): { path: string; element: JSX.Element } {
   const course = COURSES.find((c) => c.slug === slug)!
-  return { path: `${coursePath(course)}/:lesson`, element: <LessonRoute course={course} render={render} /> }
+  return { path: `${coursePath(course)}/:lesson`, element: <CourseGate course={slug}><LessonRoute course={course} render={render} /></CourseGate> }
 }
 
 export const homeRoutes: { path: string; element: JSX.Element }[] = [
   // 首頁與課程地圖:訪客打開時記一筆 page:<網址>(PageView,guestActivity.ts),後台串成「從首頁進來的路徑」
   { path: TOPIC_HOME.path, element: <PageView><HomePage /></PageView> },
-  { path: TOPIC_PATHS.software, element: <PageView><SoftwareTopicPage /></PageView> },
-  { path: TOPIC_PATHS.aiApps, element: <PageView><AiAppsTopicPage /></PageView> },
-  { path: TOPIC_PATHS.profit, element: <PageView><ProfitTopicPage /></PageView> },
+  { path: TOPIC_PATHS.software, element: <TopicGate topic="software"><PageView><SoftwareTopicPage /></PageView></TopicGate> },
+  { path: TOPIC_PATHS.aiApps, element: <TopicGate topic="ai-apps"><PageView><AiAppsTopicPage /></PageView></TopicGate> },
+  { path: TOPIC_PATHS.profit, element: <TopicGate topic="profit"><PageView><ProfitTopicPage /></PageView></TopicGate> },
   // 單課頁(課程總覽頁 /courses/<課程> 由 courses/routes.tsx 的 catalog 產生,和其他課共用);能不能上、播哪個腳本看課程地圖 API,草稿只有管理員進得來
   lessonRoute('kids', (id) => <KidsLessonPage id={id} />),
   lessonRoute('launch', (id) => <LaunchLessonPage id={id} />),

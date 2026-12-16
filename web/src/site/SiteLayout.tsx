@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { useCanSeeStudio } from '../auth/AuthContext'
 import { SimulationBanner } from '../auth/SimulationBanner'
 import { UserMenu } from '../auth/UserMenu'
 import { KidsCapsule } from '../kidsMode/KidsCapsule'
@@ -9,7 +8,8 @@ import { useLocale, useT } from '../i18n/I18nProvider'
 import styles from './SiteLayout.module.css'
 import { SITE_NAME } from './siteInfo'
 import { courseListPath } from '../courses/listReturn'
-import { TOPIC_HOME, TOPIC_PATHS } from '../content/topics'
+import { TOPIC_HOME, TOPIC_PATHS, useTopicListed } from '../content/topics'
+import { useCanSeeStudio } from '../auth/AuthContext'
 
 
 type Props = {
@@ -43,6 +43,8 @@ export function SiteLayout({ title, narrow = false, wide = false, children }: Pr
   const [dark, setDark] = useState(readDark)
   const canSeeStudio = useCanSeeStudio()
   const kids = useKidsMode().mode
+  // 頁尾的主題連結:未發布的不列,讀取中先不列(useTopicListed)
+  const listed = useTopicListed()
   const t = useT()
   const { locale, setLocale } = useLocale()
   const nav = [
@@ -140,8 +142,8 @@ export function SiteLayout({ title, narrow = false, wide = false, children }: Pr
             <strong>{SITE_NAME}</strong>{locale === 'en' ? ': ' : '：'}{t.site.tagline}
           </div>
           <nav className={styles.footerNav} aria-label={t.site.nav.footer}>
-            <Link to={`${TOPIC_PATHS.software}#map`}>{t.site.footer.courseMap}</Link>
-            <Link to="/topics/ai-apps">{t.site.footer.aiAgent}</Link>
+            {listed('software') && <Link to={`${TOPIC_PATHS.software}#map`}>{t.site.footer.courseMap}</Link>}
+            {listed('ai-apps') && <Link to="/topics/ai-apps">{t.site.footer.aiAgent}</Link>}
           </nav>
           <div className={styles.domain}>
             <Link className={styles.devLink} to="/privacy">

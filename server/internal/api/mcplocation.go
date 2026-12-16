@@ -173,7 +173,7 @@ func howToEnter(base string) string {
 }
 
 // describePlace 用一段文字說明位置;課名讀資料庫,讀不到只寫代號。
-func (s *Server) describePlace(ctx context.Context, loc mcpLocation, base string) (string, error) {
+func (s *Server) describePlace(ctx context.Context, user store.User, loc mcpLocation, base string) (string, error) {
 	if !loc.found {
 		return "目前位置:沒有停在任何課程頁或練習頁(沒開、分頁被蓋住,或用的是別的帳號)。", nil
 	}
@@ -181,7 +181,7 @@ func (s *Server) describePlace(ctx context.Context, loc mcpLocation, base string
 		return fmt.Sprintf("目前位置:Git 練習頁(%s%s),不屬於任何一課。\n在可操作的互動區:%s", base, gitScenes[""].page, yesNo(loc.interactive)), nil
 	}
 	courseName, lessonName := "", ""
-	m, err := s.cfg.Store.CourseMapOf(ctx, loc.place.course, false)
+	m, err := s.cfg.Store.CourseMapOf(ctx, loc.place.course, s.cfg.OpenAdmin || s.isAdmin(user))
 	if err != nil && !errors.Is(err, store.ErrCourseNotFound) {
 		return "", err
 	}
@@ -210,7 +210,7 @@ func (s *Server) currentLesson(ctx context.Context, user store.User, base string
 	if loc.interactive {
 		s.git.operate(user.ID, loc.scene, caller.label())
 	}
-	where, err := s.describePlace(ctx, loc, base)
+	where, err := s.describePlace(ctx, user, loc, base)
 	if err != nil {
 		return "", err
 	}
@@ -291,7 +291,7 @@ func (s *Server) handlePresencePost(w http.ResponseWriter, r *http.Request, user
 	place := mcpPlace{in.Course, in.Lesson}
 	if place != (mcpPlace{}) {
 		// 只收資料庫裡真的有的課,回給 AI 的文字不會夾帶任意內容
-		m, err := s.cfg.Store.CourseMapOf(r.Context(), in.Course, false)
+		m, err := s.cfg.Store.CourseMapOf(r.Context(), in.Course, s.cfg.OpenAdmin || s.isAdmin(user))
 		if errors.Is(err, store.ErrCourseNotFound) {
 			writeError(w, http.StatusBadRequest, "unknown_lesson", "沒有這一課")
 			return

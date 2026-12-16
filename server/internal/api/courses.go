@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/tim72117/evoleap/internal/store"
 )
@@ -11,17 +13,13 @@ import (
 // 公開資料,不用登入,登入功能沒開(沒設定 Google 登入)也照常回傳;只有沒接資料庫時回 503(前端改用內建的課程資料)。
 // 每一堂的 access 已經套用過這門課的預設,前端照它標「免費預覽」「登入後學習」。
 // 草稿(draft)的課只有管理員看得到狀態與腳本路徑(本機 -open-studio 也算),其他人看到的是規劃中。
+// 未發佈主題底下的課,其他人一律 404。
 func (s *Server) handleCourseMap(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Store == nil {
 		writeError(w, http.StatusServiceUnavailable, "no_store", "課程資料庫尚未設定")
 		return
 	}
-	admin := s.cfg.OpenAdmin
-	if !admin {
-		if user, ok := s.currentUser(r); ok {
-			admin = s.isAdmin(user)
-		}
-	}
+	admin := s.isAdminRequest(r)
 	m, err := s.cfg.Store.CourseMapOf(r.Context(), r.PathValue("id"), admin)
 	if errors.Is(err, store.ErrCourseNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到這門課")
@@ -46,6 +44,26 @@ func (s *Server) handleCourseMap(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, m)
 }
 
+// isAdminRequest:這個請求看得到草稿與未發佈的內容嗎(管理員,或本機 -open-studio)。
+func (s *Server) isAdminRequest(r *http.Request) bool {
+	if s.cfg.OpenAdmin {
+		return true
+	}
+	user, ok := s.currentUser(r)
+	return ok && s.isAdmin(user)
+}
+
+// cacheByViewer 設定清單類回應的快取:只有管理員才看得到的內容(private)不快取;
+// 其他人拿到的都一樣,可以快取,但依 cookie 區分,管理員登入後不會拿到之前快取的公開版本。
+func cacheByViewer(w http.ResponseWriter, private bool, public string) {
+	if private {
+		w.Header().Set("Cache-Control", "private, no-store")
+		return
+	}
+	w.Header().Set("Cache-Control", public)
+	w.Header().Set("Vary", "Cookie")
+}
+
 // langOf 回傳這個請求要的語言:只看網址的 ?lang=(不看 Accept-Language);不支援的語言回空字串(原文,繁體中文)。
 // 網址帶 ?lang= 才會有英文版,快取以網址為準,所以回應不用 Vary。
 func langOf(r *http.Request) string {
@@ -64,7 +82,14 @@ func (s *Server) handleCourseList(w http.ResponseWriter, r *http.Request) {
 	if user, ok := s.currentUser(r); ok {
 		admin = s.isAdmin(user)
 	}
-	courses, err := s.cfg.Store.ListCoursesFor(r.Context(), admin)
+	// 未發佈主題的課:管理員(含 -open-studio)才列
+	seeDraft := s.isAdminRequest(r)
+	drafts, err := s.cfg.Store.DraftTopics(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	courses, err := s.cfg.Store.ListCoursesFor(r.Context(), admin, seeDraft)
 	if err != nil {
 		internalError(w, err)
 		return
@@ -75,11 +100,7 @@ func (s *Server) handleCourseList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store.LocalizeCourses(courses, pack)
-	if admin {
-		w.Header().Set("Cache-Control", "private, no-store")
-	} else {
-		w.Header().Set("Cache-Control", "public, max-age=60")
-	}
+	cacheByViewer(w, admin || (drafts.Any() && seeDraft), "public, max-age=60")
 	writeJSON(w, http.StatusOK, map[string]any{"courses": courses})
 }
 
@@ -95,13 +116,18 @@ func (s *Server) handleTopicList(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	drafts := slices.ContainsFunc(topics, func(t store.Topic) bool { return t.Draft })
+	seeDraft := drafts && s.isAdminRequest(r)
+	if drafts && !seeDraft {
+		topics = slices.DeleteFunc(topics, func(t store.Topic) bool { return t.Draft })
+	}
 	pack, err := s.cfg.Store.LangPack(r.Context(), langOf(r))
 	if err != nil {
 		internalError(w, err)
 		return
 	}
 	store.LocalizeTopics(topics, pack)
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	cacheByViewer(w, seeDraft, "public, max-age=60")
 	writeJSON(w, http.StatusOK, map[string]any{"topics": topics})
 }
 
@@ -127,6 +153,23 @@ func (s *Server) handleTopicViews(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=300")
+	drafts, err := s.cfg.Store.DraftTopics(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	seeDraft := drafts.Any() && s.isAdminRequest(r)
+	if drafts.Any() && !seeDraft {
+		for id := range drafts.Topics {
+			delete(views, id)
+			delete(opened, id)
+		}
+		for key := range lessons {
+			if course, _, _ := strings.Cut(key, "/"); drafts.Courses[course] {
+				delete(lessons, key)
+			}
+		}
+	}
+	cacheByViewer(w, seeDraft, "public, max-age=300")
 	writeJSON(w, http.StatusOK, map[string]any{"views": views, "opened": opened, "lessons": lessons})
 }

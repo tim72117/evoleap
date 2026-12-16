@@ -35,6 +35,7 @@ func TestTopicPageAPI(t *testing.T) {
 		return out.Sections
 	}
 	ok("POST", "/api/admin/topics", `{"id":"demo","name":"示範"}`)
+	ok("PATCH", "/api/admin/topics/demo", `{"draft":false}`)
 	ok("POST", "/api/admin/topics/demo/sections", `{"id":"a","kind":"lists"}`)
 	ok("POST", "/api/admin/topics/demo/sections", `{"id":"b","kind":"cards","at":1}`)
 	ok("PATCH", "/api/admin/topics/demo/sections/b", `{"title":"標題"}`)

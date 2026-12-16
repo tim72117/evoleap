@@ -1,7 +1,7 @@
 import { courseListPath } from '../courses/listReturn'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchCourseMap, type CourseMap } from '../content/courseMap'
+import { fetchCourseMap, MissingCourseError, type CourseMap } from '../content/courseMap'
 import { ApiError } from '../auth/api'
 import { useAuth } from '../auth/AuthContext'
 import { formatDate, useLocale, useT } from '../i18n/I18nProvider'
@@ -31,7 +31,14 @@ export function CoursesSection() {
     let cancelled = false
     setState({ status: 'loading' })
     // 課程地圖讀不到就是讀取失敗(不用前端寫死的腳本路徑頂替);登入過期(401)由進度的請求處理
-    const maps = Promise.all(MAPPED_COURSES.map((id) => fetchCourseMap(id).then((m) => [id, m] as const))).then(
+    const maps = Promise.all(MAPPED_COURSES.map((id) => fetchCourseMap(id).then(
+      (m) => [id, m] as const,
+      // 看不到的課(404:主題還沒發布)只是不列,不算整頁讀取失敗
+      (err) => {
+        if (err instanceof MissingCourseError) return [id, undefined] as const
+        throw err
+      },
+    ))).then(
       (list) => Object.fromEntries(list) as Partial<Record<MappedCourse, CourseMap>>,
     )
     Promise.all([progressApi.list(), maps])

@@ -20,6 +20,7 @@ type topic struct {
 	Description string `json:"description,omitempty"`
 	Content     obj    `json:"content,omitempty"`
 	Sections    []obj  `json:"sections,omitempty"`
+	Draft       bool   `json:"draft,omitempty"` // 未發布:只有管理員看得到
 }
 
 type course struct {
@@ -117,6 +118,13 @@ var topics = []topic{
 	seoTopic("claude-code", "辛", "/courses/claude-code", obj{
 		"icon": "terminal", "scenarios": list{"測試情境一", "測試情境二"},
 	}),
+	// 未發布的主題(有主題頁網址、課程與開放的課,訪客一律看不到)。id 用 profit:前端有它的固定頁面
+	draftTopic(seoTopic("profit", "壬", "/topics/profit", obj{"flow": list{"測試步驟一"}, "outcomes": list{"測試成果一"}})),
+}
+
+func draftTopic(t topic) topic {
+	t.Draft = true
+	return t
 }
 
 // 主題頁區塊(假字):五種區塊各一個代表,levels 兩種來源(課程單元、直接列課程)都有。
@@ -247,6 +255,11 @@ var courses = withTitles([]course{
 	// 同上:catalog.ts 列出的 /courses/onagent
 	{ID: "onagent", Title: "測試課九", Access: "login-free", Summary: "測試課九的簡介。",
 		Units: []unit{{ID: "1", Title: "測試單元一", Lessons: []lesson{{ID: "1.1", Status: "planned"}}}}},
+	// 未發布主題的課:開放又免費,訪客看不到只因為主題未發布
+	{ID: "profit", Title: "測試課十", TopicID: "profit", Access: "login-free", Summary: "測試課十的簡介。",
+		SEOTitle: "測試課十的搜尋標題", Description: "測試課十的描述。", Units: []unit{
+			{ID: "1", Title: "測試單元一", Lessons: []lesson{{ID: "1.1", Status: "open", Access: "free", Script: "profit/1.1.json"}}},
+		}},
 })
 
 // enCourse 是一門課的英文假譯文:about 有幾段就給幾段,search 表示有沒有搜尋標題與描述。
@@ -277,6 +290,7 @@ var i18nEN = obj{
 		"kids":        enCourse("Test Kids Web", "kids", 0, true),
 		"print3d":     enCourse("Test 3D Printing", "print3d", 0, false),
 		"onagent":     enCourse("Test Onagent", "onagent", 0, false),
+		"profit":      enCourse("Test Profit", "profit", 0, true),
 	},
 	"units": obj{
 		"software/tools": obj{"title": "Test Tools Unit", "label": "Starter"},

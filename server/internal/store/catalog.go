@@ -45,7 +45,7 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 			return err
 		}
 		for _, t := range topics {
-			row := topicSeedRow{ID: t.ID, Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, Content: t.Content}
+			row := topicSeedRow{ID: t.ID, Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, Content: t.Content, Draft: t.Draft}
 			if t.parts != nil {
 				for _, it := range t.parts.items {
 					if row.ItemIDs == nil {
@@ -196,6 +196,14 @@ func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) err
 		}
 		if err := seedTopics(tx, cat.Topics); err != nil {
 			return invalid("%s", err)
+		}
+		// seedTopics 不改既有主題的發佈狀態;匯入備份時,備份裡未發佈的主題即使資料庫已經有也要維持未發佈
+		for _, t := range cat.Topics {
+			if t.Draft {
+				if err := tx.Model(&topicRow{}).Where("id = ?", t.ID).UpdateColumn("draft", true).Error; err != nil {
+					return err
+				}
+			}
 		}
 		if err := seedCourses(tx, cat.Courses); err != nil {
 			return invalid("%s", err)

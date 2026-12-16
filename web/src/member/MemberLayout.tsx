@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
-import { TOPIC_PATHS } from '../content/topics'
+import { useSoftwareMapLink } from '../content/useSoftwareMapLink'
 import { SiteLayout } from '../site/SiteLayout'
 import { useT } from '../i18n/I18nProvider'
 import { MEMBER_SECTIONS, memberSectionLabel, memberSectionTitle, type MemberSection } from './sections'
@@ -17,6 +17,7 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
   const location = useLocation()
   const t = useT()
   const m = t.member
+  const mapLink = useSoftwareMapLink()
   // 在這裡按登出(本來是會員、後來變訪客)回首頁;登入過期(API 回 401)或一開始就沒登入才導去登入頁,登入後回到這裡
   const wasUser = useRef(false)
   if (status === 'user') wasUser.current = true
@@ -49,7 +50,7 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
         <div className={styles.panel}>
           <h1 className={styles.panelTitle}>{m.disabledTitle}</h1>
           <p className={styles.muted}>{m.disabledText}</p>
-          <Link className={styles.primary} to={`${TOPIC_PATHS.software}#map`}>
+          <Link className={styles.primary} to={mapLink}>
             {m.toCourseMap}
           </Link>
         </div>

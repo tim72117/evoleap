@@ -152,6 +152,10 @@ func main() {
 		load = st.CourseMapWithEnglish
 		english = cachedOpenLessons(st.EnglishCourseIDs, time.Minute)
 	}
+	var draftPaths openLessons // 未發佈主題的網址;沒接資料庫時為 nil
+	if st := cfg.Store; st != nil {
+		draftPaths = cachedOpenLessons(st.DraftPaths, time.Minute)
+	}
 	courses := newCourseSEO(dist, load)
 	if st := cfg.Store; st != nil && courses != nil {
 		courses.loadTopic = st.TopicOf
@@ -159,7 +163,7 @@ func main() {
 		courses.historySince = st.LessonURLMovedSince
 	}
 	mux.Handle("GET /api/seo/page", courses.apiHandler())
-	if h := sitemapHandler(dist, open, english); h != nil {
+	if h := sitemapHandler(dist, open, english, draftPaths); h != nil {
 		mux.Handle("GET /sitemap.xml", h)
 	}
 	mux.Handle("/", newStaticHandlerWithCourses(dist, access, courses))

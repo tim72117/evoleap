@@ -41,7 +41,7 @@ func TestLessonAddedAtRuntime(t *testing.T) {
 	now := time.Now()
 	c.now = func() time.Time { return now }
 	pages := newStaticHandlerWithCourses(dist, openAccess, c)
-	sitemap := sitemapHandler(dist, st.OpenLessonKeys, st.EnglishCourseIDs)
+	sitemap := sitemapHandler(dist, st.OpenLessonKeys, st.EnglishCourseIDs, nil)
 
 	check := func(status int, inSitemap bool) {
 		t.Helper()

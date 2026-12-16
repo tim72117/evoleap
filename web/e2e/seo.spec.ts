@@ -1,7 +1,7 @@
 // SEO 與 server 回應的回歸測試:sitemap 每一頁的 <head>、內部頁 noindex、robots.txt、
 // 404/301、快取標頭。全部是 HTTP 請求(不開瀏覽器頁面),只在 desktop project 跑一次。
 import { expect, test } from '@playwright/test'
-import { databaseLessonPages, desktopOnly, distPagePaths, distSitemapPages, isInternal, mapLessons, ORIGIN, parseHead, sitemapPaths } from './support'
+import { databaseLessonPages, desktopOnly, distPagePaths, distSitemapPages, isInternal, mapLessons, ORIGIN, parseHead, sitemapPaths, GATED, unpublished } from './support'
 
 test.beforeEach(({}, testInfo) => {
   test.skip(desktopOnly(testInfo), 'HTTP 檢查只在 desktop project 跑')
@@ -65,10 +65,7 @@ test('og:image 檔案存在', async ({ request }) => {
 })
 
 // 一課或一章的頁面:/courses/<課程>/<課號或章節>、/topics/<主題>/<課號>
-// 先不公開的課程(levels.ts 的 hidden)
 // 「做出自己的軟體」的零基礎階段(ai-tools,課號 1.x～3.x,網址 /courses/software/1-0…3-3)先不公開;課程頁本身照常收錄
-// 「如何獲利」(profit)整門課與它的主題頁還沒上正式站,也不收錄(coursePages.ts)
-const HIDDEN_COURSE_PREFIXES = ['/courses/profit', '/en/courses/profit', '/topics/profit']
 const HIDDEN_PAGE = /^\/courses\/software\/[1-3]-\d$/
 const LESSON_PAGE = /^\/(courses|topics)\/[^/]+\/[^/]+$/
 
@@ -78,6 +75,7 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
   for (const p of ['/login', '/admin', '/docs/live', '/studio', '/materials', '/materials/cover-designer', '/materials/promo']) {
     expect(pages, `dist 應有內部頁 ${p}`).toContain(p)
   }
+  const { isDraft } = await unpublished(request)
   // 規劃中章節頁:資料庫沒有對應的課時不檢查
   const missing = new Set<string>()
   const maps = new Map<string, Set<string>>()
@@ -91,6 +89,12 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
   let notOpen = 0
   for (const path of pages) {
     if (missing.has(path)) continue
+    // 未發布主題的頁:404、不進 sitemap(訪客的完整檢查見下面的測試)
+    if (isDraft(path)) {
+      expect.soft(sitemap.has(path), `${path}:未發布的主題不可在 sitemap`).toBe(false)
+      expect.soft((await request.get(path, { maxRedirects: 0 })).status(), `${path}:狀態碼`).toBe(404)
+      continue
+    }
     // 有預先產生 HTML、但伺服器直接 301 的舊網址(轉址表)
     if (['/admin', '/studio', '/studio/git-sandbox'].includes(path)) {
       expect.soft(sitemap.has(path), `${path}:轉址不可在 sitemap`).toBe(false)
@@ -105,8 +109,8 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
       const h = parseHead(await r.text())
       expect.soft(h.meta('robots'), `${path}:meta robots`).toEqual(['noindex, nofollow'])
       expect.soft(h.titles.length, `${path}:<title> 數量`).toBe(1)
-    } else if (HIDDEN_PAGE.test(path) || HIDDEN_COURSE_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))) {
-      // 先不公開(levels.ts 的 hidden)的課程:網址打得開,但不收錄、不進 sitemap
+    } else if (HIDDEN_PAGE.test(path)) {
+      // 先不公開的單元:網址打得開,但不收錄、不進 sitemap
       hidden++
       expect.soft(sitemap.has(path), `${path}:先不公開的課不可在 sitemap`).toBe(false)
       const h = parseHead(await (await request.get(path)).text())
@@ -129,7 +133,9 @@ test('sitemap 的課頁依資料庫:課開放才收錄', async ({ request }) => 
   const sitemap = new Set(sitemapPaths(await (await request.get('/sitemap.xml')).text()))
   let inCount = 0
   let outCount = 0
+  const { isDraft } = await unpublished(request)
   for (const { path, course, lesson } of await databaseLessonPages(request)) {
+    if (isDraft(path)) continue
     const open = lesson.status === 'open' && !(lesson as { hidden?: boolean }).hidden
     expect.soft(sitemap.has(path), `${path}(${course} ${lesson.id},資料庫 ${open ? 'open' : '未開放'})`).toBe(open)
     expect.soft((await request.get(path, { maxRedirects: 0 })).status(), `${path}:資料庫有的課都有頁面`).toBe(200)
@@ -138,6 +144,42 @@ test('sitemap 的課頁依資料庫:課開放才收錄', async ({ request }) => 
   }
   expect(inCount, '資料裡要有開放的課').toBeGreaterThan(0)
   expect(outCount, '資料裡要有還沒開放的課').toBeGreaterThan(0)
+})
+
+test('未發布的主題:訪客看不到主題頁、課程、單課、地圖與腳本,也不在 sitemap;已發布的照常', async ({ request }) => {
+  const { topics, published, courses, topicPaths, isDraft } = await unpublished(request)
+  const withPath = published.filter((t) => t.path)
+  expect(topics.length, '資料裡要有未發布的主題').toBeGreaterThan(0)
+  expect(withPath.length, '資料裡要有已發布、有主題頁的主題').toBeGreaterThan(0)
+  expect(published.length, '資料裡要有已發布、沒有主題頁的主題').toBeGreaterThan(withPath.length)
+  const visit = async (path: string, status: number) =>
+    expect.soft((await request.get(GATED + path, { maxRedirects: 0 })).status(), path).toBe(status)
+
+  const lessonPages = await databaseLessonPages(request)
+  let scripts = 0
+  for (const path of topicPaths) await visit(path, 404)
+  for (const t of topics) await visit(`/api/topics/${t.id}/page`, 404)
+  for (const c of courses) {
+    for (const path of [`/courses/${c.id}`, `/en/courses/${c.id}`, `/api/courses/${c.id}/map`]) await visit(path, 404)
+    for (const l of await mapLessons(request, c.id)) {
+      if (l.status !== 'open' || !l.script) continue
+      // 管理員拿得到,訪客的 404 是因為主題未發布,不是沒有這個檔
+      expect((await request.get(`/api/scripts/${l.script}`)).status(), l.script).toBe(200)
+      await visit(`/api/scripts/${l.script}`, 404)
+      scripts++
+    }
+  }
+  const pages = lessonPages.filter((p) => isDraft(p.path))
+  for (const { path } of pages) await visit(path, 404)
+  expect(scripts, '未發布的課要有開放、有腳本的課').toBeGreaterThan(0)
+  expect(pages.length, '未發布的課要有單課頁').toBeGreaterThan(0)
+
+  const sitemap = sitemapPaths(await (await request.get(`${GATED}/sitemap.xml`)).text())
+  expect(sitemap.filter(isDraft), 'sitemap 不可有未發布的網址').toEqual([])
+  for (const t of withPath) {
+    await visit(t.path!, 200)
+    expect.soft(sitemap, t.path).toContain(t.path)
+  }
 })
 
 // 主題頁的結構化資料(JSON-LD)裡,課程清單的一課附不附 url 由 server 依資料庫決定:開放(open)的附、沒開放的不附,標記欄位不出現在回應裡

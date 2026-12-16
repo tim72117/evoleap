@@ -46,6 +46,10 @@ func Connect(dsn string) (*Store, error) {
 	if err := addLangToProgress(db); err != nil {
 		return nil, fmt.Errorf("progress lang: %w", err)
 	}
+	// 主題發布欄位要在 AutoMigrate 之前自己加(見 drafttopics.go)
+	if err := addTopicDraft(db); err != nil {
+		return nil, fmt.Errorf("topic draft: %w", err)
+	}
 	if err := db.AutoMigrate(models()...); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}

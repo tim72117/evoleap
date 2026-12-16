@@ -34,7 +34,7 @@ export interface CoursePageEntry {
   listLessons?: boolean
   /** 規劃中章節(只有還沒有單課的進階課):對到資料庫的單元 id 與章節編號 */
   chapter?: { unit: string; label: string }
-  /** 先不公開的整門課(catalog.ts 的 hidden);先不公開的單元由 server 依資料庫判斷 */
+  /** 不收錄的頁;未發布的主題與先不公開的單元由 server 依資料庫判斷 */
   noindex?: boolean
   ogType?: 'article'
   /** 英文版的課程總覽(path、coursePath 都帶 /en) */
@@ -65,7 +65,6 @@ export const LESSON_ROUTES: LessonRouteEntry[] = COURSES.filter((c) => c.lessonP
   style: LESSON_STYLE[c.slug] ?? 'topic',
   ...(c.staged && { ogType: 'article' as const }),
   ...(c.slug === 'launch' && { sitemapPriority: 0.2 }),
-  ...(c.hidden && { noindex: true }),
 }))
 
 const SOFTWARE_ITEM = { course: 'software', path: '/courses/software' }
@@ -82,8 +81,7 @@ const topicPage = (path: string, extra: Partial<CoursePageEntry>): CoursePageEnt
 const TOPIC_PAGES: CoursePageEntry[] = [
   topicPage(TOPIC_PATHS.software, { topic: 'software', items: [SOFTWARE_ITEM] }),
   topicPage(TOPIC_PATHS.aiApps, { topic: 'ai-apps', items: AI_APP_ITEMS, courseLd: { course: 'ai-agent' } }),
-  // 還沒上正式站:不收錄
-  topicPage(TOPIC_PATHS.profit, { topic: 'profit', items: [{ course: 'profit', path: '/courses/profit' }], noindex: true }),
+  topicPage(TOPIC_PATHS.profit, { topic: 'profit', items: [{ course: 'profit', path: '/courses/profit' }] }),
 ]
 
 const OVERVIEW_PAGES: CoursePageEntry[] = COURSES.flatMap((c) => {
@@ -104,7 +102,7 @@ const OVERVIEW_PAGES: CoursePageEntry[] = COURSES.flatMap((c) => {
     ogType: 'article',
   }))
   // 先不公開的課(整門課):網址還打得開,但不收錄、不列入 sitemap
-  return [overview, ...chapters].map((p): CoursePageEntry => (c.hidden ? { ...p, noindex: true } : p))
+  return [overview, ...chapters]
 })
 
 export const COURSE_PAGES: CoursePageEntry[] = [...TOPIC_PAGES, ...OVERVIEW_PAGES]

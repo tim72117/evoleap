@@ -4,6 +4,8 @@
 import { useEffect, useState } from 'react'
 import { langQuery, messages } from '../i18n/current'
 import { useLocale } from '../i18n/I18nProvider'
+import { useAuth } from '../auth/AuthContext'
+import { contentKey } from './cacheEpoch'
 
 /** 主題頁(課程地圖或課程總覽)的網址:路由寫在程式裡,和資料庫的 topics.path 一致 */
 export const TOPIC_PATHS = {
@@ -71,6 +73,8 @@ export type Topic = {
   seoTitle?: string
   description?: string
   content?: TopicContent
+  /** true:還沒發布(伺服器只把這種主題給管理員) */
+  draft?: boolean
 }
 
 export type TopicsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; topics: Topic[] }
@@ -99,43 +103,60 @@ export async function fetchTopics(): Promise<Topic[]> {
   return ((await res.json()) as { topics: Topic[] }).topics.map((t) => ({ ...t, content: cleanTopicContent(t.content) }))
 }
 
-// 讀過的主題記在記憶體(依語言分開;回到首頁先用記住的,背景再讀一次更新);同時間只打一個請求
+// 讀過的主題記在記憶體(依語言與登入的人分開:管理員拿到的有未發布的主題;回到首頁先用記住的,背景再讀一次更新);同時間只打一個請求
 const cache = new Map<string, Topic[]>()
 const inflight = new Map<string, Promise<Topic[]>>()
-function load(locale: string): Promise<Topic[]> {
-  let p = inflight.get(locale)
+function load(key: string): Promise<Topic[]> {
+  let p = inflight.get(key)
   if (!p) {
     p = fetchTopics()
       .then((topics) => {
-        cache.set(locale, topics)
+        cache.set(key, topics)
         return topics
       })
-      .finally(() => inflight.delete(locale))
-    inflight.set(locale, p)
+      .finally(() => inflight.delete(key))
+    inflight.set(key, p)
   }
   return p
 }
 
-/** 全部主題,照資料庫的順序 */
+/** 全部主題,照資料庫的順序;不是管理員(含模擬訪客、會員)時不含未發布的 */
 export function useTopics(): TopicsState {
   const { locale } = useLocale()
-  const [res, setRes] = useState<{ locale: string; state: TopicsState } | null>(null)
-  const hit = cache.get(locale)
-  const state: TopicsState = res?.locale === locale ? res.state : hit ? { status: 'ready', topics: hit } : { status: 'loading' }
+  const user = useAuth().user
+  const admin = !!user?.isAdmin
+  const key = contentKey(locale, user?.id ?? 'guest')
+  const [res, setRes] = useState<{ key: string; state: TopicsState } | null>(null)
+  const hit = cache.get(key)
+  const state: TopicsState = res?.key === key ? res.state : hit ? { status: 'ready', topics: hit } : { status: 'loading' }
   useEffect(() => {
     let cancelled = false
-    load(locale).then(
-      (topics) => !cancelled && setRes({ locale, state: { status: 'ready', topics } }),
-      () => !cancelled && setRes((r) => (r?.locale === locale && r.state.status === 'ready') || cache.has(locale) ? r : { locale, state: { status: 'error' } }),
+    load(key).then(
+      (topics) => !cancelled && setRes({ key, state: { status: 'ready', topics } }),
+      () => !cancelled && setRes((r) => (r?.key === key && r.state.status === 'ready') || cache.has(key) ? r : { key, state: { status: 'error' } }),
     )
     return () => {
       cancelled = true
     }
-  }, [locale])
+  }, [key])
+  if (!admin && state.status === 'ready') return { status: 'ready', topics: state.topics.filter((t) => !t.draft) }
   return state
 }
 
 export const findTopic = (state: TopicsState, id: string): Topic | undefined => (state.status === 'ready' ? state.topics.find((t) => t.id === id) : undefined)
+
+/**
+ * 站內連往主題頁的連結要不要指向它:主題清單讀到後,不是管理員的人看不到清單裡沒有的(未發布)。
+ * 讀取中先當作看不到;API 不可用時照列。
+ */
+export const topicListed = (topics: TopicsState, admin: boolean, id: string): boolean =>
+  admin || topics.status === 'error' || !!findTopic(topics, id)
+
+export function useTopicListed(): (id: string) => boolean {
+  const topics = useTopics()
+  const admin = !!useAuth().user?.isAdmin
+  return (id) => topicListed(topics, admin, id)
+}
 
 /** 課程所在主題的主題頁網址(依課程頁路徑):麵包屑、「課程地圖」連結用 */
 export function topicPathOfCourse(coursePath: string): string {

@@ -24,6 +24,8 @@ function mapOf(id: string): CourseMapState {
             ],
           },
         }
+      : id === 'gone'
+        ? { status: 'error', missing: true }
       : id === 'agent'
         ? { status: 'ready', map: { id, title: '代理', access: 'login-free', units: [{ id: '0', title: '單元', subtitle: '', lessons: [] }] } }
         : id === 'dev'
@@ -42,7 +44,7 @@ let list: CourseListState = { status: 'loading' }
 vi.mock('../content/courseList', async (orig) => ({ ...(await orig<typeof import('../content/courseList')>()), useCourseList: () => list }))
 let admin = false
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => (admin ? { status: 'user', user: { id: 'a', isAdmin: true } } : { status: 'guest' }) }))
-vi.mock('../i18n/I18nProvider', () => ({ useT: () => zh }))
+vi.mock('../i18n/I18nProvider', () => ({ useT: () => zh, useLocale: () => ({ locale: 'zh' }) }))
 vi.mock('../site/SiteLayout', () => ({ SiteLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
 
 const { CourseListPage } = await import('./CourseListPage')
@@ -102,8 +104,16 @@ describe('CourseListPage', () => {
     expect(html).toContain(zh.courses.planned)
   })
 
-  it('地圖還在讀時先不列該門課', () => {
-    const html = render({ status: 'ready', courses: [item('loading1', 'L')] })
+  it('地圖回 404 的課不列,也不當成規劃中', () => {
+    const html = render({ status: 'ready', courses: [item('software', 'S'), item('gone', 'G')] })
+    expect(html.match(/<li/g)).toHaveLength(1)
+    expect(html).not.toContain('課 gone')
+    expect(html).not.toContain(zh.courses.planned)
+  })
+
+  it('還有課程地圖在讀時整頁維持佔位,不先畫一部分(側欄會閃掉)', () => {
+    const html = render({ status: 'ready', courses: [item('software', 'S'), item('loading1', 'L')] })
+    expect(html).toContain('data-testid="lesson-list-loading"')
     expect(html).not.toContain('<li')
   })
 })
@@ -121,6 +131,16 @@ describe('CourseListPage:管理員與草稿課', () => {
     admin = false
     expect(html).toContain('href="/courses/dev/1-1?draft=1"')
     expect(html).toContain(zh.home.map.draft)
+  })
+})
+
+describe('CourseListPage:未發布主題', () => {
+  it('管理員:未發布主題的課與側欄主題標草稿', () => {
+    admin = true
+    const html = render({ status: 'ready', courses: [item('software', 'S', { draft: true }), item('agent', 'A')] })
+    admin = false
+    // 軟體課兩張卡片、側欄一個主題
+    expect(html.split(`>${zh.home.map.draft}<`)).toHaveLength(4)
   })
 })
 

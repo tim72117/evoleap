@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 	"os"
@@ -55,8 +56,12 @@ func TestCoursesSeededOnOpen(t *testing.T) {
 	defer st.Close()
 	var n int64
 	st.db.Model(&courseRow{}).Count(&n)
-	if n != 9 {
-		t.Errorf("courses: want 9, got %d", n)
+	var want []json.RawMessage
+	if err := json.Unmarshal(fixture.Courses, &want); err != nil {
+		t.Fatal(err)
+	}
+	if n != int64(len(want)) {
+		t.Errorf("courses: want %d, got %d", len(want), n)
 	}
 }
 

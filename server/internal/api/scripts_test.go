@@ -109,7 +109,11 @@ func TestScriptFileGateFollowsData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[int]int{}
+	drafts, err := env.st.DraftTopics(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, unpublished := map[int]int{}, 0
 	for _, p := range paths {
 		if strings.HasSuffix(p, ".voice.json") || strings.HasSuffix(p, ".mix.json") {
 			continue
@@ -123,6 +127,9 @@ func TestScriptFileGateFollowsData(t *testing.T) {
 		}
 		want := http.StatusUnauthorized
 		switch {
+		case drafts.Courses[f.CourseID]: // 未發布主題的課:不管狀態與存取方式都是 404
+			want = http.StatusNotFound
+			unpublished++
 		case f.Status == store.LessonDraft:
 			want = http.StatusNotFound
 		case f.Access == store.AccessFree:
@@ -133,8 +140,8 @@ func TestScriptFileGateFollowsData(t *testing.T) {
 			t.Errorf("%s(%s %s/%s,access=%q):訪客 %d,資料決定的是 %d", p, f.Status, f.CourseID, f.LessonID, f.Access, rec.Code, want)
 		}
 	}
-	// 資料裡至少要有免費、要登入與草稿的課,否則這個測試什麼都沒驗證
-	if seen[http.StatusOK] == 0 || seen[http.StatusUnauthorized] == 0 || seen[http.StatusNotFound] == 0 {
-		t.Errorf("資料裡要同時有免費、要登入與草稿的課:%v", seen)
+	// 資料裡至少要有免費、要登入、草稿與未發布主題的課,否則這個測試什麼都沒驗證
+	if seen[http.StatusOK] == 0 || seen[http.StatusUnauthorized] == 0 || seen[http.StatusNotFound] <= unpublished || unpublished == 0 {
+		t.Errorf("資料裡要同時有免費、要登入、草稿與未發布主題的課:%v(未發布 %d)", seen, unpublished)
 	}
 }

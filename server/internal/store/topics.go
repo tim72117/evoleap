@@ -32,8 +32,10 @@ type topicRow struct {
 	// Structured 為 true 時內容在下面的欄位與 topic_items、topic_preview_sections(見 topiccontent.go),Content 不再使用
 	Structured  bool `gorm:"not null;default:false"`
 	TopicFields `gorm:"embedded"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// Draft 為 true 的主題還沒發佈:只有管理員看得到它與底下的課(見 drafttopics.go);既有資料預設已發佈。部署時的同步不寫這欄
+	Draft     bool `gorm:"not null;default:false"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (topicRow) TableName() string { return "topics" }
@@ -53,6 +55,8 @@ type topicSeedRow struct {
 	SEOTitle    string          `json:"seoTitle,omitempty"`
 	Description string          `json:"description,omitempty"`
 	Content     json.RawMessage `json:"content,omitempty"`
+	// Draft 只在新增主題時寫入(匯入備份);已經有的主題不改(見 catalogWriter)
+	Draft bool `json:"draft,omitempty"`
 	// ItemIDs 是清單項目的 id(種類 → 依序),讓復原後譯文仍對得上
 	ItemIDs map[string][]string `json:"itemIds,omitempty"`
 	// Sections 是主題頁的區塊;沒寫就不動資料庫現有的
@@ -156,7 +160,7 @@ func seedTopics(tx *gorm.DB, seeds []topicSeedRow) error {
 		if err != nil {
 			return fmt.Errorf("主題 %s:%w", t.ID, err)
 		}
-		rows[i] = topicRow{ID: t.ID, Position: i, Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, Content: content, CreatedAt: at, UpdatedAt: at}
+		rows[i] = topicRow{ID: t.ID, Position: i, Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, Content: content, Draft: t.Draft, CreatedAt: at, UpdatedAt: at}
 	}
 	for _, t := range seeds {
 		if t.Sections != nil {
@@ -228,6 +232,8 @@ type Topic struct {
 	SEOTitle    string          `json:"seoTitle,omitempty"`
 	Description string          `json:"description,omitempty"`
 	Content     json.RawMessage `json:"content,omitempty"`
+	// Draft:還沒發佈(只有管理員看得到)
+	Draft bool `json:"draft,omitempty"`
 	// Items 是清單項目(只有管理端的清單帶)
 	Items []TopicItem `json:"items,omitempty"`
 	// Sections 是主題頁的區塊(只有管理端的清單帶;公開的是 GET /api/topics/{id}/page)
@@ -236,7 +242,7 @@ type Topic struct {
 }
 
 func (r topicRow) topic() Topic {
-	t := Topic{ID: r.ID, Name: r.Name, Slogan: r.Slogan, Path: r.Path, SEOTitle: r.SEOTitle, Description: r.Description}
+	t := Topic{ID: r.ID, Name: r.Name, Slogan: r.Slogan, Path: r.Path, SEOTitle: r.SEOTitle, Description: r.Description, Draft: r.Draft}
 	if r.Content != "" && r.Content != "{}" {
 		t.Content = json.RawMessage(r.Content)
 	}
@@ -271,6 +277,8 @@ type TopicPatch struct {
 	SEOTitle    *string          `json:"seoTitle,omitempty"`
 	Description *string          `json:"description,omitempty"`
 	Content     *json.RawMessage `json:"content,omitempty"`
+	// Draft:true 收回成未發佈,false 發佈
+	Draft *bool `json:"draft,omitempty"`
 }
 
 // UpdateTopic 改一個主題並記一筆修改紀錄(topic.update);主題不存在時回 ErrTopicNotFound。
@@ -298,6 +306,9 @@ func (s *Store) UpdateTopic(ctx context.Context, user, id string, p TopicPatch) 
 		set(&t.Path, p.Path)
 		set(&t.SEOTitle, p.SEOTitle)
 		set(&t.Description, p.Description)
+		if p.Draft != nil {
+			t.Draft = *p.Draft
+		}
 		content := []byte(t.Content)
 		if p.Content != nil {
 			content = *p.Content
@@ -331,8 +342,8 @@ func (s *Store) UpdateTopic(ctx context.Context, user, id string, p TopicPatch) 
 			}
 		}
 		if err := tx.Model(&topicRow{}).Where("id = ?", id).
-			Select("name", "slogan", "path", "seo_title", "description", "updated_at").
-			Updates(&topicRow{Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, UpdatedAt: now()}).Error; err != nil {
+			Select("name", "slogan", "path", "seo_title", "description", "draft", "updated_at").
+			Updates(&topicRow{Name: t.Name, Slogan: t.Slogan, Path: t.Path, SEOTitle: t.SEOTitle, Description: t.Description, Draft: t.Draft, UpdatedAt: now()}).Error; err != nil {
 			return err
 		}
 		if err := syncI18nSources(tx); err != nil {

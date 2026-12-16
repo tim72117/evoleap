@@ -6,7 +6,7 @@ import { courseMapId, coursePath, lessonUrl, type Course } from '../content/cata
 import type { MapLesson } from '../content/courseMap'
 import { useCourseName } from '../content/courseMap'
 import { lessonDocTitle, lessonHeading, lessonLabelOf } from '../content/lessonDisplay'
-import { TOPIC_PATHS } from '../content/topics'
+import { useSoftwareMapLink } from '../content/useSoftwareMapLink'
 import { ACTORS } from '../live/actors'
 import { loadScript } from '../live/scripts'
 import type { StageScript } from '../live/stage'
@@ -125,6 +125,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
   const memberId = user?.id ?? null
   const location = useLocation()
   const t = useT()
+  const mapLink = useSoftwareMapLink()
   const c = t.courses.lesson
   const courseName = useCourseName(courseMapId(course))
   const { locale } = useLocale()
@@ -154,7 +155,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
         ready: status !== 'loading',
         pager: {
           prev: prev && { to: lessonUrl(course.slug, prev.id), label: c.prev(labelOf(prev)) },
-          next: next ? { to: lessonUrl(course.slug, next.id), label: c.next(labelOf(next)) } : { to: `${TOPIC_PATHS.software}#map`, label: c.courseMapNext },
+          next: next ? { to: lessonUrl(course.slug, next.id), label: c.next(labelOf(next)) } : { to: mapLink, label: c.courseMapNext },
         },
         footer: (
           <>
@@ -170,7 +171,7 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
               {next ? (
                 <Link to={lessonUrl(course.slug, next.id)}>{c.next(labelOf(next))}</Link>
               ) : (
-                <Link to={`${TOPIC_PATHS.software}#map`}>{c.courseMapNext}</Link>
+                <Link to={mapLink}>{c.courseMapNext}</Link>
               )}
             </nav>
           </>

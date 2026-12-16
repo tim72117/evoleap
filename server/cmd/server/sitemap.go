@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,8 +70,24 @@ func locsOf(p sitemapPage, opened map[string]bool) []string {
 // openLessons 回傳已開放的課(「課程 id/課號」為 key);沒接資料庫時為 nil
 type openLessons func(context.Context) (map[string]bool, error)
 
+// isDraftURL:這個網址屬於未發佈的主題嗎。hidden 是主題頁與課程總覽的路徑(store.DraftPaths),課程底下的網址、英文版也算。
+func isDraftURL(loc string, hidden map[string]bool) bool {
+	u, err := url.Parse(loc)
+	if err != nil || len(hidden) == 0 {
+		return false
+	}
+	p := strings.TrimPrefix(u.Path, "/en")
+	if rest, ok := strings.CutPrefix(p, "/courses/"); ok {
+		id, _, _ := strings.Cut(rest, "/")
+		if hidden["/courses/"+id] {
+			return true
+		}
+	}
+	return hidden[p]
+}
+
 // sitemapHandler 回傳 /sitemap.xml 的處理;dist 裡沒有 sitemap-pages.json(例如只有佔位的 embed)時回 nil。
-func sitemapHandler(dist fs.FS, open, english openLessons) http.Handler {
+func sitemapHandler(dist fs.FS, open, english, drafts openLessons) http.Handler {
 	body, err := fs.ReadFile(dist, sitemapPagesFile)
 	if err != nil {
 		return nil
@@ -82,7 +99,7 @@ func sitemapHandler(dist fs.FS, open, english openLessons) http.Handler {
 	// 公開端點:已開放的課的查詢由呼叫端包快取(cachedOpenLessons);組好的 XML 依已開放的課(mapID)記著,沒變就不重組
 	var mu sync.Mutex
 	var cachedXML string
-	var cachedID, cachedEnglishID uintptr
+	var cachedID, cachedEnglishID, cachedDraftID uintptr
 	var haveXML bool
 	render := func(ctx context.Context) (string, error) {
 		var opened, translated map[string]bool
@@ -99,11 +116,18 @@ func sitemapHandler(dist fs.FS, open, english openLessons) http.Handler {
 				translated = nil
 			}
 		}
-		id, englishID := mapID(opened), mapID(translated)
+		var hidden map[string]bool
+		if drafts != nil {
+			// 讀不到就整份失敗,不能把未發佈的網址列出去
+			if hidden, err = drafts(ctx); err != nil {
+				return "", err
+			}
+		}
+		id, englishID, draftID := mapID(opened), mapID(translated), mapID(hidden)
 		mu.Lock()
 		defer mu.Unlock()
-		if !haveXML || cachedID != id || cachedEnglishID != englishID {
-			cachedXML, cachedID, cachedEnglishID, haveXML = sitemapXML(pages, opened, translated), id, englishID, true
+		if !haveXML || cachedID != id || cachedEnglishID != englishID || cachedDraftID != draftID {
+			cachedXML, cachedID, cachedEnglishID, cachedDraftID, haveXML = sitemapXML(pages, opened, translated, hidden), id, englishID, draftID, true
 		}
 		return cachedXML, nil
 	}
@@ -122,7 +146,7 @@ func sitemapHandler(dist fs.FS, open, english openLessons) http.Handler {
 	})
 }
 
-func sitemapXML(pages []sitemapPage, opened, translated map[string]bool) string {
+func sitemapXML(pages []sitemapPage, opened, translated, hidden map[string]bool) string {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n")
 	for _, p := range pages {
@@ -133,6 +157,9 @@ func sitemapXML(pages []sitemapPage, opened, translated map[string]bool) string 
 			p.Alternates = nil
 		}
 		for _, u := range locsOf(p, opened) {
+			if isDraftURL(u, hidden) {
+				continue
+			}
 			var loc strings.Builder
 			_ = xml.EscapeText(&loc, []byte(u))
 			b.WriteString("  <url><loc>" + loc.String() + "</loc>")

@@ -4,12 +4,16 @@ import { useAuth } from '../auth/AuthContext'
 import { useCourseList, type CourseListItem } from '../content/courseList'
 import { useCourseMapStates, type CourseArtKind } from '../content/courseMap'
 import { lessonLink } from './overviewModel'
-import { COURSE_LIST, TOPIC_PATHS } from '../content/topics'
+import { COURSE_LIST, TOPIC_PATHS, useTopicListed } from '../content/topics'
+import { contentKey } from '../content/cacheEpoch'
+import { langQuery } from '../i18n/current'
+import { gridVisible, MAP_WAIT_MS, sidebarTopics } from './gridState'
 import { useT } from '../i18n/I18nProvider'
 import { SiteLayout } from '../site/SiteLayout'
 import styles from './CourseList.module.css'
 import { useLessonViews } from '../home/useTopicViews'
 import { CardGridSkeleton } from './CardGridSkeleton'
+import { DraftTag } from './DraftTag'
 import { PosterCover } from './PosterCover'
 import { TopicIcon } from './TopicIcon'
 import { coverFor } from './covers'
@@ -34,16 +38,19 @@ type Card = {
   unit?: string
   to: string | null
   status: 'open' | 'draft' | 'planned'
+  /** 主題還沒發布(只有管理員拿得到) */
+  unpublished?: boolean
   /** 大字底紋(課號) */
   mark?: string
 }
 
 // 全部課程清單以「一堂課」為單位:每門課照課程地圖展開成一堂一堂的卡片(只列已開放的課;管理員多列草稿)。
-// 整門課還沒有任何開放的課時,用一張「規劃中」的課程卡頂替,連到課程頁。
-function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: boolean } {
+// 整門課還沒有任何開放的課時,用一張「規劃中」的課程卡頂替,連到課程頁。看不到的課(地圖 404、單元全部先不公開)記在 skipped。
+function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: boolean; skipped: Set<string> } {
   const admin = !!useAuth().user?.isAdmin
   const states = useCourseMapStates(courses.map((c) => c.id))
   const cards: Card[] = []
+  const skipped = new Set<string>()
   let loading = false
   for (const course of courses) {
     const st = states[course.id]
@@ -51,9 +58,17 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
       loading = true
       continue
     }
+    // 404:這門課不存在或看的人看不到,不能當成規劃中
+    if (st.status === 'error' && st.missing) {
+      skipped.add(course.id)
+      continue
+    }
     const map = st.status === 'ready' ? st.map : undefined
     const units = (admin ? map?.units : map?.units.filter((u) => !u.hidden)) ?? []
-    if (!admin && map && map.units.length > 0 && map.units.every((u) => u.hidden)) continue
+    if (!admin && map && map.units.length > 0 && map.units.every((u) => u.hidden)) {
+      skipped.add(course.id)
+      continue
+    }
     const lessons = units.flatMap((u) => u.lessons.map((l) => ({ l, u }))).filter(({ l }) => l.status === 'open' || (admin && l.status === 'draft'))
     for (const { l, u } of lessons) {
       const to = lessonLink(course.id, l)
@@ -69,6 +84,7 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         unit: u.label,
         to: to && (l.status === 'draft' ? `${to}?draft=1` : to),
         status: l.status,
+        unpublished: course.draft,
         mark: l.id,
       })
     }
@@ -84,17 +100,18 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         topic: course.topic,
         to: course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`,
         status: 'planned',
+        unpublished: course.draft,
       })
     }
   }
-  return { cards, loading }
+  return { cards, loading, skipped }
 }
 
 function LessonCard({ card, views, onOpen }: { card: Card; views: number | null; onOpen: () => void }) {
   const t = useT()
   const tags = (
     <span className={styles.tags}>
-      {card.status === 'draft' && <span className={styles.tag}>{t.home.map.draft}</span>}
+      {(card.status === 'draft' || card.unpublished) && <span className={styles.tag}>{t.home.map.draft}</span>}
       {card.status === 'planned' && <span className={styles.tag}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>}
     </span>
   )
@@ -139,16 +156,30 @@ function LessonCard({ card, views, onOpen }: { card: Card; views: number | null;
   )
 }
 
+// 本次開頁已經畫過清單的(語言、身分):之後回到首頁不再整頁換回佔位
+const shownGrids = new Set<string>()
+
 function LessonGrid({ courses }: { courses: CourseListItem[] }) {
   const t = useT()
-  const { cards, loading } = useLessonCards(courses)
+  const { cards, loading, skipped } = useLessonCards(courses)
+  const scope = contentKey(langQuery(), useAuth().user?.id ?? 'guest')
+  // 有地圖遲遲讀不回來:等一段時間後先畫讀到的
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), MAP_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  const visible = gridVisible({ loading, cards: cards.length, waited, shownBefore: shownGrids.has(scope) })
+  useEffect(() => {
+    if (visible && cards.length > 0) shownGrids.add(scope)
+  })
   // 從課程返回首頁時還原篩選條件與捲動位置(listReturn.ts)
   const [saved] = useState(readListReturn)
   const [topic, setTopic] = useState(saved?.topic ?? '')
   const [tag, setTag] = useState(saved?.tag ?? '')
   const restored = useRef(false)
   useLayoutEffect(() => {
-    if (!saved || loading || restored.current) return
+    if (!saved || !visible || restored.current) return
     // 晚一格:ScrollToTop 換頁時會先捲回最上方
     const frame = requestAnimationFrame(() => {
       restored.current = true
@@ -156,7 +187,7 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
       clearListReturn()
     })
     return () => cancelAnimationFrame(frame)
-  }, [saved, loading])
+  }, [saved, visible])
   const views = useLessonViews()
   const pillsRef = useRef<HTMLDivElement>(null)
   // 標籤只排一層:換到第二行的被 CSS 藏起來,這裡同步把它們從 Tab 順序與無障礙樹拿掉
@@ -179,9 +210,11 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
     ro.observe(box)
     return () => ro.disconnect()
   })
-  if (cards.length === 0) return loading ? <CardGridSkeleton /> : <LessonListStatus state="error" />
-  // 課程主題(側欄):照課程清單的順序列出有卡片的主題
-  const topics = [...new Map(courses.map((c) => [c.topicId || UNASSIGNED, c.topic] as const).filter(([id]) => cards.some((k) => k.topicId === id))).entries()]
+  // 每門課的地圖陸續回來:全部讀完(或等夠久、之前畫過)才換掉佔位畫面
+  if (!visible) return <CardGridSkeleton />
+  if (cards.length === 0) return <LessonListStatus state="error" />
+  // 課程主題(側欄):照課程清單列,不看卡片到了沒(還在讀的課之後補上,側欄不會消失再出現)
+  const topics = sidebarTopics(courses, skipped, UNASSIGNED)
   const inTopic = topic ? cards.filter((c) => c.topicId === topic) : cards
   const tags = hotTags(inTopic)
   const activeTag = tags.some((x) => x.tag === tag) ? tag : ''
@@ -197,7 +230,8 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
               <button key={id || 'all'} type="button" className={styles.sideItem} aria-pressed={topic === id} onClick={() => setTopic(id)}>
                 <span className={styles.sideName}>
                   {id && <TopicIcon topicId={id} />}
-                  {name}
+                  <span className={styles.sideText} title={name}>{name}</span>
+                  {courses.some((c) => c.draft && c.topicId === id) && <DraftTag />}
                 </span>
                 <span className={styles.sideCount}>{countOf(id)}</span>
               </button>
@@ -228,9 +262,10 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
 export function CourseListPage() {
   const t = useT()
   const list = useCourseList()
+  const listed = useTopicListed()
   // 課程地圖以前在首頁:舊連結(/#map、/#level-tools)導到主題頁的同一個位置
   const { hash, pathname } = useLocation()
-  if (/^#(map|level-)/.test(hash)) return <Navigate replace to={{ pathname: TOPIC_PATHS.software, hash }} />
+  if (/^#(map|level-)/.test(hash) && listed('software')) return <Navigate replace to={{ pathname: TOPIC_PATHS.software, hash }} />
   // 首頁 / 用站台標題(和 server 回的 <title> 一致);/en/courses(basename 後是 /courses)用清單標題
   return (
     <SiteLayout title={pathname === COURSE_LIST.path ? undefined : t.courses.list.seoTitle} wide>

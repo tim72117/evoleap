@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/tim72117/evoleap/internal/store/storetest/fixture"
 )
 
 func openTopicsStore(t *testing.T) *Store {
@@ -25,8 +28,12 @@ func TestTopicsSeededAndListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ts) != 8 || ts[0].ID != "software" || ts[7].ID != "claude-code" {
-		t.Fatalf("主題: %+v", ts)
+	var want []struct{ ID string }
+	if err := json.Unmarshal(fixture.Topics, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(ts, want, func(a Topic, b struct{ ID string }) bool { return a.ID == b.ID }) {
+		t.Fatalf("主題要和假資料同樣的順序: %+v", ts)
 	}
 	by := map[string]Topic{}
 	for _, tp := range ts {

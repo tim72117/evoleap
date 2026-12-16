@@ -39,6 +39,10 @@ func addLessonURL(tx *gorm.DB, courseID, slug, key string, at time.Time) error {
 // 而它之後可能再改課號;先當成一般找不到,公開後自然開始轉。
 func (s *Store) LessonURLRedirect(ctx context.Context, courseID, slug string) (newSlug string, gone bool, err error) {
 	db := s.db.WithContext(ctx)
+	// 未發佈主題的課不轉址,不透露它存在
+	if drafts, err := s.DraftTopics(ctx); err != nil || drafts.Courses[courseID] {
+		return "", false, err
+	}
 	var lessons []lessonRow
 	if err := db.Where("course_id = ?", courseID).Find(&lessons).Error; err != nil {
 		return "", false, err
@@ -62,6 +66,9 @@ func (s *Store) LessonURLRedirect(ctx context.Context, courseID, slug string) (n
 // 兩者都是零值表示那一課還在但沒有公開。
 func (s *Store) LessonURLMovedSince(ctx context.Context, courseID, slug string, since time.Time) (newSlug string, gone, moved bool, err error) {
 	db := s.db.WithContext(ctx)
+	if drafts, err := s.DraftTopics(ctx); err != nil || drafts.Courses[courseID] {
+		return "", false, false, err
+	}
 	var history []lessonURLHistoryRow
 	if err := db.Where("course_id = ? AND old_slug = ? AND at >= ?", courseID, slug, since.UTC()).Order("at ASC").Limit(1).Find(&history).Error; err != nil || len(history) == 0 {
 		return "", false, false, err

@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { SiteLayout } from '../site/SiteLayout'
+import { NotFoundPage } from '../site/NotFoundPage'
 import { useHashScroll } from '../site/useHashScroll'
 import { findTopic, TOPIC_PATHS, useTopics } from '../content/topics'
 import { useTopicPage, type PageSection } from '../content/topicPage'
@@ -180,7 +181,11 @@ export function TopicPage({ id, path }: { id: string; path: string }) {
   const levelsSection = sections.find((s) => s.kind === 'levels')
   const needed = levelsSection ? (levelsSection.source ? [levelsSection.source] : (levelsSection.blocks ?? []).map((b) => b.ref ?? '')) : []
   const after = levelsSection && !levelsSection.source ? levelsSection.variant : undefined
-  const states = needed.map((c) => maps[c]?.status ?? 'loading')
+  // 課程清單裡列到看不到的課(404:它的主題還沒發布)只是不畫那張卡,不算整區讀取失敗
+  const states = needed.map((c) => {
+    const s = maps[c]
+    return !levelsSection?.source && s?.status === 'error' && s.missing ? 'ready' : (s?.status ?? 'loading')
+  })
   const state: CourseMapState['status'] =
     page.status === 'error' || topics.status === 'error' && levelsSection?.source || states.includes('error')
       ? 'error'
@@ -191,14 +196,17 @@ export function TopicPage({ id, path }: { id: string; path: string }) {
   const sourceState = levelsSection?.source ? maps[levelsSection.source] : undefined
   const sourceMap = sourceState?.status === 'ready' ? sourceState.map : undefined
   const levels = state !== 'ready' || !levelsSection ? [] : sourceMap ? stageLevels(levelsSection, sourceMap) : courseLevels(levelsSection, maps, path)
-  // 第一個等級的編號;算不出來(接續的課讀不到)就不顯示編號
+  // 第一個等級的編號;接續的課看不到(404)就從 0 起,讀取失敗算不出來就不顯示編號
   const afterState = after ? maps[after] : undefined
-  const first = !after ? 0 : afterState?.status === 'ready' ? afterState.map.units.filter((u) => !u.hidden).length : null
+  const first = !after || (afterState?.status === 'error' && afterState.missing) ? 0 : afterState?.status === 'ready' ? afterState.map.units.filter((u) => !u.hidden).length : null
 
   // 讀到後再捲到 #level-…、#map、#units
   useHashScroll(state)
   // 主視覺的次要按鈕:連到第一個已有課開放的等級(都還在規劃中時不顯示)
   const featured = levels.find((l) => l.lessons?.some((x) => x.status === 'open'))
+
+  // 主題清單還沒回來、主題頁先回 404(未發布):直接當找不到頁面,不閃「無法讀取」
+  if (page.status === 'error' && page.missing) return <NotFoundPage />
 
   return (
     <SiteLayout title={topic ? topic.seoTitle || topic.name : null}>
