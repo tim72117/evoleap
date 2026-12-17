@@ -972,6 +972,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
             </svg>
           </button>
           <span className={styles.barSpace} />
+          <RateMenu box={boxRef} shell={() => ctrl.current?.shell} className={styles.barRate} menuClassName={styles.barRateMenu} />
+          <CaptionToggle box={boxRef} className={styles.barCc} />
           {voiceData && (
             <button
               type="button"
@@ -996,20 +998,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
             </button>
           )}
           <McpStatusButton state={mcp} className={styles.barIcon} />
-          {course?.pager?.prev && (
-            <Link className={styles.barIcon} to={course.pager.prev.to} aria-label={course.pager.prev.label} title={course.pager.prev.label}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M6 5h2.500v14H6zM19 5v14l-9.500-7z" />
-              </svg>
-            </Link>
-          )}
-          {course?.pager && (
-            <Link className={styles.barIcon} to={course.pager.next.to} aria-label={course.pager.next.label} title={course.pager.next.label}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M15.500 5H18v14h-2.500zM5 5l9.500 7L5 19z" />
-              </svg>
-            </Link>
-          )}
         </div>
       )}
 

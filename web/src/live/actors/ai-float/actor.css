@@ -17,10 +17,10 @@
 .A-ai-float .af-base-host { width: 100%; height: 100%; }
 /* 基底是瀏覽器(browser、env-tabs 的網頁分頁、ads-console 的視窗外框):寬度撐滿,只在右側讓出工具列 */
 .A-ai-float .af-base-host .A-browser.card:not(.board):not(.as-phone) .bw-window { max-width: none; }
-.A-ai-float .af-base-host.A-browser.card:not(.board) { padding-left: 0.5em; padding-right: var(--af-reserve, 4em); }
-.A-ai-float .af-base-host.A-env-tabs .et-frame[data-float] { max-width: none; padding-right: var(--af-reserve, 4em); }
+.A-ai-float .af-base-host.A-browser.card:not(.board) { padding-left: 0.5em; padding-right: var(--af-reserve-base, var(--af-reserve, 4em)); }
+.A-ai-float .af-base-host.A-env-tabs .et-frame[data-float] { max-width: none; padding-right: var(--af-reserve-base, var(--af-reserve, 4em)); }
 .A-ai-float .af-base-host.A-env-tabs .et-frame[data-float] .et-host.A-browser.card:not(.board) { padding-left: 0; padding-right: 0; }
-.A-ai-float .af-base-host.A-ads-console:has(> .ad-chrome) { padding-left: 0.5em; padding-right: var(--af-reserve, 4em); }
+.A-ai-float .af-base-host.A-ads-console:has(> .ad-chrome) { padding-left: 0.5em; padding-right: var(--af-reserve-base, var(--af-reserve, 4em)); }
 .A-ai-float .af-base-host.af-fixed { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; font-size: 18px; }
 
 .A-ai-float button { font: inherit; cursor: pointer; text-decoration: none; }
@@ -68,6 +68,9 @@
   .A-ai-float .af-panel, .A-ai-float .af-tool-panel { top: auto; left: 0; right: var(--af-reserve, 1em); bottom: 0; width: auto; height: 82%; }
   /* 基底會縮小讓出位置(avoid: shrink):抽屜矮一點,基底留得下 */
   .A-ai-float .af-wrap[data-avoid="shrink"] .af-panel, .A-ai-float .af-wrap[data-avoid="shrink"] .af-tool-panel { height: 58%; }
+  /* 面板只有 58% 高:關閉鈕放在面板自己的右上角(標題列最右邊),編輯器標題列的按鈕往左讓出位置 */
+  .A-ai-float .af-wrap[data-avoid="shrink"] .af-close.af-tool-close { top: calc(42% + 0.3em); right: calc(var(--af-reserve, 1em) + 0.5em); width: 1.9em; height: 1.9em; }
+  .A-ai-float .af-tool-panel .A-editor.ed-vscode .ed-btns { padding-right: 3em; }
   .A-ai-float .af-panel .af-chat-host.A-claude-desktop.card .cd-window { border-radius: 1.6em 1.6em 0 0; }
 }
 @container (max-height: 500px) {

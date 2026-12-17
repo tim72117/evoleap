@@ -1,4 +1,6 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 import { defineConfig, configDefaults } from 'vitest/config'
@@ -165,6 +167,42 @@ function noFraming(): Plugin {
   }
 }
 
+
+// 腳本草稿只存在正式機:開發站的草稿清單(/api/admin/script-drafts)與所有腳本(/api/scripts/…,一律加 ?draft=1)轉發到 evoleap.io,
+// 帶 evoleap CLI 登入的 token(先 evoleap login;存放位置同 server/cmd/evoleap/token.go,依主機網址的 SHA-256 分檔)。
+// 不轉送本機 cookie;沒有 token 時正式機回 401,草稿就是讀不到。
+const DRAFT_API = process.env.DRAFT_API || 'https://evoleap.io'
+function cliToken(): string {
+  const dir =
+    process.platform === 'darwin'
+      ? path.join(os.homedir(), 'Library/Application Support')
+      : process.platform === 'win32'
+        ? (process.env.APPDATA ?? '')
+        : (process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'))
+  const file = path.join(dir, 'evoleap', 'token-' + crypto.createHash('sha256').update(DRAFT_API).digest('hex'))
+  try {
+    return fs.readFileSync(file, 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
+// 啟動時就沒有 token(沒登入過)就不轉發,維持讀本機 8190,免得整個開發站讀不到腳本;登入後要重開 dev server
+const draftEnabled = cliToken() !== ''
+if (!draftEnabled) console.warn('[draft-proxy] 沒有 evoleap CLI 登入 token,腳本與草稿讀本機資料庫;evoleap login 後重開 dev server 才會改讀正式機')
+const draftProxy = {
+  target: DRAFT_API,
+  changeOrigin: true,
+  secure: true,
+  configure: (proxy: { on: (ev: string, fn: (req: { removeHeader: (k: string) => void; setHeader: (k: string, v: string) => void }) => void) => void }) => {
+    proxy.on('proxyReq', (req) => {
+      req.removeHeader('cookie')
+      const t = cliToken()
+      if (t) req.setHeader('Authorization', 'Bearer ' + t)
+      else console.warn('[draft-proxy] 找不到 evoleap CLI 登入 token(先跑 evoleap login),正式機會拒絕草稿請求')
+    })
+  },
+}
+
 // 開發時 /api 轉發到本機 Go server(go run ./cmd/server,預設 :8190),
 // 正式環境前端由 Go server 以 go:embed 提供,同源不需要 proxy。
 export default defineConfig({
@@ -207,6 +245,9 @@ export default defineConfig({
       '^/mcp$': { target: 'http://127.0.0.1:8190', changeOrigin: false },
       '/oauth/': { target: 'http://127.0.0.1:8190', changeOrigin: false },
       '/.well-known/': { target: 'http://127.0.0.1:8190', changeOrigin: false },
+      ...(draftEnabled ? { '/api/admin/script-drafts': draftProxy } : {}),
+      // 腳本一律讀正式機,有草稿就是草稿(不論網址有沒有 ?draft=1);沒有草稿的照已發布版本
+      ...(draftEnabled ? { '^/api/scripts/': { ...draftProxy, rewrite: (p: string) => (/[?&]draft=1/.test(p) ? p : p + (p.includes('?') ? '&' : '?') + 'draft=1') } } : {}),
       '/api': 'http://127.0.0.1:8190',
     },
   },

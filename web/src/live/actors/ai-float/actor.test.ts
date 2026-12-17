@@ -189,9 +189,9 @@ describe('ai-float 和 ads-console 的 base:ask', () => {
 })
 
 describe('avoid: shrink 的讓位量', () => {
-  it('寬畫面讓右邊,窄畫面(抽屜門檻內,和 actor.css 同一個 640)讓下方,沒有面板是 0', () => {
+  it('寬畫面讓右邊,窄畫面(抽屜門檻內,和 actor.css 同一個 640)不讓位(面板浮在上面),沒有面板是 0', () => {
     expect(dockRoom({ width: 1000, height: 600 }, { left: 700, top: 0 })).toEqual({ r: 306, b: 0 })
-    expect(dockRoom({ width: DRAWER_MAX_WIDTH, height: 800 }, { left: 0, top: 400 })).toEqual({ r: 0, b: 406 })
+    expect(dockRoom({ width: DRAWER_MAX_WIDTH, height: 800 }, { left: 0, top: 400 })).toEqual({ r: 0, b: 0 })
     expect(dockRoom({ width: DRAWER_MAX_WIDTH + 1, height: 800 }, { left: 0, top: 400 }).b).toBe(0)
     expect(dockRoom({ width: 1000, height: 600 }, null)).toEqual({ r: 0, b: 0 })
   })

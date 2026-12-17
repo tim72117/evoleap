@@ -1279,6 +1279,17 @@
 .barePlay svg { width: 20px; height: 20px; }
 .barePlay:focus-visible, .barIcon:focus-visible { outline: 2px solid var(--accent); }
 .barSpace { flex: 1; }
+/* 倍速、字幕鈕在底部工具列(手機直拿);倍速清單往上展開 */
+.barRate { position: relative; flex: none; }
+.barRate > button { min-width: 44px; height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.barRateMenu { position: absolute; bottom: calc(100% + 8px); right: 0; display: flex; flex-direction: column; min-width: 84px; padding: 4px; border-radius: 12px; background: rgb(24 22 20 / 88%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.barRateMenu button { padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.barRateMenu button[aria-checked='true'] { color: var(--accent); font-weight: 700; }
+.barCc { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; }
+.barCc :global(svg) { display: block; width: 100%; height: 100%; fill: currentColor; }
+.barCc[aria-pressed='false'] { opacity: 0.45; }
+.barRate > button:focus-visible, .barCc:focus-visible { outline: 2px solid var(--accent); }
+.phoneBare .topTools { display: none; }
 .barIcon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: var(--fg); }
 .bareFooter {
   position: absolute; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 32px)); bottom: calc(var(--tool-h, 0px) + 88px); z-index: 8;

@@ -510,10 +510,10 @@ export function toolFrameAt(st: AiFloatState, id: string, own: number | null, ba
 /** 底部抽屜的寬度門檻:和 actor.css 的 `@container (max-width: 640px)` 同一個數字(容器是 .af-wrap) */
 export const DRAWER_MAX_WIDTH = 640
 
-/** avoid: shrink 的讓位量:容器寬度在抽屜門檻內就讓下方(面板上緣以下),否則讓右邊(面板左緣以右);沒有面板就都是 0 */
+/** avoid: shrink 的讓位量:寬畫面讓右邊(面板左緣以右);窄畫面(底部抽屜)不讓位,面板浮在基底上面(基底縮小會把手機擠壞);沒有面板就都是 0 */
 export const dockRoom = (box: { width: number; height: number }, panel: { left: number; top: number } | null): { r: number; b: number } => {
   if (!panel) return { r: 0, b: 0 }
-  if (box.width <= DRAWER_MAX_WIDTH) return { r: 0, b: Math.max(0, box.height - panel.top + 6) }
+  if (box.width <= DRAWER_MAX_WIDTH) return { r: 0, b: 0 }
   return { r: Math.max(0, box.width - panel.left + 6), b: 0 }
 }
 

@@ -304,6 +304,15 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       // 浮動面板讓出工具列伸進這一格的寬度
       const reserve = bar.offsetWidth + 14 - gap
       root.style.setProperty('--af-reserve', `max(1em, calc(${reserve.toFixed(1)}px + env(safe-area-inset-right)))`)
+      // 基底讓出的寬度只看收合時的工具列:展開(出現文字)是浮在畫面上,不把基底往左擠。展開中就暫時收合量一次(同步量,不會畫出來)
+      let collapsedW = bar.offsetWidth
+      if (bar.dataset.expanded === 'true') {
+        bar.dataset.expanded = 'false'
+        collapsedW = bar.offsetWidth
+        bar.dataset.expanded = 'true'
+      }
+      const collapsedReserve = collapsedW + 14 - gap
+      root.style.setProperty('--af-reserve-base', `max(1em, calc(${collapsedReserve.toFixed(1)}px + env(safe-area-inset-right)))`)
       if (wrap.dataset.panel === 'true') return
       bar.style.marginTop = ''
       const buttons = find('button').filter(visible).map((b) => b.getBoundingClientRect()).filter((r) => r.width)

@@ -275,7 +275,7 @@
 .A-ai-float .A-then-now .tn-frame[data-task="write"][data-mode="now"] .tn-work { display: none; }
 .A-ai-float .A-then-now .tn-frame[data-task="write"][data-mode="now"] .tn-body { grid-template-columns: minmax(0, 1fr); }
 /* 工具列貼右緣,基底別被它蓋住 */
-.A-ai-float .af-wrap:has(.af-bar:not([hidden])) .A-then-now .tn-frame { margin-right: var(--af-reserve, 0px); }
+.A-ai-float .af-wrap:has(.af-bar:not([hidden])) .A-then-now .tn-frame { margin-right: var(--af-reserve-base, var(--af-reserve, 0px)); }
 
 /* 以前的編輯器改由浮動工具(ai-float 的 VS Code)畫:手寫程式那一段不留左邊的工作區,預覽撐滿;
    面板是浮在預覽上面的(走 ai-float 的浮動機制,預覽不讓位)。互動模式(data-pressable)留著按鈕那一格 */
