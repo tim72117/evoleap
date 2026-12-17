@@ -432,6 +432,122 @@ export function drawCover(ctx: Ctx): void {
   ctx.textAlign = 'left'
 }
 
+// A search-ad tile (headline / url / two body lines / status pill), used by
+// the ads-course cover to show the A/B pair.
+function drawAdTile(ctx: Ctx, x: number, y: number, w: number, h: number, o: { tag: string; head: string; on: boolean }): void {
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = w * 0.07; ctx.shadowOffsetY = w * 0.03
+  ctx.fillStyle = '#ffffff'
+  roundRect(ctx, x, y, w, h, w * 0.05)
+  ctx.fill()
+  ctx.restore()
+  const px = x + w * 0.06
+  ctx.textBaseline = 'middle'
+  ctx.font = '700 12px Inter, "PingFang TC", sans-serif'
+  ctx.fillStyle = '#1c1a10'
+  ctx.fillText('廣告', px, y + h * 0.17)
+  ctx.fillStyle = '#6a6a76'
+  ctx.font = '500 12px Inter, "PingFang TC", sans-serif'
+  ctx.fillText('· croissant.example.tw', px + 34, y + h * 0.17)
+  ctx.fillStyle = '#1a55c8'
+  ctx.font = `800 ${Math.round(w * 0.066)}px Inter, "PingFang TC", sans-serif`
+  ctx.fillText(o.head, px, y + h * 0.4)
+  ctx.fillStyle = '#e4e4ea'
+  roundRect(ctx, px, y + h * 0.58, w * 0.8, h * 0.07, h * 0.035); ctx.fill()
+  roundRect(ctx, px, y + h * 0.72, w * 0.55, h * 0.07, h * 0.035); ctx.fill()
+  // A/B badge + status pill
+  ctx.fillStyle = o.on ? '#e8a200' : '#1c1a10'
+  ctx.beginPath(); ctx.arc(x + w - w * 0.09, y + h * 0.17, h * 0.11, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = o.on ? '#1c1a10' : '#fdf1d8'
+  ctx.font = '800 17px Inter, sans-serif'; ctx.textAlign = 'center'
+  ctx.fillText(o.tag, x + w - w * 0.09, y + h * 0.175)
+  ctx.textAlign = 'left'
+  ctx.font = '800 12px Inter, "PingFang TC", sans-serif'
+  const label = o.on ? '啟用中' : '已暫停'
+  const lw = ctx.measureText(label).width + 22
+  ctx.fillStyle = o.on ? '#dff3e3' : '#ececf1'
+  roundRect(ctx, x + w - lw - w * 0.05, y + h - h * 0.2, lw, h * 0.13, h * 0.065); ctx.fill()
+  ctx.fillStyle = o.on ? '#1d7a36' : '#6a6a76'
+  ctx.fillText(label, x + w - lw - w * 0.05 + 11, y + h - h * 0.135)
+  ctx.textBaseline = 'alphabetic'
+}
+
+// 1000×620 cover for the ads course: 「Google 廣告設定很繁雜嗎？交給 AI 一步步做」.
+// Same palette, grid and sticker language as drawCover.
+export function drawCoverAds(ctx: Ctx): void {
+  const bgGrad = ctx.createRadialGradient(W * 0.15, H * 0.15, 0, W * 0.15, H * 0.15, W * 0.9)
+  bgGrad.addColorStop(0, '#fdf1d8'); bgGrad.addColorStop(1, '#fdfbf3')
+  ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H)
+  const glow = ctx.createRadialGradient(W * 0.88, H * 0.08, 0, W * 0.88, H * 0.08, W * 0.5)
+  glow.addColorStop(0, 'rgba(232,162,0,0.16)'); glow.addColorStop(1, 'rgba(232,162,0,0)')
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H)
+  ctx.strokeStyle = 'rgba(28,26,16,0.045)'; ctx.lineWidth = 1
+  const gridStep = W * 0.028
+  for (let gx = 0; gx <= W; gx += gridStep) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke() }
+  for (let gy = 0; gy <= H; gy += gridStep) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke() }
+
+  const padX = W * 0.065, padTop = H * 0.07
+  const accentGrad = ctx.createLinearGradient(0, 0, W * 0.2, 0)
+  accentGrad.addColorStop(0, '#e8a200'); accentGrad.addColorStop(1, '#ff8a3d')
+
+  // cards first, so the title and stickers sit on top
+  const winW = W * 0.5, winH = winW * 0.62
+  const winX = W * 0.47, winY = H - H * 0.04 - winH
+  drawAnalyticsCard(ctx, winX, winY, winW, winH)
+  const tileW = W * 0.33, tileH = tileW * 0.46
+  drawAdTile(ctx, W * 0.58, H * 0.07, tileW, tileH, { tag: 'A', head: '栗子季開賣', on: false })
+  drawAdTile(ctx, W * 0.63, H * 0.07 + tileH * 0.72, tileW, tileH, { tag: 'B', head: '撕開聽得到聲音的可頌', on: true })
+
+  // eyebrow chip
+  const eyebrowText = 'AI 投放廣告 實戰'
+  const eyebrowFs = Math.round(W * 0.025)
+  ctx.font = `700 ${eyebrowFs}px "JetBrains Mono", "PingFang TC", monospace`
+  const eyebrowW = ctx.measureText(eyebrowText).width
+  const chipPadX = W * 0.016, chipH = eyebrowFs * 2.1
+  let y = padTop + chipH / 2
+  ctx.fillStyle = accentGrad
+  roundRect(ctx, padX, y - chipH / 2, eyebrowW + chipPadX * 2, chipH, chipH / 2); ctx.fill()
+  ctx.fillStyle = '#0c0a2e'; ctx.textBaseline = 'middle'
+  ctx.fillText(eyebrowText, padX + chipPadX, y + eyebrowFs * 0.04)
+
+  y += chipH * 1.2
+  const lines: { text: string; fs: number; accent: boolean }[] = [
+    { text: 'Google 廣告設定', fs: 64, accent: false },
+    { text: '很繁雜嗎？', fs: 64, accent: false },
+    { text: '交給 AI 一步步做', fs: 52, accent: true },
+  ]
+  ctx.save()
+  ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'
+  let ly = y
+  lines.forEach((ln) => {
+    ctx.font = `800 ${ln.fs}px Inter, "PingFang TC", "Noto Sans TC", sans-serif`
+    ly += ln.fs * 1.02
+    ctx.lineWidth = ln.fs * 0.16; ctx.strokeStyle = 'rgba(253,246,228,0.95)'
+    ctx.strokeText(ln.text, padX, ly)
+    if (ln.accent) {
+      const tg = ctx.createLinearGradient(padX, 0, padX + W * 0.5, 0)
+      tg.addColorStop(0, '#e8a200'); tg.addColorStop(1, '#ff8a3d')
+      ctx.fillStyle = tg
+    } else ctx.fillStyle = '#1c1a10'
+    ctx.fillText(ln.text, padX, ly)
+    ly += ln.fs * 0.1
+  })
+  ctx.restore()
+
+  drawStickerTag(ctx, padX + 185, ly + 55, '先暫停，你確認才啟用', {
+    bg: '#ffffff', fg: '#1c1a10', border: '#1c1a10', angle: -1.5, fontSize: Math.round(W * 0.028),
+  })
+  drawStickerTag(ctx, padX + 120, ly + 125, 'A/B 文案測試', {
+    bg: '#1c1a10', fg: '#fdf1d8', angle: -3, fontSize: Math.round(W * 0.025),
+  })
+  drawStickerTag(ctx, padX + 70, ly + 190, '不怕燒錢', {
+    bg: '#e8a200', fg: '#1c1a10', angle: 3, fontSize: Math.round(W * 0.025),
+  })
+  drawStickerTag(ctx, winX + W * 0.1, winY + winH - H * 0.04, 'AI 看數據，留下好文案', {
+    bg: '#ffffff', fg: '#1c1a10', angle: 2, fontSize: Math.round(W * 0.02),
+  })
+}
+
 // 800×800 square variant: same elements and card
 // functions as the landscape cover, re-composed vertically (title block on
 // top, card cluster below) with explicit coordinates.

@@ -3,3 +3,13 @@
 .record-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 .page { padding: 16px 20px; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif; }
 .hint { padding: 16px 20px; color: #6b6153; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+/* flat 舞台(課程腳本):視窗就是舞台區,外殼介面全藏起來,只留影片舞台(安全區) */
+.record-flat-host { position: absolute; inset: 0; }
+.record-flat-host :global(.vp) { position: absolute; inset: 0; width: 100%; aspect-ratio: auto; }
+.record-flat-host :global(.vp-ui),
+.record-flat-host :global(.vp-caption),
+.record-flat-host :global(.vp-big),
+.record-flat-host :global(.vp-hit),
+.record-flat-host :global(.vp-seekfx),
+.record-flat-host :global(.vp-hint),
+.record-flat-host :global(.vp-stop) { display: none !important; }

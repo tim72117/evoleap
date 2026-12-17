@@ -46,6 +46,11 @@
 .fs-root .vp-stage.fs-safe {
   bottom: calc(var(--fs-bottom) - var(--fs-box-bottom)) !important;
 }
+/* 乾淨舞台沒有縮放(transform),畫布不會自成層疊情境:章節卡(.st-over 的 z-index:20,還鋪到舞台外三倍)會跑到播放器控制列(.vp-ui)上面,
+   播到字卡時控制列、字幕全被蓋住、頁面像卡死。讓整個影片舞台自成一層(isolation),卡片只在舞台層內排序,控制列在 DOM 後面,永遠在上 */
+.fs-root .vp-stage.fs-safe {
+  isolation: isolate;
+}
 /* 影片舞台在安全區裡:畫布就是安全區的大小,不縮放、不位移 */
 .fs-root .vp-stage.fs-safe .vp-canvas,
 .fs-root .vp-stage.fs-safe .vp-canvas > * {
@@ -71,7 +76,7 @@
   font-size: 15px;
 }
 
-/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:右側工具列貼在視窗右緣(演員自己依安全區右緣到視窗右緣的距離往外挪,並讓面板避開它)。
+/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:右側工具列與面板留在安全區內(右緣 --fs-right),基底撐滿安全區並讓出膠囊的寬度(--af-reserve-base)。
    腳本的 safeArea.maxWidth 寫在頁面根節點的內嵌樣式,優先於這一條 */
 .fs-root:has(.A-ai-float) {
   --fs-max-w: 100000px;

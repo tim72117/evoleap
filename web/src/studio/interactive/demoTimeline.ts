@@ -2,7 +2,7 @@
 // 所以播放條、拖曳、章節、播放暫停、速度、靜音、字幕、AI 頭像、進度紀錄全是播放器的同一個位置,沒有第二套時鐘。
 import { ACTORS } from '../../live/actors'
 import type { ScriptStep, StageCaption, StageNarration, StageScript } from '../../live/types'
-import { planDemo, simulateDemo, type DemoItem, type DemoPlan } from './demoEngine'
+import { actionsOf, planDemo, simulateDemo, type DemoItem, type DemoPlan } from './demoEngine'
 
 /** 沒有語音時,字幕停多久(毫秒) */
 export const captionMs = (text: string): number => 800 + text.length * 190
@@ -54,4 +54,38 @@ export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: s
     },
     where,
   )
+}
+
+/**
+ * 錄影工具用:把示範清單直接展開成主時間軸上的步驟(課程播放器是另外疊一層靜態演員來演,錄影只有舞台這一層)。
+ * 時間與 withDemoTimeline 完全一致:互動點那一步長度 0,後面每一項依 planDemo 的起點與長度排好,旁白在項目開頭。
+ * 示範的動作寫給 stage.focus 的演員(owner);項目的 reset 在這裡不處理(狀態一路累積)。
+ */
+export function flattenDemos(script: StageScript, demos: { id: string; demo?: DemoItem[]; stage?: { focus?: string } }[], durations: Record<string, number> | undefined): StageScript {
+  const { script: timed, plans } = withDemoTimeline(script, demos, durations)
+  if (!Object.keys(plans).length) return script
+  const steps = timed.steps.flatMap((raw): ScriptStep[] => {
+    const id = (raw as { id?: string }).id
+    const plan = id ? plans[id] : undefined
+    if (!plan) return [raw]
+    const owner = (demos.find((m) => m.id === id)?.stage?.focus ?? '').split(':')[0]
+    const kinds = (owner && ACTORS[script.cast?.[owner]?.actor ?? '']?.kinds) || []
+    const out: ScriptStep[] = [{ ...(raw as object), ms: 0, pause: 0 } as unknown as ScriptStep]
+    plan.items.forEach((item, i) => {
+      const length = plan.lengths[i]
+      const actions = actionsOf(item)
+      const pieces: Record<string, unknown>[] = []
+      if (!actions.length || actions[0].at > 0) pieces.push({ wait: actions[0]?.at ?? length, ms: actions[0]?.at ?? length, pause: 0 })
+      actions.forEach((a, k) => {
+        const step = { ...a.step } as Record<string, unknown>
+        if (!('on' in step) && owner && kinds.some((kind) => kind in step)) step.on = owner
+        const end = actions[k + 1]?.at ?? length
+        pieces.push({ ...step, ms: step.ms ?? Math.max(1, end - a.at), pause: 0 })
+      })
+      if (item.say && pieces[0]) pieces[0].narration = item.say
+      out.push(...(pieces as unknown as ScriptStep[]))
+    })
+    return out
+  })
+  return { ...timed, steps, voice: { ...script.voice, gap: 0 } as StageScript['voice'] }
 }

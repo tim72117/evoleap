@@ -262,7 +262,7 @@ script.stage === 'scaled' → false
 
 ## 6. 待使用者決定
 
-1. **是否採 auto 判斷**:有互動點就自動走 flat,還是只認腳本明寫 `stage:"flat"`(我建議兩者並行,先明示、再開 auto)。
+1. **是否採 auto 判斷**:已採用(0.95.0):沒寫 `stage` 時,用 `ai-float` 或有互動點/自帶互動的腳本自動走 flat,明寫 `scaled` 例外。
 2. **R2(`interaction:'stage'`,l0 的 0.0/0.1/0.2/intro 舊課)要不要一起併進 flat**:併進去要重做 `ActorPush`;不併則「互動式腳本統一」會留一個例外。
 3. **字級與最大寬度基準**:flat 的內容最大寬與基準字級(現有 16px/`--u` 最大 18px/`PAGE_WIDTH` 640/`place.window` 1728)。建議:安全區寬度上限 1200px、字 16px;請確認。
 4. **`fixedSize` 與 `zoomed` 演員**(3D 列印繪圖、模擬器類):由演員在安全區內自己縮放內容,還是 flat 不支援這類演員(留在 R1/R3)。

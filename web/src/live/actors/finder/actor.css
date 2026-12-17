@@ -1,53 +1,252 @@
-/* 演員 finder:仿 macOS Finder 的小視窗。選擇器都以 .A-finder 開頭。
-   動畫一律由 actor.ts 依時間設定 style,這裡不用 animation/transition(SPEC 第 1 節)。 */
+/* 演員 finder:仿 macOS Finder(Sonoma/Sequoia 風格)的小視窗。選擇器都以 .A-finder 開頭。
+   動畫一律由 actor.ts 依時間設定 style,這裡不用 animation/transition(SPEC 第 1 節)。
+   版面:.fd-window 是容器(container: fd),窄了就依序收起欄位、工具列圖示、側欄。
+   外部(workspace)依賴的類別與變數:.fd-window .fd-body .fd-row .fd-ico(.dir/.file) .fd-title、--fd-bar --fd-line --fd-dim。 */
 .A-finder {
   --fd-bg: #ffffff;
-  --fd-bar: #f2f0e8;
-  --fd-line: #e2dfd5;
-  --fd-dim: #6f6c64;
-  --fd-row: 2.1em;
+  --fd-bar: #f6f6f7;
+  --fd-line: #dedee1;
+  --fd-dim: #8a8a8f;
+  --fd-text: #1f1e1b;
+  --fd-zebra: rgba(0, 0, 0, 0.032);
+  --fd-side-bg: rgba(232, 232, 236, 0.86);
+  --fd-side-text: #38383b;
+  --fd-side-sel: rgba(0, 0, 0, 0.085);
+  --fd-icon: #1c7df0;
+  --fd-seg: rgba(0, 0, 0, 0.06);
+  --fd-seg-on: #ffffff;
+  --fd-edge: rgba(0, 0, 0, 0.2);
+  --fd-row: 2em;
   width: 100%; height: 100%;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
   font-size: 19.2px; /* 舞台固定 1920 寬 */
   line-height: 1.5;
-  color: #1f1e1b;
+  color: var(--fd-text);
+}
+.A-finder[data-theme="dark"] {
+  --fd-bg: #1e1e20;
+  --fd-bar: #2a2a2d;
+  --fd-line: #3b3b3f;
+  --fd-dim: #98989f;
+  --fd-text: #ececee;
+  --fd-zebra: rgba(255, 255, 255, 0.04);
+  --fd-side-bg: rgba(52, 52, 56, 0.86);
+  --fd-side-text: #e2e2e5;
+  --fd-side-sel: rgba(255, 255, 255, 0.12);
+  --fd-icon: #4aa3ff;
+  --fd-seg: rgba(255, 255, 255, 0.09);
+  --fd-seg-on: #5a5a5f;
+  --fd-edge: rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  .A-finder[data-theme="auto"] {
+    --fd-bg: #1e1e20;
+    --fd-bar: #2a2a2d;
+    --fd-line: #3b3b3f;
+    --fd-dim: #98989f;
+    --fd-text: #ececee;
+    --fd-zebra: rgba(255, 255, 255, 0.04);
+    --fd-side-bg: rgba(52, 52, 56, 0.86);
+    --fd-side-text: #e2e2e5;
+    --fd-side-sel: rgba(255, 255, 255, 0.12);
+    --fd-icon: #4aa3ff;
+    --fd-seg: rgba(255, 255, 255, 0.09);
+    --fd-seg-on: #5a5a5f;
+    --fd-edge: rgba(255, 255, 255, 0.16);
+  }
 }
 .A-finder *, .A-finder *::before, .A-finder *::after { box-sizing: border-box; }
+
 .A-finder .fd-window {
+  container: fd / inline-size;
+  position: relative; display: flex; flex-direction: column;
   height: 100%;
-  background: var(--fd-bg); border: 1px solid var(--fd-line); border-radius: 0.7em;
-  box-shadow: 0 1em 2.5em rgba(0, 0, 0, 0.22);
+  background: var(--fd-bg); border-radius: 0.8em;
+  box-shadow: 0 0 0 1px var(--fd-edge), 0 0.2em 0.6em rgba(0, 0, 0, 0.18), 0 1.2em 3em rgba(0, 0, 0, 0.3);
   overflow: hidden;
 }
-.A-finder .fd-bar { display: flex; align-items: center; gap: 0.4em; padding: 0.5em 0.8em; background: var(--fd-bar); border-bottom: 1px solid var(--fd-line); }
-.A-finder .light { width: 0.7em; height: 0.7em; border-radius: 50%; flex: none; }
+
+/* ---- 工具列(浮在側欄與內容最上方;沒有側欄時是一般的一排) ---- */
+.A-finder .fd-bar, .A-finder .fd-main {
+  --fd-sw: 11.5em;   /* 側欄寬 */
+  --fd-bh: 3.1em;    /* 工具列高 */
+  --fd-pull: 3.1em;  /* 側欄與內容往上鑽到工具列底下的量(沒側欄時 0) */
+  --fd-barbg: transparent;
+}
+.A-finder.no-side .fd-bar, .A-finder.no-side .fd-main { --fd-sw: 0em; --fd-pull: 0em; --fd-barbg: var(--fd-bar); }
+.A-finder .fd-bar {
+  position: relative; z-index: 2; flex: none;
+  display: flex; align-items: center; gap: 0.5em;
+  height: var(--fd-bh); padding: 0 0.8em 0 0.95em;
+  background: var(--fd-barbg);
+}
+.A-finder.no-side .fd-bar { border-bottom: 1px solid var(--fd-line); }
+.A-finder .light {
+  width: 0.78em; height: 0.78em; border-radius: 50%; flex: none;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), inset 0 0.08em 0.1em rgba(255, 255, 255, 0.35);
+}
+.A-finder .light + .light { margin-left: -0.05em; }
 .A-finder .red { background: #ff5f57; }
 .A-finder .yellow { background: #febc2e; }
 .A-finder .green { background: #28c840; }
-.A-finder .fd-title { margin-left: 0.8em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.A-finder .fd-nav {
+  flex: none; display: flex; margin-left: calc(var(--fd-sw) - 3.55em);
+  background: var(--fd-seg); border-radius: 0.55em;
+}
+.A-finder.no-side .fd-nav { margin-left: 0.7em; }
+.A-finder .fd-nav .fd-btn { width: 1.9em; height: 1.55em; }
+.A-finder .fd-nav .fd-btn + .fd-btn { border-left: 1px solid var(--fd-line); }
+.A-finder .fd-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--fd-dim); }
+.A-finder .fd-btn svg { width: 1.05em; height: 1.05em; display: block; }
+.A-finder .fd-btn.dis { opacity: 0.4; }
+.A-finder .fd-nav .fd-btn:first-child { color: var(--fd-text); opacity: 0.75; }
+.A-finder .fd-title {
+  flex: 1 1 auto; min-width: 0; margin-left: 0.3em;
+  font-weight: 700; font-size: 1.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.A-finder .fd-tr { flex: none; display: flex; align-items: center; gap: 0.7em; margin-left: auto; }
+.A-finder .fd-seg { display: flex; background: var(--fd-seg); border-radius: 0.55em; padding: 0.12em; gap: 0.05em; }
+.A-finder .fd-seg .fd-btn { width: 1.75em; height: 1.4em; border-radius: 0.42em; }
+.A-finder .fd-seg .fd-btn.on { background: var(--fd-seg-on); color: var(--fd-text); box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.22); }
+.A-finder .fd-tr > .fd-btn { width: 1.6em; height: 1.6em; }
+.A-finder .fd-tr > .fd-btn.pill { width: 2.4em; }
+.A-finder .fd-search {
+  display: flex; align-items: center; gap: 0.35em; width: 8.4em; height: 1.55em; padding: 0 0.55em;
+  background: var(--fd-seg); border-radius: 0.55em; color: var(--fd-dim); font-size: 0.86em;
+}
+.A-finder .fd-search svg { width: 1.1em; height: 1.1em; flex: none; }
 
-.A-finder .fd-body { position: relative; padding: 0.5em; min-height: calc(var(--fd-row) * 2 + 1em); }
+/* ---- 主要區:側欄 + 內容 ---- */
+.A-finder .fd-main {
+  flex: 1 1 auto; min-height: 0; display: flex;
+  margin-top: calc(-1 * var(--fd-pull));
+}
+.A-finder .fd-side {
+  flex: none; width: var(--fd-sw); padding: calc(var(--fd-pull) + 0.2em) 0.6em 0.6em; overflow: hidden;
+  background: var(--fd-side-bg); border-right: 1px solid var(--fd-line);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  color: var(--fd-side-text); font-size: 0.82em;
+}
+.A-finder.no-side .fd-side { display: none; }
+.A-finder .fd-sg { margin-bottom: 0.7em; }
+.A-finder .fd-sh { padding: 0.15em 0.55em 0.2em; font-size: 0.82em; font-weight: 600; color: var(--fd-dim); }
+.A-finder .fd-si {
+  display: flex; align-items: center; gap: 0.6em; height: 1.85em; padding: 0 0.55em; border-radius: 0.45em;
+  white-space: nowrap; overflow: hidden;
+}
+.A-finder .fd-si.on { background: var(--fd-side-sel); }
+.A-finder .fd-si svg { width: 1.3em; height: 1.3em; flex: none; color: var(--fd-icon); }
+.A-finder .fd-si span { overflow: hidden; text-overflow: ellipsis; }
+.A-finder .fd-tagdot { width: 0.8em; height: 0.8em; margin: 0 0.25em; border-radius: 50%; flex: none; }
+.A-finder .fd-tagdot.hollow { border: 1.5px solid var(--fd-dim); }
+
+.A-finder .fd-pane { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding-top: var(--fd-pull); background: var(--fd-bg); }
+.A-finder .fd-body { position: relative; flex: 1 1 auto; min-height: calc(var(--fd-row) * 2 + 1em); overflow: auto; }
+
+/* 列表檢視:欄位標題、斑馬紋、選取列 */
+.A-finder {
+  --fd-cols: 1.5em minmax(0, 1fr) 10.5em 5.2em 9em;
+}
+.A-finder .fd-head, .A-finder .fd-row {
+  display: grid; grid-template-columns: var(--fd-cols); align-items: center; column-gap: 0.55em;
+  padding: 0 0.7em;
+}
+.A-finder .fd-head {
+  position: sticky; top: 0; z-index: 1; height: 1.9em; margin: 0 0.5em;
+  background: var(--fd-bg); border-bottom: 1px solid var(--fd-line);
+  font-size: 0.78em; color: var(--fd-dim); white-space: nowrap;
+}
+.A-finder .fd-head span { overflow: hidden; text-overflow: ellipsis; }
+.A-finder .fd-list { padding: 0.25em 0.5em 0.5em; }
 .A-finder .fd-row {
-  display: flex; align-items: center; gap: 0.6em;
-  height: var(--fd-row); padding: 0 0.6em; border-radius: 0.4em;
+  height: var(--fd-row); border-radius: 0.3em;
   overflow: hidden; white-space: nowrap;
 }
-.A-finder .fd-name { overflow: hidden; text-overflow: ellipsis; }
-.A-finder .fd-empty { color: var(--fd-dim); padding: 0.6em; }
+.A-finder .fd-list .fd-row:nth-child(even) { background: var(--fd-zebra); }
+.A-finder .fd-name { overflow: hidden; text-overflow: ellipsis; justify-self: start; max-width: 100%; }
+.A-finder .fd-c { overflow: hidden; text-overflow: ellipsis; color: var(--fd-dim); font-size: 0.86em; }
+.A-finder .fd-row.on .fd-c { color: rgba(255, 255, 255, 0.82); }
+.A-finder .fd-empty { color: var(--fd-dim); padding: 0.6em; grid-column: 1 / -1; }
 
-/* 圖示:資料夾(藍色、有頁籤)與檔案(折角的白紙) */
+/* 圖示檢視:大圖示、名稱在下面 */
+.A-finder.v-icon { --fd-row: 6.6em; }
+.A-finder.v-icon .fd-head, .A-finder.v-icon .fd-c { display: none; }
+.A-finder.v-icon .fd-list { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.4em; padding: 0.8em; }
+.A-finder.v-icon .fd-list .fd-row:nth-child(even) { background: transparent; }
+.A-finder.v-icon .fd-row {
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 0.35em; padding: 0.55em 0.3em 0;
+  width: 6.6em; border-radius: 0.5em; text-align: center;
+}
+.A-finder.v-icon .fd-row .fd-ico { margin-left: auto; margin-right: auto; font-size: 2.5em; }
+.A-finder.v-icon .fd-row .fd-ico.dir { margin-top: 0.12em; }
+.A-finder.v-icon .fd-name { font-size: 0.82em; justify-self: center; line-height: 1.25; max-width: 100%; }
+.A-finder.v-icon .fd-ghost { height: auto; padding: 0.5em 0.9em; }
+
+/* ---- 圖示:資料夾(兩層藍色)與依類型的檔案(原創線條造形,純 CSS) ---- */
 .A-finder .fd-ico { position: relative; flex: none; width: 1.15em; height: 1em; }
-.A-finder .fd-ico.dir { margin-top: 0.15em; height: 0.82em; background: #5aa9f0; border-radius: 0.12em 0.16em 0.16em 0.16em; }
+.A-finder .fd-ico.dir {
+  margin-top: 0.15em; height: 0.82em;
+  background: linear-gradient(#4d9be8, #3a86d8); border-radius: 0.14em 0.18em 0.18em 0.18em;
+}
 .A-finder .fd-ico.dir::before {
-  content: ""; position: absolute; left: 0; top: -0.2em; width: 0.5em; height: 0.3em;
-  background: #4a98e2; border-radius: 0.12em 0.12em 0 0;
+  content: ""; position: absolute; left: 0; top: -0.16em; width: 0.5em; height: 0.3em;
+  background: #3a86d8; border-radius: 0.12em 0.12em 0 0;
 }
-.A-finder .fd-ico.file { width: 0.85em; height: 1.08em; margin: 0 0.15em; background: #fff; border: 0.08em solid #a9a69c; border-radius: 0.1em; }
+.A-finder .fd-ico.dir::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: 0.14em;
+  background: linear-gradient(#8fd0fb, #5db4f5); border-radius: 0.1em 0.1em 0.18em 0.18em;
+  box-shadow: 0 -0.5px 0 rgba(255, 255, 255, 0.5);
+}
+.A-finder .fd-ico.file {
+  width: 0.85em; height: 1.08em; margin: 0 0.15em;
+  background: #fff; border: 0.06em solid #c4c7cd; border-radius: 0.1em;
+  box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.12);
+}
 .A-finder .fd-ico.file::before {
-  content: ""; position: absolute; right: -0.08em; top: -0.08em; width: 0.32em; height: 0.32em;
-  background: linear-gradient(225deg, var(--fd-bg) 50%, #cfccc2 50%);
+  content: ""; position: absolute; right: -0.06em; top: -0.06em; width: 0.3em; height: 0.3em;
+  background: linear-gradient(225deg, var(--fd-bg) 50%, #dcdee3 50%); border-bottom-left-radius: 0.06em;
 }
-.A-finder .fd-row.on .fd-ico.file { border-color: #fff; }
+/* 文件:幾行灰線 */
+.A-finder .fd-ico.file.k-doc::after, .A-finder .fd-ico.file.k-pdf::after, .A-finder .fd-ico.file.k-sheet::after {
+  content: ""; position: absolute; left: 0.14em; right: 0.14em; bottom: 0.14em; height: 0.44em;
+  background: repeating-linear-gradient(#b9bcc4 0 0.05em, transparent 0.05em 0.14em);
+}
+.A-finder .fd-ico.file.k-pdf { border-color: #e0a09c; }
+.A-finder .fd-ico.file.k-pdf::after { background: repeating-linear-gradient(#e2615a 0 0.05em, transparent 0.05em 0.14em); }
+.A-finder .fd-ico.file.k-sheet { border-color: #8fcf9e; }
+.A-finder .fd-ico.file.k-sheet::after {
+  background:
+    repeating-linear-gradient(90deg, #5cb874 0 0.04em, transparent 0.04em 0.19em),
+    repeating-linear-gradient(#5cb874 0 0.04em, transparent 0.04em 0.12em);
+}
+/* 程式碼:深色頁面加角括號 */
+.A-finder .fd-ico.file.k-code { background: #2d3139; border-color: #1f2228; }
+.A-finder .fd-ico.file.k-code::before { background: linear-gradient(225deg, var(--fd-bg) 50%, #4a505c 50%); }
+.A-finder .fd-ico.file.k-code::after {
+  content: "</>"; position: absolute; left: 0; right: 0; bottom: 0.1em; text-align: center;
+  font-size: 0.34em; font-weight: 700; line-height: 1; color: #8fd0fb; letter-spacing: -0.02em;
+}
+/* 圖片:天空、太陽與山丘的縮圖 */
+.A-finder .fd-ico.file.k-img {
+  border-color: #fff; border-width: 0.05em;
+  background:
+    radial-gradient(circle at 70% 28%, #fff6c8 0 0.1em, transparent 0.11em),
+    linear-gradient(160deg, transparent 56%, #4fae6a 56%),
+    linear-gradient(#7cc4f5, #b9e2fb);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 0.5px 1.5px rgba(0, 0, 0, 0.2);
+}
+.A-finder .fd-ico.file.k-img::before { display: none; }
+/* 影片:深色畫面加白色三角形 */
+.A-finder .fd-ico.file.k-vid {
+  width: 1.1em; height: 0.8em; margin: 0.1em 0; border: 0; border-radius: 0.12em;
+  background: linear-gradient(135deg, #3b4252, #1d2129);
+}
+.A-finder .fd-ico.file.k-vid::before { display: none; }
+.A-finder .fd-ico.file.k-vid::after {
+  content: ""; position: absolute; left: 0.42em; top: 0.22em; width: 0.3em; height: 0.36em;
+  background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.A-finder .fd-row.on .fd-ico.file:not(.k-img):not(.k-vid):not(.k-code) { border-color: #fff; }
 
 /* 拖曳中跟著滑鼠走的項目 */
 .A-finder .fd-ghost {
@@ -59,3 +258,30 @@
 }
 .A-finder .fd-ghost[hidden] { display: none; }
 .A-finder .fd-ghost .fd-ico.file { border-color: #fff; }
+.A-finder.v-icon .fd-ghost .fd-ico { font-size: 1em; }
+
+/* ---- 窄版:依序收起欄位、工具列圖示、側欄(以視窗寬度為準,em = 19.2px) ---- */
+@container fd (max-width: 52em) {
+  .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 10em; }
+  .A-finder .fd-search { width: 6.4em; }
+  .A-finder .fd-head, .A-finder .fd-row { grid-template-columns: 1.5em minmax(0, 1fr) 10em 9em; }
+  .A-finder .c-size { display: none; }
+}
+@container fd (max-width: 44em) {
+  .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 9em; }
+  .A-finder .fd-head, .A-finder .fd-row { grid-template-columns: 1.5em minmax(0, 1fr) 9.5em; }
+  .A-finder .c-kind { display: none; }
+  .A-finder .fd-grp, .A-finder .fd-share, .A-finder .fd-tagb { display: none; }
+  .A-finder .fd-search { width: 2em; padding: 0; justify-content: center; }
+  .A-finder .fd-search b { display: none; }
+}
+@container fd (max-width: 34em) {
+  .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 0em; --fd-pull: 0em; --fd-barbg: var(--fd-bar); }
+  .A-finder .fd-bar { border-bottom: 1px solid var(--fd-line); }
+  .A-finder .fd-nav { margin-left: 0.7em; }
+  .A-finder .fd-side { display: none; }
+  .A-finder .fd-head, .A-finder .fd-row { grid-template-columns: 1.5em minmax(0, 1fr); }
+  .A-finder .c-date { display: none; }
+  .A-finder .fd-search, .A-finder .fd-seg { display: none; }
+}
+/* 圖示檢視的 .fd-row 是 flex、欄位全隱藏,上面的欄位規則對它沒有影響 */

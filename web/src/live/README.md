@@ -73,7 +73,7 @@ web/scripts/lib/liveScripts.mjs      本機工具取得、上傳腳本(第 2.0 �
 
 - 邏輯尺寸固定 **1920 × 1080 px**，外殼用 `transform: scale()` 縮放到容器大小。舞台與演員一律用 px（或 `--u`）排版，`kit.rectIn`、鏡頭、滑鼠座標都在這個座標系。
 - 字幕與控制列由外殼畫在畫面下緣；舞台的鏡頭推近時，目標下緣最多到畫面 68% 高，避開這一區。
-- 例外：腳本頂層寫 `"stage": "flat"`（乾淨無縮放的舞台，`flatStage.ts`、`flatStage.css`、設計見 `FLAT-STAGE-DESIGN.md`）時沒有 1920×1080 與縮放：影片舞台與互動時的靜態演員層共用同一個真實 CSS px 的「安全區」（標題列、進度列、字幕、控制列由頁面讓開，最大寬 1200、基準字 16px，可用頂層 `safeArea: { maxWidth, inset }` 覆寫）。演員不讀視窗大小，用 container query 或 `safeSize / isNarrowSafe / isWideSafe`。沒寫 `stage` 的腳本完全不變。
+- 例外：腳本頂層寫 `"stage": "flat"`（沒寫時，用浮動 AI `ai-float` 的腳本、有互動點／自帶互動的腳本也自動走 flat；明寫 `"scaled"` 則一律縮放。乾淨無縮放的舞台，`flatStage.ts`、`flatStage.css`、設計見 `FLAT-STAGE-DESIGN.md`）時沒有 1920×1080 與縮放：影片舞台與互動時的靜態演員層共用同一個真實 CSS px 的「安全區」（標題列、進度列、字幕、控制列由頁面讓開，最大寬 1200、基準字 16px，可用頂層 `safeArea: { maxWidth, inset }` 覆寫）。演員不讀視窗大小，用 container query 或 `safeSize / isNarrowSafe / isWideSafe`。沒寫 `stage` 的腳本完全不變。
 
 ### 2.2 時鐘
 
@@ -194,7 +194,8 @@ export default defineActor({
 | 演員 | 動作 | 目標 |
 |---|---|---|
 | `claude-desktop` | user、thinking、say、tool、edit、todos、ask、choose、mode、modeMenu（card：開著模式選單停住給說明用）、newSession、session、menu、fork、state、tell（跨 session 傳訊息）、panel（打開右側窗欄）、remote（按窗欄裡的 Remote Control 開關，要先 panel；窗欄只在腳本用到 panel／remote 時才出現）；多個 session 見 `actor.ts` 開頭；其他動作可加 `"in": "session 名稱"` 瞬間記到背景 session；介面語言用 `props.lang` 選 `lang/<語言>.json`，目前有 `zh-TW`（預設）與 `en`，新增語言就加一個檔案 | composer、input、send、mode、model、head、panel、remote、sidebar、log、latest、ask、option:N、user、say、tool、edit、todos、new、sessions、session:名稱、more:名稱、menu、menuitem:項目、sent、inbox |
-| `finder` | open、mkdir、create、delete、rename、select、drag、drop、highlight（有狀態，見 2A.5） | window、file:名稱（或 item:名稱） |
+| `finder` | open、mkdir、create、delete、rename、select、drag、drop、highlight（有狀態，見 2A.5；擬真 macOS Finder，選用 props:tree、open、title、sidebar、view:list/icon、theme:light/dark/auto） | window、file:名稱（或 item:名稱） |
+| `mac-screen` | app、clock（有狀態；擬真的 macOS 桌面：選單列（蘋果、App 名稱、選單、狀態圖示、時間）、原創桌布、Dock（執行中小點）、桌面圖示，沒有視窗；全用 CSS 與內嵌 SVG 畫，沒有 Apple 的圖樣；字級跟著容器大小，容器 ≤ 640px 時簡化；`page: true`；`ai-float` 沒指定基底時的預設基底；props：`appName`、`time`、`wallpaper`（dawn／meadow／dusk／ocean／sand）、`dock`、`desktop`；規範見 `actors/mac-screen/INTERFACE.md`） | window、menubar、dock、dock:代號、item:名稱 |
 | `browser` | site、width、scroll、go、click、fill、reload（有狀態；網頁放在 Shadow DOM，寬度條件由腳本指定的寬度判斷，素材在 `content/live/<課程>/site/<版本>/`（`index.html`＋`styles.css`＋選用 `script.js`，或改成 `index.tsx` 元件；同一版本兩種並存時用 `index.tsx`，元件不能用 state、effect），版本名稱不能重複；`props.look`：`card`（手機畫成手機、桌機畫成瀏覽器視窗，網頁照畫面寬度排版，可直接操作）、`board`（不畫瀏覽器框的畫板）；網頁在演員的 `load` 時才下載，`props.site` 要寫，不經舞台直接呼叫 `init` 的地方要先呼叫 `load`；fill 逐字填表單欄位，填完觸發 input／change；表單送出不會離開頁面） | window、tab、addressbar、content、viewport、section:id、sel:css選擇器 |
 | `claude-mobile` | user、thinking、say、tool、ask（跳出需要允許的操作）、allow（手指點「允許」或「拒絕」；有狀態；仿 Claude 手機版，遠端控制中的 session，props：title、device、dark、labels、cps） | window、header、device、ask、allow、deny、composer、latest、user、say、tool |
 | `chat` | receive（帶 from）、reply（有狀態；通用手機聊天畫面，情境開場用） | window、msg:N、msg:last |
@@ -230,7 +231,7 @@ export default defineActor({
 | `then-now` | handwrite、replay、look、mend、turn、tell、craft、tally（有狀態；「以前自己寫程式」對「現在說一句話」的動手體驗：四行 HTML 少了一個引號，學員一行一行檢查、挑一個符號補上；換到現在後說一句話，AI 當場做出來，最後並排對照；扁平版面，字級跟著演員寬度，窄或直的時候上下排；用在序章 B 版 `資料庫的 l0/intro-b.json`） | window、code、preview、note、meter、line:N、keys、key:quote\|gt\|slash\|semi、next、write、stage:N、prompt、ask:N、said、result、tally、tab:then、tab:now;自己處理點擊(press),靜態互動不用寫 interact;task 是 write 時自動示範(auto),學員只選以前／後來(對話式 AI:問、複製貼上、存檔打開、人工測試、貼回去問,chatEra.ts)／現在;`props.tour: true` 時換分頁就從那一邊的第一階段重新演起;task 是 write 的「現在 · AI Agent」,對話內部掛載 claude-desktop(card,同 ai-float 的面板),橫式且寬度 641px 以上時是浮在右側的卡片(預覽維持全寬),窄或直式排在預覽下面 |
 | `agent-office` | need、plan、ask、allow、build、check、fix、done（有狀態；「AI Agent 自己動手做事」：同一間辦公室，機器人操作電腦，人只說需求、回答權限提示；推近／拉遠的鏡位由狀態決定；place 用 `full`；用在 `資料庫的 l0/0.intro.json`） | window、robot、head、human、monitor、screen、code、plan、need、ask、allow、deny、dash、issue |
 | `agent-studio` | need、ask、build、say、pick、press、device、undo、check、save、versions、restore、publish、close（有狀態；虛擬的 AI Agent 軟體開發介面，模擬、不接真的 AI：左邊對話、右邊網頁預覽，工具列有復原、版本紀錄、測試、存版本、上線；測試結果依網頁內容推算；`props.look`：dev（成人）或 kids（兒童，用指令卡 `cards` 取代打字）；有 `hotspots`，可讓學員自己點；試看頁 `/studio/agent-studio`，示範腳本暫放 `src/studio/agent-studio/demo.ts`） | window、chat、composer、send、tray、card:id、last、preview、page、part:id、undo、versions、check、save、publish、device:phone|desktop、results、issue:項目、history、version:N、published、url、status、close |
-| `devtools` | open、close、tab、pick、hover、inspect、expand、collapse、click、log、warn、error、clear、reload、request、run、fix、pane、chat、reset（有狀態；瀏覽器視窗加開發者工具，演出「每個網站都能看到它的背面」，網頁是內建的示範小店；`props.play: true` 可操作成練習面板，`props.assistant` 多一個 AI 助手分頁；`selfPress`；props 與動作見 `actor.ts` 開頭） | window、page、panel、picker、reload、close、menu、tab:分頁、el:id、node:id、styles、console、console:last、clear、network、request:N、detail |
+| `devtools` | open、close、tab、pick、hover、inspect、expand、collapse、click、log、warn、error、clear、reload、request、run、fix、pane、chat、reset（有狀態；瀏覽器視窗加開發者工具，演出「每個網站都能看到它的背面」，網頁是內建的示範小店；`props.play: true` 可操作成練習面板，`props.assistant` 多一個 AI 助手分頁；`props.look: "panel"` 只畫開發者工具面板（沒有瀏覽器視窗與網頁），給 ai-float 的獨立工具用，`props.dom` 可換成跟基底網頁對得上的簡化 DOM；`selfPress`；props 與動作見 `actor.ts` 開頭） | window、page、panel、picker、reload、close、menu、tab:分頁、el:id、node:id、styles、console、console:last、clear、network、request:N、detail |
 | `fc1-terminal` | type、print、secret、clear、restart（有狀態；通用終端機視窗，不仿品牌；props：os（mac／win）、cwd、user、title、embed、look（`card` 與 git 練習面板同款）；env-tabs 的 `"view": "terminal"` 分頁也用它） | window、screen、prompt、cmd:last、out:last、cmd:N、out:N |
 | `fc3-flow` | send、pulse、spawn、vanish、wire、tidy（有狀態；流程圖解：節點之間有線，一則訊息沿線跑、抵達後留下標籤，可選右側紀錄欄；props：title、nodes、links、log） | window、node:id、tag:from>to、packet、log、log:last |
 | `fc3-table` | create、insert、cell、erase、addcol、rename、dropcol、clone、discard、relate、where、stamp（有狀態；資料表圖解：新增列、改格子、加／改名／刪欄位、複製表、關聯線、查詢挑列；props：title、tables、links） | window、sql、table:表名、col:表名.欄位、row:表名.列號、stamp:表名 |
@@ -947,7 +948,7 @@ packs/<name>/
 
 ## 浮動 AI(`ai-float`)
 
-基底鋪滿畫面、AI 介面浮在上面的通用外框(`live/actors/ai-float`)。任何課程只要在腳本的演員表設定,不用寫程式;沒用到它的腳本不受影響。試看:`/studio/actor-interaction/ai-float`(示範腳本在 `studio/actors/aiFloatDemos.ts`)。
+基底鋪滿畫面、AI 介面浮在上面的通用外框(`live/actors/ai-float`)。**沒寫 `base`(或沒寫 `base.actor`)時,基底預設是 `mac-screen`(擬真的 macOS 桌面:選單列、桌布、Dock),`base.props` 照樣交給它;寫了 `base` 的腳本完全不變。**任何課程只要在腳本的演員表設定,不用寫程式;沒用到它的腳本不受影響。試看:`/studio/actor-interaction/ai-float`(示範腳本在 `studio/actors/aiFloatDemos.ts`)。
 
 **啟用**(腳本 JSON):
 
@@ -985,11 +986,13 @@ packs/<name>/
 | 欄位 | 內容 |
 |---|---|
 | `base` | `{ actor, props }`:任何演員。一般網頁排版(`page`)或 `look: card`/`board` 的直接填滿;其他照 1920×1080 掛上再整個縮放 |
-| `ai` | 選用:`button`(浮動按鈕的字),其他同 claude-desktop 的 props(`title`、`folder`、`branch`、`mode`、`model`、`dark`;固定 `look: card`,不支援 `try`),面板裡就是 claude-desktop 本身(聊天模式見 `ai.looks`),只收掉側欄;待送出的提示詞放在它的輸入框,用它的送出鈕 |
+| `ai` | 選用:`button`(浮動按鈕的字),其他同 claude-desktop 的 props(`title`、`folder`、`branch`、`mode`、`model`、`dark`;固定 `look: card`,不支援 `try`),面板裡就是 claude-desktop 本身(聊天模式見 `ai.looks`),預設收掉側欄(要顯示用 `sessions`);待送出的提示詞放在它的輸入框,用它的送出鈕 |
 | `asks` | 代號 → `{ prompt, label?, reply?, result?, resultLabel? }`。`reply` 是 claude-desktop 的 thinking、say、tool、edit、todos、ask(要寫 `select`)、choose、mode;`result` 是基底演員的動作 |
 | `triggers` | 選用:`{ on \| target, ask? }`。`on` 是 CSS 選擇器(網頁裡的元素也比得到),`target` 是基底演員的目標名稱;沒寫 `ask` 只打開面板 |
 | `tools` | 選用:浮動面板工具(基底分頁或獨立工具演員),見下面「工具列」 |
 | `toolbar` | 選用:`"used"` 讓浮動工具列等 AI 面板打開過(`aiOpen`、有對話)才出現;沒寫一直都在 |
+| `place` | 選用:`"right"`(預設,面板靠右)或 `"center"`(面板水平置中,兩側讓出右側工具列的寬度、不重疊;手機抽屜不變)。靜態設定,不能中途切換。例:`"place": "center"` |
+| `sessions` | 選用:面板左側顯示 claude-desktop 舊版的 session 側欄(同一個視窗,標記與樣式沿用)。`true` = 列出 `ai.title` 與 `ai.sessions`;字串陣列 = 其他 session 名稱。列可鍵盤聚焦、有 hover,點選不切換;面板區域不到 760px 或手機不顯示。例:`"sessions": ["優化首頁", "修 bug"]`;置中加側欄:`"place": "center", "sessions": true` |
 
 **動作**(腳本步驟;學員按按鈕走同一套)
 
@@ -1014,7 +1017,7 @@ packs/<name>/
 
 **工具列**:靠右垂直置中的膠囊(按鈕平時都不填色,只有該面板開著時那顆填深色圓底、圖示反白;展開/收合箭頭永遠不填色),最上面是展開/收合(預設只有圖示),下面是「交給 AI」和 `tools` 宣告的浮動面板工具;面板開著時讓到面板旁邊。`tools`: `[{ "pane": "term", "label": "終端機", "icon": "terminal", "when": "CSS 選擇器" }]` 把 `env-tabs` 基底的那個分頁改成浮動面板(頁籤列收起,基底停在其他第一個分頁);腳本照舊用基底的 `pane` 或該分頁的步驟打開、切回。AI 面板和工具面板同時間只開一個。`when` 看得到時圖示呼吸(前三下是往外擴散的波紋)。呼吸燈只在互動模式停下來等學員時出現,自動播放不出現。沒寫 `tools` 只有「交給 AI」。
 
-**獨立工具(`tools[].actor`)**:`{ "pane": "code", "label": "VS Code", "icon": "code", "actor": "editor", "props": { … }, "show": "CSS 選擇器", "panelShow": "CSS 選擇器", "sync": { "基底動作名稱": { 工具演員的動作 } } }`。`pane` 只是工具代號,面板裡掛的是 `actor`(用 `props` 登場,例如 `editor` 的 `look: "vscode"`),基底可以是任何演員(包括瀏覽器,不用有分頁)。`show`:基底畫面看得到這個選擇器才顯示圖示與面板(沒寫一直顯示);`panelShow`:圖示照 `show`,面板另外要看得到這個才畫(沒寫同 `show`)。`sync`:基底做某個動作時,工具同步做指定的動作,時間跟基底那一步一樣長(例如基底 then-now 的 `handwrite` 同步 editor 的 `write`,基底的狀態、預覽與工具的手打是同一步),工具狀態有變時面板自動打開。沒有 `sync` 的工具用 `{ "tool": { "代號": { … } } }` 自己演。圖示 `icon` 有 `terminal`、`code`(其他 = `box`)。面板位置同 AI 面板(窄畫面是底部抽屜),AI 面板與工具面板同時間只開一個。
+**獨立工具(`tools[].actor`)**:`{ "pane": "code", "label": "VS Code", "icon": "code", "actor": "editor", "props": { … }, "show": "CSS 選擇器", "panelShow": "CSS 選擇器", "sync": { "基底動作名稱": { 工具演員的動作 } } }`。`pane` 只是工具代號,面板裡掛的是 `actor`(用 `props` 登場,例如 `editor` 的 `look: "vscode"`),基底可以是任何演員(包括瀏覽器,不用有分頁)。`show`:基底畫面看得到這個選擇器才顯示圖示與面板(沒寫一直顯示);`panelShow`:圖示照 `show`,面板另外要看得到這個才畫(沒寫同 `show`)。`sync`:基底做某個動作時,工具同步做指定的動作,時間跟基底那一步一樣長(例如基底 then-now 的 `handwrite` 同步 editor 的 `write`,基底的狀態、預覽與工具的手打是同一步),工具狀態有變時面板自動打開。沒有 `sync` 的工具用 `{ "tool": { "代號": { … } } }` 自己演。圖示 `icon` 有 `terminal`、`code`、`devtools`(其他 = `box`)。`sync` 的值可寫成清單 `[{ when?, is?, step }]`,`is` 比對基底那一步的值(例如 browser `click` 的選擇器),基底點哪個元素、開發者工具(`devtools` 的 `look: "panel"`)就選到對應節點。面板位置同 AI 面板(窄畫面是底部抽屜),AI 面板與工具面板同時間只開一個。
 
 **輪到用 AI 的提示(呼吸燈)**:基底上不放觸發按鈕時,在 `asks` 寫 `when`。有寫 `when` 的提示詞現在適用(沒問過、面板沒開、AI 沒在忙),浮動按鈕就呼吸;點開直接列出這一句,選了照上面的規則送出。
 

@@ -20,6 +20,7 @@ import { NotFoundPage } from '../site/NotFoundPage'
 import { CourseGate } from '../site/PublishGate'
 import { SiteLayout } from '../site/SiteLayout'
 import { LessonListStatus } from './LessonGroup'
+import { LessonLoading } from './LessonLoading'
 import { PageView } from './guestActivity'
 import { LessonGate } from './LessonGate'
 import { PlannedChapterPage } from './PlannedPages'
@@ -32,9 +33,13 @@ const InteractiveLessonPage = lazyPage(() => import('./InteractiveLessonPage').t
 function LessonInfoStatus({ state }: { state: 'loading' | 'error' }) {
   return (
     <SiteLayout title={null}>
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', minHeight: '60vh' }}>
-        <LessonListStatus state={state} />
-      </div>
+      {state === 'loading' ? (
+        <LessonLoading />
+      ) : (
+        <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', minHeight: '60vh' }}>
+          <LessonListStatus state={state} />
+        </div>
+      )}
     </SiteLayout>
   )
 }

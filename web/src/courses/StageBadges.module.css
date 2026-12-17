@@ -1,0 +1,23 @@
+/* 管理者模式:課程清單卡片下方的舞台與工具膠囊 */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 20px;
+  padding: 2px 0 0 52px;
+}
+
+.pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.flat { background: #dff3e3; color: #1d6a33; }
+.scaled { background: #ececf1; color: #555563; }
+.float { background: #e3ecff; color: #1d4fa0; }
+.old { background: #fff1d6; color: #8a5300; }
+.wait { background: transparent; border-color: #d4d4dc; color: #8a8a96; font-weight: 500; }

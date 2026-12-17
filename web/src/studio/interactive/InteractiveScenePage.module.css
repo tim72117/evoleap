@@ -1525,6 +1525,8 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 .modes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(11px + env(safe-area-inset-bottom)); white-space: nowrap; z-index: 40; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 94%); box-shadow: 0 2px 10px rgb(30 30 20 / 18%); }
 .modes button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: #5c6057; font: 700 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; }
 .modes button[aria-pressed="true"] { background: #151713; color: #fff; }
+/* 手機直拿:底部列有播放、倍速、字幕、音量,切換鈕不置中,靠播放鍵右邊,免得蓋住倍速鈕 */
+.phoneBare .modes { left: 64px; transform: none; }
 /* 寬畫面的控制列中間是進度條:改放在它上方靠右 */
 @media (min-width: 700px) {
   .modes { left: auto; right: 16px; transform: none; bottom: 64px; }

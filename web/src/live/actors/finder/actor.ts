@@ -6,6 +6,9 @@
 //           例:{ "文件": { "工作報告.docx": "", "旅行照片": {} } }
 //   open    一開始打開的資料夾,用 "/" 分隔,相對 tree 的最上層;省略 = 最上層
 //   title   選用:固定的視窗標題;省略時標題列顯示目前資料夾的名稱
+//   sidebar 選用:是否畫左側欄(最近項目、喜好項目、位置、標籤…,純裝飾);預設 true。容器太窄時自動收起
+//   view    選用:'list'(列表,預設)或 'icon'(圖示)
+//   theme   選用:'light'(預設)、'dark',或 'auto'(跟系統 prefers-color-scheme)
 //
 // 動作(路徑都相對「目前打開的資料夾」,可以寫 a/b,".." 是上一層):
 //   { "open": "practice" }                進入資料夾(內容淡入,標題換成新資料夾名稱)
@@ -41,6 +44,9 @@ export interface FinderProps {
   tree?: FinderTree
   open?: string
   title?: string
+  sidebar?: boolean
+  view?: 'list' | 'icon'
+  theme?: 'light' | 'dark' | 'auto'
 }
 
 /** 滑鼠操作中暫存的狀態(選取、拖曳),離開那個動作序列就清掉 */
@@ -198,6 +204,76 @@ interface Scene {
   flash?: string
 }
 
+// ---------- 外觀用的小函式(純函式) ----------
+type IconKind = 'dir' | 'img' | 'vid' | 'pdf' | 'sheet' | 'code' | 'doc'
+const EXT: Record<string, IconKind> = {
+  png: 'img', jpg: 'img', jpeg: 'img', gif: 'img', webp: 'img', svg: 'img', heic: 'img',
+  mp4: 'vid', mov: 'vid', m4v: 'vid', webm: 'vid', avi: 'vid',
+  pdf: 'pdf', xlsx: 'sheet', xls: 'sheet', csv: 'sheet', numbers: 'sheet',
+  js: 'code', mjs: 'code', ts: 'code', tsx: 'code', jsx: 'code', py: 'code', html: 'code', css: 'code', json: 'code', sh: 'code', yml: 'code', yaml: 'code',
+}
+const extOf = (name: string): string => (name.includes('.') ? (name.split('.').at(-1) ?? '').toLowerCase() : '')
+const iconKind = (name: string, dir: boolean): IconKind => (dir ? 'dir' : (EXT[extOf(name)] ?? 'doc'))
+const KIND_LABEL: Record<string, string> = { txt: '純文字文件', md: 'Markdown 文件', docx: 'Word 文件', doc: 'Word 文件', pptx: '簡報', key: '簡報' }
+const kindLabel = (name: string, dir: boolean): string => {
+  if (dir) return '檔案夾'
+  const k = iconKind(name, false)
+  const e = extOf(name)
+  if (KIND_LABEL[e]) return KIND_LABEL[e]
+  return { img: '圖像', vid: '影片', pdf: 'PDF 文件', sheet: '試算表', code: '原始碼', doc: e ? `${e.toUpperCase()} 文件` : '文件', dir: '檔案夾' }[k]
+}
+// 假的檔案大小:由名稱算出固定的數字(畫面是時間的純函式,不能亂數)
+const sizeLabel = (name: string, dir: boolean): string => {
+  if (dir) return '--'
+  let h = 0
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 9973
+  return h % 7 === 0 ? `${(1 + (h % 40) / 10).toFixed(1)} MB` : `${4 + (h % 480)} KB`
+}
+const icon = (name: string, dir: boolean | undefined): string => {
+  const k = iconKind(name, !!dir)
+  return k === 'dir' ? `<span class="fd-ico dir"></span>` : `<span class="fd-ico file k-${k}"></span>`
+}
+
+// 側欄與工具列的線條圖示(原創的簡單線條,24×24)
+const P: Record<string, string> = {
+  back: '<path d="M14.5 6l-6 6 6 6"/>',
+  fwd: '<path d="M9.5 6l6 6-6 6"/>',
+  icons: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.3"/>',
+  list: '<path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01M9 7h11M9 12h11M9 17h11"/>',
+  cols: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.2 5v14M14.8 5v14"/>',
+  gallery: '<rect x="3.5" y="4" width="17" height="11" rx="2"/><path d="M5.5 19h3M10.5 19h3M15.5 19h3"/>',
+  group: '<rect x="3.5" y="4.5" width="17" height="6" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.5"/>',
+  share: '<path d="M12 14.5V4M8.5 7.5L12 4l3.5 3.5M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v6.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V12A1.5 1.5 0 0 0 18 10.5h-1"/>',
+  tag: '<path d="M3.5 5.5v6l9 9 7-7-9-9h-6a1 1 0 0 0-1 1z"/><circle cx="8" cy="9.5" r="1.2"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  shared: '<circle cx="9" cy="8.5" r="2.7"/><path d="M4 18c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6"/><circle cx="17" cy="9.5" r="2.1"/><path d="M16.2 13.6c2.4 0 4.3 1.4 4.3 3.8"/>',
+  icloud: '<path d="M7.5 18.5h9a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.4a4.6 4.6 0 0 0 .9 9.1z"/>',
+  desktop: '<rect x="3.5" y="5" width="17" height="11" rx="1.8"/><path d="M9 20h6M12 16v4"/>',
+  download: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5"/>',
+  doc: '<path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14 3.5v4h4"/>',
+  home: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>',
+  laptop: '<rect x="5" y="5.5" width="14" height="9.5" rx="1.4"/><path d="M3 18.5h18"/>',
+  airdrop: '<circle cx="12" cy="13" r="1.5"/><path d="M8.6 16.4a4.8 4.8 0 1 1 6.8 0M5.8 19.2a8.8 8.8 0 1 1 12.4 0"/>',
+  network: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.6" ry="8.5"/><path d="M3.5 12h17"/>',
+  trash: '<path d="M5 7h14M9.5 7V4.8h5V7M6.5 7l.8 12.2a1 1 0 0 0 1 .8h7.4a1 1 0 0 0 1-.8L17.5 7M10 11v5M14 11v5"/>',
+}
+const svg = (n: string): string =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
+const sideItem = (n: string, label: string, on = false): string => `<div class="fd-si${on ? ' on' : ''}">${svg(n)}<span>${label}</span></div>`
+const tagItem = (color: string, label: string): string => `<div class="fd-si"><i class="fd-tagdot" style="background:${color}"></i><span>${label}</span></div>`
+const SIDEBAR = [
+  `<div class="fd-sg">${sideItem('recent', '最近項目')}${sideItem('shared', '已共享')}</div>`,
+  `<div class="fd-sg"><div class="fd-sh">喜好項目</div>${sideItem('icloud', 'iCloud 雲碟')}${sideItem('desktop', '桌面')}${sideItem('download', '下載項目')}${sideItem('doc', '文件', true)}</div>`,
+  `<div class="fd-sg"><div class="fd-sh">位置</div>${sideItem('home', '家')}${sideItem('laptop', 'Mac')}${sideItem('airdrop', 'AirDrop')}${sideItem('network', '網路')}${sideItem('trash', '垃圾桶')}</div>`,
+  `<div class="fd-sg"><div class="fd-sh">標籤</div>${tagItem('#3b8cf5', '藍色')}${tagItem('#ff453a', '紅色')}<div class="fd-si"><i class="fd-tagdot hollow"></i><span>所有標籤…</span></div></div>`,
+].join('')
+const btn = (n: string, cls = ''): string => `<span class="fd-btn ${cls}">${svg(n)}</span>`
+const TOOLBAR = `<span class="fd-nav">${btn('back')}${btn('fwd', 'dis')}</span>`
+const TOOLS_R = (view: string): string =>
+  `<span class="fd-tr"><span class="fd-seg">${btn('icons', view === 'icon' ? 'on' : '')}${btn('list', view === 'icon' ? '' : 'on')}${btn('cols')}${btn('gallery')}</span>` +
+  `${btn('group', 'fd-grp')}${btn('share', 'fd-share')}${btn('tag', 'fd-tagb')}<span class="fd-search">${svg('search')}<b>搜尋</b></span></span>`
+
 const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, FinderTarget>({
   name: 'finder',
   kinds: KINDS,
@@ -225,6 +301,8 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
       }
     }
     check(tree, '')
+    if (props.view !== undefined && props.view !== 'list' && props.view !== 'icon') throw new Error(`finder 的 props.view 只能是 "list" 或 "icon"`)
+    if (props.theme !== undefined && !['light', 'dark', 'auto'].includes(props.theme)) throw new Error(`finder 的 props.theme 只能是 "light"、"dark" 或 "auto"`)
     const cwd = props.open ? resolve('', props.open, 'props.open') : ''
     if (!isDir(nodeAt(tree, cwd))) throw new Error(`finder 的 props.open:找不到資料夾「${props.open}」`)
     return { tree, cwd, temp: {}, last: null, fx: null }
@@ -322,13 +400,20 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
 
   mount(root, props) {
     root.classList.add('A-finder')
-    root.innerHTML = `<div class="fd-window"><div class="fd-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><span class="fd-title"></span></div><div class="fd-body"><div class="fd-list"></div><div class="fd-ghost" hidden></div></div></div>`
+    const viewMode = props.view === 'icon' ? 'icon' : 'list'
+    root.classList.add(viewMode === 'icon' ? 'v-icon' : 'v-list')
+    root.classList.toggle('no-side', props.sidebar === false)
+    root.dataset.theme = props.theme === 'dark' || props.theme === 'auto' ? props.theme : 'light'
+    root.innerHTML =
+      `<div class="fd-window"><div class="fd-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span>${TOOLBAR}<span class="fd-title"></span>${TOOLS_R(viewMode)}</div>` +
+      `<div class="fd-main"><div class="fd-side">${SIDEBAR}</div><div class="fd-pane"><div class="fd-body">` +
+      `<div class="fd-head"><span></span><span>名稱</span><span class="c-date">修改日期</span><span class="c-size">大小</span><span class="c-kind">種類</span></div>` +
+      `<div class="fd-list"></div><div class="fd-ghost" hidden></div></div></div></div></div>`
     const title = root.querySelector<HTMLElement>('.fd-title')!
     const list = root.querySelector<HTMLElement>('.fd-list')!
     const ghost = root.querySelector<HTMLElement>('.fd-ghost')!
-    const icon = (dir: boolean | undefined): string => `<span class="fd-ico ${dir ? 'dir' : 'file'}"></span>`
     const rowHtml = (r: Row): string =>
-      `<div class="fd-row${r.dir ? ' is-dir' : ''}" data-path="${kit.esc(r.path)}" data-name="${kit.esc(r.name)}" data-st="${r.st}">${icon(r.dir)}<span class="fd-name">${kit.esc(r.name)}</span></div>`
+      `<div class="fd-row${r.dir ? ' is-dir' : ''}" data-path="${kit.esc(r.path)}" data-name="${kit.esc(r.name)}" data-st="${r.st}">${icon(r.name, r.dir)}<span class="fd-name">${kit.esc(r.name)}</span><span class="fd-c c-date">今天 上午 9:41</span><span class="fd-c c-size">${sizeLabel(r.name, r.dir)}</span><span class="fd-c c-kind">${kindLabel(r.name, r.dir)}</span></div>`
     let shownCwd = ''
 
     // 依 view 算出這一格要畫的東西(不碰 DOM)
@@ -450,7 +535,8 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
           const flashAt = k === 'drop' && path === prev.temp.dragTo ? 250 : path === sc.flash ? 300 : null
           const flash = flashAt == null ? 0 : Math.sin(Math.PI * kit.progress(local, flashAt, 650))
           const bg = Math.max(sel, hover * 0.35, flash * 0.55)
-          s.background = bg > 0 ? `rgba(10, 99, 233, ${(bg * (sel >= bg ? 1 : 0.6)).toFixed(3)})` : 'transparent'
+          // 沒有反白時交還給 CSS(斑馬紋)
+          s.background = bg > 0 ? `rgba(10, 99, 233, ${(bg * (sel >= bg ? 1 : 0.6)).toFixed(3)})` : ''
           s.color = sel > 0.5 && sel >= bg ? '#fff' : ''
           row.classList.toggle('on', sel > 0.5)
           kit.css(row, s)
@@ -472,7 +558,7 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
         if (drag && drag.sel && src && dst && !(k === 'drag' && local < T.dragGo)) {
           ghost.hidden = false
           const r = sc.rows.find((x) => x.path === drag.sel)
-          kit.setIf(ghost, 'html', `${icon(r?.dir)}<span class="fd-name">${kit.esc(baseOf(drag.sel))}</span>`)
+          kit.setIf(ghost, 'html', `${icon(baseOf(drag.sel), r?.dir)}<span class="fd-name">${kit.esc(baseOf(drag.sel))}</span>`)
           // 跟著虛擬滑鼠:舞台把滑鼠放在目標的 (55%, 60%),項目以同樣的緩動從來源列移到目標列
           const at = (row: HTMLElement): [number, number] => [row.offsetLeft + row.offsetWidth * 0.55, row.offsetTop + row.offsetHeight * 0.6]
           const [sx, sy] = at(src)

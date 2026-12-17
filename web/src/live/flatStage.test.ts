@@ -5,11 +5,17 @@ import type { StageScript } from './types'
 const script = (extra: Partial<StageScript>): StageScript => ({ title: 't', cast: { a: { actor: 'x' } }, steps: [], ...extra })
 
 describe('usesFlatStage', () => {
-  it('只認明寫 stage: "flat"', () => {
+  it('明寫優先;沒寫時只有展示操作畫面的互動腳本走 flat', () => {
     expect(usesFlatStage(script({ stage: 'flat' }))).toBe(true)
-    expect(usesFlatStage(script({ stage: 'scaled' }))).toBe(false)
+    expect(usesFlatStage(script({ stage: 'scaled', steps: [{ checkpoint: 'c', live: true } as never] }))).toBe(false)
     expect(usesFlatStage(script({}))).toBe(false)
+    expect(usesFlatStage(script({ steps: [{ checkpoint: 'c', live: true } as never] }))).toBe(true)
+    expect(usesFlatStage(script({ steps: [{ checkpoint: 'c', demo: [] } as never] }))).toBe(true)
+    expect(usesFlatStage(script({ steps: [{ checkpoint: 'c' } as never] }))).toBe(false)
     expect(usesFlatStage(null)).toBe(false)
+    // 浮動 AI 一律 flat(除非明寫 scaled)
+    expect(usesFlatStage(script({ cast: { ws: { actor: 'ai-float' } } }))).toBe(true)
+    expect(usesFlatStage(script({ stage: 'scaled', cast: { ws: { actor: 'ai-float' } } }))).toBe(false)
   })
   it('整課都是 look: card 才算(沒有演員時不算)', () => {
     expect(isAllCard(script({ cast: { a: { actor: 'x', props: { look: 'card' } } } }))).toBe(true)

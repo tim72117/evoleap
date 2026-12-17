@@ -76,25 +76,31 @@ export const unsent = (st: AiFloatState): string[] => Object.keys(st.asks).filte
  * 2. 獨立的工具演員(寫了 `actor`):面板裡掛另一位演員(例如 VS Code 風格的 editor),基底可以是任何演員(包括瀏覽器);`pane` 只是工具的代號,`props` 是那位演員的登場設定。
  * when:輪到用它的時候(圖示呼吸)。show:CSS 選擇器,基底畫面看得到才顯示這個工具(圖示與面板);沒寫就一直顯示。panelShow:CSS 選擇器,基底畫面看得到,面板才畫出來(圖示照 show);沒寫就跟 show 一樣。
  * sync:(只有獨立工具)基底做了某個動作時,這個工具同步做的動作 { 基底動作名稱: 工具演員的動作 };時間跟基底那一步一樣長。
- *       值也可以是清單 [{ when?, step }]:when 是基底做完那一步之後的狀態欄位({ "mode": "frame", "framed": 2 }),全部相等才算,清單裡第一個符合的 step 生效(沒有符合的就不動)。
+ *       值也可以是清單 [{ when?, is?, step }]:when 是基底做完那一步之後的狀態欄位({ "mode": "frame", "framed": 2 }),全部相等才算;is 是基底那一步的值(例如 click 的選擇器,寫清單 = 其中任一個),相等才算;清單裡第一個符合的 step 生效(沒有符合的就不動)。
  */
-export type Tool = { pane: string; label: string; icon?: 'terminal' | 'code'; when?: string; show?: string; panelShow?: string; /** 這個工具的面板打開時基底怎麼辦,同 props.avoid(預設 none) */ avoid?: 'none' | 'shrink'; actor?: string; props?: Record<string, unknown>; sync?: Record<string, SyncRule> }
-export type SyncRule = Step | { when?: Record<string, unknown>; step: Step }[]
+export type Tool = { pane: string; label: string; icon?: 'terminal' | 'code' | 'devtools' | 'folder'; when?: string; show?: string; panelShow?: string; /** 這個工具的面板打開時基底怎麼辦,同 props.avoid(預設 none) */ avoid?: 'none' | 'shrink'; actor?: string; props?: Record<string, unknown>; sync?: Record<string, SyncRule> }
+/** is:基底那一步的值(例如 click 的選擇器)等於它(寫清單 = 其中任一個)才算,給「基底點了哪個元素,工具就選到哪個節點」用 */
+export type SyncRule = Step | { when?: Record<string, unknown>; is?: unknown; step: Step }[]
 
 /** 基底上的哪個互動打開 AI:on 是 CSS 選擇器(含網頁裡的元素),target 是基底演員的目標名稱;沒寫 ask 只打開 */
 export type Trigger = { on?: string; target?: string; ask?: string }
 
 export interface AiFloatProps {
-  base: { actor: string; props?: Record<string, unknown> }
+  /** 基底演員與它的 props;沒寫(或沒寫 actor)就用 mac-screen(擬真的 macOS 桌面),props 照樣交給它 */
+  base?: { actor?: string; props?: Record<string, unknown> }
   /** button 是浮動按鈕的字,其他是 claude-desktop 的 props(title、folder、branch、mode、model、dark…;固定 look: card,不支援 try) */
   ai?: Omit<ClaudeProps, 'look' | 'try'> & { button?: string; /** 具名的外觀:{ 名稱: 覆蓋 ai 的 props },腳本用 aiLook 切換 */ looks?: Record<string, Omit<ClaudeProps, 'look' | 'try'>> }
   asks?: Record<string, Ask>
   triggers?: Trigger[]
   tools?: Tool[]
-  /** 'used' = 浮動工具列等 AI 面板打開過才出現(預設一直都在) */
+  /** 'used' = 浮動工具列等 AI 面板打開過或有獨立工具開著才出現(預設一直都在) */
   toolbar?: 'used'
   /** AI 面板打開時基底怎麼辦:none(預設)= 面板浮在基底上蓋住;shrink = 基底縮小讓出面板的位置(寬畫面讓出右邊,窄畫面的底部抽屜讓出下方),面板仍是浮動的(不推擠基底內容的排版以外的東西) */
   avoid?: 'none' | 'shrink'
+  /** 面板的水平位置:right(預設)= 靠右浮在工具列旁;center = 水平置中(工具列仍在右側安全區,面板寬度扣掉兩側工具列的位置,不與它重疊)。窄畫面(底部抽屜)不受影響 */
+  place?: 'right' | 'center'
+  /** 面板左側顯示 claude-desktop 的 session 側欄(外觀同舊版視窗):true = 用 ai.title(目前的 session)加 ai.sessions;字串陣列 = 其他 session 的名稱(同 ai.sessions)。點選不切換(教學用),寬度不夠(面板所在區域不到 760px)或手機窄版時不顯示 */
+  sessions?: boolean | string[]
 }
 
 /** 基底演過的一步 */
@@ -152,6 +158,10 @@ const REPLY_KINDS: readonly string[] = ['thinking', 'say', 'tool', 'edit', 'todo
 const fail = (m: string): never => {
   throw new Error(`ai-float:${m}`)
 }
+/** 沒指定基底時的預設:擬真的 macOS 桌面 */
+export const DEFAULT_BASE = 'mac-screen'
+/** 腳本的基底:沒寫 base 或沒寫 base.actor 就是 mac-screen */
+export const baseOf = (props: Pick<AiFloatProps, 'base'>): { actor: string; props?: Record<string, unknown> } => ({ ...props.base, actor: props.base?.actor || DEFAULT_BASE })
 export function baseDef(name: string): AnyActor {
   return (Object.hasOwn(ACTORS, name) && ACTORS[name]) || fail(`找不到基底演員「${name}」(還沒載入或名稱打錯)`)
 }
@@ -159,9 +169,11 @@ const baseKind = (def: AnyActor, step: Step): string => def.kinds.find((k) => k 
 export const toolDef = (name: string): AnyActor => (Object.hasOwn(ACTORS, name) && ACTORS[name]) || fail(`找不到工具演員「${name}」(還沒載入或名稱打錯)`)
 
 export function initState(props: AiFloatProps): AiFloatState {
-  if (!props.base?.actor) fail('props.base.actor 要寫基底演員的名稱')
   for (const [where, v] of [['props.avoid', props.avoid], ...(props.tools ?? []).map((t) => [`tools「${t.pane}」avoid`, t.avoid] as const)] as const) if (v !== undefined && v !== 'none' && v !== 'shrink') fail(`${where} 要寫 "none" 或 "shrink"`)
-  const def = baseDef(props.base.actor)
+  if (props.place !== undefined && props.place !== 'right' && props.place !== 'center') fail('props.place 要寫 "right" 或 "center"')
+  if (props.sessions !== undefined && typeof props.sessions !== 'boolean' && !(Array.isArray(props.sessions) && props.sessions.every((n) => typeof n === 'string' && n))) fail('props.sessions 要寫 true、false 或 session 名稱的字串陣列')
+  const baseSpec = baseOf(props)
+  const def = baseDef(baseSpec.actor)
   const asks = props.asks ?? {}
   for (const [id, a] of Object.entries(asks)) {
     if (!a.prompt) fail(`asks.${id} 缺 prompt`)
@@ -173,7 +185,7 @@ export function initState(props: AiFloatProps): AiFloatState {
     if (!t.on && !t.target) fail('triggers 每一筆要寫 on 或 target')
     if (t.ask !== undefined && !Object.hasOwn(asks, t.ask)) fail(`triggers 指到不存在的 ask「${t.ask}」`)
   }
-  const baseProps = props.base.props ?? {}
+  const baseProps = baseSpec.props ?? {}
   // 基底分頁改成的浮動面板(沒寫 actor)與獨立工具(寫了 actor)
   const panes = (props.tools ?? []).filter((t) => !t.actor).map((t) => t.pane)
   const tabs = panes.length ? ((baseProps.tabs as { id: string }[] | undefined) ?? fail('tools 只能用在 env-tabs 基底')) : []
@@ -293,7 +305,9 @@ function syncTools(st: AiFloatState, entries: Entry[], at: number): AiFloatState
       if (!rule) continue
       // 清單:依基底這一步做完的狀態挑第一個符合 when 的
       const st_ = e.state as Record<string, unknown> | undefined
-      const step = Array.isArray(rule) ? rule.find((r) => Object.entries(r.when ?? {}).every(([k, v]) => st_?.[k] === v))?.step : rule
+      const val = (e.step as Record<string, unknown>)[e.kind]
+      const isOk = (is: unknown): boolean => is === undefined || (Array.isArray(is) ? is.includes(val) : is === val)
+      const step = Array.isArray(rule) ? rule.find((r) => isOk(r.is) && Object.entries(r.when ?? {}).every(([k, v]) => st_?.[k] === v))?.step : rule
       if (!step) continue
       out = runTool(out, id, [{ ...step, ms: e.dur }], at + i)
       const last = out.tools[id].log.at(-1)!

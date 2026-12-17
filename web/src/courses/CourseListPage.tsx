@@ -17,6 +17,7 @@ import { DraftTag } from './DraftTag'
 import { PosterCover } from './PosterCover'
 import { TopicIcon } from './TopicIcon'
 import { coverFor } from './covers'
+import { StageBadges } from './StageBadges'
 import { cardHasTag, hotTags } from './hotTags'
 import { clearListReturn, readListReturn, saveListReturn } from './listReturn'
 import { LessonListStatus } from './LessonGroup'
@@ -44,6 +45,10 @@ type Card = {
   unpublished?: boolean
   /** 大字底紋(課號) */
   mark?: string
+  /** 第一次開放的時間(毫秒);沒有紀錄的課沒有 */
+  openedAt?: number
+  /** 這一課的腳本路徑(管理者模式的舞台標籤用) */
+  script?: string
 }
 
 // 全部課程清單以「一堂課」為單位:每門課照課程地圖展開成一堂一堂的卡片(只列已開放的課;管理員多列草稿與規劃中)。
@@ -90,6 +95,8 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         status: l.status,
         unpublished: course.draft,
         mark: l.id,
+        openedAt: l.openedAt ? Date.parse(l.openedAt) : undefined,
+        script: l.script,
       })
     }
     if (lessons.length === 0) {
@@ -109,8 +116,11 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
     }
   }
   // 已發布的排最前,其次草稿(含主題還沒發布的),規劃中的排最後;同一組內維持原本的課程與單元順序(sort 是穩定排序)
-  const rank = (c: Card): number => (c.status === 'planned' ? 2 : c.status === 'open' && !c.unpublished ? 0 : 1)
-  cards.sort((a, b) => rank(a) - rank(b))
+  // 其中近一週才開放的課排在最前面,新的在前(依開放時間);其餘維持原本順序
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000
+  const recent = (c: Card): boolean => c.status === 'open' && !c.unpublished && c.openedAt !== undefined && c.openedAt >= weekAgo
+  const rank = (c: Card): number => (c.status === 'planned' ? 3 : c.status === 'open' && !c.unpublished ? (recent(c) ? 0 : 1) : 2)
+  cards.sort((a, b) => rank(a) - rank(b) || (recent(a) && recent(b) ? (b.openedAt ?? 0) - (a.openedAt ?? 0) : 0))
   return { cards, loading, skipped }
 }
 
@@ -119,6 +129,7 @@ const coverHead = (seoTitle?: string): string | undefined => seoTitle?.match(/^.
 
 function LessonCard({ card, views, onOpen }: { card: Card; views: number | null; onOpen: () => void }) {
   const t = useT()
+  const admin = !!useAuth().user?.isAdmin
   const tags = (
     <span className={styles.tags}>
       {(card.status === 'draft' || card.unpublished) && <span className={styles.tag}>{t.home.map.draft}</span>}
@@ -156,6 +167,7 @@ function LessonCard({ card, views, onOpen }: { card: Card; views: number | null;
           </p>
         </div>
       </div>
+      {admin && card.status !== 'planned' && <StageBadges script={card.script} draft={card.status === 'draft'} />}
       {/* 放在卡片最外層:連結的點擊範圍鋪滿整張卡(封面與下面的說明都能點) */}
       <h3 className={styles.titleSr}>{card.to ? <Link
         to={card.to}

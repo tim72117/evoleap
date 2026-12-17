@@ -1,0 +1,65 @@
+/* 封面 profit/1.12-ai「投放廣告（用 AI 完成）」專屬樣式,改這裡不會影響其他封面 */
+.tiles {
+  position: absolute;
+  top: 3.5cqw;
+  right: 4cqw;
+  width: 40cqw;
+  height: 24cqw;
+}
+
+.tile {
+  position: absolute;
+  width: 29cqw;
+  padding: 1.8cqw 2.2cqw;
+  border-radius: 2cqw;
+  background: #fff;
+  box-shadow: 0 1.2cqw 3cqw rgba(0, 0, 0, 0.18);
+  color: #1c1a10;
+}
+
+.a { top: 0; left: 0; opacity: 0.9; }
+.b { top: 8.5cqw; right: 0; }
+
+.ad {
+  margin: 0;
+  font-size: 1.5cqw;
+  font-weight: 700;
+  color: #6a6a76;
+}
+
+.title {
+  margin: 0.6cqw 0 1.4cqw;
+  font-size: 2.2cqw;
+  font-weight: 800;
+  color: #1a55c8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 21cqw;
+}
+
+.line {
+  height: 1cqw;
+  margin-top: 0.8cqw;
+  border-radius: 1cqw;
+  background: #e4e4ea;
+}
+
+.line.short { width: 60%; }
+
+.badge {
+  position: absolute;
+  top: 1.6cqw;
+  right: 2cqw;
+  display: grid;
+  place-items: center;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  border-radius: 50%;
+  background: #1c1a10;
+  color: #fdf1d8;
+  font-size: 2.2cqw;
+  font-weight: 800;
+}
+
+.b .badge { background: #e8a200; color: #1c1a10; }

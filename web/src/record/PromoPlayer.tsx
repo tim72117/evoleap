@@ -23,6 +23,8 @@ declare global {
       narrations: { at: number; text: string }[]
       /** 字幕(輸出 .srt 用) */
       captions: { from: number; to: number; text: string }[]
+      /** 錄影頁用乾淨(flat)舞台:錄影工具要用 1280×720、2 倍像素以外的視窗 */
+      flat?: boolean
     }
   }
 }

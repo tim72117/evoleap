@@ -7,6 +7,7 @@
 //   npm run voice -- l0/0.0-tools.json --limit 10     只產生前 10 段旁白(試做用)
 //   npm run voice -- 腳本 --whole           整段一次錄再依停頓切句(連貫);腳本 voice.solo 列出的句子各自單獨錄(可跨影片復用)
 //   npm run voice -- --sample "一句旁白" --voices Sulafat,Kore,Charon   試聽:各聲音念同一句,輸出到 recordings/voice-samples/
+//   npm run voice -- --sample "一句旁白" --voices Puck,Fenrir --style "語氣描述"   用自訂語氣試聽(蓋掉 profile 的語氣)
 //   npm run voice -- --sample "一句旁白" --profile kids   用兒童版的語氣試聽(kids/ 底下的腳本自動用兒童版)
 //   npm run voice -- --sample "一句旁白" --profile news   用科技新聞播報版試聽(科技新知、週報、快訊;腳本寫 "voice": { "profile": "news" } 套用)
 //   npm run voice -- --sample "一句旁白" --profile showcase   用展示版試聽(行銷展示影片;腳本寫 "voice": { "profile": "showcase" } 套用)
@@ -307,7 +308,8 @@ async function sample() {
   if (typeof text !== 'string') die('用法:npm run voice -- --sample "一句旁白" --voices Sulafat,Kore')
   const name = flag('profile')
   if (name !== undefined && !PROFILES[name]) die(`--profile 只能是 ${Object.keys(PROFILES).join('、')}`)
-  const base = PROFILES[name] ?? DEFAULTS
+  const style = flag('style')
+  const base = { ...(PROFILES[name] ?? DEFAULTS), ...(typeof style === 'string' ? { style } : {}) }
   const voices = String(flag('voices') || base.voice).split(',').map((v) => v.trim()).filter(Boolean)
   const key = apiKey()
   const dir = path.join(WEB, 'recordings/voice-samples')

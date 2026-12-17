@@ -53,13 +53,14 @@ const opt = (name) => {
   const i = argv.indexOf(`--${name}`)
   return i >= 0 ? argv[i + 1] : undefined
 }
-const optNames = new Set(['from', 'to', 'fps', 'url', 'aspect'])
+const optNames = new Set(['from', 'to', 'fps', 'url', 'aspect', 'flat-width'])
 const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && optNames.has(argv[i - 1].replace(/^--/, '')) && argv[i - 1].startsWith('--')))
 if (!positional[0]) die('請指定腳本,例如 npm run record:live -- tech-news/0.promo-intro.json [--from 毫秒] [--to 毫秒]')
 let script
+let scriptJson
 try {
   script = normalizeRel(positional[0])
-  await source.json(script)
+  scriptJson = await source.json(script)
   const note = await source.pendingNote(script.replace(/\.json$/, '.voice.json'))
   if (note) console.warn(note)
 } catch (e) {
@@ -76,6 +77,11 @@ const FPS = num('fps', 30) || 30
 const ASPECT = opt('aspect') ?? 'landscape'
 if (ASPECT !== 'landscape' && ASPECT !== 'portrait') die('--aspect 要是 landscape 或 portrait')
 const [VW, VH] = ASPECT === 'portrait' ? [1080, 1920] : [1920, 1080]
+// 舞台種類照腳本原本的設定(同 src/record/RecordPage.tsx):有互動點 demo 的課程腳本(或明寫 flat)走乾淨舞台,其餘(宣傳片)維持縮放舞台、1920×1080
+const FLAT = ASPECT === 'landscape' && scriptJson?.stage !== 'scaled' && (scriptJson?.stage === 'flat' || Object.values(scriptJson?.cast ?? {}).some((c) => c?.actor === 'ai-float') || (scriptJson?.steps ?? []).some((x) => Array.isArray(x?.demo)))
+// flat:視窗約 1280×720、像素密度 1.5(字級 16px 在 1080p 影片裡清楚),輸出仍是 1920×1080;--flat-width 可改視窗寬
+const FLAT_W = FLAT ? Number(opt('flat-width') ?? 1280) : VW
+const SCALE = FLAT ? VW / FLAT_W : 1
 try {
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-version'], { stdio: 'pipe' })
 } catch {
@@ -176,7 +182,7 @@ const { url, proc } = await findServer()
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome' })
 let ffmpeg = null
 try {
-  const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ viewport: { width: Math.round(VW / SCALE), height: Math.round(VH / SCALE) }, deviceScaleFactor: SCALE })
   // dev server 會擋研發基地(vite.config.ts 的 devStudioGate),錄影帶本機的 token 通過
   await page.context().addCookies([{ name: STUDIO_TOKEN_COOKIE, value: studioDevToken(WEB), url }])
   const problems = []
@@ -198,10 +204,12 @@ try {
   if (!(await page.evaluate(() => window.__promoReady === true))) die(`腳本載入失敗:${await page.locator('[role=alert]').innerText()}${problems.length ? `\n${problems.join('\n')}` : ''}`)
 
   const info = await page.evaluate(() => ({
+    flat: !!window.__promo.flat,
     duration: window.__promo.duration,
     narrations: window.__promo.narrations,
     captions: window.__promo.captions,
   }))
+  if (info.flat !== FLAT) die(`舞台種類判斷不一致(工具 ${FLAT ? 'flat' : '縮放'},頁面 ${info.flat ? 'flat' : '縮放'})`)
   const from = Math.min(num('from', 0), info.duration)
   const to = Math.min(num('to', info.duration), info.duration)
   if (to <= from) die(`範圍是空的:--from ${from} --to ${to}(腳本長度 ${info.duration} 毫秒)`)
@@ -212,7 +220,7 @@ try {
   const srt = path.join(OUT, `${base}.srt`)
 
   const plan = await audioPlan(info.narrations, from, to)
-  console.log(`腳本來源:${source.label}`)
+  console.log(`腳本來源:${source.label};舞台:${FLAT ? `flat(視窗 ${Math.round(VW / SCALE)}×${Math.round(VH / SCALE)},像素密度 ${SCALE})` : '縮放(1920×1080)'}`)
   console.log(`${script}:總長 ${(info.duration / 1000).toFixed(1)} 秒,錄 ${(from / 1000).toFixed(1)}–${(to / 1000).toFixed(1)} 秒,${frames} 格(${FPS} fps),${plan.length ? `旁白 ${plan.length} 段` : '無旁白語音(只輸出無聲影片)'}`)
 
   fs.writeFileSync(srt, toSrt(info.captions, from, to))
@@ -229,7 +237,7 @@ try {
   for (let i = 0; i < frames; i++) {
     const ms = Math.min(from + (i * 1000) / FPS, info.duration)
     await page.evaluate((t) => window.__promo.renderAt(t), ms)
-    const png = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: VW, height: VH } })
+    const png = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.round(VW / SCALE), height: Math.round(VH / SCALE) } })
     if (!ffmpeg.stdin.write(png)) await new Promise((r) => ffmpeg.stdin.once('drain', r))
     if (i % FPS === 0 || i === frames - 1) {
       const elapsed = (Date.now() - t0) / 1000

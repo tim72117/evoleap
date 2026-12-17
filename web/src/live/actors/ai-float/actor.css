@@ -10,7 +10,7 @@
   .A-ai-float { --af-surface: #22211d; --af-soft: #2e2d28; --af-line: #45433c; --af-text: #f4f2ea; --af-dim: #b9b6aa; --af-main: #f4f2ea; --af-on-main: #1b1a16; }
 }
 .A-ai-float .af-wrap { position: relative; width: 100%; height: 100%; overflow: clip; overflow-clip-margin: 4em; container-type: size; }
-/* 工具列要能貼到視窗右緣(在這一格外面);面板收起時是 visibility: hidden,不會露出來 */
+/* 面板與工具列留在安全區內(flat 舞台這一格就是安全區);非 flat 舞台工具列才可能伸到這一格外面,面板收起時是 visibility: hidden,不會露出來 */
 .A-ai-float .af-wrap { overflow-clip-margin: 100vmax; }
 /* 基底視窗的陰影會超出這一格,裁切範圍要留邊,不然邊緣會出現一道直直的切痕 */
 .A-ai-float .af-base { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 4em; padding: 0 var(--af-dock-r, 0px) var(--af-dock-b, 0px) 0; }
@@ -43,10 +43,15 @@
 .A-ai-float .af-close[hidden] { display: none; }
 
 /* 面板本身不畫外框:看到的就是 claude-desktop 的視窗 */
-.A-ai-float .af-panel { position: absolute; z-index: 5; top: 1em; right: var(--af-reserve, 1em); bottom: 1em; width: min(30em, 50%); }
+.A-ai-float .af-panel { position: absolute; z-index: 5; top: 1em; right: var(--af-reserve, 1em); bottom: 1em; width: var(--af-pw); }
+/* 面板寬度:靠右(預設)與置中(place: center);有 session 側欄時加寬(側欄開不開由演員依寬度設 data-sessions) */
+.A-ai-float .af-wrap { --af-pw: min(30em, 50%); --af-tw: min(38em, 62%); }
+.A-ai-float .af-wrap[data-sessions="true"] { --af-pw: min(44em, 72%); }
+.A-ai-float .af-wrap[data-place="center"] { --af-pw: min(40em, 100%); --af-tw: min(44em, 100%); }
+.A-ai-float .af-wrap[data-place="center"][data-sessions="true"] { --af-pw: min(58em, 100%); }
 .A-ai-float .af-chat-host.A-claude-desktop.card { width: 100%; height: 100%; padding: 0; }
 /* 獨立工具(tools[].actor)的面板:位置同 AI 面板,寬一點放得下程式;面板裡的演員填滿 */
-.A-ai-float .af-tool-panel { position: absolute; z-index: 5; top: 1em; right: var(--af-reserve, 1em); bottom: 1em; width: min(38em, 62%); visibility: hidden; }
+.A-ai-float .af-tool-panel { position: absolute; z-index: 5; top: 1em; right: var(--af-reserve, 1em); bottom: 1em; width: var(--af-tw); visibility: hidden; }
 .A-ai-float .af-tool-host { width: 100%; height: 100%; }
 .A-ai-float .af-tool-host > * { width: 100%; height: 100%; }
 /* 面板窄:側欄收掉,對話用滿寬度(只限浮動面板裡) */
@@ -63,6 +68,18 @@
 .A-ai-float .af-chip { flex: none; width: 100%; min-height: 2.5em; padding: 0.35em 0.9em; text-align: left; color: var(--af-text); background: var(--af-soft); border: 1px solid var(--af-line); border-radius: 0.8em; }
 .A-ai-float .af-chat-host .cd-send[data-t] { cursor: pointer; }
 
+/* session 側欄(sessions):沿用 claude-desktop 舊版視窗的側欄(.cd-sidebar、.sess),只是在浮動面板裡打開;不到 760px 或手機窄版演員不設 data-sessions */
+.A-ai-float .af-wrap[data-sessions="true"] .af-panel .af-chat-host.A-claude-desktop.card.mac .cd-sidebar { display: flex; width: 13em; flex: none; font-size: 0.85em; }
+.A-ai-float .af-chat-host .cd-sessions .sess { cursor: pointer; }
+.A-ai-float .af-chat-host .cd-sessions .sess:hover, .A-ai-float .af-chat-host .cd-sessions .sess:focus-visible { background: var(--line); color: var(--fg); }
+.A-ai-float .af-chat-host .cd-sessions .sess:focus-visible { outline: 2px solid #2563c9; outline-offset: -2px; }
+/* 置中(place: center):水平置中,兩側都讓出工具列的寬度,面板不與右側工具列重疊;窄畫面(抽屜)不套用 */
+@container (min-width: 641px) {
+  .A-ai-float .af-wrap[data-place="center"] .af-panel, .A-ai-float .af-wrap[data-place="center"] .af-tool-panel { left: 0; right: 0; margin-inline: auto; }
+  .A-ai-float .af-wrap[data-place="center"] .af-panel { width: min(var(--af-pw), calc(100% - 2 * var(--af-reserve, 1em))); }
+  .A-ai-float .af-wrap[data-place="center"] .af-tool-panel { width: min(var(--af-tw), calc(100% - 2 * var(--af-reserve, 1em))); }
+  .A-ai-float .af-wrap[data-place="center"] .af-close.af-tool-close { right: calc((100% - min(var(--af-tw), 100% - 2 * var(--af-reserve, 1em))) / 2 + 0.55em); }
+}
 @container (max-width: 640px) {
   .A-ai-float .af-close.af-tool-close { top: calc(18% + 0.5em); right: calc(var(--af-reserve, 1em) + 0.6em); }
   .A-ai-float .af-panel, .A-ai-float .af-tool-panel { top: auto; left: 0; right: var(--af-reserve, 1em); bottom: 0; width: auto; height: 82%; }
@@ -78,3 +95,34 @@
 }
 .A-ai-float .af-panel .ask .opt[data-t] { cursor: pointer; }
 .A-ai-float .af-bar[hidden] { display: none; }
+.A-ai-float .af-bar[data-off="true"] { visibility: hidden; pointer-events: none; }
+
+/* 捲軸:面板與工具面板裡的捲動區用細、半透明的捲軸,不出現系統預設的白色軌道 */
+.A-ai-float .af-panel,
+.A-ai-float .af-panel *,
+.A-ai-float .af-tool-panel,
+.A-ai-float .af-tool-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--af-dim, #9a948a) 55%, transparent) transparent;
+}
+.A-ai-float .af-panel ::-webkit-scrollbar,
+.A-ai-float .af-tool-panel ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+.A-ai-float .af-panel ::-webkit-scrollbar-track,
+.A-ai-float .af-tool-panel ::-webkit-scrollbar-track { background: transparent; }
+.A-ai-float .af-panel ::-webkit-scrollbar-thumb,
+.A-ai-float .af-tool-panel ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--af-dim, #9a948a) 55%, transparent) padding-box; }
+.A-ai-float .af-panel ::-webkit-scrollbar-thumb:hover,
+.A-ai-float .af-tool-panel ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--af-dim, #9a948a) 80%, transparent) padding-box; }
+.A-ai-float .af-panel ::-webkit-scrollbar-corner,
+.A-ai-float .af-tool-panel ::-webkit-scrollbar-corner { background: transparent; }
+
+/* 終端機工具:內容只有幾行,不撐滿整個舞台高度(視窗很高時會一大片黑),高度封頂、靠上對齊;窄畫面(抽屜)不套用 */
+@container (min-width: 641px) {
+  .A-ai-float .af-tool-panel:has(.A-fc1-terminal) { bottom: auto; height: min(calc(100% - 2em), 20em); }
+}
+/* 終端機工具:右上有關閉鈕,字不要排到它底下 */
+.A-ai-float .af-tool-panel .A-fc1-terminal.card .ft-screen { padding-right: 3.6em; }
+
+/* 基底是 mac-screen:Mac 是獨立的角色(有自己的螢幕外框),工具列是互動工具,兩者分開。
+   Mac 讓出工具列的寬度(同瀏覽器基底),工具列留在 Mac 的外面、不壓在外框上 */
+.A-ai-float .af-base-host.A-mac-screen { width: calc(100% - var(--af-reserve-base, 4em)); }

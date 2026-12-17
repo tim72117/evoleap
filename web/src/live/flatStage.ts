@@ -1,6 +1,6 @@
 // flatStage.ts — 乾淨無縮放的舞台(flat stage)的共用判斷與量測。設計見 FLAT-STAGE-DESIGN.md。
 //
-// 腳本頂層寫 "stage": "flat" 才走這條路(沒寫、或寫 "scaled" 都是原本的縮放舞台,行為完全不變):
+// 腳本頂層寫 "stage": "flat" 走這條路;沒寫時,展示操作畫面的互動腳本(有互動點、cue 或自帶互動)也一律走 flat,影片式腳本和明寫 "scaled" 的維持縮放舞台:
 //   { "stage": "flat", "safeArea": { "maxWidth": 1200, "inset": { "top": 0, "right": 0, "bottom": 0, "left": 0 } } }
 // 播放頁(studio/interactive/InteractiveScenePage)在 flat 時:
 //   - 外殼(shell)的畫布不縮放,影片舞台與互動時的靜態演員層共用同一個「安全區」矩形(.fs-safe,flatStage.css);
@@ -31,12 +31,28 @@ export const isAllCard = (script: Pick<StageScript, 'cast'>): boolean => Object.
 /** 自帶互動:學員直接操作演員(靜態互動),不用在前端加互動點 */
 export const isSelfContained = (script: Pick<StageScript, 'cast'>): boolean => hasPageActor(script) || isAllCard(script)
 
+/** 腳本是不是「展示操作畫面」的互動腳本:有互動點(checkpoint 帶 live / demo / interact)、demo 項目有 cue,或是自帶互動(網頁演員、整課 look: card) */
+export function isInteractiveDemo(script: Pick<StageScript, 'cast' | 'steps'>): boolean {
+  const hit = (o: unknown): boolean => {
+    if (!o || typeof o !== 'object') return false
+    const r = o as Record<string, unknown>
+    if ('checkpoint' in r && (r.live === true || Array.isArray(r.demo) || 'interact' in r)) return true
+    return Array.isArray(r.demo) && r.demo.some((d) => !!d && typeof d === 'object' && 'cue' in d)
+  }
+  return (script.steps ?? []).some(hit) || isSelfContained(script)
+}
+
 /**
- * 這份腳本要不要用乾淨無縮放的舞台。目前只認腳本明寫 "stage": "flat"(明寫 "scaled" 或沒寫都是縮放舞台)。
- * 設計稿(§3.6)預計之後加「自動判斷」(有互動點的腳本自動走 flat),等使用者決定後再開;開之前其他腳本都不受影響。
+ * 這份腳本要不要用乾淨無縮放的舞台。明寫 "stage": "flat" 一定走;明寫 "scaled" 一定不走;
+ * 沒寫的話,用浮動 AI(ai-float)的腳本、展示操作畫面的互動腳本(isInteractiveDemo)一律走 flat,影片式腳本維持縮放舞台。
  */
-export function usesFlatStage(script: Pick<StageScript, 'stage'> | null | undefined): boolean {
-  return script?.stage === 'flat'
+export function usesFlatStage(script: Pick<StageScript, 'stage' | 'cast' | 'steps'> | null | undefined): boolean {
+  if (!script) return false
+  if (script.stage === 'flat') return true
+  if (script.stage === 'scaled') return false
+  // 浮動 AI(ai-float)是為乾淨舞台設計的(安全區、右側工具列、面板大小都以真實像素排版):用它的腳本一律走 flat
+  if (Object.values(script.cast ?? {}).some((c) => c.actor === 'ai-float')) return true
+  return isInteractiveDemo(script)
 }
 
 const PX_KEYS = ['top', 'right', 'bottom', 'left'] as const

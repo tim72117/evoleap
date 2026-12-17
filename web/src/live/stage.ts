@@ -29,7 +29,7 @@
 //   舞台的動作:
 //     { "card": "標題", "eyebrow": "小標", "sub": "副標" }         全畫面的章節卡/片尾卡
 //       加 "fx": "rise":標題逐字由模糊浮現,[[強調]] 的字落定後畫上螢光筆(宣傳片用)
-//     { "callout": "claude:ask", "text": "說明" }                 圈選:在目標元素本身標上閃動的半透明底色(mark.ts)並顯示說明(演員有 callout 時由演員自己標,例如標在 3D 部件上)
+//     { "callout": "claude:ask", "text": "說明" }                 圈選:在目標元素本身標上閃動的半透明底色(mark.ts)並顯示說明(演員有 callout 時由演員自己標,例如標在 3D 部件上;乾淨舞台 flat 不畫圈選與說明框,改用霧化穿透:目標周圍蓋淡灰霧、目標處穿透,旁白照常)
 //     { "show": "finder", …其他欄位轉給演員 }                     演員出場(淡入);其他欄位會當成給演員的動作
 //     { "hide": "finder" }                                        演員退場
 //     { "move": "finder", "to": "center" }                        演員移到新位置
@@ -825,6 +825,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
 
   /** 目前被 callout 圈著的元素 */
   let marked: HTMLElement | null = null
+  /** 乾淨舞台的 callout 霧化穿透層(第一次用到才建) */
+  let fog: ReturnType<typeof kit.spotlightLayer> | null = null
   function renderCallout(e: ActorEvent | null): void {
     const bubble = $('.st-bubble')
     const step = e?.step as StageStepOf<'callout'> | undefined
@@ -837,11 +839,19 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const on = id === owner && target && step ? { target: name, text: step.text || '', opacity: o } : null
       if (cast[id].inst.callout?.(on) && on) handled = true
     }
+    // 乾淨舞台(flat)不畫圈選和說明框:改用共通的霧化穿透(kit.spotlightLayer):目標周圍蓋淡灰霧、目標處穿透,說明交給旁白
+    const flat = !!bubble.closest('.fs-root')
+    if (flat && e && step && target && !handled) {
+      fog ??= kit.spotlightLayer($('.st-cam'), { z: 40 })
+      const r = rectOf(target)
+      fog.show({ x: r.x, y: r.y, w: r.w, h: r.h })
+      fog.el.style.opacity = o.toFixed(3)
+    } else fog?.show(null)
     // 圈選標在目標元素本身(mark.ts);演員自己畫標示時不標
-    const mark = e && step && target && !handled ? target : null
+    const mark = e && step && target && !handled && !flat ? target : null
     if (marked && marked !== mark) clearMark(marked)
     marked = mark
-    if (!e || !step || !target || handled) {
+    if (!e || !step || !target || handled || flat) {
       bubble.hidden = true
       return
     }

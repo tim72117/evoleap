@@ -3,7 +3,12 @@ import { useSearchParams } from 'react-router-dom'
 import { loadScript, loadVoice } from '../live/scripts'
 import { stageSize } from '../live/place'
 import { createStage } from '../live/stage'
-import type { Aspect } from '../live/types'
+import type { Aspect, StageScript } from '../live/types'
+import { usesFlatStage, watchSafeArea } from '../live/flatStage'
+import { mountShell } from '../live/shell'
+import '../live/shell.css'
+import { momentsOf } from '../studio/interactive/scene'
+import { flattenDemos } from '../studio/interactive/demoTimeline'
 // 宣傳片專用演員只登記給這一頁,不進公開 bundle
 import './registerActors'
 import { PromoPlayer, promoHook } from './PromoPlayer'
@@ -32,20 +37,49 @@ export default function RecordPage() {
 function RecordStage({ script, aspect }: { script: string; aspect: Aspect }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const [flat, setFlat] = useState(false)
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     let cancelled = false
-    const stage = createStage(host, { aspect })
+    let destroy = (): void => {}
     window.__promoReady = false
     Promise.all([loadScript(script), loadVoice(script).catch(() => null)])
       .then(async ([data, voice]) => {
         await document.fonts.ready
         if (cancelled) return
-        await stage.load(data, { voice: voice?.durations, aspect })
+        // 腳本有互動點的 demo(課程腳本):把示範清單併進時間軸,和課程播放器同一份算法;沒有 demo 的腳本(宣傳片)原樣
+        const hasDemo = (data.steps as { demo?: unknown }[]).some((x) => Array.isArray(x.demo))
+        const script2: StageScript = hasDemo ? flattenDemos(data, momentsOf(data), voice?.durations) : data
+        // 舞台種類照腳本原本的設定(usesFlatStage;直式一律縮放舞台,和 record-live.mjs 的 FLAT 一致);只有帶 demo 的課程腳本或明寫 flat 的才走 flat,其餘(宣傳片)維持縮放舞台、流程不變
+        const isFlat = aspect === 'landscape' && usesFlatStage(data) && (data.stage === 'flat' || hasDemo || Object.values(data.cast ?? {}).some((c) => c.actor === 'ai-float'))
+        setFlat(isFlat)
+        let stage: ReturnType<typeof createStage>
+        let lastMs = 0
+        if (isFlat) {
+          // 和課程頁一樣:外殼不縮放,影片舞台區是安全區(右側浮動 AI 面板由演員自己排);控制列、字幕等外殼介面用 CSS 藏起來
+          const stageEl = document.createElement('div')
+          stage = createStage(stageEl, { aspect: 'landscape' })
+          const shell = mountShell(host, { stage: stageEl, title: '', layout: 'capsule', flat: true, aspect: 'landscape', globalKeys: false })
+          const safe = host.querySelector<HTMLElement>('.vp-stage')
+          let stopWatch = (): void => {}
+          if (safe) {
+            safe.classList.add('fs-safe')
+            safe.dataset.fsSafe = ''
+            stopWatch = watchSafeArea(host, safe, () => stage.renderAt(lastMs))
+          }
+          destroy = () => {
+            stopWatch()
+            shell.destroy()
+          }
+        } else {
+          stage = createStage(host, { aspect })
+          destroy = () => {}
+        }
+        await stage.load(script2, { voice: voice?.durations, aspect: isFlat ? 'landscape' : aspect })
         if (cancelled) return
         stage.renderAt(0)
-        window.__promo = promoHook(stage)
+        window.__promo = { ...promoHook(stage), flat: isFlat, renderAt: (ms) => { lastMs = ms; stage.renderAt(ms) } }
         window.__promoReady = true
       })
       .catch((e: unknown) => {
@@ -53,12 +87,13 @@ function RecordStage({ script, aspect }: { script: string; aspect: Aspect }) {
       })
     return () => {
       cancelled = true
+      destroy()
     }
   }, [script, aspect])
   const { w, h } = stageSize(aspect)
   return (
-    <div className={styles.record}>
-      <div ref={hostRef} className={styles['record-stage']} style={aspect === 'portrait' ? { width: w, height: h } : undefined} />
+    <div className={flat ? `${styles.record} fs-root ${styles['record-flat']}` : styles.record}>
+      <div ref={hostRef} className={flat ? styles['record-flat-host'] : styles['record-stage']} style={!flat && aspect === 'portrait' ? { width: w, height: h } : undefined} />
       {error && <p role="alert">無法載入：{error}</p>}
     </div>
   )

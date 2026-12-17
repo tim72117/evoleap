@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './CoverDesignerPage.module.css'
-import { drawCover, drawCoverSquare } from './coverDrawing'
+import { drawCover, drawCoverSquare, drawCoverAds } from './coverDrawing'
 
 function openImage(cv: HTMLCanvasElement, label: string): string {
   try {
@@ -23,6 +23,8 @@ export function CoverDesignerPage() {
   const squareRef = useRef<HTMLCanvasElement>(null)
   const [exportMeta, setExportMeta] = useState('')
   const [exportSqMeta, setExportSqMeta] = useState('')
+  const adsRef = useRef<HTMLCanvasElement>(null)
+  const [exportAdsMeta, setExportAdsMeta] = useState('')
 
   useEffect(() => {
     const prevTitle = document.title
@@ -40,6 +42,8 @@ export function CoverDesignerPage() {
     if (cover) drawCover(cover)
     const square = squareRef.current?.getContext('2d')
     if (square) drawCoverSquare(square)
+    const ads = adsRef.current?.getContext('2d')
+    if (ads) drawCoverAds(ads)
   }, [])
 
   return (
@@ -74,6 +78,19 @@ export function CoverDesignerPage() {
             方形封面 800×800（另開分頁可另存）
           </button>
           <span className={styles.resultMeta}>{exportSqMeta}</span>
+        </div>
+
+        <h2 className={styles.sub}>投放廣告課：Google 廣告設定很繁雜嗎？交給 AI 一步步做</h2>
+        <canvas ref={adsRef} className={styles.canvas} width={1000} height={620} />
+        <div className={styles.exportRow}>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => adsRef.current && setExportAdsMeta(openImage(adsRef.current, '投放廣告課封面 1000×620'))}
+          >
+            投放廣告課封面 1000×620（另開分頁可另存）
+          </button>
+          <span className={styles.resultMeta}>{exportAdsMeta}</span>
         </div>
 
         <footer className={styles.footer}>web/src/studio/materials/CoverDesignerPage.tsx · 所有處理都在瀏覽器本機完成</footer>

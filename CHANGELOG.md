@@ -2,6 +2,25 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.95.0] - 2026-12-18
+
+乾淨舞台自動判斷、浮動 AI 的 Mac 基底與工具列版面、擬真 Finder、課程載入畫面。沒有資料庫結構變更,沒有移除或改名的公開符號。**行為變更**見下方「變更」前兩項(部署後,沒寫 `stage` 的已發布腳本中約 130 份會自動改走乾淨舞台,明寫 `"stage": "scaled"` 可保持縮放舞台)。
+
+### 新增
+
+- 演員 `mac-screen`:擬真 macOS 桌面(選單列、Dock、桌面圖示、桌布),窄畫面(≤640px)轉成手機畫面;`ai-float` 沒指定基底時預設用它。
+- `ai-float`:`place`(right/center)、`sessions`(左側 session 清單)、資料夾圖示、細捲軸;`toolbar: "used"` 在工具面板開著時也顯示工具列,工具列藏起來時仍佔位(基底不再突然縮窄)。
+- `finder` 演員改成擬真 macOS Finder(側欄、工具列、欄位、斑馬紋、檔案類型圖示);新增選用 props `sidebar`、`view`、`theme`,舊腳本行為不變。
+- 課程載入畫面 `LessonLoading`(迷你播放器骨架加動畫);管理員的 `StageBadges`(舞台種類與 AI 版本標籤);profit 1.12-ai 封面;devtools 當浮動工具。
+- `/record` 與 `record:live` 能錄課程腳本(合併互動點 demo,乾淨舞台以 1280×720、像素密度 1.5 輸出 1920×1080)。
+
+### 變更
+
+- `usesFlatStage`:沒寫 `stage` 時,用 `ai-float` 的腳本、有互動點(live/demo/interact/cue)或自帶互動(頁面演員、整課 `look: card`)的腳本自動走乾淨舞台;`stage: "scaled"` 例外。
+- 乾淨舞台的 `callout` 不再畫圈選與說明框,改用共通的霧化穿透(`kit.spotlightLayer`);演員自己畫標示的不受影響。
+- 乾淨舞台:全螢幕字卡不再蓋住播放控制列(`.fs-safe` 建立堆疊脈絡)。
+- 直式(portrait)錄影一律用縮放舞台,`RecordPage` 與 `record-live.mjs` 判斷一致。
+
 ## [0.94.1] - 2026-12-17
 
 0.94.0 的部署被 CI 的端對端測試擋下,沒有上線;這一版只修測試,內容同 0.94.0。沒有不相容變更。

@@ -23,14 +23,16 @@
 
 | 欄位 | 型別 | 預設 | 必填 | 狀態 | 語意 | 依據 |
 |---|---|---|---|---|---|---|
-| `base` | `{ actor: string, props?: object }` | 無 | 是 | 穩定 | 基底演員與它的 props。沒寫 `base.actor` → init 丟錯;找不到演員(沒載入或打錯)→ 丟錯。腳本載入時自動載入基底(掃每個 `ai-float` 的 `props.base.actor`) | `model.ts:138-139`、`model.ts:132-134`、`actor.ts:20-23`、`actor.ts:35` |
+| `base` | `{ actor?: string, props?: object }` | `{ actor: "mac-screen" }`(擬真 macOS 桌面,2026-12-18 新增) | 否 | 穩定 | 基底演員與它的 props。沒寫 `base` 或沒寫 `base.actor` → 用 `mac-screen`(`base.props` 交給它);找不到演員(沒載入或打錯)→ 丟錯。腳本載入時自動載入基底(掃每個 `ai-float` 的 `props.base.actor`) | `model.ts:138-139`、`model.ts:132-134`、`actor.ts:20-23`、`actor.ts:35` |
 | `ai` | 物件 | `{}` | 否 | 穩定 | `button`(浮動按鈕字,預設「交給 AI」)，其餘鍵原樣交給 `claude-desktop` 的 props(`title`、`folder`、`branch`、`mode`、`model`、`dark`、`labels`、`cps`…)。**`look` 被強制為 `card`**(`ai.look` 無效) | `actor.ts:52-54`、`actor.ts:64`、`actor.ts:88-89`、`model.ts:76-78` |
 | `ai.looks` | `{ 名稱: 覆蓋 ai 的 props }` | 無 | 否 | 實驗 | 具名的 AI 介面外觀(例如 `chat`、`agent`)。腳本用 `aiLook` 動作切換。聊天版寫 `{ "chat": true }`(Chat 分頁),agent 版寫 `{}`:除了 `chat` 其他 props 都相同時是同一個 Claude 桌面視窗,切換**就地**把分頁在 Chat 與 Code 之間切(不重掛、面板與輸入框不動);其他 props(例如 `title`)不同才整個面板重掛。外觀名稱也可以由提示詞的 `look` 指定:基底帶進來、還沒送出的提示詞指定了 `look` 時,面板先照那個外觀畫(對話區先清空),送出時 state 才真的換外觀。沒寫 `looks` 的腳本行為不變 | `model.ts`、`actor.ts` mountChat |
 | `asks` | `{ <代號>: Ask }` | `{}` | 否 | 穩定 | 提示詞表,見下;每一筆另可寫 `look`(帶入或送出這句時先換成 `ai.looks` 的外觀,對話從空白開始)、`resultCue`(學員按套用、基底演完後發的互動代號 bw:cue) | `model.ts:140-145`;每一筆另可寫 `look`(帶入或送出這句時先換成 `ai.looks` 的外觀,對話從空白開始)、`resultCue`(學員按套用、基底演完後發的互動代號 bw:cue)、`cue`(回覆走完時發的代號)|
 | `triggers` | `[{ on? , target?, ask? }]` | `[]` | 否 | 實驗 | 基底上哪個互動打開面板(`on` CSS 選擇器,連網頁 shadow root 都比;`target` 基底目標名稱);`ask` 指向 `asks` 代號,沒寫只打開面板。每筆要有 `on` 或 `target`,`ask` 要存在,否則 init 丟錯。0 份腳本用 | `model.ts:146-149`、`actor.ts:190-200` |
-| `tools` | `[{ pane, label, icon?, when?, show?, panelShow?, actor?, props?, sync? }]` | `[]` | 否 | 穩定 | 浮動工具列,兩種:(1) 沒寫 `actor`:把基底(要有 `props.tabs`,即 env-tabs 類)的某個分頁改畫成浮在上面的面板(例如終端機),`pane` 要是基底的分頁 id、`tools` 之外要留一個分頁當首頁,否則 init 丟錯;(2) 寫了 `actor`(2026-12-17 新增,向下相容):**獨立工具**,面板裡掛另一位演員(`props` 是它的登場設定,例如 `editor` 的 `look: "vscode"`),`pane` 只是工具代號,基底可以是任何演員(包括沒有分頁的瀏覽器)。共同:`label` 必填、`pane` 不可重複;`icon`:`terminal`、`code`(沒寫或其他 = `box`);`when`:CSS 選擇器,基底畫面看得到時圖示呼吸;`show`:CSS 選擇器,基底畫面看得到才顯示圖示與面板(沒寫一直顯示);`panelShow`:面板另外要看得到這個才畫出來(圖示照 `show`,沒寫同 `show`)。獨立工具專用:`sync` `{ 基底動作名稱: 工具演員的動作 }`,基底做那個動作時工具同步做指定的動作(時間同基底那一步、init 驗證兩邊的動作名稱),工具狀態有變時面板自動打開。`sync` 的值也可以寫成清單 `[{ when?, step }]`:`when` 是基底做完那一步之後的狀態欄位(例如 then-now 的 `{ "mode": "frame", "framed": 2 }`),全部相等才算,第一個符合的 `step` 生效,沒有符合的就不動。找不到 `actor`、`sync` 的名稱不對 → init 丟錯 | `model.ts:151-154`、`model.ts:70`、`actor.ts:65`、`actor.ts:85`、`actor.ts:284-288` |
+| `tools` | `[{ pane, label, icon?, when?, show?, panelShow?, actor?, props?, sync? }]` | `[]` | 否 | 穩定 | 浮動工具列,兩種:(1) 沒寫 `actor`:把基底(要有 `props.tabs`,即 env-tabs 類)的某個分頁改畫成浮在上面的面板(例如終端機),`pane` 要是基底的分頁 id、`tools` 之外要留一個分頁當首頁,否則 init 丟錯;(2) 寫了 `actor`(2026-12-17 新增,向下相容):**獨立工具**,面板裡掛另一位演員(`props` 是它的登場設定,例如 `editor` 的 `look: "vscode"`),`pane` 只是工具代號,基底可以是任何演員(包括沒有分頁的瀏覽器)。共同:`label` 必填、`pane` 不可重複;`icon`:`terminal`、`code`、`devtools`、`folder`(沒寫或其他 = `box`);`when`:CSS 選擇器,基底畫面看得到時圖示呼吸;`show`:CSS 選擇器,基底畫面看得到才顯示圖示與面板(沒寫一直顯示);`panelShow`:面板另外要看得到這個才畫出來(圖示照 `show`,沒寫同 `show`)。獨立工具專用:`sync` `{ 基底動作名稱: 工具演員的動作 }`,基底做那個動作時工具同步做指定的動作(時間同基底那一步、init 驗證兩邊的動作名稱),工具狀態有變時面板自動打開。`sync` 的值也可以寫成清單 `[{ when?, is?, step }]`:`when` 是基底做完那一步之後的狀態欄位(例如 then-now 的 `{ "mode": "frame", "framed": 2 }`),全部相等才算;`is`(2026-12-17 新增)是基底那一步的值,例如 browser `click` 的選擇器,等於它(寫清單 = 其中任一個)才算;第一個符合的 `step` 生效,沒有符合的就不動。獨立工具可以掛 `devtools`(`look: "panel"`,只畫開發者工具面板,見 README 演員表):基底 `click` 某個選擇器時,`sync` 讓面板選到對應節點,例如 `"sync": { "click": [{ "is": "#buy", "step": { "open": "buy" } }] }`。找不到 `actor`、`sync` 的名稱不對 → init 丟錯 | `model.ts:151-154`、`model.ts:70`、`actor.ts:65`、`actor.ts:85`、`actor.ts:284-288` |
 | `avoid`、`tools[].avoid` | `"none"`｜`"shrink"` | `none` | 否 | 實驗 | AI 面板(`avoid`)或該工具面板(`tools[].avoid`)打開時基底怎麼辦:`none` 浮在上面蓋住;`shrink` 量面板佔的位置,基底(`.af-base`)內距讓出同樣大小(寬畫面讓右邊 `--af-dock-r`,窄畫面底部抽屜不讓位、浮在基底上,抽屜高度改 58%),面板仍是浮動的。其他值載入就報錯 |
-| `toolbar` | `"used"` | 無(工具列一直都在) | 否 | 穩定 | `"used"`:浮動工具列等 AI 面板打開過(或已有對話)才出現 | `actor.ts:291`、`model.ts:82-83` |
+| `place` | `"right"`｜`"center"` | `right` | 否 | 實驗 | AI 面板(與獨立工具面板)的水平位置:`right` 靠右浮在工具列旁;`center` 水平置中,兩側都讓出工具列的寬度,不和右側工具列重疊,基底不被擠(`avoid: shrink` 在置中時不讓位)。窄畫面(容器 ≤ 640px,底部抽屜)與手機不受影響。只有靜態 prop,沒有「中途切換」的動作。其他值 → init 丟錯 | `model.ts` initState、`actor.css`(`data-place`) |
+| `sessions` | `boolean`｜`string[]` | 無(不顯示) | 否 | 實驗 | 面板左側顯示 claude-desktop 舊版的 session 側欄(重用它的 `.cd-sidebar`、`.sess` 標記與樣式,和 AI 面板同一個視窗)。`true`:側欄列出 `ai.title`(目前的 session,標示為選取)加 `ai.sessions`;字串陣列:其他 session 的名稱(等同 `ai.sessions`)。列可用鍵盤聚焦(`tabindex=0`、`role=button`)、有 hover 與聚焦樣式,點選不切換(要切換寫 `{ "ai": { "session": "名稱" } }`)。面板所在區域不到 760px(`SESSIONS_MIN_PX`)或手機窄版時不顯示,面板寬度在有側欄時加寬 | `actor.ts`(`data-sessions`)、`actor.css` |
+| `toolbar` | `"used"` | 無(工具列一直都在) | 否 | 穩定 | `"used"`:浮動工具列等 AI 面板打開過(或已有對話)、或有獨立工具開著時才出現 | `actor.ts:291`、`model.ts:82-83` |
 
 `Ask`(`asks.<代號>`;`model.ts:9-24`):
 
@@ -163,7 +165,7 @@
 5. **`ai` 步驟與 `asks` 以提示詞「全文相同」關聯**:腳本直接寫 `{ "ai": { "user": "…" } }` 之後,下一個 `ai` 步驟會把「`prompt` 與那句話完全相同、尚未送出的 ask」標為已送出(`model.ts:236-239`)。兩邊文字差一個標點就不會關聯,建議選項會再列出來(不報錯)。
 6. **`aiSend` 的學員旗標 `auto` 改變語意**:`auto: true` 時 `ask` 的 `select` 被丟掉、只演到第一張確認卡、並設定 `flow`(`model.ts:252-271`)。腳本一般不寫 `auto`(寫了和學員自己點的行為一樣),它是公開欄位但不屬於腳本介面。
 7. **`ai.look` 被 `card` 覆蓋**;`ai.try` 型別上被排除(`model.ts:78`),實際上沒被擋,會傳給 claude-desktop(README 說不支援)。
-8. **`tools` 的 `icon` 寫成 `terminal` 以外的值**:`ICONS[t.icon ?? 'box']`(`actor.ts:26`、`actor.ts:65`)取不到 → 圖示位置顯示 `undefined`(不報錯)。`tools` 只能用在基底有 `props.tabs` 的演員,且至少留一個非工具分頁(`model.ts:152-154`),其他基底丟錯。
+8. **`tools` 的 `icon` 寫成 `terminal`、`code`、`devtools`、`folder` 以外的值**:`ICONS[t.icon ?? 'box']`(`actor.ts:26`、`actor.ts:65`)取不到 → 圖示位置顯示 `undefined`(不報錯)。`tools` 只能用在基底有 `props.tabs` 的演員,且至少留一個非工具分頁(`model.ts:152-154`),其他基底丟錯。
 9. **`aiApply` 只能一次、`aiSend` 不限次數**:同一代號再 `aiApply` 丟錯(`model.ts:292`);重送同一個代號不報錯,`sent` 重複(`model.ts:270`),`ready` 在已套用時不再設。
 10. **內層與外層 `ms`**:`base` 步驟的 `ms` 若寫在內層(`{ "base": { …, "ms": 800 } }`)用於基底演出的長度(`model.ts:183`);寫在外層是整步長度(舞台,`../../stage.ts:436`)。兩處不同。
 11. **`aiChoose` 在 README 動作表(`../../README.md:995-1002`)沒有列**,但程式有(`model.ts:114`)也在 `actor.ts:4` 的檔頭;腳本沒用。
@@ -180,12 +182,16 @@
 
 ## 9. 異動紀錄
 
+- 2026-12-18:`base` 改為選填,沒寫時預設基底是 `mac-screen`(擬真 macOS 桌面,`../mac-screen/INTERFACE.md`);已有明確基底的腳本不受影響。其 Dock 與選單列不是按鈕,工具列避讓不受影響;桌面圖示與選單列右側靠 `--af-reserve-base` 讓出浮動工具列。
+
 | 日期 | 版本 | 說明 |
 |---|---|---|
 | 2026-12-17 | — | 初版規範(改動中,待定稿):依 `actor.ts`、`model.ts` 現況整理,未改程式 |
 | 2026-12-17 | — | 外觀:右側工具列按鈕平時一律不填色(只有圖示線條),對應的面板開著(`aria-expanded="true"`:AI 面板、基底分頁工具、獨立工具)才填深色圓底、圖示反白;展開/收合箭頭不屬於面板,永遠不填色。拿掉原本「交給 AI」平時填黑底的畫法 |
 | 2026-12-17 | — | 新增獨立工具:`tools[]` 可寫 `actor`/`props`/`sync`(面板裡掛另一位演員,基底不需要有分頁),`show`、`panelShow`(選擇器控制圖示與面板),圖示 `code`;新動作 `tool`、`toolOpen`、`toolClose`;新目標 `tool:*`。沒寫 `actor` 的 `tools` 行為不變 |
 | 2026-12-17 | — | flat 舞台(腳本 `"stage": "flat"`)有 ai-float 時,頁面不限制最大內容寬(基底撐滿視窗寬),工具列的位置與 `--af-reserve` 的算法沒有改變(貼視窗右緣、面板讓開) |
+| 2026-12-17 | — | 新增 `place`(`right`｜`center`:面板水平置中)、`sessions`(面板左側 session 側欄,重用 claude-desktop 的側欄)。安全區:flat 舞台下右側工具列與面板留在 `.fs-safe` 內(拿掉往視窗右緣挪的算法,基底仍撐滿、`--af-reserve-base` 照舊讓出膠囊寬度);非 flat 舞台維持原本往外挪的算法。舊 2026-12-17「貼視窗右緣」那一筆作廢 |
+| 2026-12-17 | — | 獨立工具可掛 `devtools`(`look: "panel"`):新圖示 `devtools`;`sync` 清單項目新增 `is`(比對基底那一步的值,例如 click 的選擇器) |
 
 ## 機器可讀規範(給 check-script-interface.mjs)
 
@@ -200,7 +206,9 @@
     "triggers": "experimental",
     "tools": "stable",
     "toolbar": "stable",
-    "avoid": "experimental"
+    "avoid": "experimental",
+    "place": "experimental",
+    "sessions": "experimental"
   },
   "propsOpen": false,
   "stepFields": ["at"],

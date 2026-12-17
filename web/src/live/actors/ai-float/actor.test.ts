@@ -3,6 +3,7 @@ import { ACTORS } from '../index'
 import { ensureActors } from '../lazy'
 import { defineActor, type AnyActor } from '../../types'
 import { applyStep, baseFrameAt, baseState, chatAt, closeStep, dockRoom, DRAWER_MAX_WIDTH, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
+import macScreen from '../mac-screen/actor'
 import { askRequest, type AdsState } from '../ads-console/model'
 
 // 不是網頁的基底:有自己狀態的假演員
@@ -34,7 +35,8 @@ const pad = defineActor<'write', Record<string, unknown>, object, { n: number }>
 beforeAll(async () => {
   ACTORS['test-counter'] = counter as unknown as AnyActor
   ACTORS['test-pad'] = pad as unknown as AnyActor
-  await ensureActors(['ai-float', 'ads-console'])
+  ACTORS['mac-screen'] = macScreen as unknown as AnyActor
+  await ensureActors(['ai-float', 'ads-console', 'mac-screen'])
 })
 
 describe('ai-float 的狀態', () => {
@@ -145,6 +147,12 @@ describe('ai-float 的狀態', () => {
     expect(() => initState({ ...props, avoid: 'shrink' })).not.toThrow()
   })
 
+  it('place 只能寫 right 或 center;sessions 只能是布林或字串陣列', () => {
+    for (const place of ['right', 'center'] as const) expect(() => initState({ ...props, place })).not.toThrow()
+    expect(() => initState({ ...props, place: 'left' as never })).toThrow('place')
+    for (const sessions of [true, false, ['優化首頁', '修 bug']]) expect(() => initState({ ...props, sessions })).not.toThrow()
+    for (const sessions of ['yes', 1, [1], ['']]) expect(() => initState({ ...props, sessions: sessions as never })).toThrow('sessions')
+  })
   it('獨立工具的設定或操作不對就丟錯', () => {
     const t = { pane: 'pad', label: '記事', actor: 'test-pad' }
     expect(() => initState({ ...props, tools: [{ ...t, actor: 'nope' }] })).toThrow('找不到工具演員')
@@ -206,5 +214,15 @@ describe('聊天模式只在腳本用到時注入', () => {
   it('ai.chat 或任一個 look 有 chat:用', () => {
     expect(usesChatMode({ chat: true })).toBe(true)
     expect(usesChatMode({ looks: { a: {}, b: { chat: true } } })).toBe(true)
+  })
+})
+
+describe('ai-float 預設基底', () => {
+  it('沒寫 base 就用 mac-screen,props 照樣交給它;寫了 base 完全照舊', () => {
+    expect(initState({}).base).toMatchObject({ actor: 'mac-screen', start: { appName: 'Finder' } })
+    expect(initState({ base: { props: { appName: '備忘錄' } } }).base).toMatchObject({ actor: 'mac-screen', start: { appName: '備忘錄' } })
+    expect(initState({ base: { actor: 'test-counter' } }).base.actor).toBe('test-counter')
+    const st = run(initState({}), [{ base: { app: '終端機' } }])
+    expect((baseState(st) as { appName: string }).appName).toBe('終端機')
   })
 })

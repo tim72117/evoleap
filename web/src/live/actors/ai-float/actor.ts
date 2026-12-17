@@ -9,9 +9,10 @@ import { kit } from '../../kit'
 import claudeDesktop from '../claude-desktop/actor'
 import { SPARK } from '../../aiAsks'
 import { webSize } from '../../webSize'
+import { safeSize } from '../../flatStage'
 import { isForwarded, isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
 import { ensureActors } from '../lazy'
-import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, dockRoom, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
+import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, dockRoom, baseOf, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
 import './actor.css'
 
 export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
@@ -19,11 +20,14 @@ export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
 /** 腳本裡所有 ai-float 用到的基底演員與獨立工具演員 */
 function baseNames(script: unknown): string[] {
   const cast = (script as { cast?: Record<string, { actor?: string; props?: { base?: { actor?: string }; tools?: { actor?: string }[] } }> } | null)?.cast
-  return Object.values(cast ?? {}).flatMap((c) => (c.actor === 'ai-float' ? [...(c.props?.base?.actor ? [c.props.base.actor] : []), ...(c.props?.tools ?? []).flatMap((t) => (t.actor ? [t.actor] : []))] : []))
+  return Object.values(cast ?? {}).flatMap((c) => (c.actor === 'ai-float' ? [c.props?.base?.actor || DEFAULT_BASE, ...(c.props?.tools ?? []).flatMap((t) => (t.actor ? [t.actor] : []))] : []))
 }
 
+/** 面板所在區域至少這麼寬(px)才顯示左側 session 欄,不然對話被擠得太窄 */
+const SESSIONS_MIN_PX = 760
+
 const icon = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
-const ICONS = { terminal: icon('M5 7l5 5-5 5M13 17h6'), code: icon('M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'), chevron: icon('M15 6l-6 6 6 6'), box: icon('M5 5h14v14H5z') }
+const ICONS = { terminal: icon('M5 7l5 5-5 5M13 17h6'), code: icon('M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'), devtools: icon('M4 4h16v8M4 4v16h8M13 12l7 3-3 1.5L15 20z'), chevron: icon('M15 6l-6 6 6 6'), box: icon('M5 5h14v14H5z'), folder: icon('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z') }
 
 const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
   name: 'ai-float',
@@ -46,15 +50,18 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
   autoFocus: () => undefined,
 
   mount(root, props) {
-    const def = baseDef(props.base.actor)
+    const baseSpec = baseOf(props)
+    const def = baseDef(baseSpec.actor)
     if (def.interrupts) baseInterrupts[def.name] = def.interrupts.bind(def) as (s: Step) => boolean
     const asks = props.asks ?? {}
     const { button, looks, ...ai } = props.ai ?? {}
     // AI 介面一律是 claude-desktop。ai.looks 是具名的外觀({ 名稱: 覆蓋 ai 的 props }),腳本用 aiLook 動作切換(沒寫 looks 就沒有這個功能);
     // 聊天版寫 { chat: true }:除了 chat 其他 props 相同時就地切換 Chat 分頁,不重掛
+    // sessions: 字串陣列就是其他 session 的名稱(同 ai.sessions);側欄的標記與樣式沿用 claude-desktop
+    const sessionsOn = !!props.sessions
     const chatOf = (look: string | null): { actor: typeof claudeDesktop; props: typeof ai } => {
       const o = (look && looks?.[look]) || {}
-      return { actor: claudeDesktop, props: { ...ai, ...o } as typeof ai }
+      return { actor: claudeDesktop, props: { ...ai, ...(Array.isArray(props.sessions) ? { sessions: props.sessions } : {}), ...o } as typeof ai }
     }
     root.classList.add('A-ai-float')
     const esc = kit.esc
@@ -63,7 +70,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     const paneTools = tools.filter((t) => !t.actor)
     const actorTools = tools.filter((t) => !!t.actor)
     const hidden = ['af:send', ...Object.keys(asks).map((id) => `af:ask:${id}`)].map((n) => `<button type="button" hidden tabindex="-1" data-t="${esc(n)}"></button>`).join('')
-    root.innerHTML = `${hidden}<div class="af-wrap" data-open="false">
+    root.innerHTML = `${hidden}<div class="af-wrap" data-open="false" data-place="${props.place === 'center' ? 'center' : 'right'}" data-sessions="false">
       <div class="af-base"><div class="af-base-host" data-flow></div></div>
       <div class="af-bar" role="toolbar" aria-label="浮動工具" aria-orientation="vertical" data-expanded="false">
         <button type="button" class="af-tool af-bar-toggle" aria-expanded="false" aria-label="展開工具列">${ICONS.chevron}<span>收合</span></button>
@@ -85,11 +92,11 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     const baseHost = q('.af-base-host')
     const chatHost = q('.af-chat-host')
     // 照固定舞台尺寸設計的基底(不是一般網頁排版的演員):照 1920×1080 掛上,整個縮放進來
-    const look = props.base.props?.look
+    const look = baseSpec.props?.look
     const fixed = !def.page && look !== 'card' && look !== 'board'
     if (fixed) baseHost.classList.add('af-fixed')
     // 浮動工具的分頁交給基底畫成浮動面板(env-tabs 的 float)
-    const base = def.mount(baseHost, { ...props.base.props, ...(paneTools.length ? { float: paneTools.map((t) => t.pane) } : {}) }) as ActorInstance<unknown>
+    const base = def.mount(baseHost, { ...baseSpec.props, ...(paneTools.length ? { float: paneTools.map((t) => t.pane) } : {}) }) as ActorInstance<unknown>
     // 獨立工具:各自的演員掛在自己的浮動面板裡(和 AI 面板同位置,同時間只開一個)
     const toolActors = new Map<string, { inst: ActorInstance<unknown>; panel: HTMLElement; def: AnyActor }>()
     for (const t of actorTools) {
@@ -295,12 +302,14 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
 
     /** 工具列不要蓋到基底自己的按鈕(連網頁裡的):垂直置中會蓋到就往上或往下挪 */
     const avoid = (): void => {
-      // 工具列固定在視窗右緣(這一格左右有留白時往外挪,只在它佔了大半個視窗時),開合面板不移動
+      // 工具列留在安全區內(flat 舞台:這一格就是安全區,不往外挪;其他舞台這一格左右有留白、又佔了大半個視窗時,才往外挪到視窗右緣),開合面板不移動
       const box = wrap.getBoundingClientRect()
       const scale = box.width / (wrap.offsetWidth || 1) || 1
       const page = document.documentElement.clientWidth
-      const gap = box.width > page * 0.6 ? Math.max(0, (page - box.right) / scale) : 0
+      const gap = !safeSize(root).flat && box.width > page * 0.6 ? Math.max(0, (page - box.right) / scale) : 0
       bar.style.right = gap ? `calc(${-gap.toFixed(1)}px + max(0.4em, env(safe-area-inset-right)))` : ''
+      // session 側欄:面板所在區域夠寬才顯示(窄畫面與手機不顯示)
+      wrap.dataset.sessions = String(sessionsOn && wrap.clientWidth >= SESSIONS_MIN_PX)
       // 浮動面板讓出工具列伸進這一格的寬度
       const reserve = bar.offsetWidth + 14 - gap
       root.style.setProperty('--af-reserve', `max(1em, calc(${reserve.toFixed(1)}px + env(safe-area-inset-right)))`)
@@ -348,9 +357,16 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
         b.setAttribute('aria-expanded', String(isOpen))
         b.classList.toggle('af-attend', !isOpen && on && !busy && !!t.when && find(t.when).some(visible))
       }
+      // session 側欄的列(claude-desktop 每次重畫都換掉):可用鍵盤聚焦,hover 與聚焦樣式在 actor.css
+      for (const r of chatHost.querySelectorAll<HTMLElement>('.cd-sessions .sess')) {
+        r.tabIndex = 0
+        r.setAttribute('role', 'button')
+        if (r.classList.contains('on')) r.setAttribute('aria-current', 'true')
+      }
       toolClose.hidden = !tool && !panelShown
-      // toolbar: 'used' 的課:打開過 AI 面板才出現浮動工具列
-      q('.af-bar').hidden = props.toolbar === 'used' && !state.open && !state.chat.length
+      // toolbar: 'used' 的課:打開過 AI 面板、或開著任一獨立工具時才出現浮動工具列(工具開著卻沒有工具列,面板會蓋到右緣、也沒有地方切換)
+      // 用 visibility 藏(不用 hidden):工具列藏著時仍佔位,基底讓出的寬度不會在它出現的那一刻突然縮窄
+      q('.af-bar').dataset.off = String(props.toolbar === 'used' && !state.open && !state.chat.length && !state.panel && !tool && !panelShown)
       wrap.dataset.panel = String(!!tool || panelShown || wrap.dataset.open === 'true')
       avoid()
       makeRoom(panelShown)
@@ -358,7 +374,9 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     /** avoid: shrink 的面板開著時:量面板佔的位置,基底(.af-base)的內距讓出同樣大小;寬畫面讓右邊,窄畫面(底部抽屜)讓下方 */
     const makeRoom = (toolShown: boolean): void => {
       let el: HTMLElement | null = null
-      if (wrap.dataset.open === 'true') el = props.avoid === 'shrink' ? panel : null
+      // 置中的面板不讓位(基底從右邊縮的算法對置中沒有意義)
+      if (props.place === 'center') el = null
+      else if (wrap.dataset.open === 'true') el = props.avoid === 'shrink' ? panel : null
       else if (toolShown && state?.panel) {
         const t = tools.find((x) => x.pane === state!.panel)
         el = t?.avoid === 'shrink' ? toolActors.get(t.pane)?.panel ?? null : null

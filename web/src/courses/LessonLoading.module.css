@@ -1,0 +1,198 @@
+/* 單課頁讀取中(LessonLoading.tsx):縮小版播放器 + 光掃過 + 呼吸點 */
+.wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 20px 56px;
+  min-height: 60vh;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  /* 太快讀完就不要閃一下:等一下才淡入 */
+  opacity: 0;
+  animation: ll-in 0.35s ease 0.25s forwards;
+}
+
+.player {
+  display: grid;
+  gap: 14px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bone {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--site-code-bg);
+}
+
+/* 光掃過:一道淡淡的亮帶從左到右,所有骨架共用同一個節奏 */
+.bone::after,
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--site-surface, #fff) 70%, transparent) 50%, transparent 80%);
+  animation: ll-sweep 1.8s ease-in-out infinite;
+}
+
+.pill {
+  width: 84px;
+  height: 34px;
+}
+
+.title {
+  width: min(320px, 46%);
+  height: 18px;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  max-height: 62vh;
+  border: 1px solid var(--site-border);
+  border-radius: 18px;
+  background: var(--site-code-bg);
+}
+
+.bar {
+  position: absolute;
+  left: 22px;
+  bottom: 20px;
+  width: 34%;
+  height: 10px;
+  background: color-mix(in srgb, var(--site-border) 70%, transparent);
+}
+
+.dots {
+  display: flex;
+  gap: 9px;
+  z-index: 1;
+}
+
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--site-accent, #2f7d32);
+  opacity: 0.25;
+  animation: ll-breathe 1.2s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--site-code-bg);
+}
+
+.run {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28%;
+  border-radius: inherit;
+  background: var(--site-accent, #2f7d32);
+  opacity: 0.55;
+  animation: ll-run 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+.time {
+  flex: none;
+  width: 72px;
+  height: 14px;
+}
+
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--site-muted);
+}
+
+@keyframes ll-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ll-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ll-breathe {
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes ll-run {
+  from {
+    left: -28%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap {
+    opacity: 1;
+    animation: none;
+  }
+  .bone::after,
+  .stage::after,
+  .dots i,
+  .run {
+    animation: none;
+  }
+  .run {
+    left: 0;
+  }
+  .dots i {
+    opacity: 0.6;
+  }
+}
+
+@media (max-width: 640px) {
+  .wrap {
+    padding: 20px 14px 40px;
+  }
+  .stage {
+    border-radius: 14px;
+  }
+}
