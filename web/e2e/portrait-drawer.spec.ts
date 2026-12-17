@@ -6,11 +6,12 @@ test.use({ viewport: { width: 390, height: 844 } })
 // 先登入(前五課免登入預覽,其他課要登入;這裡用的 0.1 是免費預覽,登入後一樣看得到)
 test.beforeEach(async ({ page }) => loginAsNewStudent(page))
 
-test('直式:舞台是直式,下面是圖示工具列(播放、下一課)', async ({ page }) => {
+test('直式:舞台是直式,下面是圖示工具列(播放、倍速;不放上下課)', async ({ page }) => {
   await page.goto('/courses/software/1?aspect=portrait')
   await expect(page.locator('.vp.vp-portrait')).toBeVisible()
   await expect(page.locator('.live-stage.portrait')).toBeAttached()
-  await expect(page.getByRole('link', { name: /^下一課/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^下一課/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '播放速度' }).last()).toBeVisible()
   await expect(page.locator('h1')).toHaveCount(1)
 })
 

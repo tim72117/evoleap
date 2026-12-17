@@ -45,8 +45,15 @@ test('主題課程 → 課程地圖卡片 → 課程總覽 → 單課 → 下一
   await expectHeadMatches(page, request, '/courses/software/2')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('測試單課 software/0.2')
 
-  // 下一課:連結在播放器控制列(手機是底部工具列)
-  await page.getByRole('link', { name: /^下一課/ }).first().dispatchEvent('click')
+  // 下一課:連結在播放器控制列(手機直拿的底部工具列不放上下課,改從課程總覽進第 3 課)
+  const phone = testInfo.project.name === 'mobile'
+  if (phone) {
+    await expect(page.getByRole('link', { name: /^下一課/ })).toHaveCount(0)
+    await page.getByRole('link', { name: /^← 課程|^課程$/ }).first().click()
+    await page.locator('main ol a[href="/courses/software/3"]').click()
+  } else {
+    await page.getByRole('link', { name: /^下一課/ }).first().dispatchEvent('click')
+  }
   await expectHeadMatches(page, request, '/courses/software/3')
 
   // 第 2、3 課都是互動版,沒有網站頁首與麵包屑:從左上角「← 課程」回課程總覽,再點頁首左上角的標誌回首頁
@@ -278,7 +285,7 @@ test('主題課程頁:不放影片預覽,開始第一課連到序章', async ({ 
   expect(errors).toEqual([])
 })
 
-test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }) => {
+test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }, testInfo) => {
   const errors = collectErrors(page)
   await page.goto('/topics')
   const card = page.locator('article').filter({ has: page.getByRole('heading', { name: '測試主題丁', exact: true }) })
@@ -304,7 +311,10 @@ test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標
   await row('測試單課 web/0.1').getByRole('link').click()
   await expect(page).toHaveURL(/\/courses\/web\/0-1$/)
   await expect(page.locator('.vp')).toBeVisible()
-  await expect(page.getByRole('link', { name: '下一課：第 0.2 課 →' }).first()).toHaveAttribute('href', '/courses/web/0-2')
+  // 手機直拿的底部工具列不放上下課
+  const nextLink = page.getByRole('link', { name: '下一課：第 0.2 課 →' }).first()
+  if (testInfo.project.name === 'mobile') await expect(nextLink).toHaveCount(0)
+  else await expect(nextLink).toHaveAttribute('href', '/courses/web/0-2')
   await expect(page.locator('main').getByRole('link', { name: '登入或註冊' })).toHaveCount(0)
   expect(errors).toEqual([])
 })
