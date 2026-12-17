@@ -27,7 +27,7 @@ let seo, routes
 try {
   seo = await vite.ssrLoadModule('/src/seo/build.ts')
   const { routes: publicRoutes } = await vite.ssrLoadModule('/src/App.tsx')
-  const { internalRoutes } = await vite.ssrLoadModule('/src/studio/StudioApp.tsx')
+  const { allInternalRoutes: internalRoutes } = await vite.ssrLoadModule('/src/studio/StudioApp.tsx')
   routes = [...publicRoutes, ...internalRoutes]
 } finally {
   await vite.close()

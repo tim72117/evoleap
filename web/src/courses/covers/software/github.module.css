@@ -1,0 +1,19 @@
+/* 貢獻圖:鋪在上緣,往左淡出;Invertocat:靠右下,淡淡的底紋(都在底色之上、文字之下) */
+.graph {
+  position: absolute;
+  right: 3%;
+  top: 8%;
+  width: 62%;
+  height: auto;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 60%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 60%);
+}
+.mark {
+  position: absolute;
+  right: -5%;
+  bottom: -22%;
+  width: 46%;
+  height: auto;
+  opacity: 0.12;
+}

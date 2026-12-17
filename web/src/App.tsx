@@ -17,6 +17,8 @@ import { NotFoundPage } from './site/NotFoundPage'
 // 研發基地(/studio、/docs、/materials)是獨立的 chunk,放在 assets/internal/,由 Go server 限管理員下載。
 // 不要從公開頁面靜態 import src/studio/ 底下的東西(studio/interactive 除外),vite.config.ts 會讓 build 失敗。
 const StudioApp = lazy(() => import('./studio/StudioApp'))
+// 宣傳影片錄影掛鉤頁(/record)也是內部 chunk,獨立於研發基地(src/record/,同樣放在 assets/internal/)。
+const RecordApp = lazy(() => import('./record/RecordApp'))
 
 // scripts/seo.mjs 會檢查這裡與 studio/StudioApp 的 internalRoutes 的每個路由在 SEO 資料裡都有一筆。
 export const routes = [...homeRoutes, ...courseRoutes, ...legalRoutes, ...authRoutes, ...memberRoutes, ...adminRoutes, ...gitPracticeRoutes]
@@ -42,7 +44,7 @@ function Fallback() {
   return (
     <StudioBoundary>
       <Suspense fallback={null}>
-        <StudioApp />
+        {pathname === '/record' || pathname.startsWith('/record/') ? <RecordApp /> : <StudioApp />}
       </Suspense>
     </StudioBoundary>
   )

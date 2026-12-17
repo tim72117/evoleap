@@ -1,0 +1,20 @@
+/* 演員 muse-hub:軟體環繞。動畫全由 actor.ts 依時間設定,這裡不用 animation/transition。
+   設計座標 1080×1500,整體等比縮放置中;--u 是 1 個設計單位的長度。 */
+.A-muse-hub { width: 100%; height: 100%; container: mh / size; display: grid; place-items: center; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.A-muse-hub { background: radial-gradient(ellipse 80% 50% at 50% 50%, #2a2f6e 0%, #141838 45%, #080a18 100%); }
+.A-muse-hub .mh-box { position: relative; overflow: visible; width: min(100cqw, calc(60cqh * 1080 / 1500)); aspect-ratio: 1080 / 1500; transform: translateY(-4cqh); container: mhb / size; --u: calc(100cqw / 1080); }
+.A-muse-hub .mh-sky { position: absolute; inset: 0; }
+.A-muse-hub .mh-links { position: absolute; inset: 0; width: 100%; height: 100%; }
+.A-muse-hub .mh-app { position: absolute; width: calc(220 * var(--u)); text-align: center; font-size: calc(30 * var(--u)); font-weight: 700; letter-spacing: calc(2 * var(--u)); color: #cfd4f5; }
+.A-muse-hub .mh-icon { position: relative; width: calc(156 * var(--u)); height: calc(156 * var(--u)); margin: 0 auto calc(16 * var(--u)); border-radius: calc(35 * var(--u)); }
+.A-muse-hub .mh-icon img { display: block; width: 100%; height: 100%; border-radius: calc(35 * var(--u)); }
+.A-muse-hub .mh-done { position: absolute; right: calc(-12 * var(--u)); top: calc(-12 * var(--u)); width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: 50%; background: linear-gradient(160deg, #4ee6a8, #129c68); border: calc(4 * var(--u)) solid #0d1027; color: #fff; font: 700 calc(26 * var(--u)) sans-serif; font-style: normal; display: flex; align-items: center; justify-content: center; opacity: 0; box-sizing: border-box; }
+.A-muse-hub .mh-core { position: absolute; width: calc(280 * var(--u)); height: calc(280 * var(--u)); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 28%, #fff, #e6e8ff 55%, #b9bdf5); box-shadow: inset 0 calc(-14 * var(--u)) calc(34 * var(--u)) rgba(80, 80, 200, .3), 0 0 0 calc(14 * var(--u)) rgba(140, 145, 255, .14), 0 0 calc(120 * var(--u)) rgba(120, 130, 255, .75); }
+.A-muse-hub .mh-core img { width: 60%; height: auto; display: block; }
+.A-muse-hub .mh-ring { position: absolute; width: calc(280 * var(--u)); height: calc(280 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #9ea4ff; box-sizing: border-box; }
+.A-muse-hub .mh-status { position: absolute; left: 0; right: 0; top: calc(1282 / 1500 * 100%); display: flex; justify-content: center; }
+.A-muse-hub .mh-status > div { width: calc(640 * var(--u)); padding: calc(24 * var(--u)) calc(34 * var(--u)) calc(22 * var(--u)); box-sizing: border-box; border-radius: calc(34 * var(--u)); background: rgba(255, 255, 255, .09); border: calc(2 * var(--u)) solid rgba(255, 255, 255, .18); box-shadow: 0 calc(20 * var(--u)) calc(50 * var(--u)) rgba(0, 0, 0, .35); color: #fff; text-align: center; }
+.A-muse-hub .mh-status small { display: block; font-size: calc(26 * var(--u)); color: #9fa7d8; letter-spacing: calc(3 * var(--u)); }
+.A-muse-hub .mh-status b { display: block; font-size: calc(40 * var(--u)); line-height: 1.5; }
+.A-muse-hub .mh-status p { height: calc(8 * var(--u)); margin: calc(12 * var(--u)) 0 0; border-radius: calc(8 * var(--u)); background: rgba(255, 255, 255, .14); overflow: hidden; }
+.A-muse-hub .mh-status p i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6f7bff, #45d6e0); }

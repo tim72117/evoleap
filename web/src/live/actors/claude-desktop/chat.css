@@ -1,0 +1,13 @@
+/* 聊天模式(props.chat / chatMode):同一個 Claude 桌面視窗,標題列分頁選在 Chat。外框、標題列、分頁列、視窗圓角都沿用 claude-desktop,
+   這裡只改內容區:使用者氣泡、✻ 回覆、圓角輸入框、輸入框下排隱藏資料夾/分支/模式。選擇器都以 .A-claude-chat 開頭;不用 CSS 動畫。 */
+.A-claude-chat.card .cd-log { gap: 1.1em; }
+.A-claude-chat.card .user { max-width: 85%; padding: 0.6em 1em; border-radius: 1.2em; background: var(--user-bg); }
+.A-claude-chat.card .say { position: relative; padding-left: 1.7em; line-height: 1.65; }
+.A-claude-chat.card .say::before { content: "✻"; position: absolute; left: 0; top: 0; font-size: 1.15em; line-height: 1.43; color: var(--claude); }
+/* 輸入框:圓角大框,下排只留「+」、模型名、送出鈕 */
+.A-claude-chat.card .cd-composer { border-radius: 1.4em; }
+.A-claude-chat.card .cd-input { min-height: 2.6em; }
+.A-claude-chat.card .cd-bar .cd-folder, .A-claude-chat.card .cd-bar .cd-branch, .A-claude-chat.card .cd-bar .cd-mode, .A-claude-chat.card .cd-bar .cm-mic { display: none; }
+.A-claude-chat.card:not(.try) .cm-plus { display: inline-grid; }
+.A-claude-chat.card .cm-model { font-size: 0.85em; color: var(--dim); }
+.A-claude-chat.card .cd-send { border-radius: 0.8em; background: var(--claude); }

@@ -19,6 +19,7 @@
 // 互動點的自動示範台詞(demoNarration)也是。
 //   --api http://127.0.0.1:8190   改向別台伺服器取(預設 https://evoleap.io)
 //   --dir 資料夾                   改讀本機資料夾(還沒上傳的草稿),清單寫在腳本旁邊
+//   --draft                        優先讀伺服器上的草稿(沒有草稿的腳本退回已發布版本,啟動時逐檔印出來源);清單只寫在本機,不能和 --push、--batch 一起用
 //   --push                         產生後把 .voice.json 上傳回伺服器(沿用腳本屬於哪一課);沒加只寫在本機並印出上傳指令
 // 產生結果:
 //   l0/0.0-tools.voice.json   旁白文字 → { file, ms, levels }(levels:每 50ms 音量 0..9,要 ffmpeg;沿用的音檔保留原值;舞台用 ms 排時間,課程頁播 file);暫存在 web/recordings/live/<主機>/
@@ -487,6 +488,7 @@ async function build(rel, audio) {
 async function main() {
   if (flag('sample')) return sample()
   if (flag('collect')) return collectBatch(apiKey())
+  if (common.draft && (common.push || flag('batch'))) die('--draft 讀的是草稿,不能和 --push、--batch 一起用(清單會上傳或排進批次,對象是已發布版本)')
   source = openSource(common)
   const named = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['max-sec', 'limit', 'voices', 'sample'].includes(args[i - 1].slice(2))))
   const targets = flag('all') ? (await source.paths()).filter((f) => !isManifest(f)) : named.map(normalizeRel)

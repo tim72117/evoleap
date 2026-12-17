@@ -95,3 +95,13 @@ describe('claude-desktop 的介面語言(lang/<語言>.json)', () => {
     expect(() => actor.init!({ lang: 'fr' })).toThrow('lang/fr.json')
   })
 })
+
+describe('claude-desktop 的聊天模式(chatMode)', () => {
+  it('chatMode 是動作:不佔時間、不影響 session 狀態,值可 true / false', () => {
+    expect(actor.kinds).toContain('chatMode')
+    expect(actor.duration('chatMode', { chatMode: true }, { look: 'card' }, undefined)).toBe(1)
+    const st = start()
+    expect(actor.apply!(st, 'chatMode', { chatMode: true })).toEqual(st)
+    expect(actor.apply!(st, 'chatMode', { chatMode: false })).toEqual(st)
+  })
+})

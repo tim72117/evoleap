@@ -29,6 +29,8 @@ export type CoverOverrides = {
   hue?: number
   /** 版型 bigmark 的大字底紋;預設是課號 */
   mark?: string
+  /** 直接指定配色變數(--bg 底色、--fg 字色、--hl 強調色),蓋過 tone 的預設;品牌配色用 */
+  vars?: { '--bg'?: string; '--fg'?: string; '--hl'?: string }
 }
 
 /** 「準備工具：安裝 AI 程式助手並設定權限」→ 小標「準備工具」、大標「安裝 AI 程式助手並設定權限」 */
@@ -49,7 +51,7 @@ export function PosterCover({ id, title, summary, mark, children, art, ...o }: {
   const hit = o.highlight ?? words.find((w) => head.includes(w) && w !== head)
   const parts = hit && head.includes(hit) ? head.split(hit) : [head]
   const hue = o.hue ?? ((seed >>> 8) % 6) * 60
-  const style = { '--hue': `${hue}deg`, '--tilt': `${((seed >>> 12) % 3) * 6 - 6}deg` } as React.CSSProperties
+  const style = { '--hue': `${hue}deg`, '--tilt': `${((seed >>> 12) % 3) * 6 - 6}deg`, ...o.vars } as React.CSSProperties
   return (
     <div className={`${styles.poster} ${styles[layout]} ${styles[tone]}`} style={style}>
       <div className={styles.bg} aria-hidden="true" />

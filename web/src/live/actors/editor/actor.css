@@ -56,3 +56,86 @@
 /* AI 補全的灰色建議(還沒接受) */
 .A-editor .ed-ghost { color: #7d8590; font-style: italic; white-space: pre; }
 .A-editor .ed-ghost-row .ed-num { opacity: .5; }
+
+/* 手打時的滑鼠(回頭點到要補的位置):從右下方移過來,按下時縮一下。位置由 --away(1 到 0)決定 */
+.A-editor .ed-mouse { display: inline-block; width: 0; height: 0; position: relative; z-index: 3; }
+.A-editor .ed-mouse::after {
+  content: ''; position: absolute; left: calc(var(--away) * 9em); top: calc(var(--away) * 6em - 0.2em);
+  width: 1.1em; height: 1.5em; background: #fff; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+  clip-path: polygon(0 0, 0 82%, 24% 63%, 40% 100%, 58% 92%, 42% 57%, 76% 57%);
+}
+.A-editor .ed-mouse.press::after { transform: scale(0.8); transform-origin: top left; }
+
+/* look: vscode(浮動工具用的 VS Code 風格小面板;theme: dark 預設、light)。字級跟著外面給的(浮動面板是 16px) */
+.A-editor.ed-vscode {
+  --ed-bg: #1e1e1e; --ed-tabs: #252526; --ed-tab-on: #1e1e1e; --ed-tab-fg: #969696; --ed-fg: #d4d4d4; --ed-act: #333333; --ed-act-fg: #858585;
+  --ed-num: #6e7681; --ed-num-on: #c6c6c6; --ed-cur: rgba(255, 255, 255, 0.05); --ed-status: #007acc; --ed-line: #2b2b2b; --ed-edge: #3c3c3c;
+  --ed-c-tag: #569cd6; --ed-c-attr: #9cdcfe; --ed-c-str: #ce9178; --ed-c-sel: #d7ba7d; --ed-c-n: #b5cea8; --ed-c-kw: #c586c0; --ed-caret: #aeafad; --ed-ghost: #7d8590;
+  font-size: inherit; color: var(--ed-fg);
+}
+.A-editor.ed-vscode[data-theme="light"] {
+  --ed-bg: #ffffff; --ed-tabs: #f3f3f3; --ed-tab-on: #ffffff; --ed-tab-fg: #6f6f6f; --ed-fg: #333333; --ed-act: #2c2c2c; --ed-act-fg: #c5c5c5;
+  --ed-num: #a0a0a0; --ed-num-on: #0b216f; --ed-cur: rgba(0, 0, 0, 0.04); --ed-line: #e5e5e5; --ed-edge: #d4d4d4;
+  --ed-c-tag: #800000; --ed-c-attr: #e50000; --ed-c-str: #a31515; --ed-c-sel: #800000; --ed-c-n: #098658; --ed-c-kw: #af00db; --ed-caret: #000000; --ed-ghost: #8a8a8a;
+}
+.A-editor.ed-vscode .ed-window { background: var(--ed-bg); border: 1px solid var(--ed-edge); border-radius: 0.7em; box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.35); }
+.A-editor.ed-vscode .ed-vsmain { flex: 1; min-height: 0; display: flex; }
+.A-editor.ed-vscode .ed-act { flex: none; width: 2.8em; display: flex; flex-direction: column; align-items: center; gap: 1.1em; padding-top: 0.9em; background: var(--ed-act); color: var(--ed-act-fg); }
+.A-editor.ed-vscode .ed-act svg { width: 1.45em; height: 1.45em; }
+.A-editor.ed-vscode .ed-act svg:first-child { color: #fff; }
+.A-editor.ed-vscode .ed-tabs { min-height: 2.4em; background: var(--ed-tabs); overflow: hidden; }
+.A-editor.ed-vscode .ed-tab { padding: 0 1.1em; font-size: 0.82em; color: var(--ed-tab-fg); border-right: 1px solid var(--ed-line); }
+.A-editor.ed-vscode .ed-tab.on { background: var(--ed-tab-on); color: var(--ed-fg); box-shadow: inset 0 2px 0 var(--ed-status); }
+.A-editor.ed-vscode .ed-code { padding: 0.5em 0; background: var(--ed-bg); }
+.A-editor.ed-vscode .ed-lines { font-size: 0.8em; line-height: 1.6; }
+.A-editor.ed-vscode .ed-row.cur { background: var(--ed-cur); }
+.A-editor.ed-vscode .ed-num { width: 3em; padding-right: 1em; color: var(--ed-num); }
+.A-editor.ed-vscode .ed-row.cur .ed-num { color: var(--ed-num-on); }
+.A-editor.ed-vscode .ed-caret { background: var(--ed-caret); }
+.A-editor.ed-vscode .ed-empty { color: var(--ed-num); }
+.A-editor.ed-vscode .ed-tag { color: var(--ed-c-tag); }
+.A-editor.ed-vscode .ed-attr, .A-editor.ed-vscode .ed-prop { color: var(--ed-c-attr); }
+.A-editor.ed-vscode .ed-str { color: var(--ed-c-str); }
+.A-editor.ed-vscode .ed-sel { color: var(--ed-c-sel); }
+.A-editor.ed-vscode .ed-n { color: var(--ed-c-n); }
+.A-editor.ed-vscode .ed-kw { color: var(--ed-c-kw); }
+.A-editor.ed-vscode .ed-ghost { color: var(--ed-ghost); }
+.A-editor.ed-vscode .ed-mouse::after { background: var(--ed-fg); filter: drop-shadow(0 0 1px var(--ed-bg)) drop-shadow(0 0 1px var(--ed-bg)); }
+.A-editor.ed-vscode .ed-status { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 1.9em; padding: 0 0.9em; font-size: 0.78em; color: #fff; background: var(--ed-status); }
+.A-editor.ed-vscode .ed-status[hidden] { display: none; }
+/* 終端機(props.terminal):底部、有結果時才佔高度 */
+.A-editor.ed-vscode .ed-term { flex: none; display: flex; flex-direction: column; min-height: 0; max-height: 46%; border-top: 1px solid var(--ed-edge); background: var(--ed-bg); }
+.A-editor.ed-vscode .ed-term[hidden] { display: none; }
+.A-editor.ed-vscode .ed-term-bar { flex: none; padding: 0.25em 0.9em; font-size: 0.72em; letter-spacing: 0.08em; color: var(--ed-num-on); text-transform: uppercase; }
+.A-editor.ed-vscode .ed-term-out { overflow: auto; padding: 0 0.9em 0.6em; font-size: 0.82em; color: var(--ed-fg); }
+.A-editor.ed-vscode .ed-term-out:empty { display: none; }
+.A-editor.ed-vscode .ed-how { margin: 0 0 0.4em; color: var(--ed-num-on); }
+.A-editor.ed-vscode .ed-tl { list-style: none; margin: 0; padding: 0; }
+.A-editor.ed-vscode .ed-tl li { display: flex; gap: 0.6em; }
+.A-editor.ed-vscode .ed-tl li b { width: 1em; text-align: center; }
+.A-editor.ed-vscode .ed-tl li[data-s="pass"] b { color: #4ec275; }
+.A-editor.ed-vscode .ed-tl li[data-s="fail"] b { color: #f2655a; }
+.A-editor.ed-vscode .ed-tl li[data-s="wait"], .A-editor.ed-vscode .ed-tl li[data-s="skip"] { opacity: 0.5; }
+.A-editor.ed-vscode .ed-tl em { display: block; font-style: normal; color: #f2655a; }
+.A-editor.ed-vscode .ed-sum { margin: 0.5em 0 0; font-weight: 600; }
+.A-editor.ed-vscode .ed-sum[data-ok="1"] { color: #4ec275; }
+.A-editor.ed-vscode .ed-sum[data-ok="0"] { color: #f2655a; }
+.A-editor.ed-vscode .ed-df { display: flex; gap: 0.6em; font-family: ui-monospace, Consolas, monospace; white-space: pre; }
+.A-editor.ed-vscode .ed-df.del { color: #f2655a; background: rgba(242, 101, 90, 0.12); }
+.A-editor.ed-vscode .ed-df.add { color: #4ec275; background: rgba(78, 194, 117, 0.12); }
+.A-editor.ed-vscode .ed-run { font: inherit; padding: 0.35em 1em; border: 0; border-radius: 0.3em; color: #fff; background: var(--ed-status); cursor: pointer; display: none; }
+[data-pressable] .A-editor.ed-vscode .ed-run { display: inline-block; }
+[data-pressable] .A-editor.ed-vscode .ed-term-out:has(.ed-run) { display: block; }
+/* 存檔、打開(props.buttons)與標出來的行(play 的 mark)、點擊用的滑鼠位置 */
+.A-editor.ed-vscode .ed-pane.ed-hasbtns { position: relative; }
+.A-editor.ed-vscode .ed-btns { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 0.5em; height: 2.4em; padding: 0 0.7em; }
+.A-editor.ed-vscode .ed-btn { position: relative; padding: 0.15em 0.8em; font-size: 0.78em; color: var(--ed-fg); border: 1px solid var(--ed-edge); border-radius: 999px; background: var(--ed-bg); white-space: nowrap; }
+.A-editor.ed-vscode .ed-btn.done { color: var(--ed-tab-fg); }
+.A-editor.ed-vscode .ed-btn .ed-mouse, .A-editor.ed-vscode .ed-ptr .ed-mouse { position: absolute; left: 55%; top: 60%; }
+.A-editor.ed-vscode .ed-ptr { position: absolute; left: 45%; top: 45%; width: 0; height: 0; }
+.A-editor.ed-vscode .ed-ptr .ed-mouse { left: 0; top: 0; }
+.A-editor.ed-vscode .ed-row.ed-mark { background: rgba(250, 204, 21, 0.28); }
+/* 面板窄(手機):字再小一點,一行才放得下 */
+@container (max-width: 640px) {
+  .A-editor.ed-vscode { font-size: 12px; }
+}

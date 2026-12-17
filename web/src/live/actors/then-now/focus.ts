@@ -3,19 +3,12 @@ import type { ChatStage } from './chatEra'
 
 /** work = 打程式、聊天、測試清單那一區;view = 網頁預覽 */
 export type Area = 'work' | 'view'
-/** 工作區裡面再分:聊天或編輯器(只有對話式 AI 用到) */
-export type ChatPart = 'chat' | 'editor'
-
-/** 對話式 AI 的示範在第 t 毫秒看哪一區 */
+/** 對話式 AI 在編輯器與預覽這一側的示範:第 t 毫秒看哪一區 */
 export function chatArea(stage: ChatStage, t: number): Area {
   if (stage === 1) return 'work'
   if (stage === 2) return t >= 4400 ? 'view' : 'work'
-  return t < 2900 || t >= 9300 ? 'view' : 'work'
-}
-export function chatPart(stage: ChatStage, t: number): ChatPart {
-  if (stage === 1) return 'chat'
-  if (stage === 2) return t >= 1100 ? 'editor' : 'chat'
-  return t >= 6900 ? 'editor' : 'chat'
+  if (stage === 5) return t >= 2400 ? 'view' : 'work'
+  return 'view'
 }
 
 /** 換區花多久(毫秒) */

@@ -30,10 +30,11 @@ web/                 前端（React + Vite + TypeScript）
       proposal/        文件、演員展示與試做頁等 /studio/*（各課的即時教學畫面直接在研發基地頁播放）
       articles/        文件頁的共用版型與目錄資料
       docs/            Markdown 文件頁 /docs/*（即時教學畫面規格）；文件列表在總覽頁 /studio#docs
-      materials/       工具總覽 /materials、宣傳影片 /materials/promo（即時教學畫面播放與逐格輸出掛鉤）、封面設計與裁切工具 /materials/*
+      materials/       工具總覽 /materials、封面設計與裁切工具 /materials/*
+    record/          宣傳影片錄影掛鉤頁 /record（無介面；?record=1 只顯示舞台並提供 window.__promo，給 scripts/record-live.mjs 用；只有管理員能開）與宣傳片專用演員 record/actors/、PromoPlayer.tsx
   scripts/seo.mjs    build 後產生各頁 HTML（課程頁只留空位）、course-pages.json、sitemap-pages.json（可收錄的頁面清單）、robots.txt
   scripts/voice.mjs  npm run voice：用 Gemini TTS 產生旁白語音，上傳到 GCS gs://shuttle-voice（見 src/live/README.md「旁白語音」）
-  scripts/record-live.mjs  npm run record:live -- promo/xxx.json：把即時教學畫面的宣傳影片腳本（src/content/live/promo/）逐格錄成 1080p mp4 與 .srt，有旁白語音時混入音軌，輸出到 recordings/promo/（--from/--to 毫秒只錄一段）
+  scripts/record-live.mjs  npm run record:live -- tech-news/xxx.json：把即時教學畫面的宣傳影片腳本（資料庫的 tech-news/，科技新知課程）逐格錄成 1080p mp4 與 .srt，有旁白語音時混入音軌，輸出到 recordings/promo/（--from/--to 毫秒只錄一段）
   scripts/mix.mjs    npm run mix：把連續的旁白依時間軸合成章節音軌（手機播放不斷續），--publish 上傳到 gs://shuttle-voice/mix/
 server/              後端（Go）：/api/*（含登入與播放進度）＋以 go:embed 提供前端
   cmd/server/          進入點、靜態檔與 SEO 頁面的伺服
@@ -147,7 +148,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 ## 研發基地的權限
 
 - `/studio`、`/materials`、`/docs` 與打包內容 `/assets/internal/*` 只有管理員能取得（判定條件同上），由 Go server 檢查（`server/cmd/server/static.go`）。未登入開頁面導向 `/login?next=…`；其他沒有權限的請求回 404。
-- 內部內容由 `web/src/App.tsx` 延遲載入 `src/studio/StudioApp.tsx`，輸出到 `assets/internal/`。`vite.config.ts` 在 build 時檢查內部模組沒有混進公開檔案；公開頁面只能 import `src/studio/interactive/`，其他 `src/studio/` 底下的模組會讓 build 失敗。內部頁的 SEO 資料在 `src/seo/internalPages.ts`；未歸屬的腳本（`lab/`、`promo/`）和課程腳本一樣由 `GET /api/scripts` 取得，只給管理員。
+- 內部內容由 `web/src/App.tsx` 延遲載入 `src/studio/StudioApp.tsx`，輸出到 `assets/internal/`。`vite.config.ts` 在 build 時檢查內部模組沒有混進公開檔案；公開頁面只能 import `src/studio/interactive/`，其他 `src/studio/` 底下的模組會讓 build 失敗。內部頁的 SEO 資料在 `src/seo/internalPages.ts`；未歸屬的腳本（`lab/`）和課程腳本一樣由 `GET /api/scripts` 取得，只給管理員。
 - dev server（5190）也會擋：向本機 Go server（8190）的 `/api/admin/me` 確認，未登入導向登入頁，其他沒有權限的情況顯示找不到頁面；Go server 沒開時一律擋下（`vite.config.ts` 的 `devStudioGate`）。本機要以管理員進入，Go server 要設定 `GOOGLE_OAUTH_CLIENT_ID` 與 `ADMIN_BOOTSTRAP_EMAIL`（寫在 `server/.env`，啟動時自動讀進來；已經在 shell 設定的值優先，`-env=` 不讀，E2E 就是這樣跑；Cloud Run 上不讀）；要略過檢查用 `DEV_OPEN_STUDIO=1 npm run dev`。`npm run record:live` 會帶本機 token（`node_modules/.cache/studio-dev-token`）通過，不用登入。直接跑 Go server 時，需要略過權限可加 `-open-studio`（Cloud Run 上會拒絕啟動）。
 - E2E 開兩台 server：8198 加 `-open-studio` 測內部頁功能，8199 照正式設定測權限（`web/e2e/studio-access.spec.ts`）。管理員必須用 Google 登入，E2E 做不到，管理員可進入的部分由 Go 測試涵蓋。
 
@@ -157,7 +158,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 - 英文版的課程總覽 `/en/courses/<課程>` 同樣在請求時讀資料庫（譯文），有沒有英文版也看資料庫，見上方「英文網址」。
 - 其他頁面的唯一來源：`web/src/seo/pages.ts`（公開頁）、`web/src/seo/internalPages.ts`（內部頁）。文章從 `src/studio/articles/registry.ts`／`src/studio/docs/registry.ts` 自動推導；新增其他頁面時在 `PAGES` 加一筆（漏了 build 會失敗並列出缺少的路由）。
 - `npm run build` 最後一步 `node scripts/seo.mjs`：產生 `dist/<路由>/index.html`（title、description、canonical、og:*、twitter:*、JSON-LD；課程相關頁面只留空位）、`dist/404.html`、`course-pages.json`、`sitemap-pages.json`（可收錄的頁面清單；單課頁只列哪些課要由 server 依資料庫展開）、`robots.txt`。`/sitemap.xml` 由 Go server 依資料庫每一課的狀態即時產生（只收錄已開放、且單元沒有先不公開的課，`server/cmd/server/sitemap.go`），開發時沒有；`/robots.txt` 開發時由 Vite 即時產生。
-- 公開頁：`/`、`/topics/*`（做出自己的軟體、AI 互動軟體、兒童課）、`/courses`、`/courses/*`、`/privacy`、`/terms`、`/refund`。內部頁 `/docs*`、`/studio*`、`/materials*` 與 `/login`：noindex（meta + `X-Robots-Tag`）、不列入 sitemap。
+- 公開頁：`/`、`/topics/*`（做出自己的軟體、AI 互動軟體、兒童課）、`/courses`、`/courses/*`、`/privacy`、`/terms`、`/refund`。內部頁 `/docs*`、`/studio*`、`/materials*`、`/record` 與 `/login`：noindex（meta + `X-Robots-Tag`）、不列入 sitemap。
 - Go server（`server/cmd/server/static.go`）：頁面回傳對應的 HTML（`Cache-Control: no-cache` + ETag），未知路由回 404 + `404.html`，結尾斜線 301 到不帶斜線的網址，舊網址照轉址表 `web/src/content/redirects.json`（前端同一份；301、410，改課號的單課網址另查資料庫紀錄，見 `server/cmd/server/redirects.go`）；`/assets/*` 一年 immutable 快取。
 - 預設分享圖 `web/public/og-default.png`（1200×630），原始檔 `web/scripts/og-image.html`。
 

@@ -50,8 +50,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -261,6 +263,11 @@ func fatal(format string, args ...any) {
 
 func mustDo(err error) {
 	if err != nil {
+		var he *httpError
+		if errors.As(err, &he) && he.Status == http.StatusNotFound {
+			fmt.Fprintf(os.Stderr, "evoleap: %v\n", err)
+			os.Exit(exitNotFound)
+		}
 		fatal("%v", err)
 	}
 }

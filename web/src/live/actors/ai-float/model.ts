@@ -21,6 +21,10 @@ export interface Ask {
   when?: string
   /** 學員做完這一輪(回覆走完、確認卡都按過)時發的互動模式代號(bw:cue),例如 "end" */
   cue?: string
+  /** 學員按結果套用鈕、基底演完之後發的互動模式代號(bw:cue) */
+  resultCue?: string
+  /** 帶入或送出這句時先換成 ai.looks 的這個外觀(對話從空白開始);沒寫就沿用目前的 */
+  look?: string
 }
 /** 腳本步驟裡直接帶內容的提示詞(基底用 base:ask 事件問的就是這種):key 是它的代號 */
 export type InlineAsk = Ask & { key: string }
@@ -66,8 +70,16 @@ export const showsBaseAsk = (st: AiFloatState, d: BaseAsk): boolean => {
 /** 還沒問過的提示詞代號(基底用 base:ask 問過的同一個 id 也算;臨時帶內容的不列) */
 export const unsent = (st: AiFloatState): string[] => Object.keys(st.asks).filter((id) => !id.includes('@') && !st.sent.some((k) => k === id || k.startsWith(`${id}@`)))
 
-/** 工具列上的浮動面板工具:基底(env-tabs)的一個分頁改成浮在上面的面板,例如終端機。when:輪到用它的時候(圖示呼吸) */
-export type Tool = { pane: string; label: string; icon?: 'terminal'; when?: string }
+/**
+ * 工具列上的浮動面板工具,兩種:
+ * 1. 基底(env-tabs)的一個分頁改成浮在上面的面板,例如終端機(`pane` 是基底的分頁代號)。
+ * 2. 獨立的工具演員(寫了 `actor`):面板裡掛另一位演員(例如 VS Code 風格的 editor),基底可以是任何演員(包括瀏覽器);`pane` 只是工具的代號,`props` 是那位演員的登場設定。
+ * when:輪到用它的時候(圖示呼吸)。show:CSS 選擇器,基底畫面看得到才顯示這個工具(圖示與面板);沒寫就一直顯示。panelShow:CSS 選擇器,基底畫面看得到,面板才畫出來(圖示照 show);沒寫就跟 show 一樣。
+ * sync:(只有獨立工具)基底做了某個動作時,這個工具同步做的動作 { 基底動作名稱: 工具演員的動作 };時間跟基底那一步一樣長。
+ *       值也可以是清單 [{ when?, step }]:when 是基底做完那一步之後的狀態欄位({ "mode": "frame", "framed": 2 }),全部相等才算,清單裡第一個符合的 step 生效(沒有符合的就不動)。
+ */
+export type Tool = { pane: string; label: string; icon?: 'terminal' | 'code'; when?: string; show?: string; panelShow?: string; /** 這個工具的面板打開時基底怎麼辦,同 props.avoid(預設 none) */ avoid?: 'none' | 'shrink'; actor?: string; props?: Record<string, unknown>; sync?: Record<string, SyncRule> }
+export type SyncRule = Step | { when?: Record<string, unknown>; step: Step }[]
 
 /** 基底上的哪個互動打開 AI:on 是 CSS 選擇器(含網頁裡的元素),target 是基底演員的目標名稱;沒寫 ask 只打開 */
 export type Trigger = { on?: string; target?: string; ask?: string }
@@ -75,16 +87,21 @@ export type Trigger = { on?: string; target?: string; ask?: string }
 export interface AiFloatProps {
   base: { actor: string; props?: Record<string, unknown> }
   /** button 是浮動按鈕的字,其他是 claude-desktop 的 props(title、folder、branch、mode、model、dark…;固定 look: card,不支援 try) */
-  ai?: Omit<ClaudeProps, 'look' | 'try'> & { button?: string }
+  ai?: Omit<ClaudeProps, 'look' | 'try'> & { button?: string; /** 具名的外觀:{ 名稱: 覆蓋 ai 的 props },腳本用 aiLook 切換 */ looks?: Record<string, Omit<ClaudeProps, 'look' | 'try'>> }
   asks?: Record<string, Ask>
   triggers?: Trigger[]
   tools?: Tool[]
   /** 'used' = 浮動工具列等 AI 面板打開過才出現(預設一直都在) */
   toolbar?: 'used'
+  /** AI 面板打開時基底怎麼辦:none(預設)= 面板浮在基底上蓋住;shrink = 基底縮小讓出面板的位置(寬畫面讓出右邊,窄畫面的底部抽屜讓出下方),面板仍是浮動的(不推擠基底內容的排版以外的東西) */
+  avoid?: 'none' | 'shrink'
 }
 
 /** 基底演過的一步 */
 export type Entry = { kind: string; step: Step; prev: unknown; state: unknown; dur: number }
+/** 獨立工具演過的一步:ref 是它跟著基底紀錄的哪一筆(sync),null 是工具自己的動作 */
+export type ToolEntry = Entry & { ref: number | null }
+export type ToolRun = { actor: string; props: Record<string, unknown>; start: unknown; sync: Record<string, SyncRule>; log: ToolEntry[] }
 export interface AiFloatState {
   base: { actor: string; props: Record<string, unknown>; start: unknown; log: Entry[] }
   asks: Record<string, Ask>
@@ -99,7 +116,7 @@ export interface AiFloatState {
   /** 按收合時基底演到第幾步 */
   closedAt: number | null
   /** 最後一個動作從哪裡開始新增(畫進場動畫用);lead 是送出前輸入框怎麼帶入提示詞 */
-  from: { chat: number; log: number; open: boolean; lead?: Lead }
+  from: { chat: number; log: number; open: boolean; lead?: Lead; /** 這一步之前開著的獨立工具 */ panel: string | null; /** 這一步是工具自己的動作:哪個工具、從它紀錄的第幾筆開始 */ tool: { id: string; at: number } | null }
   /** 最後一個基底動作是學員自己點的(它引出的 base:ask 直接送出) */
   byLearner?: boolean
   /** 學員送出的那一輪:代號,和停在確認卡時還沒演的回覆 */
@@ -107,11 +124,17 @@ export interface AiFloatState {
   queue: ClaudeStep[]
   /** 浮動工具的分頁代號,和它們都收起時基底停在哪一頁 */
   float: { panes: string[]; home: string }
+  /** 獨立工具(tools[].actor):各自的狀態與演過的紀錄;panel 是現在開著的那一個 */
+  tools: Record<string, ToolRun>
+  panel: string | null
+  /** 目前的 AI 介面外觀名稱(null = ai 本身的設定);可用的名稱(ai.looks 的鍵) */
+  look: string | null
+  looks: string[]
 }
 /** type:腳本播放,逐字打;auto:學員點的,整段直接帶入、自己送出;ready:輸入框裡已經有了 */
 export type Lead = 'type' | 'auto' | 'ready'
 
-export const KINDS = ['base', 'ai', 'aiOpen', 'aiClose', 'aiSend', 'aiApply', 'aiChoose'] as const
+export const KINDS = ['base', 'ai', 'aiOpen', 'aiClose', 'aiSend', 'aiApply', 'aiChoose', 'aiLook', 'tool', 'toolOpen', 'toolClose'] as const
 export type Kind = (typeof KINDS)[number]
 
 /** 一則回覆和下一則之間的停頓 */
@@ -133,24 +156,43 @@ export function baseDef(name: string): AnyActor {
   return (Object.hasOwn(ACTORS, name) && ACTORS[name]) || fail(`找不到基底演員「${name}」(還沒載入或名稱打錯)`)
 }
 const baseKind = (def: AnyActor, step: Step): string => def.kinds.find((k) => k in step) ?? fail(`基底演員「${def.name}」沒有這個動作:${JSON.stringify(step).slice(0, 80)}`)
+export const toolDef = (name: string): AnyActor => (Object.hasOwn(ACTORS, name) && ACTORS[name]) || fail(`找不到工具演員「${name}」(還沒載入或名稱打錯)`)
 
 export function initState(props: AiFloatProps): AiFloatState {
   if (!props.base?.actor) fail('props.base.actor 要寫基底演員的名稱')
+  for (const [where, v] of [['props.avoid', props.avoid], ...(props.tools ?? []).map((t) => [`tools「${t.pane}」avoid`, t.avoid] as const)] as const) if (v !== undefined && v !== 'none' && v !== 'shrink') fail(`${where} 要寫 "none" 或 "shrink"`)
   const def = baseDef(props.base.actor)
   const asks = props.asks ?? {}
   for (const [id, a] of Object.entries(asks)) {
     if (!a.prompt) fail(`asks.${id} 缺 prompt`)
     for (const r of a.reply ?? []) if (!REPLY_KINDS.includes(chatKindOf(r) ?? '')) fail(`asks.${id}.reply 只能是 ${REPLY_KINDS.join('、')}`)
     for (const s of a.result ?? []) baseKind(def, s)
+    if (a.look !== undefined && !Object.hasOwn(props.ai?.looks ?? {}, a.look)) fail(`asks.${id}.look「${a.look}」不在 ai.looks 裡`)
   }
   for (const t of props.triggers ?? []) {
     if (!t.on && !t.target) fail('triggers 每一筆要寫 on 或 target')
     if (t.ask !== undefined && !Object.hasOwn(asks, t.ask)) fail(`triggers 指到不存在的 ask「${t.ask}」`)
   }
   const baseProps = props.base.props ?? {}
-  const panes = (props.tools ?? []).map((t) => t.pane)
+  // 基底分頁改成的浮動面板(沒寫 actor)與獨立工具(寫了 actor)
+  const panes = (props.tools ?? []).filter((t) => !t.actor).map((t) => t.pane)
   const tabs = panes.length ? ((baseProps.tabs as { id: string }[] | undefined) ?? fail('tools 只能用在 env-tabs 基底')) : []
-  for (const t of props.tools ?? []) if (!t.label || !tabs.some((x) => x.id === t.pane)) fail(`tools:基底沒有分頁「${t.pane}」或沒寫 label`)
+  const tools: Record<string, ToolRun> = {}
+  for (const t of props.tools ?? []) {
+    if (!t.pane || !t.label) fail('tools 每一筆要寫 pane(代號)和 label')
+    if (Object.hasOwn(tools, t.pane) || (props.tools ?? []).filter((x) => x.pane === t.pane).length > 1) fail(`tools 的代號「${t.pane}」重複`)
+    if (!t.actor) {
+      if (!tabs.some((x) => x.id === t.pane)) fail(`tools:基底沒有分頁「${t.pane}」或沒寫 label`)
+      continue
+    }
+    const def_ = toolDef(t.actor)
+    const toolProps = t.props ?? {}
+    for (const [kind, rule] of Object.entries(t.sync ?? {})) {
+      if (!def.kinds.includes(kind)) fail(`tools「${t.pane}」sync 的「${kind}」不是基底的動作`)
+      for (const r of Array.isArray(rule) ? rule : [{ step: rule }]) baseKind(def_, r.step)
+    }
+    tools[t.pane] = { actor: def_.name, props: toolProps, start: def_.init?.(toolProps), sync: t.sync ?? {}, log: [] }
+  }
   const home = tabs.find((x) => !panes.includes(x.id))?.id ?? (panes.length ? fail('tools 之外要留一個分頁當基底') : '')
   return {
     base: { actor: def.name, props: baseProps, start: def.init?.(baseProps), log: [] },
@@ -162,10 +204,14 @@ export function initState(props: AiFloatProps): AiFloatState {
     ready: null,
     applied: [],
     closedAt: null,
-    from: { chat: 0, log: 0, open: false },
+    from: { chat: 0, log: 0, open: false, panel: null, tool: null },
     flow: null,
     queue: [],
     float: { panes, home },
+    tools,
+    panel: null,
+    look: null,
+    looks: Object.keys(props.ai?.looks ?? {}),
   }
 }
 
@@ -222,15 +268,78 @@ export const openTool = (st: AiFloatState): string | null => {
   return pane && st.float.panes.includes(pane) ? pane : null
 }
 
+/** 獨立工具演一組動作(ref:跟著基底紀錄的哪一筆;null 是工具自己的動作) */
+function runTool(st: AiFloatState, id: string, steps: Step[], ref: number | null): AiFloatState {
+  const run = st.tools[id] ?? fail(`沒有獨立工具「${id}」(tools 要寫 actor)`)
+  const def = toolDef(run.actor)
+  let prev = run.log.at(-1)?.state ?? run.start
+  const entries = steps.map((step): ToolEntry => {
+    const kind = baseKind(def, step)
+    const dur = typeof step.ms === 'number' ? step.ms : def.duration(kind, step, run.props, prev)
+    const state = def.apply ? def.apply(prev, kind, step) : undefined
+    const entry = { kind, step, prev, state, dur, ref }
+    prev = state
+    return entry
+  })
+  return { ...st, tools: { ...st.tools, [id]: { ...run, log: [...run.log, ...entries] } } }
+}
+
+/** 基底演了這幾筆(從紀錄第 at 筆起):有同步的工具就跟著演,時間和基底那一筆一樣長;工具的狀態有變就把它的面板打開 */
+function syncTools(st: AiFloatState, entries: Entry[], at: number): AiFloatState {
+  let out = st
+  entries.forEach((e, i) => {
+    for (const [id, run] of Object.entries(st.tools)) {
+      const rule = run.sync[e.kind]
+      if (!rule) continue
+      // 清單:依基底這一步做完的狀態挑第一個符合 when 的
+      const st_ = e.state as Record<string, unknown> | undefined
+      const step = Array.isArray(rule) ? rule.find((r) => Object.entries(r.when ?? {}).every(([k, v]) => st_?.[k] === v))?.step : rule
+      if (!step) continue
+      out = runTool(out, id, [{ ...step, ms: e.dur }], at + i)
+      const last = out.tools[id].log.at(-1)!
+      if (last.state !== last.prev) out = { ...out, open: false, panel: id }
+    }
+  })
+  return out
+}
+
+const toolId = (st: AiFloatState, v: unknown, what: string): string => (typeof v === 'string' && Object.hasOwn(st.tools, v) ? v : fail(`${what}:要寫獨立工具的代號(有:${Object.keys(st.tools).join('、') || '沒有'})`))
+
+/** 換 AI 介面外觀:就是換一個新的介面,對話從空白開始(之前問過的不帶過去) */
+function switchLook(st: AiFloatState, look: string): AiFloatState {
+  if (!st.looks.includes(look)) fail(`外觀「${look}」不在 ai.looks 裡(有:${st.looks.join('、') || '沒有'})`)
+  return { ...st, look, chat: [], pending: null, ready: null, flow: null, queue: [], from: { ...st.from, chat: 0 } }
+}
+
 export function applyStep(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
   let [st, step] = register(prev, raw, kind)
-  // AI 面板和工具面板同時間只開一個
-  if ((kind === 'ai' || kind === 'aiOpen' || kind === 'aiSend' || kind === 'aiChoose') && openTool(st)) st = { ...st, base: { ...st.base, log: [...st.base.log, ...runBase(st, [{ pane: st.float.home }])] } }
-  const next: AiFloatState = { ...st, from: { chat: st.chat.length, log: st.base.log.length, open: st.open } }
+  // 提示詞指定了外觀:先換過去(帶入、送出同一句時只換一次)
+  if ((kind === 'aiOpen' || kind === 'aiSend') && typeof step[kind] === 'string') {
+    const look = st.asks[step[kind] as string]?.look
+    if (look && look !== st.look) st = switchLook(st, look)
+  }
+  // AI 面板和工具面板(基底分頁、獨立工具)同時間只開一個
+  if ((kind === 'ai' || kind === 'aiOpen' || kind === 'aiSend' || kind === 'aiChoose' || kind === 'toolOpen' || kind === 'tool') && openTool(st)) st = { ...st, base: { ...st.base, log: [...st.base.log, ...runBase(st, [{ pane: st.float.home }])] } }
+  if ((kind === 'ai' || kind === 'aiOpen' || kind === 'aiSend' || kind === 'aiChoose') && st.panel) st = { ...st, panel: null }
+  const next: AiFloatState = { ...st, from: { chat: st.chat.length, log: st.base.log.length, open: st.open, panel: st.panel, tool: null } }
   switch (kind) {
     case 'base': {
-      const after = { ...next, byLearner: !!step.auto, base: { ...st.base, log: [...st.base.log, ...runBase(st, [step.base as Step])] } }
-      return openTool(after) && !openTool(st) ? { ...after, open: false } : after
+      const added = runBase(st, [step.base as Step])
+      const after = syncTools({ ...next, byLearner: !!step.auto, base: { ...st.base, log: [...st.base.log, ...added] } }, added, st.base.log.length)
+      return openTool(after) && !openTool(st) ? { ...after, open: false, panel: null } : after
+    }
+    case 'toolOpen':
+      return { ...next, open: false, panel: toolId(st, step.toolOpen, 'toolOpen') }
+    case 'toolClose':
+      return { ...next, panel: null }
+    case 'tool': {
+      // { "tool": { "<工具代號>": <工具演員的動作> } }
+      const v = step.tool
+      const entries = typeof v === 'object' && v ? Object.entries(v) : []
+      if (entries.length !== 1 || typeof entries[0][1] !== 'object' || !entries[0][1]) fail('tool 要寫成 { "工具代號": 工具演員的動作 }')
+      const [id, inner] = entries[0]
+      toolId(st, id, 'tool')
+      return { ...runTool(next, id, [inner as Step], null), open: false, panel: id, from: { ...next.from, tool: { id, at: st.tools[id].log.length } } }
     }
     case 'ai': {
       // 腳本直接寫發話(ai 的 user)講過的:AI 開始回了就算問過
@@ -241,6 +350,11 @@ export function applyStep(prev: AiFloatState, kind: Kind, raw: Step): AiFloatSta
     case 'aiOpen': {
       const pending = step.aiOpen === true ? st.pending : askId(st, step.aiOpen, null, 'aiOpen')
       return { ...next, open: true, pending, from: { ...next.from, lead: pending === st.pending ? 'ready' : 'type' } }
+    }
+    case 'aiLook': {
+      const look = step.aiLook
+      if (typeof look !== 'string' || !st.looks.includes(look)) fail(`aiLook 要寫 ai.looks 裡有的外觀名稱(有:${st.looks.join('、') || '沒有'})`)
+      return { ...switchLook(next, look as string) }
     }
     case 'aiClose':
       return { ...next, open: false, closedAt: st.base.log.length }
@@ -290,16 +404,18 @@ export function applyStep(prev: AiFloatState, kind: Kind, raw: Step): AiFloatSta
       if (!result?.length) fail(`aiApply:ask「${id}」沒有 result`)
       if (!st.sent.includes(id)) fail(`aiApply:ask「${id}」還沒送出,沒有結果可以套用`)
       if (st.applied.includes(id)) fail(`aiApply:ask「${id}」的結果已經套用過`)
-      return { ...next, open: false, ready: st.ready === id ? null : st.ready, applied: [...st.applied, id], base: { ...st.base, log: [...st.base.log, ...runBase(st, result!)] } }
+      const added = runBase(st, result!)
+      return syncTools({ ...next, open: false, ready: st.ready === id ? null : st.ready, applied: [...st.applied, id], base: { ...st.base, log: [...st.base.log, ...added] } }, added, st.base.log.length)
     }
   }
 }
 
 export function durationOf(kind: Kind, step: Step, props: AiFloatProps, prev: AiFloatState | undefined): number {
   const st = prev ?? initState(props)
-  if (kind === 'aiClose') return TOGGLE_MS
+  if (kind === 'aiClose' || kind === 'toolOpen' || kind === 'toolClose') return TOGGLE_MS
   if (kind === 'ai') return chatStepMs(step.ai as ClaudeStep)
   const after = applyStep(st, kind, step)
+  if (kind === 'tool') return Math.max(1, after.tools[after.panel!].log.at(-1)!.dur)
   if (kind === 'aiChoose') return after.chat.slice(after.from.chat).reduce((n, s) => n + chatStepMs(s) + GAP, 0)
   if (kind === 'aiOpen') return TOGGLE_MS + (after.from.lead === 'type' ? typeMs(after.asks[after.pending!].prompt) : 0)
   if (kind === 'aiSend') return sendTimes(after).total
@@ -349,7 +465,7 @@ export function chatAt(st: AiFloatState, p: number | null): { chat: ClaudeStep[]
 }
 
 /** 這一步演到進度 p 時,交給基底演員的那一格(事件與狀態) */
-export function baseFrameAt(st: AiFloatState, p: number | null, ms: number): { events: ActorEvent[]; view: { state: unknown; prev: unknown; ev: ActorEvent | null } | null } {
+export function baseFrameAt(st: AiFloatState, p: number | null, ms: number): { events: ActorEvent[]; view: { state: unknown; prev: unknown; ev: ActorEvent | null } | null; /** 演到基底紀錄的哪一筆(-1 還沒有)、那一筆演到哪(0–1) */ last: number; q: number } {
   const { log, start } = st.base
   let last = log.length - 1
   let q = 1
@@ -365,7 +481,42 @@ export function baseFrameAt(st: AiFloatState, p: number | null, ms: number): { e
     const k = i === last ? q : 1
     return { kind: e.kind, step: e.step, start: ms - k * e.dur, dur: e.dur, local: k * e.dur, p: k }
   })
-  if (start === undefined) return { events, view: null }
+  if (start === undefined) return { events, view: null, last, q }
   const cur = log[last]
-  return { events, view: cur ? { state: cur.state, prev: cur.prev, ev: q < 1 ? events[last] : null } : { state: start, prev: start, ev: null } }
+  return { events, view: cur ? { state: cur.state, prev: cur.prev, ev: q < 1 ? events[last] : null } : { state: start, prev: start, ev: null }, last, q }
 }
+
+/**
+ * 這一步演到進度 p 時,交給獨立工具演員的那一格(事件與狀態)。
+ * 跟著基底的紀錄(sync)照基底演到哪一筆、那一筆演到 base.q 算;工具自己的動作(kind 是 tool)照 p 算。
+ */
+export function toolFrameAt(st: AiFloatState, id: string, own: number | null, base: { last: number; q: number }, ms: number): { events: ActorEvent[]; view: { state: unknown; prev: unknown; ev: ActorEvent | null } | null } {
+  const run = st.tools[id]
+  const from = st.from.tool?.id === id ? st.from.tool.at : null
+  const items = run.log.flatMap((e, i) => {
+    let k = 1
+    if (e.ref !== null) {
+      if (e.ref > base.last) return []
+      if (e.ref === base.last) k = base.q
+    } else if (own !== null && from !== null && i >= from) k = own
+    return [{ e, k }]
+  })
+  const events: ActorEvent[] = items.map(({ e, k }) => ({ kind: e.kind, step: e.step, start: ms - k * e.dur, dur: e.dur, local: k * e.dur, p: k }))
+  if (run.start === undefined) return { events, view: null }
+  const cur = items.at(-1)
+  return { events, view: cur ? { state: cur.e.state, prev: cur.e.prev, ev: cur.k < 1 ? events.at(-1)! : null } : { state: run.start, prev: run.start, ev: null } }
+}
+
+/** 底部抽屜的寬度門檻:和 actor.css 的 `@container (max-width: 640px)` 同一個數字(容器是 .af-wrap) */
+export const DRAWER_MAX_WIDTH = 640
+
+/** avoid: shrink 的讓位量:容器寬度在抽屜門檻內就讓下方(面板上緣以下),否則讓右邊(面板左緣以右);沒有面板就都是 0 */
+export const dockRoom = (box: { width: number; height: number }, panel: { left: number; top: number } | null): { r: number; b: number } => {
+  if (!panel) return { r: 0, b: 0 }
+  if (box.width <= DRAWER_MAX_WIDTH) return { r: 0, b: Math.max(0, box.height - panel.top + 6) }
+  return { r: Math.max(0, box.width - panel.left + 6), b: 0 }
+}
+
+/** 腳本有沒有用到聊天模式(ai.chat 或任何一個 ai.looks 有 chat):沒用到就不注入 chatMode 事件,claude-desktop 維持原本的分頁與模式 */
+export const usesChatMode = (ai: { chat?: boolean; looks?: Record<string, { chat?: boolean } | undefined> } | undefined): boolean =>
+  !!ai?.chat || Object.values(ai?.looks ?? {}).some((l) => !!l?.chat)

@@ -18,7 +18,6 @@ type Props = {
 export function DraftSwitch({ viewing, hasDraft, onlyDraft }: Props) {
   const t = useT().courses.draftSwitch
   const showingDraft = viewing && hasDraft
-  const note = onlyDraft ? t.onlyDraft : showingDraft ? t.viewing : viewing ? t.noDraft : null
   const go = (draft: boolean) => window.location.assign(draftHref(window.location.href, draft))
   return (
     <>
@@ -32,11 +31,6 @@ export function DraftSwitch({ viewing, hasDraft, onlyDraft }: Props) {
             {t.draft}
           </button>
         </div>
-        {note && (
-          <span className={styles.note} role="status">
-            {note}
-          </span>
-        )}
       </div>
     </>
   )

@@ -112,8 +112,9 @@ function devStudioGate(): Plugin {
 }
 
 // 研發基地的內容(只有管理員能下載,見 server/cmd/server/static.go):輸出到 assets/internal/。
+// src/record 是宣傳影片錄影頁與它專用的演員(/record,不屬於研發基地,同樣只有管理員能下載)。
 // src/studio/interactive 是公開互動課程也會用到的引擎,不算內部內容。
-const INTERNAL_MODULE = /\/src\/studio\/(?!interactive\/)|\/src\/seo\/internalPages|\/src\/content\/live\/(lab|promo)\//
+const INTERNAL_MODULE = /\/src\/studio\/(?!interactive\/)|\/src\/record\/|\/src\/seo\/internalPages|\/src\/content\/live\/(lab|promo)\//
 const isInternalChunk = (moduleIds: string[]) => moduleIds.some((id) => INTERNAL_MODULE.test(id))
 
 // build 時確認內部內容沒有混進公開檔案;公開頁面誤引用內部模組時,與其默默外流或讓公開頁壞掉,不如讓 build 失敗。
@@ -138,6 +139,9 @@ function internalBundleGuard(): Plugin {
       if (blocked.length) this.error(`公開入口依賴了內部檔案(可能有公開頁面 import 了 src/studio):${blocked.join(', ')}`)
       if (!chunks.some((c) => c.fileName.startsWith('assets/internal/StudioApp-'))) {
         this.error('找不到 assets/internal/StudioApp-*.js:研發基地沒有拆成獨立 chunk')
+      }
+      if (!chunks.some((c) => c.fileName.startsWith('assets/internal/RecordApp-'))) {
+        this.error('找不到 assets/internal/RecordApp-*.js:/record 沒有拆成獨立 chunk')
       }
     },
   }
@@ -171,7 +175,7 @@ export default defineConfig({
         chunkFileNames: (chunk) =>
           isInternalChunk(chunk.moduleIds) ? 'assets/internal/[name]-[hash].js' : 'assets/[name]-[hash].js',
         assetFileNames: (asset) =>
-          asset.names.some((n) => n.startsWith('StudioApp')) ? 'assets/internal/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]',
+          asset.names.some((n) => n.startsWith('StudioApp') || n.startsWith('RecordApp') || n.startsWith('RecordPage') || n.startsWith('PromoPlayer')) ? 'assets/internal/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]',
       },
     },
   },

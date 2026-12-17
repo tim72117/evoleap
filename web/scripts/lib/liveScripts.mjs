@@ -5,6 +5,10 @@
 //
 // 產生的檔(.voice.json、.mix.json):API 模式寫在 web/recordings/live/<主機>/(不進版控),加 --push 上傳成功後刪掉;
 // --dir 模式寫在該資料夾裡腳本旁邊。上傳時沿用腳本的歸屬(有歸屬的掛在同一課、未歸屬的維持未歸屬),不搬移已經存在的檔。
+//
+// --draft:讀腳本、旁白清單、音軌清單時優先用草稿(evoleap script draft-get,管理員登入,同已發布讀取),
+// 該檔沒有草稿(CLI 結束碼 4,即伺服器回 404)才退回已發布版本;開始讀取時每個檔印一行「草稿」或「已發布」。沒加 --draft 行為不變。
+// 與 --dir 同時給以 --dir 為準(本機資料夾沒有草稿的概念)。草稿是唯讀來源:要上傳(--push)的工具不能用。
 
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -14,6 +18,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
+/** evoleap CLI 在伺服器回 404 時的結束碼(server/cmd/evoleap/client.go 的 exitNotFound) */
+const NOT_FOUND_EXIT = 4
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REPO = path.resolve(WEB, '..')
 
@@ -46,14 +52,16 @@ async function cli(api, args) {
     const why = String(e.stderr || e.message).trim()
     const hint = /HTTP 404|沒有登入/.test(why) ? `(沒登入時草稿與未歸屬的腳本也當作不存在;先 evoleap -api ${api} login)` : ''
     const what = args[2] === '-path' ? ` ${args[3]}` : ''
-    throw new Error(`evoleap ${args.slice(0, 2).join(' ')}${what} 失敗(${api}):${why}${hint}`)
+    const err = new Error(`evoleap ${args.slice(0, 2).join(' ')}${what} 失敗(${api}):${why}${hint}`)
+    err.exitCode = e.code // CLI 的結束碼:4 = 伺服器回 404(找不到,例如沒有草稿)
+    throw err
   }
 }
 
 // ---------- 參數 ----------
-/** 取出共用旗標 --api、--dir、--push;rest 是其餘參數(順序不變) */
+/** 取出共用旗標 --api、--dir、--push、--draft;rest 是其餘參數(順序不變) */
 export function sourceArgs(argv) {
-  const out = { api: undefined, dir: undefined, push: false, rest: [] }
+  const out = { api: undefined, dir: undefined, push: false, draft: false, rest: [] }
   for (let i = 0; i < argv.length; i++) {
     const m = argv[i].match(/^--(api|dir)(?:=(.*))?$/)
     if (m) {
@@ -61,6 +69,7 @@ export function sourceArgs(argv) {
       if (!v || v.startsWith('--')) throw new Error(`--${m[1]} 要給值`)
       out[m[1]] = v
     } else if (argv[i] === '--push') out.push = true
+    else if (argv[i] === '--draft') out.draft = true
     else out.rest.push(argv[i])
   }
   return out
@@ -84,14 +93,17 @@ const readIf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 
  * 開一個腳本來源。讀到的內容在這個物件裡快取(要拿最新的就重新開一個)。
  * dir 有值是本機資料夾模式;否則是 API 模式。dir 模式要上傳時,上傳對象仍是 api(預設正式站)。
  */
-export function openSource({ api, dir } = {}) {
+export function openSource({ api, dir, draft: useDraft } = {}) {
   const server = (api || process.env.EVOLEAP_API || DEFAULT_API).replace(/\/+$/, '')
   const local = dir || (api ? undefined : process.env.EVOLEAP_SCRIPT_DIR)
   const root = local ? path.resolve(local) : null
   if (root && !fs.existsSync(root)) throw new Error(`--dir 指定的資料夾不存在:${root}`)
   const outDir = root ?? path.join(WEB, 'recordings/live', server.replace(/^https?:\/\//, '').replace(/[^\w.-]/g, '_'))
   const label = root ? `本機資料夾 ${root}` : server
+  if (useDraft && root) console.warn('注意:--draft 與 --dir 同時給,以 --dir 為準(讀本機資料夾,不讀伺服器草稿)')
+  const readDraft = Boolean(useDraft) && !root
   const cache = new Map()
+  const sources = new Map() // rel → 'draft' | 'published' | 'none'(--draft 模式下每個檔實際讀到哪一版)
   let pathsRequest = null
   // 這次寫出或上傳的檔:伺服器的清單只查一次,後面的腳本也要看得到前面剛產生的旁白清單
   const written = new Set()
@@ -107,8 +119,30 @@ export function openSource({ api, dir } = {}) {
         body = readIf(path.join(root, rel))
         if (body === null && !isManifest(rel)) throw new Error(`找不到腳本:${path.join(root, rel)}`)
       } else {
-        body = await cli(server, ['script', 'get', '-path', rel])
-        if (isManifest(rel) && body.trim() === 'null') body = null
+        let fromDraft = false
+        if (readDraft) {
+          try {
+            body = await cli(server, ['script', 'draft-get', '-path', rel])
+            fromDraft = true
+          } catch (e) {
+            // 只有「這個檔沒有草稿」(404)才退回已發布版本;沒登入等其他錯誤照報,免得默默錄到舊版
+            if (e.exitCode !== NOT_FOUND_EXIT) throw e
+          }
+        }
+        if (!fromDraft) {
+          try {
+            body = await cli(server, ['script', 'get', '-path', rel])
+          } catch (e) {
+            if (readDraft) throw new Error(`${e.message}(--draft:草稿與已發布版本都找不到 ${rel})`)
+            throw e
+          }
+          if (isManifest(rel) && body.trim() === 'null') body = null
+        }
+        if (readDraft) {
+          const kind = fromDraft ? 'draft' : body === null ? 'none' : 'published'
+          sources.set(rel, kind)
+          console.log(`  [來源] ${rel}:${{ draft: '草稿', published: '已發布', none: '沒有(選用清單,草稿與已發布都沒有)' }[kind]}(${server})`)
+        }
       }
       cache.set(rel, body)
     }
@@ -233,5 +267,5 @@ export function openSource({ api, dir } = {}) {
     console.log(`  已上傳 ${rel} → ${server}`)
   }
 
-  return { server, root, label, outDir, outPath, get, json, paths, pending, pendingNote, write, publish }
+  return { server, root, label, outDir, outPath, readDraft, sources, get, json, paths, pending, pendingNote, write, publish }
 }

@@ -1,3 +1,4 @@
+import { writeProps } from '../../live/actors/then-now/fixtures'
 import { describe, expect, it } from 'vitest'
 import { ACTORS } from '../../live/actors'
 import thenNow from '../../live/actors/then-now/actor'
@@ -14,15 +15,15 @@ const demo: DemoItem[] = [
   { id: 'b2', section: 1, ms: 2000, do: { handwrite: true } },
   { id: 'b3', section: [2, 3], say: '後來', ms: 3000, do: { handwrite: true, at: 500 } },
   { id: 'c1', segment: 'now', ms: 800, do: { turn: 'now' } as object as ScriptStep },
-  { id: 'c2', section: 1, ms: 3000, do: { tell: '把按鈕變大', want: 'button' } as object as ScriptStep },
+  { id: 'c2', section: 1, ms: 3000, do: { tell: '把按鈕變大', want: 'full' } as object as ScriptStep },
 ]
-const script = { cast: { lab: { actor: 'then-now', props: { task: 'write' } } }, steps: [] } as unknown as StageScript
+const script = { cast: { lab: { actor: 'then-now', props: writeProps() } }, steps: [] } as unknown as StageScript
 ACTORS['then-now'] = thenNow as unknown as AnyActor
 const plan = planDemo(demo, () => 9000)
 
 const lab = thenNow as unknown as AnyActor
 const apply = (state: unknown, step: object) => lab.apply!(state as never, lab.kinds.find((k) => k in step) as never, step as never)
-const stateOf = (steps: object[]) => steps.reduce<unknown>(apply, lab.init!({ task: 'write' } as never))
+const stateOf = (steps: object[]) => steps.reduce<unknown>(apply, lab.init!(writeProps() as never))
 
 describe('示範時間線', () => {
   it('寫錯在載入時指出項目', () => {

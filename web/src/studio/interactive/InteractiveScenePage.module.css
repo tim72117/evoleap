@@ -1535,3 +1535,38 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 .phased .error {
   top: var(--phase-bottom, 100px);
 }
+
+/* ---------- 乾淨無縮放的舞台(flat stage:腳本 "stage": "flat",live/flatStage.ts、flatStage.css) ---------- */
+/* 安全區的位置與大小由 flatStage.css 的 .fs-root .fs-safe 決定(影片舞台 .vp-stage 與互動時的 .staticLayer 共用同一個矩形);
+   這裡只處理這頁自己的元素:外殼容器不再因為段落進度往下讓(安全區已經讓開,不然會讓兩次) */
+.flat .box {
+  top: 0;
+}
+/* 手機直拿:頁面本身已經讓開瀏海,工具列在外殼下面 */
+.flat.phoneBare {
+  --fs-chrome-top: 54px;
+  --fs-box-bottom: var(--tool-h);
+  --fs-chrome-bottom: calc(var(--tool-h) + 8px);
+}
+/* 互動時的一句提示(標題與「略過」)不佔安全區的高度:浮在安全區上緣,開場與互動時演員的大小才一致 */
+.flatLayer .staticHint {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 14%);
+}
+/* 分頁、浮動 AI 這類整塊當網頁的演員:不畫外層的圓角卡片與陰影(和影片舞台上看到的一樣) */
+.flatLayer .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs, .A-ai-float))) {
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.flatLayer .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs, .A-ai-float))) .staticRoot,
+.flatLayer .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs, .A-ai-float))) .staticRoot :global(.live-stage) {
+  background: transparent;
+  overflow: visible;
+}

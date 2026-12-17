@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // record-live.mjs — 把「即時教學畫面」的宣傳影片腳本逐格錄成 1080p mp4(橫式 1920×1080;--aspect portrait 是直式 1080×1920)。
 //
-//   npm run record:live -- promo/0.promo-intro.json
-//   npm run record:live -- promo/0.promo-intro.json --from 0 --to 8000     只錄 0–8 秒(試做用,輸出檔名會加上範圍)
-//   npm run record:live -- promo/portrait-demo.json --aspect portrait   直式 1080×1920(輸出檔名加 .portrait);預設 landscape 是 1920×1080
+//   npm run record:live -- tech-news/0.promo-intro.json
+//   npm run record:live -- tech-news/0.promo-intro.json --from 0 --to 8000     只錄 0–8 秒(試做用,輸出檔名會加上範圍)
+//   npm run record:live -- tech-news/portrait-demo.json --aspect portrait   直式 1080×1920(輸出檔名加 .portrait);預設 landscape 是 1920×1080
 //   選項:--fps 30(預設 30)  --url http://localhost:5190(指定已經在跑的 dev server;沒指定時先找 5190,沒有就自己起一個)
 //
 // 腳本與旁白清單以線上資料庫為準(lib/liveScripts.mjs,透過 evoleap CLI,先 evoleap login);--api URL 換伺服器(預設 https://evoleap.io),
-// --dir 資料夾 改讀本機檔案(還沒上傳的草稿)。--url 的 dev server 只提供畫面程式,頁面要的腳本由本工具攔下、改用上述來源回應。
+// --dir 資料夾 改讀本機檔案(還沒上傳的草稿)。--draft 讀伺服器上的草稿(腳本、.voice.json 都優先用草稿,沒有草稿的檔退回已發布版本,啟動時逐檔印出用哪一版;
+//   例如 npm run record:live -- --api http://127.0.0.1:8190 --draft launch/1.1-ai.json;與 --dir 同時給以 --dir 為準)。--url 的 dev server 只提供畫面程式,頁面要的腳本由本工具攔下、改用上述來源回應。
 //
-// 做法:用 Playwright(本機用系統的 Chrome)開 /materials/promo?script=…&record=1。這個模式只顯示 1920×1080 的舞台,
+// 做法:用 Playwright(本機用系統的 Chrome)開 /record?script=…&record=1。這個模式只顯示 1920×1080 的舞台,
 // 畫面是時間的純函式,所以逐格呼叫 window.__promo.renderAt(ms) 再截圖,截圖用管線交給 ffmpeg 合成 mp4(H.264、yuv420p)。
 //
 // 旁白:腳本旁有 <名稱>.voice.json(npm run voice 產生)時,依各段旁白的開始時間(stage.narrations 的 at)
@@ -54,7 +55,7 @@ const opt = (name) => {
 }
 const optNames = new Set(['from', 'to', 'fps', 'url', 'aspect'])
 const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && optNames.has(argv[i - 1].replace(/^--/, '')) && argv[i - 1].startsWith('--')))
-if (!positional[0]) die('請指定腳本,例如 npm run record:live -- promo/0.promo-intro.json [--from 毫秒] [--to 毫秒]')
+if (!positional[0]) die('請指定腳本,例如 npm run record:live -- tech-news/0.promo-intro.json [--from 毫秒] [--to 毫秒]')
 let script
 try {
   script = normalizeRel(positional[0])
@@ -192,7 +193,7 @@ try {
   })
   page.on('pageerror', (e) => problems.push(`頁面錯誤:${e.message}`))
   page.on('console', (m) => m.type() === 'error' && problems.push(`console:${m.text()}`))
-  await page.goto(`${url}/materials/promo?script=${encodeURIComponent(script)}&record=1${ASPECT === 'portrait' ? '&aspect=portrait' : ''}`)
+  await page.goto(`${url}/record?script=${encodeURIComponent(script)}&record=1${ASPECT === 'portrait' ? '&aspect=portrait' : ''}`)
   await page.waitForFunction(() => window.__promoReady === true || document.querySelector('[role=alert]'), null, { timeout: 60000 })
   if (!(await page.evaluate(() => window.__promoReady === true))) die(`腳本載入失敗:${await page.locator('[role=alert]').innerText()}${problems.length ? `\n${problems.join('\n')}` : ''}`)
 

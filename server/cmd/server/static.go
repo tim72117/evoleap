@@ -23,13 +23,13 @@ import (
 //go:embed web/dist
 var webDist embed.FS
 
-// noindexMarker 是 web/scripts/seo.mjs 為內部頁(/studio、/docs、/materials…)
+// noindexMarker 是 web/scripts/seo.mjs 為內部頁(/studio、/docs、/materials、/record…)
 // 產生的 robots meta;有這個標籤的頁面同時加上 X-Robots-Tag 標頭,兩者以 HTML 為唯一來源。
 const noindexMarker = `<meta name="robots" content="noindex`
 
 // internalPrefixes 是只有管理員能看的路徑:研發基地的頁面,以及它們的打包內容
 // (vite.config.ts 把內部內容輸出到 assets/internal/)。比對的是 path.Clean 之後的路徑。
-var internalPrefixes = []string{"/studio", "/docs", "/materials", "/assets/internal"}
+var internalPrefixes = []string{"/studio", "/docs", "/materials", "/record", "/assets/internal"}
 
 func isInternalPath(name string) bool {
 	for _, p := range internalPrefixes {

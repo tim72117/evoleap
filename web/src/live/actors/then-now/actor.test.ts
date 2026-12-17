@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import actor, { BUG_LINE, KEYS, RIGHT, apply, codeStats, init, type ThenNowState, type ThenNowStep } from './actor'
+import actor, { apply, init, type ThenNowState, type ThenNowStep } from './actor'
+import { fixProps, writeProps } from './fixtures'
 
-const ASKS = [
-  { text: '加一份菜單', want: 'menu' as const },
-  { text: '把按鈕變大', want: 'button' as const },
-]
+const BUG_LINE = 3
+const RIGHT = '"'
+const KEYS = fixProps().fix!.keys
 
-const start = (): ThenNowState => init({ asks: ASKS })
+const start = (): ThenNowState => init(fixProps())
 const run = (st: ThenNowState, steps: ThenNowStep[]): ThenNowState => steps.reduce((s, x) => apply(s, actor.kinds.find((k) => k in x)!, x), st)
 const fixed = (): ThenNowState => run(start(), [{ look: BUG_LINE }, { mend: RIGHT }])
 
@@ -38,7 +38,9 @@ describe('then-now:以前自己寫程式', () => {
   it('寫錯的參數會報錯', () => {
     expect(() => run(start(), [{ look: 5 }])).toThrow(/1 到 4/)
     expect(() => run(run(start(), [{ look: BUG_LINE }]), [{ mend: 'x' }])).toThrow(/符號/)
-    expect(() => init({ asks: [{ text: '', want: 'menu' }] })).toThrow(/asks/)
+    expect(() => init(fixProps({ asks: [{ text: '', want: 'menu' }] }))).toThrow(/asks/)
+    expect(() => init(fixProps({ text: {} }))).toThrow(/text\./)
+    expect(() => init(writeProps({ write: undefined }))).toThrow(/write/)
   })
 
   it('可以補的符號裡只有一個是對的', () => {
@@ -70,17 +72,13 @@ describe('then-now:現在說一句話', () => {
     const st = run(fixed(), [{ turn: 'now' }])
     expect(() => run(st, [{ tell: '做一個計算機' }])).toThrow(/want/)
     expect(run(st, [{ tell: '加上營業時間', want: 'hours' }]).want).toBe('hours')
+    expect(() => run(st, [{ tell: '加上營業時間', want: 'nope' }])).toThrow(/want/)
   })
 
-  it('對照表的數字是照那四行程式算的', () => {
-    const { chars, symbols } = codeStats('小森烘焙')
-    expect(chars).toBe(81)
-    expect(symbols).toBe(23)
-  })
 })
 
 describe('then-now:以前自己寫(task: write)', () => {
-  const blank = (): ThenNowState => init({ task: 'write' })
+  const blank = (): ThenNowState => init(writeProps())
   it('一段一段寫,最後一段是測試,寫完才算好;也可以一次寫完;兩邊可以來回切', () => {
     const one = run(blank(), [{ handwrite: true }])
     expect(one).toMatchObject({ written: 1, fixed: false })
@@ -93,7 +91,7 @@ describe('then-now:以前自己寫(task: write)', () => {
 
 describe('then-now:中間的對話式 AI 時代', () => {
   it('中間時代自己一份進度;只有 task 是 write 才有', () => {
-    const st = run(init({ task: 'write' }), [{ handwrite: true }, { turn: 'frame' }, { handwrite: true }, { handwrite: true }])
+    const st = run(init(writeProps()), [{ handwrite: true }, { turn: 'frame' }, { handwrite: true }, { handwrite: true }])
     expect(st).toMatchObject({ mode: 'frame', written: 1, framed: 2 })
     expect(run(st, [{ turn: 'then' }, { handwrite: true }])).toMatchObject({ written: 2, framed: 2 })
     expect(() => run(start(), [{ turn: 'frame' }])).toThrow(/turn/)
@@ -102,7 +100,7 @@ describe('then-now:中間的對話式 AI 時代', () => {
 
 describe('then-now:點下方進度回到那個階段', () => {
   it('寫程式的時代退回到第 k 段之前;AI Agent 退回重新說或重新做', () => {
-    const st = run(init({ task: 'write', asks: [{ text: '額滿', want: 'full' }] }), [{ handwrite: 'all' }])
+    const st = run(init(writeProps({ asks: [{ text: '額滿', want: 'full' }] })), [{ handwrite: 'all' }])
     expect(run(st, [{ replay: 2 }])).toMatchObject({ written: 1, fixed: false })
     const done = run(st, [{ turn: 'now' }, { tell: '額滿' }, { craft: true }])
     expect(run(done, [{ replay: 1 }])).toMatchObject({ told: null, made: false })

@@ -72,7 +72,7 @@ const LESSON_PAGE = /^\/(courses|topics)\/[^/]+\/[^/]+$/
 test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,就是 noindex', async ({ request }) => {
   const sitemap = new Set(sitemapPaths(await (await request.get('/sitemap.xml')).text()))
   const pages = [...distPagePaths(), ...(await databaseLessonPages(request)).map((p) => p.path)]
-  for (const p of ['/login', '/admin', '/docs/live', '/studio', '/materials', '/materials/cover-designer', '/materials/promo']) {
+  for (const p of ['/login', '/admin', '/docs/live', '/studio', '/materials', '/materials/cover-designer', '/record']) {
     expect(pages, `dist 應有內部頁 ${p}`).toContain(p)
   }
   const { isDraft } = await unpublished(request)

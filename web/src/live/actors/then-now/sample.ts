@@ -1,99 +1,31 @@
-// then-now 的「自己寫」範例(task: write):週末工作坊的報名系統。比一頁靜態網頁複雜:場次名額、表單、扣名額與名單。
-import { CHAT_MS, type ChatStage } from './chatEra'
+// then-now 的「自己寫」範例的算法與畫法。內容(程式、測試、網頁)全部由 props 傳入(content.ts),這裡只管怎麼算、怎麼畫。
 import { handFrame } from './handEdit'
-import { SIGNUP_CODE } from './signupCode'
 import { kit } from '../../kit'
+import { fill, type Chunk, type Content, type Era, type TestFix, type TestRun } from './content'
 
-/** 四段程式:每按一次寫一段 */
-/** at 是測到網頁的哪裡(previewHtml 標的 data-v;bar 是瀏覽器網址列),畫面上游標移過去點 */
-export type TestItem = { name: string; ok: boolean; why?: string; /** 沒寫的是不開畫面的測試(單元測試) */ at?: string }
-/** 一次測試的結果:怎麼跑的、每一項通過或失敗、最後的結論 */
-/** each 是畫面上測一項要多久(毫秒);stopOnFail:失敗就停,後面的不跑 */
-/** 測試失敗後修改的那幾行:before、after 是不變的上下文,remove 劃掉、add 一個字一個字打上;done 是重跑全過後的結論 */
-export type TestFix = { file: string; how: string; before: readonly string[]; remove: string; add: readonly string[]; after: readonly string[]; done: string }
-export type TestRun = { how: string; items: readonly TestItem[]; summary: string; each: number; stopOnFail?: boolean; fix?: TestFix }
-/** lines 是要打的程式;有 tests 的那一段是測試(不打字,列出一項一項的結果) */
-export const CHUNKS: readonly { name: string; lines: readonly string[]; tests?: TestRun; /** 打這一段最多花多久(毫秒),沒寫用預設 */ ms?: number; /** 有回頭修改的橋段:長度就照 ms */ edits?: boolean; /** 對話式 AI 的第幾段示範 */ chat?: ChatStage }[] = [
-  // 最後一段是測試
-  {
-    name: '寫程式',
-    // 以前整頁自己寫:一段一段打、回頭補漏改錯。長度照打字速度算(handEdit.ts)
-    edits: true,
-    lines: SIGNUP_CODE,
-  },
-  {
-    name: '單元測試',
-    lines: [],
-    tests: {
-      how: '人工測試：打開主控台，一個函式一個函式自己輸入、用眼睛對答案',
-      each: 1000,
-      items: [
-        { name: '輸入 take(3)，看到的是 2 嗎', ok: true },
-        { name: '輸入 add("王小明")，名單多一筆嗎', ok: true },
-        { name: '輸入 take(0)，回的是「額滿」嗎', ok: false, why: '看到的是 -1' },
-      ],
-      summary: '2 項對、1 項錯。要自己找出是哪一行有問題。',
-      fix: {
-        file: 'signup.html',
-        how: '自己找到那一行，手動改',
-        before: ['function take(s) {'],
-        remove: '  s.left -= 1',
-        add: ['  if (s.left <= 0) return "額滿"', '  s.left -= 1'],
-        after: ['  return s.left', '}'],
-        done: '改完再手動試一次，3 項都對。每改一次都要重打、重看。',
-      },
-    },
-  },
-  {
-    name: '人工測試',
-    lines: [],
-    tests: {
-      how: '自己打開網頁，用滑鼠一項一項點、用眼睛看',
-      each: 1100,
-      items: [
-        { name: '看三個場次有沒有出現', ok: true, at: 'list' },
-        { name: '填姓名電話，按送出', ok: true, at: 'submit' },
-        { name: '名單有沒有出現新的人', ok: true, at: 'people' },
-        { name: '重新整理頁面，名單還在嗎', ok: false, why: '名單不見了', at: 'people' },
-      ],
-      summary: '3 項通過、1 項失敗。要自己找原因、改程式，再全部點一次。',
-    },
-  },
-]
-
-/** 後來:對話式 AI(內部名稱仍叫 frame,腳本的 turn/tab:frame 不用改)。每一段是一段示範(chatEra.ts),不打字也不跑自動測試 */
-export const FRAME_CHUNKS: typeof CHUNKS = [
-  { name: '問 AI', lines: [], chat: 1, ms: CHAT_MS[1], edits: true },
-  { name: '複製貼上', lines: [], chat: 2, ms: CHAT_MS[2], edits: true },
-  { name: '人工測試', lines: [], chat: 3, ms: CHAT_MS[3], edits: true },
-]
-
-export type Era = 'then' | 'frame'
-export const chunksOf = (era: Era): typeof CHUNKS => (era === 'frame' ? FRAME_CHUNKS : CHUNKS)
-export const chunkText = (era: Era, n: number): string => chunksOf(era)[n - 1].lines.join('\n')
-const typedChunks = (era: Era, n = Infinity): typeof CHUNKS => chunksOf(era).slice(0, n).filter((c) => !c.tests)
-export const writtenLines = (era: Era, n: number): number => typedChunks(era, n).reduce((m, c) => m + c.lines.length, 0)
-export const writtenChars = (era: Era, n: number): number => typedChunks(era, n).reduce((m, c) => m + kit.graphemes(c.lines.join('')).length, 0)
-export const symbolCount = (era: Era): number => [...typedChunks(era).flatMap((c) => c.lines).join('')].filter((c) => '<>/=(){}[]"`$.,'.includes(c)).length
-/** 寫到第幾段時預覽長到哪裡(previewHtml 的 parts):對話式 AI 要到貼上、打開(第二段)才看得到 */
-export const framePreview = (n: number): number => (n >= 2 ? 4 : 0)
-/** 「以前」只有一段程式:寫完就是整個網頁 */
-export const thenPreview = (n: number): number => (n >= 1 ? 4 : 0)
+export type { Era, TestRun, TestFix }
+export const chunksOf = (c: Content, era: Era): Chunk[] => c.chunks[era]
+export const chunkText = (c: Content, era: Era, n: number): string => chunksOf(c, era)[n - 1].lines.join('\n')
+const typedChunks = (c: Content, era: Era, n = Infinity): Chunk[] => chunksOf(c, era).slice(0, n).filter((x) => !x.tests)
+export const writtenChars = (c: Content, era: Era, n: number): number => typedChunks(c, era, n).reduce((m, x) => m + kit.graphemes(x.lines.join('')).length, 0)
+export const symbolCount = (c: Content, era: Era): number => [...typedChunks(c, era).flatMap((x) => x.lines).join('')].filter((ch) => c.tally.symbolChars.includes(ch)).length
+/** 寫到第 n 段時預覽長到哪裡(顯示前幾個 part) */
+export const previewParts = (c: Content, era: Era, n: number): number => c.write!.preview.reveal![era][n] ?? 0
 
 const colored = (text: string): string => kit.esc(text).replace(/(&lt;\/?[a-z0-9]+|&gt;)/g, '<span class="tn-t">$1</span>')
 
 /** 程式區:寫好的幾段,加上正在打的那一段打出的前 chars 個字 */
-export function codeHtml(era: Era, written: number, typing: { chunk: number; chars: number; cps?: number; pause?: number } | null): string {
+export function codeHtml(c: Content, era: Era, written: number, typing: { chunk: number; chars: number; cps?: number; pause?: number } | null): string {
   const upto = typing ? typing.chunk : written
-  if (!upto) return '<p class="tn-blank">還沒有任何程式</p>'
+  if (!upto) return `<p class="tn-blank">${kit.esc(c.text.blank)}</p>`
   let no = 0
-  return typedChunks(era, upto)
-    .map((c, i) => {
-      const live = typing?.chunk === i + 1 && !c.tests
-      const all = live ? kit.graphemes(c.lines.join('\n')).length : 0
+  return typedChunks(c, era, upto)
+    .map((ch, i) => {
+      const live = typing?.chunk === i + 1 && !ch.tests
+      const all = live ? kit.graphemes(ch.lines.join('\n')).length : 0
       // 以前手寫的那一段:有回頭點選、修改的橋段(handEdit.ts)
-      const hand = live && era === 'then' && i === 0 ? handFrame(c.lines, typing.chars / all, typing.cps, typing.pause) : null
-      const lines = hand ? hand.lines : live ? kit.graphemes(c.lines.join('\n')).slice(0, typing.chars).join('').split('\n') : c.lines
+      const hand = live && era === 'then' && i === 0 ? handFrame(ch.lines, c.write!.hand, typing.chars / all, typing.cps, typing.pause) : null
+      const lines = hand ? hand.lines : live ? kit.graphemes(ch.lines.join('\n')).slice(0, typing.chars).join('').split('\n') : ch.lines
       const at = hand?.caret ?? { line: lines.length - 1, col: Infinity }
       return lines
         .map((line, k) => {
@@ -107,50 +39,18 @@ export function codeHtml(era: Era, written: number, typing: { chunk: number; cha
     .join('')
 }
 
-export type SignupWant = 'full' | 'search' | 'chart' | 'export'
-
-/** 場次:圖示、名稱、時間、剩餘名額、總名額 */
-const SESSIONS: readonly { icon: string; name: string; when: string; left: number; seats: number }[] = [
-  { icon: '☕', name: '手沖咖啡', when: '週六 10:00', left: 3, seats: 12 },
-  { icon: '🏺', name: '陶藝入門', when: '週六 14:00', left: 0, seats: 12 },
-  { icon: '🌿', name: '植栽組盆', when: '週日 10:00', left: 8, seats: 12 },
-]
-const PEOPLE: readonly [string, string][] = [
-  ['王小明', '手沖咖啡'],
-  ['李美玲', '陶藝入門'],
-]
-
-/** 網頁預覽:寫到第幾段就長到哪裡(1 標題、2 場次、3 表單、4 名單);made 是 AI 加上的功能 */
-export function previewHtml(parts: number, made: SignupWant | null, fresh: boolean): string {
-  if (parts < 1) return '<div class="ws ws-empty">這裡還是空白的</div>'
-  const mark = (w: SignupWant): string => (fresh && made === w ? ' tn-new' : '')
-  const hero = '<header class="ws-hero"><span class="ws-kicker">WEEKEND STUDIO</span><p class="ws-title">週末工作坊報名</p><p class="ws-sub">每場 12 人，額滿為止</p></header>'
-  const card = (x: (typeof SESSIONS)[number]): string => {
-    const full = x.left === 0 && made === 'full'
-    const badge = full
-      ? `<span class="ws-badge full${mark('full')}">額滿</span>`
-      : `<span class="ws-badge${x.left === 0 ? ' none' : x.left <= 3 ? ' few' : ''}">剩 ${x.left} 位</span>`
-    return `<li class="ws-card${full ? ' closed' : ''}" data-v="card:${SESSIONS.indexOf(x)}"><span class="ws-icon">${x.icon}</span><div class="ws-info"><b>${x.name}</b><small>${x.when}</small><i class="ws-meter"><i style="width:${Math.round(((x.seats - x.left) / x.seats) * 100)}%"></i></i></div>${badge}</li>`
-  }
-  const list = parts >= 2 && made !== 'chart' ? `<ul class="ws-list" data-v="list">${SESSIONS.map(card).join('')}</ul>` : ''
-  // 統計圖:換掉場次卡片,高度差不多,不會把下面擠出畫面
-  const chart =
-    made === 'chart'
-      ? `<div class="ws-chart${mark('chart')}"><p>各場報名人數</p>${SESSIONS.map((x) => `<div><span>${x.icon} ${x.name}</span><i><i style="width:${Math.round(((x.seats - x.left) / x.seats) * 100)}%"></i></i><b>${x.seats - x.left}</b></div>`).join('')}</div>`
-      : ''
-  const form =
-    parts >= 3
-      ? '<div class="ws-form"><span class="ws-field">姓名</span><span class="ws-field">電話</span><span class="ws-field wide">☕ 手沖咖啡<em>▾</em></span><span class="ws-submit" data-v="submit">送出報名</span></div>'
-      : ''
-  const rows = made === 'search' ? PEOPLE.slice(0, 1) : PEOPLE
-  const search = made === 'search' ? `<div class="ws-search${mark('search')}">🔍 王</div>` : ''
-  const exported = made === 'export' ? `<span class="ws-export${mark('export')}">⤓ 匯出試算表</span>` : ''
-  const people =
-    parts >= 4
-      ? `<section class="ws-people" data-v="people"><div class="ws-head"><b>最新報名</b>${exported}</div>${search}<ul>${rows.map(([who, what]) => `<li><span class="ws-avatar">${who[0]}</span><span>${who}</span><small>${what}</small></li>`).join('')}</ul></section>`
-      : ''
-  return `<div class="ws">${hero}${chart}${list}${form}${people}</div>`
+/** 預覽要顯示哪一個網頁版本:parts 是顯示到第幾個部分,want 是做好的東西(沒有就 null) */
+export function siteOf(c: Content, parts: number, want: string | null): string {
+  const pv = c.preview
+  return want && pv.wants[want] ? pv.wants[want] : pv.steps[Math.min(parts, pv.steps.length - 1)]
 }
+
+/** 測試失敗後:停一下看錯誤、改程式、停一下,再重跑 */
+export const FIX_T = { hold: 900, type: 1800, rest: 600 }
+export const fixStart = (run: TestRun): number => run.items.length * run.each + FIX_T.hold
+export const rerunStart = (run: TestRun): number => fixStart(run) + FIX_T.type + FIX_T.rest
+export const testLength = (run: TestRun): number => (run.fix ? rerunStart(run) + run.items.length * run.each : run.items.length * run.each)
+export const passed = (run: TestRun, fix: TestFix): TestRun => ({ ...run, how: '改好了，重跑一次', items: run.items.map((x) => ({ ...x, ok: true })), summary: fix.done })
 
 /** 測試結果清單:前 shown 項已經跑完,下一項正在跑;全部跑完才出結論 */
 export function testsHtml(run: TestRun, shown: number): string {
@@ -179,12 +79,9 @@ export function fixHtml(fix: TestFix, typed: number): string {
     .join('')}${done ? fix.after.map((l) => row('', ' ', colored(l))).join('') : ''}`
 }
 
-/** 各階段大概要花的時間(分鐘,示意值,不是動畫播放的長度):依序對應下方進度的每一格 */
-export const MINUTES: Record<'then' | 'frame' | 'now', readonly number[]> = {
-  then: [120, 30, 20],
-  frame: [3, 5, 12],
-  now: [1, 0.5, 1.5, 1],
+/** 做完 done 個階段、目前這一個做到 part(0–1)時,累計花了幾分鐘(minutes 是各階段大概要花的時間,示意值) */
+export const spent = (c: Content, era: 'then' | 'frame' | 'now', done: number, part = 0): number => {
+  const m = c.write!.minutes[era]
+  return Math.round(m.slice(0, done).reduce((x, y) => x + y, 0) + (m[done] ?? 0) * part)
 }
-/** 做完 done 個階段、目前這一個做到 part(0–1)時,累計花了幾分鐘 */
-export const spent = (era: keyof typeof MINUTES, done: number, part = 0): number => Math.round(MINUTES[era].slice(0, done).reduce((m, x) => m + x, 0) + (MINUTES[era][done] ?? 0) * part)
-export const timeText = (min: number): string => (min < 60 ? `${min} 分鐘` : `${Math.floor(min / 60)} 小時${min % 60 ? ` ${min % 60} 分` : ''}`)
+export const timeText = (c: Content, min: number): string => (min < 60 ? fill(c.text.timeMin, { m: min }) : min % 60 ? fill(c.text.timeHourMin, { h: Math.floor(min / 60), m: min % 60 }) : fill(c.text.timeHour, { h: Math.floor(min / 60) }))

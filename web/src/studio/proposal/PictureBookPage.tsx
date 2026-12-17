@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Aspect } from '../../live/types'
-import { PromoPlayer } from '../materials/PromoPage'
+import { PromoPlayer } from '../../record/PromoPlayer'
 import { ProposalLayout } from './ProposalLayout'
 import ui from './proposal.module.css'
 

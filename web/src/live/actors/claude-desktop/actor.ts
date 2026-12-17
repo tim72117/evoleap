@@ -8,6 +8,7 @@
 //   labels(個別覆寫介面文字)、cps({ user, say } 打字/回覆速度)、dark、noframe
 //   look("card":網頁大小呈現,和 fc1-terminal、chat 的 card 一致:不畫側欄、窗欄與分頁,對話佔滿寬度,字維持網頁大小、上方留安全區)、
 //   plain(配 card:通用的 AI 對話,不畫產品分頁;手機上也不畫模式與附件按鈕)、
+//   chat(true:聊天模式,起始就是;像 claude.ai 的對話視窗,固定 card,換聊天版樣式、預設模型名與輸入框提示;可用 chatMode 動作在同一個實例上就地切換)、
 //   側欄左下角的帳號固定是 evoleap(標誌與名稱),不用設定。
 //
 // 動作(腳本 steps 裡,鍵名就是動作種類):
@@ -21,6 +22,7 @@
 //       沒有 select:提示停住,等下一個 choose
 //   { "choose": 1, "hover": [2] }               (滑鼠)先停在 hover 的選項,再按下 choose 的選項
 //   { "mode": "plan" }                          切換權限模式(card:先打開模式選單、選中再換)
+//   { "chatMode": true | false }               就地切換聊天模式(只換樣式與介面文字,不重掛、對話內容不動;要 look: "card")
 //   { "modeMenu": true }                        card:打開模式選單停著(給說明用;下一個動作自動關掉)
 //   ask 另有 "denied": "…"(學員自己試時按拒絕後的回覆)、"approve": "accept"(同意後換成這個模式,例如 Plan mode 的計畫確認)
 //
@@ -52,8 +54,10 @@
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
 import './actor.css'
+import './chat.css'
 import { attachTry, checkTry, cardMain, NO_ANSWER, PICK, popupHtml, scriptView, type TryProps, type View } from './try'
 import { webSize } from '../../webSize'
+import { isNarrowSafe, isWideSafe } from '../../flatStage'
 import LOGO_SVG from '../../../../public/favicon.svg?raw'
 
 // ---------- 介面文字(lang/<語言>.json) ----------
@@ -112,6 +116,7 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { ask: string; q?: string; where?: string; preview?: string; note?: string; options?: string[]; select?: number; denied?: string; approve?: Mode }
     | { choose: number; hover?: number[] }
     | { mode: Mode }
+    | { chatMode: boolean }
     | { modeMenu: true }
     | { newSession: string; branch?: string | null }
     | { session: string }
@@ -122,8 +127,8 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { panel: true }
     | { remote: true }
   )
-export type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'modeMenu' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote'
-const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'modeMenu', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote']
+export type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'chatMode' | 'modeMenu' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote'
+const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'chatMode', 'modeMenu', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote']
 type StepOf<K extends ClaudeKind> = Extract<ClaudeStep, Record<K, unknown>>
 type Ev<K extends ClaudeKind = ClaudeKind> = ActorEvent<ClaudeStep, K>
 
@@ -136,6 +141,8 @@ export type ClaudeTarget =
   | 'sent' | 'inbox'
 
 interface Labels { new: string; recent: string; placeholder: string; thinking: string }
+/** 聊天模式的預設:模型名、輸入框提示(提示只在預設語言 zh-TW 生效;腳本的 model、labels 蓋得掉) */
+export const CHAT_DEFAULTS = { model: 'Sonnet 5.5', placeholder: '和 Claude 聊聊…' }
 interface Cps { user: number; say: number }
 export interface ClaudeProps {
   title?: string
@@ -155,6 +162,8 @@ export interface ClaudeProps {
   look?: 'card'
   /** 通用的 AI 對話(配 card):不畫產品分頁 */
   plain?: boolean
+  /** 聊天模式:Claude 桌面視窗的 Chat 分頁(外框與分頁列不變,內容區是聊天版:不顯示資料夾、分支、權限模式)。起始就是;固定 card。腳本用 chatMode 動作就地切換 */
+  chat?: boolean
   /** 可操作:學員自己切模式、挑任務、送出、回答確認 */
   try?: TryProps
 }
@@ -443,7 +452,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
   mount(root, props) {
     const c = conf(props)
     root.classList.add('A-claude-desktop')
-    const look = (props as { look?: string }).look
+    const chat0 = !!(props as ClaudeProps).chat
+    const look = chat0 ? 'card' : (props as { look?: string }).look
     if (look && look !== 'card') throw new Error('claude-desktop 的 props.look 只能是 card')
     if (look === 'card') root.classList.add('card')
     const card = look === 'card'
@@ -451,7 +461,16 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     if (trial && !card) throw new Error('claude-desktop 的 props.try 要配 look: "card"')
     if (trial) checkTry(trial)
     if (trial) root.classList.add('try')
+    // 聊天模式:class 與介面文字由 chatView 依目前狀態設定(起始 props.chat,之後由 chatMode 動作重播決定),不重掛
+    const chatLang = !(props as ClaudeProps).lang || (props as ClaudeProps).lang === 'zh-TW'
     if ((props as ClaudeProps).plain) root.classList.add('plain')
+    const chatView = (on: boolean): void => {
+      root.classList.toggle('A-claude-chat', on)
+      // 標題列的 Chat | Cowork | Code 分頁:聊天模式選 Chat,否則 Code(外框、視窗、分頁列都不變)
+      const tabs = root.querySelectorAll('.cd-tabs span')
+      tabs[0]?.classList.toggle('on', on)
+      tabs[2]?.classList.toggle('on', !on)
+    }
     const fit = card ? webSize(root) : null
     if (c.dark) root.classList.add('dark')
     if (c.noframe) root.classList.add('noframe')
@@ -544,18 +563,12 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       const out = done && s.out ? `<div class="out">${esc(s.out)}</div>` : ''
       return `<div class="tool"><div class="row">${toolIcon(ICONS[s.tool])}<span class="verb">${esc(c.ui.tools[s.tool] || s.tool)}</span><span class="arg">${esc(s.arg || '')}</span>${state}</div>${out}</div>`
     }
-    function editHtml(s: StepOf<'edit'>, p: number): string {
-      const shown = Math.ceil(kit.clamp(p * 1.15) * s.lines.length)
-      const plus = s.lines.filter((l) => l[1] === '+').length
-      const minus = s.lines.filter((l) => l[1] === '-').length
-      const rows = s.lines
-        .slice(0, shown)
-        .map(([no, sg, text]) => {
-          const cls = sg === '+' ? 'add' : sg === '-' ? 'del' : ''
-          return `<div class="ln ${cls}"><span class="no">${no ?? ''}</span><span class="sg">${sg === ' ' ? '' : esc(sg)}</span><span>${esc(text)}</span></div>`
-        })
-        .join('')
-      return `<div class="card edit"><div class="card-head">${toolIcon(PEN)}<span class="file">${esc(s.edit)}</span>${plus ? `<span class="plus-n">+${plus}</span>` : ''}${minus ? `<span class="minus-n">−${minus}</span>` : ''}</div><div class="diff">${rows}</div></div>`
+    // 修改只畫摘要列(檔名與變動量),不畫行號與逐行 diff;逐行出現的時間仍算在 duration 裡,節奏不變
+    function editHtml(s: StepOf<'edit'>): string {
+      const lines = s.lines ?? []
+      const plus = lines.filter((l) => l[1] === '+').length
+      const minus = lines.filter((l) => l[1] === '-').length
+      return `<div class="card edit"><div class="card-head">${toolIcon(PEN)}<span class="file">${esc(s.edit)}</span>${plus ? `<span class="plus-n">+${plus}</span>` : ''}${minus ? `<span class="minus-n">−${minus}</span>` : ''}</div></div>`
     }
     const todosHtml = (items: StepOf<'todos'>['todos']): string =>
       `<div class="card todos-card"><div class="card-head"><span>${esc(c.ui.todos)}</span></div><div class="todos">${items.map(([text, st]) => `<div class="todo ${st}"><span class="box">${st === 'done' ? '✓' : ''}</span><span class="txt">${esc(text)}</span></div>`).join('')}</div></div>`
@@ -618,11 +631,13 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         if (fit) {
           fit()
           root.style.setProperty('--u', root.style.fontSize || '18px')
-          const phone = Math.min(window.innerWidth, window.innerHeight) < 600
+          // 窄畫面與寬版:flat 舞台看安全區,其他照視窗(flatStage.ts 的 isNarrowSafe / isWideSafe)
+          const phone = isNarrowSafe(root)
           root.classList.toggle('ios', phone)
           root.classList.toggle('mac', !phone)
-          root.classList.toggle('wide', !phone && window.innerWidth >= 900)
+          root.classList.toggle('wide', !phone && isWideSafe(root))
         }
+        let chatOn = chat0
         const logs: SessionLog[] = [c.title, ...c.sessions].map((n) => emptyLog(n, c.branch, c.mode))
         const logOf = (name: string): SessionLog => logs.find((l) => l.title === name) as SessionLog
         let active = logs[0]
@@ -672,7 +687,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               if (p < 1) log.status = `${star}<span>${esc(c.labels.thinking)}…</span>`
               break
             case 'edit':
-              blocks.push(editHtml(ev.step as StepOf<'edit'>, p))
+              blocks.push(editHtml(ev.step as StepOf<'edit'>))
               if (p < 1) log.status = `${star}<span>${esc(c.labels.thinking)}…</span>`
               break
             case 'todos':
@@ -718,6 +733,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               } else if (at) a.hover = at.idx
               break
             }
+            case 'chatMode':
+              if (!card) throw new Error('claude-desktop 的 chatMode 要配 look: "card"')
+              chatOn = !!(ev.step as StepOf<'chatMode'>).chatMode
+              break
             case 'mode':
               if (!card || local >= PICK.done) log.mode = (ev.step as StepOf<'mode'>).mode
               break
@@ -788,6 +807,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
             }
           }
         }
+        chatView(chatOn)
+        const modelEl = root.querySelector('.cd-model')
+        if (modelEl) kit.setIf(modelEl as HTMLElement, 'text', chatOn ? ((props as ClaudeProps).model ?? CHAT_DEFAULTS.model) : c.model)
+        const hintText = chatOn && chatLang ? (props.labels?.placeholder ?? CHAT_DEFAULTS.placeholder) : c.labels.placeholder
         const { blocks, typed, typing, status, mode } = active
         for (const l of logs) {
           if (l.todosAt >= 0 && l.todos) l.blocks[l.todosAt] = todosHtml(l.todos)
@@ -804,7 +827,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         // 沒在打字時,可操作的輸入框放著預備送出的任務
         const draft = typing ? '' : view.draft
         kit.setIf(el.typed, 'text', typed || draft)
-        kit.setIf(el.placeholder, 'text', typed || draft ? '' : (view.hint ?? c.labels.placeholder))
+        kit.setIf(el.placeholder, 'text', typed || draft ? '' : (view.hint ?? hintText))
         el.caret.className = `cd-caret${typing && kit.blink(ms) ? '' : ' off'}`
         el.send.classList.toggle('on', !!(typed || draft))
         const shown = view.mode ?? mode

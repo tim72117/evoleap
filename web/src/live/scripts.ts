@@ -34,7 +34,7 @@ const loadOptional = (path: string): Promise<unknown> => loadJson(path).catch(()
 
 let pathsRequest: Promise<string[]> | null = null
 
-/** 所有腳本檔的路徑(例如 l0/0.0-tools.json、promo/0.promo-intro.json;只有管理員拿得到,管理員的腳本清單用);讀到之前是 null */
+/** 所有腳本檔的路徑(例如 l0/0.0-tools.json、tech-news/0.promo-intro.json;只有管理員拿得到,管理員的腳本清單用);讀到之前是 null */
 export function useScriptPaths(): string[] | null {
   const [paths, setPaths] = useState<string[] | null>(null)
   useEffect(() => {

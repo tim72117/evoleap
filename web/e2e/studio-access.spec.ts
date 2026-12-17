@@ -7,7 +7,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { DIST } from './support'
 
 const GATED = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 8198) + 1}`
-const PAGES = ['/studio', '/studio/docs', '/materials', '/studio/actor-interaction/showcase', '/materials/promo', '/docs/live', '/studio/no-such-page']
+const PAGES = ['/studio', '/studio/docs', '/materials', '/studio/actor-interaction/showcase', '/record', '/docs/live', '/studio/no-such-page']
 const internalAssets = () => readdirSync(join(DIST, 'assets/internal')).map((f) => `/assets/internal/${f}`)
 
 test.use({ baseURL: GATED })

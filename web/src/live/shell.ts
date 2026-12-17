@@ -68,6 +68,8 @@ export type ShellOptions = {
   onRewind?: (from: number, to: number) => void
   /** 桌機點畫面是否播放/暫停(預設 true);互動課程(live)設 false:點畫面不播放也不暫停,只用控制列與空白鍵 */
   tapToggle?: boolean
+  /** 乾淨無縮放的舞台(flat stage,見 flatStage.ts):畫布大小由外層用 CSS 決定(安全區),外殼不縮放、不位移(沒有 transform) */
+  flat?: boolean
 }
 
 /** 播放進度的存取(例如登入會員存到伺服器);load 失敗請回 null,不要丟錯 */
@@ -277,9 +279,11 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     // 照舞台內容實際的大小縮放(外層可以用 CSS 把直式舞台改矮,例如手機直拿的 4:5 播放窗)
     const cw = o.stage.offsetWidth || W
     const ch = o.stage.offsetHeight || H
-    const s = Math.min(stage.clientWidth / cw, stage.clientHeight / ch)
-    canvas.style.transform = `translate(${(stage.clientWidth - cw * s) / 2}px, ${(stage.clientHeight - ch * s) / 2}px) scale(${s})`
-    root.style.setProperty('--vp-scale', String(s))
+    const s = o.flat ? 1 : Math.min(stage.clientWidth / cw, stage.clientHeight / ch)
+    // flat:畫布就是舞台區的大小,不縮放也不位移(不設 transform);字幕字級用固定倍率(不是畫布倍率)
+    if (o.flat) canvas.style.transform = ''
+    else canvas.style.transform = `translate(${(stage.clientWidth - cw * s) / 2}px, ${(stage.clientHeight - ch * s) / 2}px) scale(${s})`
+    root.style.setProperty('--vp-scale', o.flat ? '0.5' : String(s))
     root.classList.toggle('compact', root.clientWidth < 560)
     // 外層把播放器隱藏時(display: none)量到的尺寸都是 0,再顯示時要重畫,鏡頭和標註才會在對的位置
     if (stage.clientWidth === 0) measuredHidden = true

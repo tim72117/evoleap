@@ -1,0 +1,78 @@
+/* 乾淨無縮放的舞台(flat stage):腳本頂層 "stage": "flat" 才會用到(設計見 FLAT-STAGE-DESIGN.md)。
+   沒有 1920×1080 畫布、沒有 transform: scale,演員用真實 CSS px 排版。
+   頁面(.fs-root)只提供一個「安全區」矩形(.fs-safe):標題列、進度列、字幕、控制列、手機工具列、瀏海都由這裡統一讓開,
+   演員與課程頁都不再各自量視窗。影片舞台(.vp-stage)與互動時的靜態演員層(.staticLayer)用同一個矩形,
+   所以開場的圖和後面的操作畫面大小與位置一致。 */
+.fs-root {
+  /* 腳本 safeArea 可以覆寫(flatVars):maxWidth、inset */
+  --fs-max-w: 1200px;
+  --fs-inset-top: 0px;
+  --fs-inset-right: 0px;
+  --fs-inset-bottom: 0px;
+  --fs-inset-left: 0px;
+  /* 基準字級(演員的 --actor-font、webSize 的字級) */
+  --fs-font: 16px;
+  /* 標題列(上緣 12px + 高約 38px)讓開;有段落進度(PhaseBar 量到的 --phase-bottom)時讓到它下面 */
+  --fs-chrome-top: calc(env(safe-area-inset-top, 0px) + 56px);
+  /* 控制列膠囊與字幕(字幕在膠囊上方 66px) */
+  --fs-chrome-bottom: max(var(--vp-inset-bottom, 0px), 104px);
+  --fs-pad: 12px;
+  --fs-top: calc(max(var(--fs-chrome-top), var(--phase-bottom, 0px)) + 4px + var(--fs-inset-top));
+  --fs-bottom: calc(var(--fs-chrome-bottom) + var(--fs-inset-bottom));
+  --fs-left: calc(max(var(--fs-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
+  --fs-right: calc(max(var(--fs-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));
+  /* 頁面上方有「播放器外殼」(.box)被讓出一段時,這裡填它的下緣位移(手機工具列:--tool-h) */
+  --fs-box-bottom: 0px;
+}
+
+/* 安全區本身:靠左右最小留白或最大內容寬(取較大的內縮)置中。要蓋過頁面自己的版面規則(.staticLayer 的 padding、.phased 的 top…) */
+.fs-root .fs-safe {
+  position: absolute !important;
+  left: max(var(--fs-left), calc((100% - var(--fs-max-w)) / 2)) !important;
+  right: max(var(--fs-right), calc((100% - var(--fs-max-w)) / 2)) !important;
+  top: var(--fs-top) !important;
+  bottom: var(--fs-bottom) !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  /* 演員用 container query(@container (max-width: 640px) 等)依這一格的大小排版,不讀視窗 */
+  container-type: size;
+  container-name: fs;
+}
+
+/* 影片舞台在外殼(.box)裡,下緣是從外殼量起(手機直拿時外殼下面還有工具列) */
+.fs-root .vp-stage.fs-safe {
+  bottom: calc(var(--fs-bottom) - var(--fs-box-bottom)) !important;
+}
+/* 影片舞台在安全區裡:畫布就是安全區的大小,不縮放、不位移 */
+.fs-root .vp-stage.fs-safe .vp-canvas,
+.fs-root .vp-stage.fs-safe .vp-canvas > * {
+  width: 100% !important;
+  height: 100% !important;
+  transform: none;
+}
+/* 單位與基準字級和互動時的靜態演員層一致(InteractiveScenePage.module.css 的 .staticHost .staticRoot) */
+.fs-root .fs-safe .live-stage,
+.fs-root .fs-safe .live-stage .slot {
+  --u: clamp(9px, 2.3cqw, 18px);
+  --actor-font: var(--fs-font);
+}
+
+/* 字幕:開場(影片舞台)與互動時都在控制列上方同一個位置,不跟著畫布縮放 */
+.fs-root .vp.vp-float .vp-caption {
+  bottom: 66px !important;
+  left: 50% !important;
+  max-width: calc(100% - 32px) !important;
+  font-size: 21px;
+}
+.fs-root .vp.vp-float.compact .vp-caption {
+  font-size: 15px;
+}
+
+/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:右側工具列貼在視窗右緣(演員自己依安全區右緣到視窗右緣的距離往外挪,並讓面板避開它)。
+   腳本的 safeArea.maxWidth 寫在頁面根節點的內嵌樣式,優先於這一條 */
+.fs-root:has(.A-ai-float) {
+  --fs-max-w: 100000px;
+}

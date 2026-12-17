@@ -77,10 +77,22 @@ export type ScriptStep = StageStep | ActorStepLoose
 /** 調度的設定(見 blocking.ts) */
 export type BlockingSpecJson = { cast: string[]; shot?: 'depth' | 'pip' | 'single'; auto?: boolean }
 
+/** flat 舞台的安全區覆寫(單位 px);沒寫的用預設:最大寬 1200、左右各留 12 */
+export type SafeAreaSpec = {
+  /** 內容最大寬,置中;"none" = 不限(取整個安全區寬) */
+  maxWidth?: number | 'none'
+  /** 額外內距,疊加在舞台自動讓開的標題列、進度列、控制列之上 */
+  inset?: { top?: number; right?: number; bottom?: number; left?: number }
+}
+
 /** 舞台腳本(JSON) */
 export interface StageScript {
   title: string
   lesson?: string
+  /** 舞台種類:"flat" = 乾淨無縮放的舞台(真實 CSS px、有安全區,見 flatStage.ts);"scaled" 或不寫 = 原本 1920×1080 縮放舞台 */
+  stage?: 'flat' | 'scaled'
+  /** flat 舞台的安全區覆寫(都選填;標題列、進度列、字幕、控制列由舞台自動讓開,不用寫) */
+  safeArea?: SafeAreaSpec
   camera?: 'auto'
   /** 調度:幾位演員共用一塊位置時的前後景輪替(見 blocking.ts) */
   blocking?: BlockingSpecJson | { landscape?: BlockingSpecJson; portrait?: BlockingSpecJson }

@@ -83,7 +83,7 @@ export function ReelPage() {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="宣傳片預覽網址，或 promo/檔名.json"
+          placeholder="宣傳片預覽網址，或 tech-news/檔名.json"
           aria-label="宣傳片預覽網址或腳本路徑"
           data-testid="reel-input"
         />

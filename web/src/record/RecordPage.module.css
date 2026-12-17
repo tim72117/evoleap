@@ -1,0 +1,5 @@
+/* 錄影掛鉤頁:record=1 蓋住整個視窗,只留 1920×1080(直式 1080×1920)的舞台 */
+.record { position: fixed; inset: 0; z-index: 99999; background: #000; overflow: hidden; }
+.record-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.page { padding: 16px 20px; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif; }
+.hint { padding: 16px 20px; color: #6b6153; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }

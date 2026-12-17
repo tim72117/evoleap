@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { kit, type CursorMove } from './kit'
 
 const near = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b), `${a} ≉ ${b}`).toBeLessThan(eps)
@@ -178,5 +178,38 @@ describe('kit', () => {
     expect(kit.drawPath(0.25, 100)).toEqual({ strokeDasharray: '100', strokeDashoffset: '75.00' })
     expect(kit.stickBottom(500, 800)).toBe(-300)
     expect(kit.stickBottom(500, 200)).toBe(0)
+  })
+})
+
+describe('spotlightLayer', () => {
+  it('蓋在 host 裡、不攔截點擊;show(rect) 挖洞,show(null) 收起', () => {
+    const made: Record<string, unknown>[] = []
+    const fake = () => {
+      const el: Record<string, unknown> = { hidden: false, dataset: {}, style: {}, children: [] as unknown[], appendChild(c: unknown) { (el.children as unknown[]).push(c) } }
+      made.push(el)
+      return el
+    }
+    vi.stubGlobal('document', { createElement: fake })
+    const host = fake() as unknown as HTMLElement
+    const layer = kit.spotlightLayer(host)
+    vi.unstubAllGlobals()
+    const el = layer.el as unknown as { hidden: boolean; style: Record<string, string>; children: { style: Record<string, string> }[] }
+    expect((host as unknown as { children: unknown[] }).children).toContain(el)
+    expect(el.hidden).toBe(true)
+    expect(el.style.pointerEvents).toBe('none')
+    layer.show({ x: 100, y: 50, w: 40, h: 20 })
+    expect(el.hidden).toBe(false)
+    const fog = el.children[0].style
+    expect(fog.background).toBe('rgb(0 0 0 / 35%)')
+    // 穿透區 = 目標加 pad 6:橫向 94..146、縱向 44..76;往外羽化 28
+    expect(fog.maskImage).toBe('linear-gradient(to right, #000 66.0px, transparent 94.0px, transparent 146.0px, #000 174.0px), linear-gradient(to bottom, #000 16.0px, transparent 44.0px, transparent 76.0px, #000 104.0px)')
+    expect(fog.boxShadow).toBeUndefined()
+    // bounds:座標改成相對於遮罩範圍
+    layer.show({ x: 100, y: 50, w: 40, h: 20 }, { x: 10, y: 10, w: 300, h: 200, radius: 12 })
+    expect(el.style.left).toBe('10px')
+    expect(el.style.borderRadius).toBe('12px')
+    expect(fog.maskImage).toContain('transparent 84.0px')
+    layer.show(null)
+    expect(el.hidden).toBe(true)
   })
 })

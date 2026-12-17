@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
-import { internalRoutes } from '../studio/StudioApp'
+import { allInternalRoutes } from '../studio/StudioApp'
 import { isInternalPath } from '../site/internalPaths'
 import { SITE_ORIGIN } from '../site/siteInfo'
 import { COURSES, courseMapId, coursePath } from '../content/catalog'
@@ -13,7 +13,7 @@ import { findInternalPage } from './internalPages'
 import { absoluteUrl, findPage, headTags, NOT_FOUND, PAGES as PUBLIC_PAGES, resolvePage } from './pages'
 
 const indexable = PAGES.filter((p) => !p.noindex)
-const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/login', '/admin', '/member', '/connect', '/practice']
+const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/record', '/login', '/admin', '/member', '/connect', '/practice']
 const isInternal = (path: string) => INTERNAL_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))
 const coursePage = (path: string) => COURSE_PAGES.find((p) => p.path === path)!
 
@@ -231,7 +231,7 @@ describe('robots.txt', () => {
 })
 
 describe('routes ↔ PAGES', () => {
-  const routePaths = [...routes, ...internalRoutes].map((r) => r.path)
+  const routePaths = [...routes, ...allInternalRoutes].map((r) => r.path)
   const pagePaths = [...[...PAGES, ...COURSE_PAGES].map((p) => p.path), ...LESSON_ROUTES.map((r) => `${r.coursePath}/:lesson`)]
 
   it('route paths are unique', () => {

@@ -1,0 +1,153 @@
+# browser 介面規範
+
+> 狀態:穩定    規範依據:`actor.ts` / `siteModules.ts`(行號以撰寫當時為準,2026-12-17)
+
+## 1. 用途
+
+仿瀏覽器視窗(或手機、畫板),顯示「網頁素材」(一個放在專案裡的小網頁),腳本可切換版本、換寬度、捲動、點擊、填表單、重新整理;可獨立當演員,也可當 env-tabs 的網頁分頁(`"view": "browser"`)。網頁內容全在素材檔裡,演員不含任何課程內容。
+
+## 2. 使用概況
+
+統計日 2026-12-17,本機資料庫 389 份腳本(含草稿),`stats.json`:
+
+- 獨立當演員:31 份腳本(排除 tech-news 27 份),cast 47 項,步驟 379。
+- 動作次數:click 200、site 72、fill 46、scroll 35、width 12、go 10、reload 4。用到的腳本份數(自行統計,去重):click 19、site 19、scroll 13、fill 10、reload 4、width 3、go 3。
+- props 次數:`site` 47、`url` 43、`width` 33、`look` 1(`card`,1 份腳本)。cast 另有 `place`(47)、`hidden`(45)。
+- 另外 env-tabs 的網頁分頁(約 211 個分頁,194 份腳本)也用 browser,動作寫 `env`;其用法統計見 `../env-tabs/INTERFACE.md`(click 約 1700、scroll 334、site 250、fill 71…)。獨立與 env-tabs 加總,browser 是使用面最廣的子畫面。
+- 目標:`sel:*` 約 50 種、`section:*` 4、`addressbar` 2、`viewport` 4;其他目標沒出現。env-tabs 底下另有 `ws:section:*` 16 處。
+
+## 3. props(登場設定)
+
+| 欄位 | 型別 | 預設 | 必填 | 狀態 | 語意 | 依據 |
+|---|---|---|---|---|---|---|
+| `site` | string | 無 | 是 | 穩定 | 一開始顯示的網頁版本代號;沒寫或找不到 init 丟錯(訊息列出有哪些版本) | `actor.ts:331-333` |
+| `width` | `phone`/`tablet`/`desktop` | `desktop` | 否 | 穩定 | 起始寬度(390 / 768 / 1280 像素);其他值 init 丟錯 | `actor.ts:334-335`、`:262-266` |
+| `url` | string | 空字串(2026-12-17 起;原本預設 bakery 路徑已移除,腳本自己寫) | 否 | 穩定 | 網址列文字;頁面裡有 `data-bw-url` 時以頁面為準 | `actor.ts:416`、`:470`、`:496` |
+| `look` | `card`/`board` | 無(舊式視窗) | 否 | 穩定(`card`);實驗(`board`) | `card`:網頁照畫面寬度排版、學員可直接捲動點擊,手機畫成手機外框;`board`:不畫瀏覽器框,鋪淡格線畫布(架構圖用)。其他值 mount 丟錯。env-tabs 的網頁分頁固定傳 `card`(分頁寫 `look: "board"` 才是 board) | `actor.ts:408-415`、`../env-tabs/actor.ts:76-81` |
+| `contentMaxWidth` | number(像素) | 無(滿寬) | 否 | 實驗 | 只對 `look: card`:網頁內容欄最大寬度,版面寬度超過它時 `.bw-body` 限寬並置中(視窗仍滿寬);窄畫面不受影響 |
+| `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board、非手機外框):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 與 ai-float 的 `max-width:none`(avoid:'shrink' 只縮高度/讓位,不衝突)。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
+| `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(同 ai-float 底下瀏覽器的 `max-width:none` 規則,改成共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
+
+README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的腳本只有 1 份寫 `look`,其餘為舊式視窗,見第 8 節。
+
+## 4. 動作(kinds / steps)
+
+值的型別即動作的鍵。狀態都是穩定。對不上(版本不存在、寬度名稱錯誤、型別錯)時 `apply` 丟錯,載入時就指出第幾步。
+
+| 動作 | 欄位 | 時間(ms) | 前置條件 | 錯誤行為 | 狀態 | 依據 |
+|---|---|---|---|---|---|---|
+| `site` | 版本代號字串 | 600(新頁淡入前 250ms 由 0.15 淡到 1) | 版本必須存在(且已 `load`) | 非字串或找不到 → 丟錯;成功後從頁首開始、清掉點擊、`loads+1`(等於重新載入) | 穩定 | `actor.ts:342-345`、`:283`、`:604` |
+| `width` | `phone`/`tablet`/`desktop` | 1200(`inOutCubic` 插值) | 無 | 其他值 → 丟錯;不重新載入、不清點擊,只重新套用 `@media` | 穩定 | `actor.ts:346-349`、`:581-584` |
+| `scroll` | 區塊 id 字串、`"top"`、`"bottom"` 或像素數字 | 1200 | 無 | 其他型別 → 丟錯;**id 找不到時當 0(捲到頁首),不報錯** | 穩定 | `actor.ts:350-353`、`:537-546`、`:657-663` |
+| `go` | 區塊 id | 2100(0.8s 滑鼠點下,之後捲動 1.1s) | 導覽裡要有 `a[href="#id"]` 才有滑鼠動畫 | 非字串或空 → 丟錯;沒有那個連結只是滑鼠找不到目標,仍照 id 捲動 | 穩定 | `actor.ts:354-357`、`:390` |
+| `click` | CSS 選擇器 | 1300(滑鼠 150 出發、800 點下,點下才生效) | 無 | 空字串 → 丟錯;**選擇器找不到只 `console.warn` 並略過**;取第一個符合的元素 | 穩定 | `actor.ts:358-361`、`:384`、`:624-629` |
+| `fill` | `{ "選擇器": "值" }`(值皆字串,至少一欄) | 依內容:700 + 每欄(字數×90 + 350) 到最後再 +300(下拉選單、日期算 1 字) | 無 | 型別不對或空物件 → 丟錯;欄位找不到只 `console.warn` 略過;填完觸發 `input`、`change` | 穩定 | `actor.ts:362-366`、`:299-312`、`:630-641` |
+| `reload` | `true` | 1000(蓋白 350ms 時還原頁面) | 無 | 回到剛載入的狀態:清點擊、`loads+1`(捲動位置 `scroll` 不重設) | 穩定 | `actor.ts:367-368`、`:574`、`:606` |
+
+表單送出(submit)與頁內以外的連結一律不會離開頁面(`actor.ts:423-436`);要演「送出後重新整理」接著寫 `reload`。
+
+共同:`hotspots` 把 `tab` 當成「重新整理」互動熱點(`actor.ts:326-328`)。`cursor` 只有 `click`、`fill`、`go` 有滑鼠(`actor.ts:383-392`)。`autoFocus`:`click`/`fill` 看被點元素(`sel:…`)、`site`/`width`/`reload` 看 `content`、其餘看 `viewport`(`actor.ts:377-381`);**放在 env-tabs 裡不生效**(env-tabs 的 `autoFocus` 固定 undefined)。
+
+## 5. 目標(targets)
+
+寫法 `代號:目標`;在 env-tabs 分頁裡是 `env-tabs代號:目標`(轉給目前顯示的網頁分頁)。依據 `actor.ts:672-713`。
+
+| 目標 | 意義 |
+|---|---|
+| `window` | 瀏覽器框(`.bw-window`) |
+| `tab` | 瀏覽器分頁標籤 |
+| `addressbar` | 網址列 |
+| `content` | 內容區(整塊,含留白) |
+| `viewport` | 網頁畫面本身(`.bw-frame`) |
+| `section:<id>` | 網頁裡某個 `id` 的元素(`getElementById`) |
+| `sel:<css>` | 網頁裡符合選擇器的第一個元素(`querySelector`) |
+
+`section:`、`sel:` 找不到元素、選擇器不合法、元素完全在畫面外,一律回 `null`(不報錯,聚光燈、鏡頭、滑鼠就沒有目標)。元素是用網頁畫面上的「看不見的替身」換算位置(`bw-proxy`,`actor.ts:686-712`),換算依「目前」捲動與縮放,所以**目標存在與否取決於那一格的捲動位置**。
+
+## 6. 狀態與 init/apply
+
+- state:`{ site, width, scroll, clicks[], loads }`(`actor.ts:236-244`)。`clicks` 是自上次載入後做過的 click/fill(選擇器字串或 fill 物件),render 時**依序重播**到頁面上;倒轉或頁面載入次數改變就整頁重新載入再重播(`actor.ts:615-642`)。所以畫面是時間的純函式,但**前提是網頁自己的 script.js 也是決定性的**(見第 8 節)。
+- 網頁一律放在 Shadow DOM 裡;`script.js` 以 Shadow DOM 當作它的 `document` 執行,執行失敗只 `console.warn`(`actor.ts:525-533`)。動畫、過場、平滑捲動都被強制關掉(`FREEZE`,`actor.ts:219`)。
+- `card` 模式學員接手(`frame.dataset.held`)時 render 不蓋掉他的畫面,放開後重新載入回到講解畫面(`actor.ts:610-613`)。
+- 暫態:`page`(目前載入的版本、已重播點擊數)、`scriptY`、`outside` 框外兩塊、`proxies`(`actor.ts:468-515`),不在 state。
+
+### 網頁素材從哪載入(`load`)
+
+演員的 `load: loadSites`(`actor.ts:322`、`:72-101`)在演出前執行:
+
+1. 把整份腳本遞迴走一遍,**任何字串值**只要等於已知的版本代號就算用到(`props.site`、`{ "site": … }` 步驟、env-tabs 的 `tabs[].site`、其他演員帶的設定都算;只比對完整相等的字串,`actor.ts:72-79`)。
+2. 內建素材:`src/content/live/<課程>/site/<版本>/` 底下 `index.html`(或 `index.tsx`,取代 `index.html`)、`styles.css`、可選 `script.js`(`actor.ts:56-57`、`:62-68`)。每個版本用 `import.meta.glob` 動態載入(用到才下載)。目前 524 個版本資料夾(450 個 `index.tsx`)。**版本代號跨課程不能重複**(`LOADERS` 以資料夾名稱為鍵,後者覆蓋前者,`actor.ts:59-69`)。
+3. 遠端模組(試作,只在開發模式):`/local/site-modules/manifest.json` 清單有的用它(`modules` 釘版本寫在腳本最外層 `"modules": { "名稱": "版本" }`),抓不到、逾時 3 秒、格式不符一律退回內建版(`siteModules.ts:1-95`、`actor.ts:80-92`)。正式站沒有清單,不會多發請求。
+4. 版本不存在:`init` 丟「找不到版本」(列出所有版本);版本存在但尚未載入:丟「還沒下載」(`actor.ts:333`)。
+5. CSS 處理:`:root`/`html`→`.bw-doc`,`body`→`.bw-body`,`h1`→`[data-h1]`(HTML 的 `<h1>` 改成 `<div data-h1>`,`actor.ts:152-156`);`@media` 依「目前畫面寬度」自己判斷,**只支援 `min-width`/`max-width` 的 px 值用 `and` 連接**,其他條件(`prefers-reduced-motion`、`orientation`、`em` 單位等)載入時丟錯(`actor.ts:159-169`)。
+
+網頁在素材裡可宣告「瀏覽器以外」的東西(只在 `card` 有作用,`actor.ts:32-36`、`:437-453`、`:468-510`、`:554`):
+
+| 標記 | 意義 |
+|---|---|
+| `data-bw-signal="名稱"` | 收到同名通知(env-tabs 的 `et:signal`、`ai-work`/`ai-ask`/`ai-stop`)時被點一下 |
+| `data-bw-press="名稱"` | 學員點了它 = 點同一個 slot 內 `data-t="名稱"` 的按鈕(例如 env-tabs 的 `et:pane:…`、`et:run:…`);找不到按鈕沒反應 |
+| `data-bw-url="…"` | 網址列改顯示這個值(沒有就用 `props.url`) |
+| `data-bw-outside="above"/"below"` | 這塊改畫在瀏覽器框上方/下方(鏡像,樣式同一份 `styles.css`) |
+| `data-bw-stage="代號"` | 走到主幹哪一步,往外發 `bw:stage`(env-tabs 的 `props.stages` 用) |
+
+## 7. 最小範例
+
+```json
+{
+  "cast": {
+    "web": { "actor": "browser", "props": { "site": "v1", "width": "desktop", "url": "https://example.com" }, "place": "window" }
+  },
+  "steps": [
+    { "show": "web" },
+    { "scroll": "faq", "focus": "web:section:faq", "narration": "往下看常見問題" },
+    { "click": "summary", "focus": "web:sel:summary" },
+    { "fill": { "#phone": "0912", "#slot": "evening" } },
+    { "width": "phone" },
+    { "site": "v2" }
+  ]
+}
+```
+
+## 8. 隱性依賴與危險點
+
+1. **找不到就悄悄略過**:`click`、`fill` 的選擇器找不到只在主控台 `console.warn`(`actor.ts:629`、`:634`);`scroll`/`go` 的 id 不存在當成 0(捲到頁首,`actor.ts:542`);`section:`/`sel:` 目標找不到回 null。載入時的 apply 只驗型別,**不驗頁面裡有沒有那個元素**。素材改版後(改 id、class),腳本不報錯但畫面不動。
+2. **`h1` 被改寫成 `[data-h1]`**:頁面 CSS、HTML 裡的 `h1` 被換掉(`actor.ts:152-156`),所以腳本寫 `sel:h1` 或 `click: "h1"` 會找不到;實際腳本寫 `sel:[data-h1]`(1 份)。這是靠改寫成立的隱性約定,文件(檔頭註解)沒寫。
+3. **`@media` 條件受限**:素材 CSS 用了不支援的媒體條件,載入(或第一次 prepare)就丟錯(`actor.ts:164`);React 版(`index.tsx`)要在 `load` 階段先轉成 HTML,元件內不能用 state、effect(`actor.ts:6`、`:184-193`)。
+4. **畫面是時間的純函式,但取決於素材的 script.js**:`click` 以重播實現,若 script.js 用 `setTimeout`/`setInterval`/`Date.now`,重播與倒轉結果會不同。現有素材已有這種寫法:`launch/site/dnsl-book/script.js:17`(計時器)、`launch/site/lp24-arch/script.js:68`、`:236`(`setTimeout`、`Date.now`、`matchMedia`)、`full-course/site/fs27-4a-gads/script.js:44`、`launch/site/lp27-secret/script.js`。`document.body`/`document.documentElement` 在 Shadow DOM 的 `document` 上沒有(`pageDoc` 代理 Shadow root),script.js 用了會在 `console.warn` 後整段中止(`actor.ts:455-461`、`:528-533`)。
+5. **版本代號全域唯一、靠字串比對載入**:任何位置的字串值只要等於版本代號就觸發下載(`actor.ts:75`);版本代號與資料夾名稱相同,兩門課取同名後者覆蓋前者(`actor.ts:62-68`)。腳本裡的普通文字若恰好等於某版本代號(例如 `"v1"`)也會多下載一份(無害,但多一次請求)。
+6. **(已處理,2026-12-17)** 原本含課程資訊的預設值:`url` 預設 bakery 路徑與分頁標題後備字串「小森烘焙」都已移除(沒寫就空白)。依賴它們的 5 份腳本(`claude-code/resume`(草稿)、`demo/blocking-demo`、`l0/0.2-site`、`l1/1.0-order`、`vibe-coding/4.2`)已在本機補上 `url`;標題後備只有 `l0/site/intro1`、`intro2` 兩個沒有 `<title>` 的版本會受影響,目前沒有腳本使用。
+7. **`look` 沒寫是舊式視窗**:獨立使用的 31 份腳本只有 1 份寫 `look: "card"`;其他走舊式「縮放進視窗」的版面(`card` 才依螢幕寬度排版、`data-bw-*` 才有作用、學員才能接手,`actor.ts:408-415`、`:31-36`)。同一個素材在 card 與舊式下版面不同(寬度計算差異,`actor.ts:589-596`)。
+8. **`width` 在 card 模式不是真正的寬度**:card 的寬度取畫面寬與裝置寬較小者(`phone` 最大 390、`tablet` 最大 768,桌面不設上限);ai-float 裡的桌面寬跟著畫面(`actor.ts:589-593`)。`@media` 條件用的是這個實際寬度。
+9. **`reload`/`site` 不重設 `width`**;`reload` 不重設 `scroll`(`actor.ts:344`、`:368`)。`site` 換版本才回頁首。
+10. **`data-bw-press` 依賴舞台的 DOM 結構**:用 `root.closest('.slot')?.querySelector('[data-t="…"]')` 找按鈕(`actor.ts:441`),且只處理真人點擊或轉送事件(`isTrusted`/`isForwarded`);腳本與素材改 slot 結構會悄悄失效。
+11. **env-tabs 不用 browser 的 `autoFocus` 與 `hotspots`**:在 env-tabs 分頁裡 `click`/`fill` 沒有自動鏡頭。
+12. **`siteModules`**:遠端模組網址必須在同源 `/local/site-modules/` 底下且副檔名 `.js`,否則改用內建版並警告(`siteModules.ts:36-43`)。
+
+## 9. 異動紀錄
+
+- 2026-12-17:首次撰寫本規範(依程式現況,未改程式)。
+- 2026-12-17:向下相容:`look: "card"` 畫成手機還是瀏覽器視窗,在 flat 舞台(腳本 `"stage": "flat"`)裡看安全區寬度(< 640px 是手機),不讀視窗大小;不在 flat 舞台裡仍是視窗短邊 < 600px。
+
+## 機器可讀規範(給 check-script-interface.mjs)
+
+```interface-spec
+{
+  "actor": "browser",
+  "status": "stable",
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental" },
+  "propsOpen": false,
+  "stepFields": [],
+  "kinds": {
+    "site": { "status": "stable", "fields": [] },
+    "width": { "status": "stable", "fields": [] },
+    "scroll": { "status": "stable", "fields": [] },
+    "go": { "status": "stable", "fields": [] },
+    "click": { "status": "stable", "fields": [] },
+    "fill": { "status": "stable", "fields": [] },
+    "reload": { "status": "stable", "fields": [] }
+  },
+  "targets": ["window", "tab", "addressbar", "content", "viewport", "section:*", "sel:*"],
+  "targetsOpen": false
+}
+```

@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 16px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #2b2622; background: #fbf8f3; }
+body { flex: 1; min-height: 0; display: block; padding: 0; overflow: hidden; background: #fbf8f3; }
+.ws { display: flex; flex-direction: column; gap: 0.55em; min-height: 100%; padding-bottom: 0.7em; text-align: left; color: #2b2622; }
+.ws-empty { align-items: center; justify-content: center; height: 100%; color: #b5b0a4; font-size: 0.9em; }
+.ws p, .ws ul { margin: 0; padding: 0; list-style: none; }
+.ws-hero { padding: 0.7em 0.9em 0.75em; background: linear-gradient(135deg, #2f4b3c, #5d7c55 60%, #c98a52); color: #fff; }
+.ws-kicker { font-size: 0.62em; letter-spacing: 0.18em; opacity: 0.8; }
+.ws-title { font-size: 1.15em; font-weight: 700; line-height: 1.3; }
+.ws-sub { font-size: 0.72em; opacity: 0.85; }
+.ws-list { display: flex; flex-direction: column; gap: 0.35em; }
+.ws-list, .ws-form, .ws-people, .ws-chart { margin: 0 0.7em !important; }
+.ws-card { display: flex; align-items: center; gap: 0.55em; padding: 0.4em 0.6em; border-radius: 0.6em; background: #fff; box-shadow: 0 1px 3px rgb(43 38 34 / 10%); }
+.ws-card.closed { opacity: 0.7; }
+.ws-icon { display: grid; place-items: center; flex: none; width: 2em; height: 2em; border-radius: 0.5em; background: #f3ede2; font-size: 0.95em; }
+.ws-info { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 0.5em; line-height: 1.3; }
+.ws-info b { font-size: 0.82em; }
+.ws-info small { font-size: 0.65em; color: #8a8278; }
+.ws-meter { grid-column: 1 / -1; display: block; height: 0.25em; margin-top: 0.25em; border-radius: 999px; background: #eee7da; overflow: hidden; }
+.ws-meter i { display: block; height: 100%; background: #5d7c55; }
+.ws-badge { flex: none; padding: 0.1em 0.55em; border-radius: 999px; background: #e8f1e4; color: #3d6a34; font-size: 0.68em; font-weight: 600; white-space: nowrap; }
+.ws-badge.few { background: #fdf0dc; color: #96601a; }
+.ws-badge.none { background: #eee9e2; color: #6f675d; }
+.ws-badge.full { background: #c4492f; color: #fff; }
+.ws-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em; padding: 0.55em; border-radius: 0.6em; background: #fff; box-shadow: 0 1px 3px rgb(43 38 34 / 10%); font-size: 0.75em; }
+.ws-field { display: flex; justify-content: space-between; padding: 0.3em 0.6em; border: 1px solid #e2dacb; border-radius: 0.45em; color: #8a8278; }
+.ws-field em { font-style: normal; }
+.ws-submit { display: grid; place-items: center; border-radius: 0.45em; background: #2f4b3c; color: #fff; font-weight: 600; }
+.ws-field.wide { grid-column: auto; color: #2b2622; }
+.ws-people { padding: 0.45em 0.6em; border-radius: 0.6em; background: #fff; box-shadow: 0 1px 3px rgb(43 38 34 / 10%); font-size: 0.75em; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; margin-bottom: 0.25em; }
+.ws-people li { display: flex; align-items: center; gap: 0.5em; padding: 0.15em 0; }
+.ws-people li small { margin-left: auto; color: #8a8278; }
+.ws-avatar { display: grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: #eadfcd; font-size: 0.85em; font-weight: 700; color: #6b5738; }
+.ws-search { margin-bottom: 0.25em; padding: 0.25em 0.6em; border: 2px solid #c98a52; border-radius: 999px; }
+.ws-export { padding: 0.15em 0.7em; border-radius: 999px; background: #2f4b3c; color: #fff; font-weight: 600; }
+.ws-chart { display: flex; flex-direction: column; gap: 0.45em; padding: 0.6em 0.7em; border-radius: 0.6em; background: #fff; box-shadow: 0 1px 3px rgb(43 38 34 / 10%); font-size: 0.75em; }
+.ws-chart p { font-weight: 700; }
+.ws-chart > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 1.8em; align-items: center; gap: 0.5em; }
+.ws-chart > div > i { display: block; height: 0.8em; border-radius: 999px; background: #eee7da; overflow: hidden; }
+.ws-chart > div > i > i { display: block; height: 100%; background: linear-gradient(90deg, #5d7c55, #c98a52); }
+.ws-chart b { text-align: right; }

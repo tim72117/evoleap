@@ -52,9 +52,6 @@ export const courses = {
     label: '腳本版本',
     published: '已發布',
     draft: '草稿',
-    viewing: '正在看草稿',
-    onlyDraft: '尚未發布，只有草稿',
-    noDraft: '沒有草稿，目前是已發布版本',
   },
 
   // ---------- 課程總覽(CourseOverviewPage) ----------

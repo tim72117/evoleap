@@ -1,0 +1,5 @@
+/* 宣傳影片播放器:16:9;直式(aspect=portrait)9:16、寬度限制在 420px,避免整頁被撐得很高 */
+.player { margin: 14px 0 24px; max-width: 960px; }
+.box { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+.player-portrait { max-width: 420px; margin-left: 0; }
+.box-portrait { aspect-ratio: 9 / 16; }

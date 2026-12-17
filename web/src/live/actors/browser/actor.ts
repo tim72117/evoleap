@@ -15,7 +15,7 @@
 //   look    標準呈現(之後的新課一律用):"card":網頁大小呈現(live):手機上畫成手機(外框、狀態列、網址列),桌機上畫瀏覽器視窗;網頁照這塊畫面的寬度排版(RWD);
 //           學員可以直接捲動、點擊(自由操作,README「自由操作」),按播放回到講解的畫面。width 寫 phone／tablet 時寬度不超過該裝置
 //           "board":畫板。和 card 一樣照螢幕寬度排版、可以操作,但不畫瀏覽器框、網址列、手機外框,鋪一塊淡格線畫布(示意圖、架構圖用)
-//   url     網址列顯示的文字(預設 file:///Documents/practice/bakery/index.html;不要用真實使用者路徑)
+//   url     網址列顯示的文字(沒寫就空白;不要用真實使用者路徑)
 //
 // 動作:
 //   { "site": "v3" }                      切換到另一個版本(從頁首開始)
@@ -46,6 +46,7 @@ import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
 import { webSize } from '../../webSize'
+import { isNarrowSafe } from '../../flatStage'
 import { browserLoader, loadRemoteSites } from './siteModules'
 import { isForwarded, markHandled, markLive, takeOver, watchSurface } from '../../liveSurface'
 import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
@@ -227,7 +228,15 @@ export interface BrowserProps {
   width?: BrowserWidth
   url?: string
   look?: 'card' | 'board'
+  /** card 的視窗不限最大寬度,填滿容器(和 ai-float 底下的瀏覽器一樣);沒寫維持原本的 64em 上限置中 */
+  fill?: boolean
+  /** 只對 look: card:網頁內容欄的最大寬度(像素),寬畫面時置中、不再隨視窗無限拉寬;沒寫維持滿寬 */
+  contentMaxWidth?: number
+  /** 瀏覽器視窗外框的最大寬度(像素);視窗寬度超過時鎖在這個寬度並靠左,窄畫面維持滿寬;沒寫維持原行為。不影響手機外框 */
+  maxWidth?: number
 }
+/** props.maxWidth 要是大於 0 的有限數字 */
+export const validMaxWidth = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
 /** 填表單:選擇器 → 值 */
 type Fill = Record<string, string>
 /** 滑到哪裡:區塊 id、"top"、"bottom" 或像素 */
@@ -333,6 +342,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     if (!hasSite(site)) throw new Error(`browser 的 props.site:${SITE_IDS.includes(site) ? `版本「${site}」還沒下載(先呼叫演員的 load)` : `找不到版本「${site}」(有:${SITE_IDS.join('、')})`}`)
     const width = props.width ?? 'desktop'
     if (!isWidth(width)) throw new Error(`browser 的 props.width 要是 phone、tablet 或 desktop`)
+    if (props.maxWidth !== undefined && !validMaxWidth(props.maxWidth)) throw new Error('browser 的 props.maxWidth 要是大於 0 的數字(像素)')
     return { site, width, scroll: 'top', clicks: [], loads: 0 }
   },
 
@@ -409,11 +419,16 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const board = props.look === 'board'
     const card = board || props.look === 'card'
     if (card) root.classList.add('card')
+    if (props.fill) root.classList.add('fill')
+    if (props.maxWidth !== undefined) {
+      root.classList.add('has-max-w')
+      root.style.setProperty('--bw-max-w', `${props.maxWidth}px`)
+    }
     if (board) root.classList.add('board')
     const fit = card ? webSize(root) : null
     /** card:學員能直接操作的網頁(自由操作);data-held 是正在操作中 */
     if (card) markLive(frame)
-    kit.setIf(url, 'text', props.url ?? 'file:///Documents/practice/bakery/index.html')
+    kit.setIf(url, 'text', props.url ?? '')
 
     // 網頁放在 frame 的 Shadow DOM 裡:一個 <style>(依寬度算出)加上一個 .bw-doc(捲動的容器)
     frame.setAttribute('aria-hidden', 'true') // 示範畫面:對輔助技術來說只是裝飾,旁白與字幕已經說明內容
@@ -467,7 +482,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
 
     // 瀏覽器框外的兩塊(data-bw-outside),頁面用到才建立
     const outside = new Map<string, { host: HTMLElement; style: HTMLStyleElement; box: HTMLElement }>()
-    const defaultUrl = props.url ?? 'file:///Documents/practice/bakery/index.html'
+    const defaultUrl = props.url ?? ''
     function outsideAt(where: 'above' | 'below') {
       let o = outside.get(where)
       if (o) return o
@@ -556,7 +571,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         last = () => this.render(frameData, ms)
         fit?.()
         // card:手機(短邊窄)畫成手機,桌機畫瀏覽器視窗
-        const phone = card && !board && Math.min(window.innerWidth, window.innerHeight) < 600
+        const phone = card && !board && isNarrowSafe(root)
         root.classList.toggle('as-phone', phone)
         win.classList.toggle('pf-phone', phone)
         screen.classList.toggle('pf-screen', phone)
@@ -617,8 +632,8 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // 打字留下的半截內容:離開打字中的畫面(例如倒轉到填之前)時重新載入,回到乾淨的頁面
         const typingNow = !!filling && eff === prev
         if (page.site !== eff.site || page.loads !== eff.loads || page.applied > nClicks || (page.typing && !typingNow)) load(eff.site, eff.loads)
-        kit.setIf(siteStyle, 'text', cssAt(prepare(eff.site), lw) + (card ? '.bw-doc [data-bw-outside]{display:none!important}' : '') + (board ? '.bw-doc,.bw-body{background:transparent!important}' : ''))
-        kit.setIf(tabTitle, 'text', prepare(eff.site).title || '小森烘焙')
+        kit.setIf(siteStyle, 'text', cssAt(prepare(eff.site), lw) + (card ? '.bw-doc [data-bw-outside]{display:none!important}' : '') + (board ? '.bw-doc,.bw-body{background:transparent!important}' : '') + (card && props.contentMaxWidth && lw > props.contentMaxWidth ? `.bw-body{max-width:${props.contentMaxWidth}px;margin-left:auto;margin-right:auto}` : ''))
+        kit.setIf(tabTitle, 'text', prepare(eff.site).title || '')
 
         // 重播還沒做的點擊(summary 會展開、按鈕會執行頁面的程式)
         for (; page.applied < nClicks; page.applied++) {

@@ -57,12 +57,14 @@ const PROPOSAL_PAGES: PageMeta[] = (
 const MATERIALS_PAGES: PageMeta[] = [
   internal('/materials/cover-designer', '課程封面'),
   internal('/materials/cover-cropper', '封面裁切工具'),
-  internal('/materials/promo', '宣傳影片 · 課程提案'),
   internal('/materials/reel', '錄 Reel · 課程提案'),
   internal('/materials/voice-samples', '試聽語音'),
 ]
 
-export const INTERNAL_PAGES: PageMeta[] = [...DOCS_PAGES, ...PROPOSAL_PAGES, ...MATERIALS_PAGES]
+// 宣傳影片播放與逐格錄影頁(給 scripts/record-live.mjs 用):不在基地列出,但一樣只有管理員能開、noindex。
+const RECORD_PAGES: PageMeta[] = [internal('/record', '宣傳影片 · 課程提案')]
+
+export const INTERNAL_PAGES: PageMeta[] = [...DOCS_PAGES, ...PROPOSAL_PAGES, ...MATERIALS_PAGES, ...RECORD_PAGES]
 
 const BY_PATH = new Map(INTERNAL_PAGES.map((p) => [p.path, p]))
 

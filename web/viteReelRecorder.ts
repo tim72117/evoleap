@@ -21,8 +21,8 @@ const state = globalThis as typeof globalThis & { __reelJob?: ReelJob }
 /** 從使用者貼的內容取出腳本路徑。只解析字串,不會連到那個網址 */
 function scriptOf(input: string): string {
   let text = input.trim()
-  if (!text) throw new Error('請貼上宣傳片預覽網址,或腳本路徑(例如 promo/xxx.json)')
-  if (/^https?:\/\//i.test(text) || text.includes('?') || text.includes('/materials/')) {
+  if (!text) throw new Error('請貼上宣傳片預覽網址,或腳本路徑(例如 tech-news/xxx.json)')
+  if (/^https?:\/\//i.test(text) || text.includes('?') || /\/record\/?(\?|$)/.test(text)) {
     let url: URL
     try {
       url = new URL(/^https?:\/\//i.test(text) ? text : `http://${text}`)
@@ -30,13 +30,13 @@ function scriptOf(input: string): string {
       throw new Error('看不懂這個網址')
     }
     const script = url.searchParams.get('script')
-    if (url.pathname.replace(/\/+$/, '') !== '/materials/promo' || !script) {
-      throw new Error('只支援本專案的宣傳片預覽網址(路徑是 /materials/promo?script=…),不支援下載 FB 等外部影片')
+    if (url.pathname.replace(/\/+$/, '') !== '/record' || !script) {
+      throw new Error('只支援本專案的宣傳片預覽網址(路徑是 /record?script=…),不支援下載 FB 等外部影片')
     }
     text = script.trim()
   }
   if (!SCRIPT_PATH.test(text) || text.includes('..') || text.startsWith('-') || /\.(voice|mix)\.json$/.test(text)) {
-    throw new Error(`認不得的腳本路徑:${text.slice(0, 120)}(要像 promo/xxx.json,只能用小寫英數、-、_、.)`)
+    throw new Error(`認不得的腳本路徑:${text.slice(0, 120)}(要像 tech-news/xxx.json,只能用小寫英數、-、_、.)`)
   }
   return text
 }

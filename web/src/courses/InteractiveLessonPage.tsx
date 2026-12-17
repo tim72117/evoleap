@@ -8,6 +8,7 @@ import { useCourseName } from '../content/courseMap'
 import { lessonDocTitle, lessonHeading, lessonLabelOf } from '../content/lessonDisplay'
 import { useSoftwareMapLink } from '../content/useSoftwareMapLink'
 import { ACTORS } from '../live/actors'
+import { isSelfContained, usesFlatStage } from '../live/flatStage'
 import { loadScript } from '../live/scripts'
 import type { StageScript } from '../live/stage'
 import { useLocale, useT } from '../i18n/I18nProvider'
@@ -56,18 +57,14 @@ const prepareOf = (path: string): ((script: StageScript) => StageScript) => {
     const base = PREPARE[path] ?? asIs
     fn = (script: StageScript) => {
       const out = base(script)
-      return isSelfContained(out) ? noZoom(out) : out
+      return isSelfContained(out) || usesFlatStage(out) ? noZoom(out) : out
     }
     PREPARED.set(path, fn)
   }
   return fn
 }
 
-/** 腳本裡有沒有當一般網頁操作的演員(序章的新版);演員要先由 loadScript 載好 */
-const hasPageActor = (script: StageScript): boolean => Object.values(script.cast ?? {}).some((c) => ACTORS[c.actor]?.page)
-/** 整課都是網頁大小呈現(look: card):和有網頁演員的課一樣是自帶互動,才接得到自由操作(切頁籤、點畫面),也不會被縮成舞台大小 */
-const isLive = (script: StageScript): boolean => Object.values(script.cast ?? {}).every((c) => c.props?.look === 'card')
-const isSelfContained = (script: StageScript): boolean => hasPageActor(script) || isLive(script)
+// 「自帶互動」的判斷(有網頁演員,或整課都是網頁大小呈現 look: card)與播放頁共用同一份:live/flatStage.ts 的 isSelfContained
 
 /** 每一課固定的一個函式(播放器拿它當重建的依據);自帶互動的腳本不套前端的互動點 */
 const PREPARE: Record<string, (script: StageScript) => StageScript> = Object.fromEntries(

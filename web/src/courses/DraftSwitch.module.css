@@ -51,9 +51,6 @@
   outline-offset: 1px;
 }
 
-.note {
-  padding-right: 10px;
-}
 
 /* 正在看草稿:整塊橘色,畫面最上緣另有一條同色的線 */
 .box[data-draft] {

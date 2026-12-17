@@ -16,8 +16,8 @@ import { createStage, type Stage } from '../../live/stage'
 import { withTeacher } from '../../live/teacher'
 import type { Aspect, StageScript } from '../../live/types'
 import '../fable/registerActors'
-import '../promo/registerActors'
-import { SAFE } from '../promo/actors/kid-reel/layout'
+import '../../record/registerActors'
+import { SAFE } from '../../record/actors/kid-reel/layout'
 
 type Box = { x: number; y: number; w: number; h: number }
 type Mark = { at: number; label: string }

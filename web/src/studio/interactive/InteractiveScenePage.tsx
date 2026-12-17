@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aspect } from '../../live/types'
@@ -8,6 +8,7 @@ import { ScriptError } from '../../live/ScriptError'
 import { mountShell, type ProgressStore, type Shell } from '../../live/shell'
 import { homeShowcaseKey, useGuestView } from '../../courses/guestActivity'
 import { ACTORS } from '../../live/actors'
+import { checkFlatSpec, flatVars, isAllCard, usesFlatStage, watchSafeArea } from '../../live/flatStage'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
 import '../../live/shell.css'
 import { useLocale, useT } from '../../i18n/I18nProvider'
@@ -108,6 +109,36 @@ function useMedia(query: string): boolean {
   return on
 }
 
+/** 讀過、還沒被播放器接手的腳本(路徑 → 讀取中的請求):判斷完 flat 後,建立播放器時接著用同一份,不重複下載 */
+const PEEKED = new Map<string, Promise<StageScript>>()
+const takePeek = (path: string): Promise<StageScript> => {
+  const p = PEEKED.get(path)
+  PEEKED.delete(path)
+  return p ?? loadScript(path)
+}
+/**
+ * 這份腳本要不要用乾淨無縮放的舞台(腳本 "stage": "flat",live/flatStage.ts)。播放器建立時就要知道(舞台方向、外殼縮放都在建立時決定),
+ * 所以只有靜態互動的課頁先讀一次腳本;還不知道時回傳 null(先不建立播放器)。不是 flat 的課其他行為都不變。
+ */
+function useFlatPeek(path: string, on: boolean): boolean | null {
+  const [seen, setSeen] = useState<{ path: string; flat: boolean } | null>(null)
+  useEffect(() => {
+    if (!on) return
+    let cancelled = false
+    const p = loadScript(path)
+    PEEKED.set(path, p)
+    p.then(
+      (s) => !cancelled && setSeen({ path, flat: usesFlatStage(s) }),
+      // 讀不到:當成一般腳本,播放器建立時會再讀一次、顯示錯誤
+      () => !cancelled && setSeen({ path, flat: false }),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [path, on])
+  return !on ? false : seen?.path === path ? seen.flat : null
+}
+
 export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, sandbox, fillWidth }: Props) {
   const [params] = useSearchParams()
   const t = useT()
@@ -124,14 +155,18 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const [fsLandscape, setFsLandscape] = useState(false)
   const fsLandscapeRef = useRef(false)
   fsLandscapeRef.current = fsLandscape
-  const aspect: Aspect = embed ? auto : fsLandscape ? 'landscape' : parseAspect(params.get('aspect'), auto)
+  // 乾淨無縮放的舞台(flat):沒有 1920×1080 畫布,舞台方向一律橫式(沒有直式畫布);手機直拿只影響外框的版面(工具列等),不換舞台
+  const flat = useFlatPeek(scriptPath, !embed && interaction === 'static' && (course?.ready ?? true))
+  const aspect: Aspect = embed ? auto : flat ? 'landscape' : fsLandscape ? 'landscape' : parseAspect(params.get('aspect'), auto)
+  // 手機直拿(舞台是直式,flat 時看裝置:舞台雖然是橫式,外框版面仍照手機直拿排)
+  const phoneShape = flat ? auto === 'portrait' : aspect === 'portrait'
   // 窄視窗(手機直立)的直式、手機橫放(矮視窗):版面緊湊,題目一律浮在控制列上方,不畫在舞台上
   const narrow = useMedia('(max-width: 820px)')
   // 手機橫放:矮、橫,而且是觸控裝置(桌機把視窗拉矮不算;CSS 的手機樣式用同一組條件)
   const phoneLandscape = useMedia('(max-height: 500px) and (orientation: landscape) and (pointer: coarse)')
-  const compact = !embed && ((aspect === 'portrait' && narrow) || phoneLandscape)
+  const compact = !embed && ((phoneShape && narrow) || phoneLandscape)
   /** 手機直拿:播放器鋪滿整個畫面,最底下是固定的工具列 */
-  const phonePortrait = compact && aspect === 'portrait'
+  const phonePortrait = compact && phoneShape
   const phonePortraitRef = useRef(false)
   phonePortraitRef.current = phonePortrait
   // 手機橫放本身就是「放大」:全螢幕鈕顯示成「縮小」,按了請手機轉回直的
@@ -254,7 +289,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   useEffect(() => {
     const box = boxRef.current
     const page = pageRef.current
-    if (!box || !page || !ready) return
+    // flat 還不知道(正在先讀腳本判斷)時先不建立播放器
+    if (!box || !page || !ready || flat === null) return
     let cancelled = false
     let script: StageScript | null = null
     let voice: ScriptVoice | null = null
@@ -277,6 +313,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       layout: 'capsule',
       // 互動課程(live):點畫面不播放也不暫停,不會誤觸;用控制列或空白鍵
       tapToggle: false,
+      // flat:畫布就是安全區的大小,外殼不縮放
+      flat,
       ...(embed ? { globalKeys: false } : { toolbar: tools }),
       aspect,
       autoLandscape: false,
@@ -349,6 +387,19 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     layer.className = styles.pushLayer
     stageEl.appendChild(layer)
     setPushHost({ stage, root: stageEl, layer })
+    // flat:影片舞台區就是安全區(flatStage.css 的 .fs-safe),大小改變時重畫舞台(演員依新的大小排版,例如架構圖放進安全區)
+    let staged = false
+    let stopWatch = (): void => {}
+    if (flat) {
+      const safe = box.querySelector<HTMLElement>('.vp-stage')
+      if (safe) {
+        safe.classList.add('fs-safe')
+        safe.dataset.fsSafe = ''
+        stopWatch = watchSafeArea(page, safe, () => {
+          if (staged) stage.renderAt(shell.time)
+        })
+      }
+    }
 
     const sync: Controller['sync'] = async (next) => {
       if (!script) return {}
@@ -423,10 +474,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     ctrl.current = { shell, sync }
 
     // 語音是選用的:讀不到就只顯示字幕
-    Promise.all([loadScript(scriptPath), loadVoice(scriptPath).catch(() => null), loadMix(scriptPath).catch(() => null)])
+    Promise.all([flat ? takePeek(scriptPath) : loadScript(scriptPath), loadVoice(scriptPath).catch(() => null), loadMix(scriptPath).catch(() => null)])
       .then(async ([raw, loaded, loadedMix]) => {
         await document.fonts.ready
         if (cancelled) return
+        checkFlatSpec(raw)
         const data = prepare ? prepare(raw) : raw
         script = data
         voice = loaded
@@ -437,6 +489,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         setTitle(data.title)
         setLoaded(data)
         const at = await sync(answersRef.current)
+        staged = true
         if (!cancelled) guest.ready()
         if (embed && list[0]) carry.current = Math.max(0, (at[list[0].id] ?? 0) - EMBED_LEAD_MS)
         // 當一般網頁操作的互動(page 演員)小播放器裝不下:嵌入時只播影片,從它後面開始
@@ -465,6 +518,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     }, 200)
     return () => {
       cancelled = true
+      stopWatch()
       carry.current = shell.time
       window.clearInterval(timer)
       document.removeEventListener('fullscreenchange', onFullscreen)
@@ -475,7 +529,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       setPushHost(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale])
+  }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale, flat])
 
   // fillWidth:直式舞台的寬度跟著播放區的長寬比(1920 高固定,寬最多加到 1500),兩側不留空白
   useEffect(() => {
@@ -796,7 +850,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
 
   // 整課都是 live(每位演員都是網頁大小呈現 look: card):中央不放大播放鍵,暫停與否用控制列。
   // 腳本還沒載好、還不知道是哪一種時也先不放,live 的課開頭才不會閃一下
-  const liveLesson = !loaded || Object.values(loaded.cast).every((c) => c.props?.look === 'card')
+  const liveLesson = !loaded || isAllCard(loaded)
 
   const classes = [
     styles.page,
@@ -810,12 +864,15 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     staticActor && styles.staticOn,
     interaction === 'stage' && styles.pushable,
     phases.length > 0 && styles.phased,
+    // 乾淨無縮放的舞台:安全區與版面變數見 live/flatStage.css
+    flat && styles.flat,
+    flat && 'fs-root',
   ]
     .filter(Boolean)
     .join(' ')
 
   return (
-    <div ref={pageRef} className={classes} lang="zh-Hant">
+    <div ref={pageRef} className={classes} lang="zh-Hant" style={flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : undefined}>
       <div ref={boxRef} className={styles.box} />
 
       {practiceOn && loaded?.practice && practiceOpen && <ClaudePractice props={loaded.practice.props} onClose={() => setPracticeOpen(false)} />}

@@ -1,0 +1,42 @@
+/* 演員 arch-map:架構圖。選擇器都以 .A-arch-map 開頭。
+   動畫一律由 actor.ts 依時間設定 SVG,這裡不用 animation/transition(README 第 1 節)。 */
+.A-arch-map {
+  position: relative;
+  width: 100%; height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.A-arch-map .am-board {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle, rgba(35, 48, 44, 0.08) 1.5px, transparent 1.6px) 0 0 / 28px 28px,
+    linear-gradient(180deg, #fdfcf8, #f4f1ea);
+  border-radius: 22px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+.A-arch-map .am-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.A-arch-map .am-hit { position: absolute; inset: 0; pointer-events: none; }
+.A-arch-map .am-t { position: absolute; transform: translate(-50%, -50%); }
+.A-arch-map .am-title { font-size: 34px; font-weight: 700; letter-spacing: 0.04em; fill: #5d6a65; }
+.A-arch-map .am-label { font-size: 38px; font-weight: 800; fill: #23302c; }
+.A-arch-map .am-sub { font-size: 28px; font-weight: 600; fill: #6c778a; font-family: Consolas, Menlo, "Noto Sans TC", monospace; }
+.A-arch-map .am-badge { font-size: 28px; font-weight: 700; fill: #fff; }
+.A-arch-map .am-link { font-size: 28px; font-weight: 700; }
+.A-arch-map .am-tag { font-size: 26px; font-weight: 700; }
+
+/* look: "flat":米色底、細格線、等寬字小標籤(平面插畫風格) */
+.A-arch-map.is-flat .am-board {
+  background:
+    linear-gradient(rgba(90, 80, 60, 0.055) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(90, 80, 60, 0.055) 1px, transparent 1px) 0 0 / 40px 40px,
+    #f4f0e6;
+  box-shadow: 0 14px 40px rgba(40, 34, 20, 0.12), inset 0 0 0 1px #d4cdbc;
+}
+.A-arch-map.is-flat .am-label, .A-arch-map.is-flat .am-sub, .A-arch-map.is-flat .am-link, .A-arch-map.is-flat .am-tag, .A-arch-map.is-flat .am-badge, .A-arch-map.is-flat .am-zone {
+  font-family: Consolas, Menlo, "Noto Sans TC", monospace;
+}
+.A-arch-map.is-flat .am-label { font-size: 32px; font-weight: 700; fill: #2f3a4c; }
+.A-arch-map.is-flat .am-sub { font-size: 24px; font-weight: 500; fill: #7a8497; }
+.A-arch-map.is-flat .am-link { font-size: 24px; font-weight: 600; }
+.A-arch-map.is-flat .am-badge { font-size: 22px; font-weight: 700; }
+.A-arch-map .am-zone { font-size: 24px; font-weight: 700; letter-spacing: 0.08em; fill: #7a8497; }

@@ -65,9 +65,6 @@ export const courses: Messages['courses'] = {
     label: 'Script version',
     published: 'Published',
     draft: 'Draft',
-    viewing: 'Viewing draft',
-    onlyDraft: 'Not published yet, draft only',
-    noDraft: 'No draft, showing the published version',
   },
 
   overview: {

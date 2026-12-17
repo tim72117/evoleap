@@ -7,7 +7,7 @@
 //   npm run mix -- l0/0.0-tools.json --publish --push   同上,再把 .mix.json 上傳回伺服器(沿用腳本屬於哪一課)
 //
 // 腳本與旁白清單以線上資料庫為準(lib/liveScripts.mjs,透過 evoleap CLI,先 evoleap login);--api URL 換伺服器(預設 https://evoleap.io),
-// --dir 資料夾 改讀本機檔案。
+// --dir 資料夾 改讀本機檔案。--draft 優先讀伺服器上的草稿(腳本與旁白清單,沒有草稿的退回已發布版本,啟動時逐檔印出來源;不能和 --push 一起用)。
 //
 // 為什麼要合成:手機上每一句旁白都是獨立的音檔,換句要重新連線、載入,容易斷續(見 CHANGELOG 0.6.1)。
 // 合成之後,播放器對每一段只需要一個 <audio>,用它的 currentTime 當時鐘,緩衝、seek、倍速都由瀏覽器處理。
@@ -53,6 +53,7 @@ let common, source, scripts
 const publish = process.argv.includes('--publish')
 try {
   common = sourceArgs(process.argv.slice(2))
+  if (common.draft && common.push) die('--draft 讀的是草稿,不能和 --push 一起用(--push 會上傳成已發布版本的清單)')
   if (common.push && !publish) die('--push 要和 --publish 一起用(清單指向的章節音檔要先上傳 GCS)')
   source = openSource(common)
   scripts = common.rest.includes('--all')

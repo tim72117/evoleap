@@ -1,0 +1,106 @@
+/* 演員 muse-phone:仿 Meta Muse 手機版(聊天、卡片、鎖定畫面)。選擇器都以 .A-muse-phone 開頭。
+   動畫一律由 actor.ts 依時間設定 style,這裡不用 animation/transition(SPEC 第 1 節)。
+   尺寸以手機外框高度為準:1em = 外框高度 / 52(對應定稿預覽 840×1820 裡的 35px),依演員位置縮放,維持 9:19.5。 */
+.A-muse-phone {
+  width: 100%; height: 100%;
+  display: flex; justify-content: center; align-items: center;
+  container-type: size;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #111; line-height: 1.5;
+}
+.A-muse-phone *, .A-muse-phone *::before, .A-muse-phone *::after { box-sizing: border-box; }
+.A-muse-phone .mp-body {
+  position: relative; flex: none;
+  width: min(100cqw, calc(100cqh * 9 / 19.5)); aspect-ratio: 9 / 19.5;
+  font-size: calc(min(100cqh, 100cqw * 19.5 / 9) / 52);
+  padding: 0.5em; border-radius: 3.9em;
+  background: #0b0c10;
+  box-shadow: inset 0 0 0 0.11em #5a5e68, inset 0 0 0 0.26em #17181d, 0 1.4em 2.8em rgba(25, 35, 90, 0.35);
+}
+.A-muse-phone .mp-btn-side { position: absolute; width: 0.23em; border-radius: 0.17em; background: #3b3e47; }
+.A-muse-phone .mp-btn-side.a { left: -0.2em; top: 19.8%; height: 14.8%; }
+.A-muse-phone .mp-btn-side.b { right: -0.2em; top: 25.8%; height: 11%; }
+.A-muse-phone .mp-screen { position: relative; width: 100%; height: 100%; border-radius: 3.4em; overflow: hidden; background: #fbfbfb; display: flex; flex-direction: column; }
+.A-muse-phone .mp-island { position: absolute; left: 50%; top: 0.7em; width: 7.3em; height: 2.17em; margin-left: -3.65em; border-radius: 1.14em; background: #000; z-index: 5; }
+.A-muse-phone .mp-status { position: relative; z-index: 4; height: 3.55em; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0.17em 1.9em 0; font-size: 0.97em; font-weight: 600; color: #111; }
+.A-muse-phone .mp-icons { display: flex; align-items: center; gap: 0.4em; }
+.A-muse-phone .mp-icons svg { display: block; }
+.A-muse-phone .mp-home { position: absolute; left: 50%; bottom: 0.4em; width: 8.3em; height: 0.29em; margin-left: -4.15em; border-radius: 0.23em; background: #000; z-index: 6; }
+.A-muse-phone .locked .mp-status { color: #fff; }
+.A-muse-phone .locked .mp-home { background: #fff; }
+
+/* 上方工具列 */
+.A-muse-phone .mp-nav { flex: none; display: flex; align-items: flex-start; justify-content: space-between; padding: 0.23em 1em 0.3em; }
+.A-muse-phone .mp-round, .A-muse-phone .mp-invite { background: #fff; border: 1px solid #e4e4e6; box-shadow: 0 0.17em 0.57em rgba(0, 0, 0, 0.07); color: #111; }
+.A-muse-phone .mp-round { width: 2.45em; height: 2.45em; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.A-muse-phone .mp-invite { height: 2.45em; border-radius: 1.23em; padding: 0 0.9em; display: flex; align-items: center; font-size: 0.97em; font-weight: 700; }
+.A-muse-phone .mp-who { display: flex; flex-direction: column; align-items: center; }
+.A-muse-phone .mp-avatar { width: 3.66em; height: 3.66em; border-radius: 50%; object-fit: cover; display: block; }
+.A-muse-phone .mp-name { min-width: 6.9em; white-space: nowrap; margin-top: -0.4em; position: relative; text-align: center; background: #fff; border: 1px solid #e4e4e6; border-radius: 1.14em; padding: 0.17em 0.86em; font-size: 0.91em; font-weight: 700; line-height: 1.35; box-shadow: 0 0.17em 0.5em rgba(0, 0, 0, 0.07); }
+.A-muse-phone .mp-state { display: block; font-size: 0.8em; font-weight: 400; color: #6b7080; }
+
+/* 對話:貼齊底部,舊的往上擠出畫面 */
+.A-muse-phone .mp-scroll { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.A-muse-phone .mp-log { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.69em 0.91em; display: flex; flex-direction: column; gap: 0.57em; }
+.A-muse-phone .mp-log > * { flex: none; }
+.A-muse-phone .mp-msg { max-width: 86%; font-size: 1em; line-height: 1.5; padding: 0.63em 0.91em; border-radius: 1.26em; overflow-wrap: anywhere; }
+.A-muse-phone .mp-me { align-self: flex-end; background: #c3dcfb; color: #111; border-bottom-right-radius: 0.4em; }
+.A-muse-phone .mp-bot { align-self: flex-start; background: #ebebec; border-bottom-left-radius: 0.4em; }
+.A-muse-phone .mp-think { align-self: flex-start; display: flex; align-items: center; gap: 0.4em; color: #2f6bff; font-size: 0.86em; padding: 0.23em 0.17em; }
+.A-muse-phone .mp-star { display: inline-block; font-style: normal; font-size: 1.27em; transform: rotate(var(--r, 0deg)); }
+
+/* 卡片 */
+.A-muse-phone .mp-card { align-self: flex-start; width: 92%; border: 1px solid #e3e5ec; border-radius: 0.97em; background: #fff; box-shadow: 0 0.23em 0.69em rgba(20, 30, 70, 0.07); padding: 0.74em 0.86em; font-size: 0.97em; line-height: 1.55; }
+.A-muse-phone .mp-card small { display: block; font-size: 0.74em; color: #8a8f9c; }
+.A-muse-phone .mp-card b { font-weight: 700; }
+.A-muse-phone .mp-row { display: flex; align-items: center; gap: 0.57em; padding: 0.46em 0; }
+.A-muse-phone .mp-row + .mp-row { border-top: 1px solid #eef0f5; }
+.A-muse-phone .mp-row .mp-r { margin-left: auto; white-space: nowrap; color: #555; }
+.A-muse-phone .mp-row .mp-grow { min-width: 0; }
+.A-muse-phone .mp-tick { width: 1.31em; height: 1.31em; flex: none; border-radius: 50%; border: 0.09em solid #cfd4e2; display: flex; align-items: center; justify-content: center; font-size: 0.8em; color: #fff; }
+.A-muse-phone .mp-tick.on { background: #1faa72; border-color: #1faa72; }
+.A-muse-phone .mp-tick.on::after { content: "✓"; }
+.A-muse-phone .mp-thumb { width: 2.63em; height: 2.63em; flex: none; border-radius: 0.57em; display: flex; align-items: center; justify-content: center; font-size: 1.54em; background: #f3f4f7; }
+.A-muse-phone .mp-thumb > span { font-size: 0.5em; }
+.A-muse-phone .mp-btns { display: flex; gap: 0.57em; margin-top: 0.57em; }
+.A-muse-phone .mp-btn { position: relative; overflow: hidden; flex: 1; text-align: center; font-weight: 700; padding: 0.51em; border-radius: 999px; background: #eef0f6; }
+.A-muse-phone .mp-btn.allow, .A-muse-phone .mp-btn.go { background: #2f6bff; color: #fff; }
+.A-muse-phone .mp-btn.press { transform: scale(0.95); background: #1e50cc; }
+.A-muse-phone .mp-btn.dim { opacity: 0.4; }
+.A-muse-phone .mp-ask.done .mp-btn.picked { box-shadow: 0 0 0 0.11em #1faa72; }
+.A-muse-phone .mp-ripple { position: absolute; left: 50%; top: 50%; width: 2.57em; height: 2.57em; margin: -1.29em; border-radius: 50%; background: rgba(255, 255, 255, 0.6); opacity: 0; }
+.A-muse-phone .mp-bar { height: 0.63em; border-radius: 999px; background: #eef0f6; overflow: hidden; margin: 0.34em 0; }
+.A-muse-phone .mp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f6bff, #35b8c9); }
+.A-muse-phone .mp-big { font-size: 2.29em; font-weight: 800; color: #2f6bff; line-height: 1.25; }
+.A-muse-phone .mp-chip { display: inline-block; font-size: 0.86em; padding: 0.23em 0.69em; border-radius: 999px; background: #fff0e3; color: #a04d0c; margin: 0.29em 0.29em 0 0; }
+.A-muse-phone .mp-mail-body { margin-top: 0.2em; }
+.A-muse-phone .mp-hide { visibility: hidden; }
+.A-muse-phone .mp-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2em 0.6em; margin-top: 0.2em; }
+.A-muse-phone .mp-video { position: relative; height: 8.6em; border-radius: 0.69em; background: linear-gradient(140deg, #ffb36b, #e85d75); display: flex; align-items: center; justify-content: center; margin-bottom: 0.4em; }
+.A-muse-phone .mp-play { width: 3.2em; height: 3.2em; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #e85d75; display: flex; align-items: center; justify-content: center; font-size: 1em; padding-left: 0.2em; }
+.A-muse-phone .mp-len { position: absolute; right: 0.6em; bottom: 0.3em; font-size: 0.74em; color: #fff; }
+
+/* 底部輸入框與分頁列 */
+.A-muse-phone .mp-composer { flex: none; display: flex; align-items: center; gap: 0.4em; margin: 0.34em 0.86em 0.5em; padding: 0.23em 0.46em; min-height: 2.57em; background: #fff; border: 1px solid #e2e2e5; border-radius: 1.37em; box-shadow: 0 0.17em 0.63em rgba(0, 0, 0, 0.06); }
+.A-muse-phone .mp-plus { width: 1.89em; height: 1.89em; flex: none; display: flex; align-items: center; justify-content: center; color: #222; }
+.A-muse-phone .mp-input { flex: 1; min-width: 0; font-size: 1em; line-height: 1.45; display: flex; align-items: center; flex-wrap: wrap; }
+.A-muse-phone .mp-typed { white-space: pre-wrap; overflow-wrap: anywhere; }
+.A-muse-phone .mp-caret { display: inline-block; width: 0.11em; height: 1.2em; margin: 0 0.06em; background: #2f6bff; }
+.A-muse-phone .mp-caret.off { opacity: 0; }
+.A-muse-phone .mp-ph { color: #a5a5aa; }
+.A-muse-phone .mp-send { width: 2em; height: 2em; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #222; font-size: 1.14em; }
+.A-muse-phone .mp-send .mp-arrow { display: none; }
+.A-muse-phone .mp-send.on { background: #0a66e8; color: #fff; }
+.A-muse-phone .mp-send.on .mp-mic { display: none; }
+.A-muse-phone .mp-send.on .mp-arrow { display: block; }
+.A-muse-phone .mp-tabs { flex: none; display: flex; justify-content: space-between; margin: 0 1.2em 1.5em; padding: 0.23em; background: #fff; border: 1px solid #e2e2e5; border-radius: 2em; box-shadow: 0 0.23em 0.74em rgba(0, 0, 0, 0.08); color: #111; }
+.A-muse-phone .mp-tabs > div { width: 4.17em; height: 2.97em; border-radius: 1.6em; display: flex; align-items: center; justify-content: center; }
+.A-muse-phone .mp-tabs > .on { background: #ececee; }
+.A-muse-phone .mp-finger { position: absolute; width: 2.5em; height: 2.5em; margin: -1.25em; border-radius: 50%; background: rgba(120, 126, 140, 0.38); border: 0.11em solid rgba(255, 255, 255, 0.9); box-shadow: 0 0.17em 0.5em rgba(0, 0, 0, 0.25); z-index: 8; opacity: 0; pointer-events: none; }
+
+/* 鎖定畫面 */
+.A-muse-phone .mp-lock { position: absolute; inset: 0; z-index: 3; background: linear-gradient(165deg, #131a3d, #3b3fae 60%, #7a5fc9); color: #fff; flex-direction: column; align-items: center; padding: 4.3em 1em 0; display: none; }
+.A-muse-phone .mp-date { font-size: 1.14em; }
+.A-muse-phone .mp-clock { font-size: 6.3em; font-weight: 200; line-height: 1.1; }
+.A-muse-phone .mp-noti { width: 100%; display: flex; gap: 0.63em; align-items: center; margin-top: 0.63em; padding: 0.8em; border-radius: 1.03em; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(0.9em); color: #111; font-size: 0.91em; line-height: 1.45; }
+.A-muse-phone .mp-noti img { width: 2.4em; height: 2.4em; flex: none; display: block; }

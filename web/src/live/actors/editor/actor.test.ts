@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import actor from './actor'
 
 // editor 的 files 起始檔案、paste 貼上、suggest／accept AI 補全(L2 4.1 試做用)
-type St = { files: Record<string, string>; tabs: string[]; active: string | null; ghost: string | null }
+type St = { files: Record<string, string>; tabs: string[]; active: string | null; ghost: string | null; written: boolean; ran: string | null; saved: boolean; opened: boolean; mark: string | null }
 const init = (props = {}) => actor.init!(props as never) as St
 const apply = (st: St, kind: string, step: Record<string, unknown>) => actor.apply!(st as never, kind as never, step as never) as St
 
@@ -29,6 +29,39 @@ describe('editor', () => {
     expect(st.ghost).toBeNull()
     st = apply(apply(st, 'suggest', { suggest: 'z' }), 'type', { type: 'a' })
     expect(st.ghost).toBeNull()
+  })
+
+  it('write 把 draft 手打出來:一開始開著空白的檔案、打完才有內容、再 write 不動', () => {
+    const draft = { file: 'a.html', lines: ['<h1>hi</h1>', '<p>yo</p>'], hand: { missed: ['<p>'], breaks: [] } }
+    const st = init({ draft })
+    expect([st.active, st.files['a.html'], st.written]).toEqual(['a.html', '', false])
+    const done = apply(st, 'write', { write: true })
+    expect(done.files['a.html']).toBe('<h1>hi</h1>\n<p>yo</p>')
+    expect(done.written).toBe(true)
+    expect(apply(done, 'write', { write: true })).toBe(done)
+    // 時間:前後停留 + 手打(含回頭補的行)
+    expect(actor.duration('write', { write: true, lead: 100, tail: 200 } as never, { draft } as never, undefined as never)).toBeGreaterThan(300)
+    expect(() => apply(init(), 'write', { write: true })).toThrow('draft')
+    expect(() => init({ draft: { file: 'a.html', lines: [] } })).toThrow('draft')
+  })
+
+  it('play:依時間疊事件,打完的結果是檔案換成 draft(可略過某行)、存檔、打開、標出的行', () => {
+    const draft = { file: 'a.html', lines: ['<h1>hi</h1>', 'if (x)', '<p>yo</p>'] }
+    const plays = { paste: { lead: 100, scale: 2, events: [{ at: 10, text: { draft: true, omit: 'if (x)' } }, { at: 50, saved: true }, { at: 80, opened: true, mark: 'yo' }] } }
+    const st = apply(init({ draft, plays }), 'play', { play: 'paste' })
+    expect(st.files['a.html']).toBe('<h1>hi</h1>\n<p>yo</p>')
+    expect([st.saved, st.opened, st.mark]).toEqual([true, true, 'yo'])
+    // 時間:lead + scale × 最後一個事件結束
+    expect(actor.duration('play', { play: 'paste' } as never, { plays } as never, undefined as never)).toBe(100 + 2 * 80 + 1)
+    expect(() => apply(init({ draft, plays }), 'play', { play: 'nope' })).toThrow('plays')
+  })
+
+  it('run:演測試、結果留在狀態,名稱不對就丟錯', () => {
+    const terminal = { runs: { unit: { how: 'h', items: [{ name: 'a', ok: true }], summary: 's', each: 1000 } } }
+    const st = apply(init({ terminal }), 'run', { run: 'unit' })
+    expect(st.ran).toBe('unit')
+    expect(actor.duration('run', { run: 'unit' } as never, { terminal } as never, undefined as never)).toBe(1400)
+    expect(() => apply(init({ terminal }), 'run', { run: 'x' })).toThrow('terminal')
   })
 
   it('沒有建議就 accept、沒打開檔案就 paste 會報錯', () => {

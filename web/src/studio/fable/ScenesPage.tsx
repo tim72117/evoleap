@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LivePlayer } from "../../courses/LivePlayer";
 import { ProposalLayout } from "../proposal/ProposalLayout";
 import ui from "../proposal/proposal.module.css";
-import { RULES as KID_DAY_RULES } from "../promo/actors/kid-day-scene/actor";
+import { RULES as KID_DAY_RULES } from "../../record/actors/kid-day-scene/actor";
 import { RULES as FABLE_SCENE_RULES } from "./actors/fable-scene/actor";
 import { SCENES } from "./registerActors";
 
@@ -29,9 +29,9 @@ const WHERE: Record<
     },
   },
   "kid-day-scene": {
-    code: "web/src/studio/promo/actors/kid-day-scene/",
+    code: "web/src/record/actors/kid-day-scene/",
     use: {
-      to: "/materials/promo?script=promo/kid-life.json&aspect=portrait",
+      to: "/record?script=tech-news/kid-life.json&aspect=portrait",
       label: "宣傳片：孩子的一天，交給小管家（直式）→",
     },
   },

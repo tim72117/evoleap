@@ -1,6 +1,8 @@
 // webSize.ts — 舞台演員的「網頁大小」呈現(props.look: 'card'):舞台整個縮放到畫面上,字級反過來除掉縮放倍率,
 // 螢幕上才是一般網頁的 16px;頂端讓開播放頁的標題列與裝置瀏海。
 // 倍率只看舞台畫布(.live-stage),不含鏡頭,運鏡時字才不會跟著重排。演員在每次 render 呼叫回傳的函式。
+// 腳本是 "stage": "flat" 時(舞台在 [data-fs-safe] 裡)沒有縮放:字級固定 FLAT.fontPx、不加頂端內距。
+import { FLAT } from './flatStage'
 
 /** 面板頂端和畫面上緣至少隔多少螢幕 px(播放頁標題列高約 48) */
 const SAFE_TOP = 64
@@ -44,6 +46,13 @@ export function webSize(root: HTMLElement): () => void {
   const fit = (): void => {
     const canvas = root.closest<HTMLElement>('.live-stage')
     if (!canvas?.offsetWidth) return
+    // 乾淨無縮放的舞台(flat stage,flatStage.ts):沒有縮放倍率,字級固定、頂端不用讓開(安全區已經讓開標題列與進度列),不讀視窗大小
+    if (root.closest('[data-fs-safe]')) {
+      const flat = `${FLAT.fontPx}px`
+      if (root.style.fontSize !== flat) root.style.fontSize = flat
+      if (root.dataset.pad !== '0px') root.style.paddingTop = root.dataset.pad = '0px'
+      return
+    }
     const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth
     if (!scale) return
     const size = `${(Math.min(webFontPx(), MAX_PX) / scale).toFixed(2)}px`

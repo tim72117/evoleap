@@ -1,10 +1,10 @@
-// 宣傳影片頁 /materials/promo:播放器出現、會播放、提供逐格輸出的掛鉤(給 scripts/record-live.mjs 用)。
+// 宣傳影片頁 /record:播放器出現、會播放、提供逐格輸出的掛鉤(給 scripts/record-live.mjs 用)。
 import { expect, test } from '@playwright/test'
 import { collectErrors } from './support'
 
 test('宣傳影片頁:播放器會播放,逐格輸出掛鉤可用', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/materials/promo?script=promo/0.promo-intro.json')
+  await page.goto('/record?script=tech-news/0.promo-intro.json')
   await expect(page.getByTestId('promo-player')).toBeVisible()
   await page.waitForFunction(() => window.__promoReady === true, null, { timeout: 30000 })
 

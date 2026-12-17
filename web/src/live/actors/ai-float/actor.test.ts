@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ACTORS } from '../index'
 import { ensureActors } from '../lazy'
 import { defineActor, type AnyActor } from '../../types'
-import { applyStep, baseFrameAt, baseState, chatAt, closeStep, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
+import { applyStep, baseFrameAt, baseState, chatAt, closeStep, dockRoom, DRAWER_MAX_WIDTH, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
 import { askRequest, type AdsState } from '../ads-console/model'
 
 // 不是網頁的基底:有自己狀態的假演員
@@ -21,8 +21,19 @@ const props: AiFloatProps = {
 }
 const run = (st: AiFloatState, steps: object[]): AiFloatState => steps.reduce<AiFloatState>((x, s) => applyStep(x, KINDS.find((k) => k in s) as Kind, s as Record<string, unknown>), st)
 
+// 獨立工具用的假演員:記下寫了幾次
+const pad = defineActor<'write', Record<string, unknown>, object, { n: number }>({
+  name: 'test-pad',
+  kinds: ['write'],
+  duration: () => 777,
+  init: () => ({ n: 0 }),
+  apply: (st, _k, s) => ({ n: st.n + (typeof s.write === 'number' ? s.write : 1) }),
+  mount: () => ({ render: () => {}, target: () => null }),
+})
+
 beforeAll(async () => {
   ACTORS['test-counter'] = counter as unknown as AnyActor
+  ACTORS['test-pad'] = pad as unknown as AnyActor
   await ensureActors(['ai-float', 'ads-console'])
 })
 
@@ -83,6 +94,69 @@ describe('ai-float 的狀態', () => {
     expect([openTool(st), st.open]).toEqual([null, true])
   })
 
+  it('獨立工具:基底是任何演員;sync 跟著基底演、tool 自己演、同時間只開一個面板', () => {
+    const tools = [{ pane: 'pad', label: '記事', actor: 'test-pad', sync: { add: { write: 1 } } }]
+    const p: AiFloatProps = { ...props, tools }
+    let st = initState(p)
+    expect(st.panel).toBeNull()
+    // 基底做 add:工具同步演一筆(時間同基底那一步),狀態有變就打開面板
+    st = applyStep(st, 'base', { base: { add: 1 } })
+    expect(st.panel).toBe('pad')
+    expect(st.tools.pad.log).toHaveLength(1)
+    expect(st.tools.pad.log[0]).toMatchObject({ ref: 0, dur: 100 })
+    expect(durationOf('base', { base: { add: 1 } }, p, initState(p))).toBe(100)
+    // 基底演到一半:工具那一筆跟著演到同一格;還沒開始演的筆不算
+    const bf = baseFrameAt(st, 0.5, 0)
+    expect(toolFrameAt(st, 'pad', null, bf, 0).events[0]).toMatchObject({ kind: 'write', p: 0.5 })
+    expect(toolFrameAt(st, 'pad', null, baseFrameAt(st, null, 0), 0).view).toMatchObject({ state: { n: 1 }, ev: null })
+    // 工具自己的動作
+    st = applyStep(st, 'toolClose', { toolClose: true })
+    expect(st.panel).toBeNull()
+    st = applyStep(st, 'tool', { tool: { pad: { write: 5, ms: 321 } } })
+    expect([st.panel, st.open, st.tools.pad.log.at(-1)?.state]).toEqual(['pad', false, { n: 6 }])
+    expect(durationOf('tool', { tool: { pad: { write: 5, ms: 321 } } }, p, initState(p))).toBe(321)
+    expect(durationOf('tool', { tool: { pad: { write: 5 } } }, p, initState(p))).toBe(777)
+    const own = toolFrameAt(st, 'pad', 0.4, baseFrameAt(st, null, 0), 0)
+    expect(own.events.at(-1)).toMatchObject({ p: 0.4 })
+    expect(own.events[0].p).toBe(1)
+    // 開 AI 就收掉工具面板
+    st = applyStep(st, 'aiOpen', { aiOpen: true })
+    expect([st.panel, st.open]).toEqual([null, true])
+    st = applyStep(st, 'toolOpen', { toolOpen: 'pad' })
+    expect([st.panel, st.open]).toEqual(['pad', false])
+  })
+
+  it('sync 寫成清單時依基底做完的狀態挑第一個符合 when 的;從中途直接算也一樣', () => {
+    const tools = [{ pane: 'pad', label: '記事', actor: 'test-pad', sync: { add: [{ when: { x: 1 }, step: { write: 10 } }, { when: { x: 2 }, step: { write: 100 } }, { step: { write: 1000 } }] } }]
+    // 假基底的狀態是數字,when 對不到欄位 → 落到沒寫 when 的那一筆
+    const st = run(initState({ ...props, tools }), [{ base: { add: 1 } }, { base: { add: 2 } }])
+    expect(st.tools.pad.log.map((e) => e.step.write)).toEqual([1000, 1000])
+    expect(st.tools.pad.log.map((e) => e.ref)).toEqual([0, 1])
+    // 直接跳到第二筆演到一半的畫面:第一筆已完成、第二筆演到 0.75
+    const mid = toolFrameAt(st, 'pad', null, baseFrameAt(st, 0.75, 0), 0)
+    expect(mid.events.map((e) => e.p)).toEqual([1, 0.75])
+    expect(mid.view?.state).toEqual({ n: 2000 })
+    const none = initState({ ...props, tools: [{ pane: 'pad', label: '記事', actor: 'test-pad', sync: { add: [{ when: { x: 1 }, step: { write: 1 } }] } }] })
+    expect(applyStep(none, 'base', { base: { add: 1 } }).tools.pad.log).toHaveLength(0)
+  })
+
+  it('avoid 只能寫 none 或 shrink', () => {
+    expect(() => initState({ ...props, avoid: 'dock' as never })).toThrow('avoid')
+    expect(() => initState({ ...props, avoid: 'shrink' })).not.toThrow()
+  })
+
+  it('獨立工具的設定或操作不對就丟錯', () => {
+    const t = { pane: 'pad', label: '記事', actor: 'test-pad' }
+    expect(() => initState({ ...props, tools: [{ ...t, actor: 'nope' }] })).toThrow('找不到工具演員')
+    expect(() => initState({ ...props, tools: [{ ...t, sync: { fly: { write: 1 } } }] })).toThrow('不是基底的動作')
+    expect(() => initState({ ...props, tools: [{ ...t, sync: { add: { fly: 1 } } }] })).toThrow('沒有這個動作')
+    expect(() => initState({ ...props, tools: [t, t] })).toThrow('重複')
+    const st = initState({ ...props, tools: [t] })
+    expect(() => applyStep(st, 'tool', { tool: { nope: { write: 1 } } })).toThrow('獨立工具')
+    expect(() => applyStep(st, 'tool', { tool: { pad: { write: 1 }, other: { write: 1 } } })).toThrow('工具代號')
+    expect(() => applyStep(st, 'toolOpen', { toolOpen: 'x' })).toThrow('toolOpen')
+  })
+
   it('設定或操作不對就丟錯', () => {
     expect(() => initState({ base: { actor: 'nope' } })).toThrow('找不到基底演員')
     expect(() => initState({ ...props, triggers: [{ on: 'a', ask: 'no' }] })).toThrow('不存在的 ask')
@@ -111,5 +185,26 @@ describe('ai-float 和 ads-console 的 base:ask', () => {
   it('收起用基底的 AskClose 動作', () => {
     expect(closeStep({ id: 'x', prompt: 'p' }, ['adsNew', 'adsAskClose'])).toEqual({ adsAskClose: true })
     expect(closeStep({ id: 'x', prompt: 'p' }, ['add'])).toBeNull()
+  })
+})
+
+describe('avoid: shrink 的讓位量', () => {
+  it('寬畫面讓右邊,窄畫面(抽屜門檻內,和 actor.css 同一個 640)讓下方,沒有面板是 0', () => {
+    expect(dockRoom({ width: 1000, height: 600 }, { left: 700, top: 0 })).toEqual({ r: 306, b: 0 })
+    expect(dockRoom({ width: DRAWER_MAX_WIDTH, height: 800 }, { left: 0, top: 400 })).toEqual({ r: 0, b: 406 })
+    expect(dockRoom({ width: DRAWER_MAX_WIDTH + 1, height: 800 }, { left: 0, top: 400 }).b).toBe(0)
+    expect(dockRoom({ width: 1000, height: 600 }, null)).toEqual({ r: 0, b: 0 })
+  })
+})
+
+describe('聊天模式只在腳本用到時注入', () => {
+  it('沒寫 chat、looks 也沒有 chat:不用', () => {
+    expect(usesChatMode(undefined)).toBe(false)
+    expect(usesChatMode({})).toBe(false)
+    expect(usesChatMode({ chat: false, looks: { a: {}, b: { chat: false } } })).toBe(false)
+  })
+  it('ai.chat 或任一個 look 有 chat:用', () => {
+    expect(usesChatMode({ chat: true })).toBe(true)
+    expect(usesChatMode({ looks: { a: {}, b: { chat: true } } })).toBe(true)
   })
 })

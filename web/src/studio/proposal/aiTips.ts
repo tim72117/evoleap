@@ -20,7 +20,7 @@ export type AiTip = {
 
 /** 舞台版示範(資料庫的腳本) */
 export const AI_TIPS_DEMO = {
-  script: 'promo/multi-session.json',
+  script: 'tech-news/multi-session.json',
   title: '同一個專案，不同工作交給不同對話',
   summary: '同一個烘焙店網站開好幾個對話：一個加訂購表單、一個修手機版跑版、一個寫商品文案，再從訂購表單的對話分岔出去試另一種做法。試做動畫，沒有語音，只有字幕。',
 }

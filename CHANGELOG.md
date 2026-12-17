@@ -2,6 +2,41 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.93.0] - 2026-12-17
+
+software 1.1(以前、後來、現在)與 launch 1.1(部署到 GitHub Pages)改版用到的畫面元件,以及宣傳影片錄影工具搬家。沒有資料庫結構變更。有不相容變更(見「不相容變更」)。
+
+### 新增
+
+- 乾淨舞台:腳本頂層 `"stage": "flat"`(可帶 `safeArea`),畫面不縮放、依安全區排版(`web/src/live/flatStage.*`)。
+- `ai-float`:獨立浮動工具(`tools[].actor` 掛另一位演員,例如 VS Code 風格的 `editor`;`sync`、`show`、`panelShow`、`avoid`)、動作 `tool`、`toolOpen`、`toolClose`、`aiLook`;`props.avoid: "shrink"`(面板開著時基底讓位);工具列按鈕平時不填色,開啟時才填色。
+- `claude-desktop`:`chat: true` 與 `chatMode` 動作(同一個視窗就地切換 Chat 分頁);`edit` 只畫一列摘要(檔名與增減行數)。
+- `editor`:`look: "vscode"`、動作 `write`、`play`、`run`、底部終端機、存檔與打開按鈕。
+- `browser`:`contentMaxWidth`(視窗內網頁內容欄限寬)、`maxWidth`(視窗限寬並靠左)。
+- `then-now`:內容全由腳本 props 傳入(`content.ts`);`write.editor: "tool"`;預覽可設 `maxWidth`、`contentMaxWidth`。
+- `kit.spotlightLayer`:灰色半透明遮罩加霧化漸層的穿透區。
+- `arch-map` 演員(架構圖動畫,單一物件有大小上限、整張圖有最大寬度)。
+- 腳本介面檢查 `web/scripts/check-script-interface.mjs`、各演員 `INTERFACE.md` 與 `INTERFACE-POLICY.md`。
+- 錄影、旁白、混音工具加 `--draft`(讀伺服器上的草稿,沒有草稿的檔照已發布版本)。
+- evoleap CLI:找不到(HTTP 404)時結束碼 4。
+
+### 變更
+
+- 宣傳影片錄影改走 `/record`(`web/src/record/`,原本在研發基地裡的 promo 演員與頁面搬過來);`/record` 列為內部頁(未登入導去登入、加 noindex)。
+- AI 自己測試的畫面:黑色一般箭頭、灰色圓暈,不再用紫色箭頭與框線。
+- 互動模式的段落銜接按鈕(「下一步:後來」「下一步:現在」)移除。
+
+### 不相容變更
+
+- `claude-chat` 演員移除;`ai.actor`、`looks[].actor` 選項移除(聊天版改寫 `ai.looks` 的 `chat: true`)。
+- `then-now` 不再有預設內容:`shop`、`asks`、AI 步驟等都要由腳本 props 提供(缺了載入時報錯);`sample.ts` 的課程文字、`signupCode.ts` 移除。
+- 研發基地的宣傳影片頁(`PromoPage`)與 `studio/promo/actors/*` 移除,內容在 `web/src/record/`。
+
+### 注意事項
+
+- 用到上述新欄位的腳本要在部署這一版之後才能發布(software 1.1 的 `l0/0.intro.json`、launch 1.1 草稿)。
+- launch 1.1 草稿新增與改過的旁白還沒有語音。
+
 ## [0.92.0] - 2026-12-17
 
 腳本草稿改用 script id 操作,以及 launch 互動版用的示範網頁。沒有資料庫結構變更、沒有不相容變更(路徑版 API 與 `-path` 照舊可用)。

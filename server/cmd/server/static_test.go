@@ -135,11 +135,12 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 
 	guest := as(api.AccessGuest)
 	for path, want := range map[string]string{
-		"/studio":                  "/login?next=%2Fstudio",
-		"/studio/":                 "/login?next=%2Fstudio%2F",
-		"/docs/live":               "/login?next=%2Fdocs%2Flive",
-		"/materials/promo?x=1&y=2": "/login?next=%2Fmaterials%2Fpromo%3Fx%3D1%26y%3D2",
-		"/studio/no-such-page":     "/login?next=%2Fstudio%2Fno-such-page",
+		"/studio":                           "/login?next=%2Fstudio",
+		"/studio/":                          "/login?next=%2Fstudio%2F",
+		"/docs/live":                        "/login?next=%2Fdocs%2Flive",
+		"/record?x=1&y=2":                   "/login?next=%2Frecord%3Fx%3D1%26y%3D2",
+		"/materials/cover-designer?x=1&y=2": "/login?next=%2Fmaterials%2Fcover-designer%3Fx%3D1%26y%3D2",
+		"/studio/no-such-page":              "/login?next=%2Fstudio%2Fno-such-page",
 	} {
 		rec := get(guest, http.MethodGet, path, nil)
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {

@@ -1,0 +1,30 @@
+/* 演員 muse-board:資訊卡。動畫由 actor.ts 依時間設定,這裡不用 animation/transition。
+   --u 約為直式 1080 寬時的 10.8px(依位置寬高取小的一邊),字級與間距都用它。 */
+.A-muse-board { width: 100%; height: 100%; container: mb / size; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.A-muse-board .mb-win { --u: min(1cqw, 0.9cqh); position: relative; width: 100%; height: 100%; overflow: hidden; color: #111; background: radial-gradient(circle at 20% 10%, #eef0ff, #dfe5f7 55%, #cfd8f0); }
+.A-muse-board.dark .mb-win { color: #fff; background: radial-gradient(circle at 20% 10%, #20265a, #12163a 55%, #0a0c20); }
+.A-muse-board .mb-col { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; width: min(84cqw, calc(var(--u) * 120)); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2.8); text-align: center; }
+.A-muse-board .mb-item { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.A-muse-board .mb-mark { display: block; width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+.A-muse-board .mb-name { margin: 0; font-size: calc(var(--u) * 15.7); line-height: 1.2; font-weight: 800; }
+.A-muse-board .mb-sub { font-size: calc(var(--u) * 5); font-weight: 700; }
+.A-muse-board .mb-mini { display: block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); margin-bottom: calc(var(--u) * 1.5); }
+.A-muse-board .mb-tag { display: inline-block; padding: calc(var(--u) * 0.9) calc(var(--u) * 3.3); border-radius: 999px; background: #1c2333; color: #fff; font-size: calc(var(--u) * 3.3); font-weight: 700; letter-spacing: calc(var(--u) * 0.55); }
+.A-muse-board.dark .mb-tag { background: #fff; color: #1c2333; }
+.A-muse-board .mb-card { box-sizing: border-box; width: 100%; padding: calc(var(--u) * 2.6) calc(var(--u) * 3.7); border-radius: calc(var(--u) * 3.1); background: #fff; text-align: left; font-size: calc(var(--u) * 4.26); line-height: 1.55; box-shadow: 0 calc(var(--u) * 1.3) calc(var(--u) * 3.1) rgba(30, 40, 90, 0.1); }
+.A-muse-board .mb-card small { display: block; font-size: calc(var(--u) * 2.8); color: #6b7288; }
+.A-muse-board .mb-card b { display: block; }
+.A-muse-board .mb-card.hi { background: #1c2333; color: #fff; }
+.A-muse-board .mb-card.hi small { color: #aab1d6; }
+.A-muse-board.dark .mb-card { background: #1e2552; color: #fff; box-shadow: none; }
+.A-muse-board.dark .mb-card small { color: #9aa3d6; }
+.A-muse-board.dark .mb-card.hi { background: #f2f4ff; color: #1c2333; }
+.A-muse-board.dark .mb-card.hi small { color: #5d6579; }
+.A-muse-board .mb-compare { gap: calc(var(--u) * 2.8); }
+.A-muse-board .mb-src { font-size: calc(var(--u) * 3); color: #5d6579; margin-top: calc(var(--u) * 1.2); }
+.A-muse-board.dark .mb-src { color: #9aa3d6; }
+/* 寬版(橫或方形):比較左右排 */
+@container mb (min-aspect-ratio: 11/10) {
+  .A-muse-board .mb-compare { flex-direction: row; align-items: stretch; }
+  .A-muse-board .mb-compare .mb-card { flex: 1 1 0; width: auto; }
+}

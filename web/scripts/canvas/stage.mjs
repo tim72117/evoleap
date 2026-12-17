@@ -31,7 +31,7 @@ async function hostPage() {
 
 /** 確保頁面已載入這支腳本的目前內容(內容改過、Vite 整頁重新載入過時重新載入);回傳載入資訊 */
 async function ensure(a, aspect = 'landscape') {
-  if (!a.script) throw new Error('要給 script(例如 promo/kids-free-reel-short.json)')
+  if (!a.script) throw new Error('要給 script(例如 tech-news/kids-free-reel-short.json)')
   const source = sourceOf(a)
   const script = normalizeRel(a.script)
   const data = await source.json(script)
@@ -74,7 +74,7 @@ async function frame(e, at, overlays, scale, crop) {
 }
 
 const common = {
-  script: { type: 'string', description: '腳本路徑(例如 promo/kids-free-reel-short.json);預設從線上 https://evoleap.io 取得' },
+  script: { type: 'string', description: '腳本路徑(例如 tech-news/kids-free-reel-short.json);預設從線上 https://evoleap.io 取得' },
   api: { type: 'string', description: '改向這台伺服器取腳本,例如 http://127.0.0.1:8190' },
   dir: { type: 'string', description: '改讀本機資料夾裡的腳本(還沒上傳的草稿;絕對路徑或相對 repo 根目錄)' },
   aspect: { type: 'string', enum: ['landscape', 'portrait'], description: '預設 landscape(1920×1080);portrait 是 1080×1920' },

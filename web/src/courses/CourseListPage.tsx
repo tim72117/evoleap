@@ -38,6 +38,8 @@ type Card = {
   unit?: string
   to: string | null
   status: 'open' | 'draft' | 'planned'
+  /** 單課的搜尋標題(動機寫法);有填時封面大標用它 */
+  seoTitle?: string
   /** 主題還沒發布(只有管理員拿得到) */
   unpublished?: boolean
   /** 大字底紋(課號) */
@@ -79,6 +81,7 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         art: course.art,
         title: l.title,
         summary: l.summary,
+        seoTitle: l.seoTitle,
         course: course.title,
         topicId: course.topicId || UNASSIGNED,
         topic: course.topic,
@@ -105,8 +108,14 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
       })
     }
   }
+  // 已發布的排最前,其次草稿(含主題還沒發布的),規劃中的排最後;同一組內維持原本的課程與單元順序(sort 是穩定排序)
+  const rank = (c: Card): number => (c.status === 'planned' ? 2 : c.status === 'open' && !c.unpublished ? 0 : 1)
+  cards.sort((a, b) => rank(a) - rank(b))
   return { cards, loading, skipped }
 }
+
+/** 封面大標只取搜尋標題的前半(第一個問號為止):完整動機標題太長,海報放不下 */
+const coverHead = (seoTitle?: string): string | undefined => seoTitle?.match(/^.+?[？?]/)?.[0]
 
 function LessonCard({ card, views, onOpen }: { card: Card; views: number | null; onOpen: () => void }) {
   const t = useT()
@@ -123,7 +132,7 @@ function LessonCard({ card, views, onOpen }: { card: Card; views: number | null;
       {Custom ? (
         <Custom id={card.seed} title={card.title} summary={card.summary} mark={card.mark}>{tags}</Custom>
       ) : (
-        <PosterCover id={card.seed} title={card.title} summary={card.summary} mark={card.mark}>{tags}</PosterCover>
+        <PosterCover id={card.seed} title={card.title} head={coverHead(card.seoTitle)} summary={card.summary} mark={card.mark}>{tags}</PosterCover>
       )}
       {/* 下方:第一行課名、第二行主題(彩色圖示)。課名給畫面看,讀屏用下面蓋滿整張卡的 h3 連結 */}
       <div className={styles.info}>

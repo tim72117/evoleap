@@ -45,13 +45,13 @@ export function VoiceSamplesPage() {
           <pre><code>{'"voice": { "profile": "news", "voice": "Charon" }'}</code></pre>
           <p className={ui['kv-lead']}>profile 決定語氣；<code>voice</code>、<code>style</code>、<code>model</code> 可再覆寫。沒寫時 kids/ 底下用兒童版，其他用預設。</p>
           <p className={ui['kv-lead']}><strong>3. 產生整份腳本的旁白</strong>（每個 step 的 narration 一段；沒改過的段落不會重複計費）：</p>
-          <pre><code>npm run voice -- promo/檔名.json</code></pre>
+          <pre><code>npm run voice -- tech-news/檔名.json</code></pre>
           <p className={ui['kv-lead']}>
             結果寫進腳本旁的 <code>.voice.json</code>（旁白文字 → 音檔與毫秒數，進版控），mp3 放在 GCS shuttle-voice；舞台依毫秒數排時間。只想先試開頭可加 <code>--limit 10</code> 或 <code>--max-sec 20</code>；
             大量課程用 <code>--batch</code> 送批次（約半價，之後 <code>--collect</code> 收回）。換聲音或語氣後重跑即可，舊音檔不會被刪。
           </p>
           <p className={ui['kv-lead']}><strong>4. 錄成影片</strong>（有 .voice.json 時旁白會混進音軌）：</p>
-          <pre><code>npm run record:live -- promo/檔名.json --aspect portrait</code></pre>
+          <pre><code>npm run record:live -- tech-news/檔名.json --aspect portrait</code></pre>
           <p className={ui['kv-lead']}>完整說明見 web/scripts/voice.mjs 檔頭。</p>
         </div>
       </section>

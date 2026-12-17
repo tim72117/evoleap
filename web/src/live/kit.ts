@@ -384,6 +384,38 @@ function spotlight(p: number, rect: Rect, { dim = 0.6, pad = 16, radius = 14 } =
     pointerEvents: 'none',
   }
 }
+/**
+ * 聚光層(DOM 版,霧化):在 host 裡蓋一層灰色半透明遮罩,目標區域是透明的穿透區,邊緣用漸層羽化成霧氣散開的樣子(無硬邊、無描邊、無光暈色)。
+ * 做法:一個灰色底的 div,mask-image 疊兩條線性漸層(橫向、縱向;預設的疊加合成 = 1 - 橫向穿透 × 縱向穿透),inline style,不依賴 CSS。
+ * rect 用 host 內的座標(px);傳 null 就收起。pad 是穿透區比目標多留的邊,feather 是從全透明漸層到全灰的寬度。
+ * bounds(選用)限定遮罩範圍與圓角(例如只蓋在瀏覽器視窗上),省略時蓋滿 host。遮罩不攔截點擊,範圍外裁切。host 要是定位元素。預設 dim 0.35:遮罩 rgb(0 0 0 / 35%)。
+ * 既有的硬邊版 spotlight 不受影響。
+ */
+function spotlightLayer(host: HTMLElement, { dim = 0.35, pad = 6, feather = 28, z = 3 } = {}): { show(rect: Rect | null, bounds?: Rect & { radius?: number }): void; el: HTMLElement } {
+  const layer = document.createElement('div')
+  layer.dataset.spotlight = ''
+  layer.hidden = true
+  css(layer, { position: 'absolute', inset: '0', overflow: 'hidden', pointerEvents: 'none', zIndex: String(z) })
+  const fog = document.createElement('div')
+  css(fog, { position: 'absolute', inset: '0', pointerEvents: 'none', background: `rgb(0 0 0 / ${Math.round(dim * 100)}%)` })
+  layer.appendChild(fog)
+  host.appendChild(layer)
+  /** 一個方向:x0..x1 全透明,往外 feather 內漸層到不透明 */
+  const ramp = (dir: string, a: number, b: number): string => `linear-gradient(${dir}, #000 ${(a - feather).toFixed(1)}px, transparent ${a.toFixed(1)}px, transparent ${b.toFixed(1)}px, #000 ${(b + feather).toFixed(1)}px)`
+  return {
+    el: layer,
+    show(rect, bounds) {
+      layer.hidden = !rect
+      if (!rect) return
+      const o = bounds ?? { x: 0, y: 0, w: 0, h: 0 }
+      css(layer, bounds ? { inset: 'auto', left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`, borderRadius: `${bounds.radius ?? 0}px` } : { inset: '0', left: '', top: '', width: '', height: '', borderRadius: '' })
+      const x0 = rect.x - o.x - pad
+      const y0 = rect.y - o.y - pad
+      const mask = `${ramp('to right', x0, x0 + rect.w + pad * 2)}, ${ramp('to bottom', y0, y0 + rect.h + pad * 2)}`
+      css(fog, { maskImage: mask, webkitMaskImage: mask })
+    },
+  }
+}
 
 // ---------- 線條與路徑 ----------
 /** SVG 線條逐步畫出:先用 el.getTotalLength() 取得 length,再把回傳值套到 style */
@@ -593,6 +625,7 @@ export const kit = {
   marker,
   underline,
   spotlight,
+  spotlightLayer,
   splitCaption,
   drawPath,
   arrowPath,

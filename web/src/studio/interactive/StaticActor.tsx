@@ -3,6 +3,7 @@ import { createAttend } from './attend'
 import { createCursor, operates } from './cursor'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
+import { usesFlatStage } from '../../live/flatStage'
 import { placeOf } from '../../live/place'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
 import type { ActorControl, ScriptStep } from '../../live/types'
@@ -251,6 +252,8 @@ export type Dock = { moment: string; option: number; label: string; locked: bool
 
 export function StaticActor({ handsFree = false, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
   const L = useT().player.scene
+  /** 乾淨無縮放的舞台(腳本 "stage": "flat",live/flatStage.ts):這一層就是安全區(和影片舞台同一個矩形),大小、位置都由頁面決定,這裡不再依影片舞台換算 */
+  const flat = usesFlatStage(script)
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState<Measured | null>(null)
@@ -268,8 +271,8 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   /** 同一格畫面裡可能連演好幾步:下一步要看得到上一步的結果,不能等 React 重畫 */
   const historyRef = useRef(history)
   // 帶著做(學員做過的結果保留,只往前演,GuideLayer):git、DevTools 這類練習面板。env-tabs(網頁版課)的畫面只看播放位置,
-  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-float(浮動 AI)同 env-tabs
-  const guided = !!moment.keep && !['env-tabs', 'ai-float'].includes(script.cast[(moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0]) ?? '']?.actor ?? '')
+  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-float(浮動 AI)、then-now(做法怎麼改變)同 env-tabs
+  const guided = !!moment.keep && !['env-tabs', 'ai-float', 'then-now'].includes(script.cast[(moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0]) ?? '']?.actor ?? '')
   const record = (steps: ScriptStep[], reset = false): void => {
     if (!guided) return
     historyRef.current = reset ? steps : [...historyRef.current, ...steps]
@@ -936,9 +939,10 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     // 大小上限是演員在主舞台上的大小
     const place = placeOf(script.cast[actor]?.place)
     // 浮動 AI 外框(ai-float)的基底撐滿畫面寬度:不限寬,也不跟影片舞台的寬度(那要等版面排好才量得準,內容會先窄後寬跳一下)
-    const fills = script.cast[actor]?.actor === 'ai-float'
+    // flat:大小就是安全區,不另外限制寬高
+    const fills = flat || script.cast[actor]?.actor === 'ai-float'
     host.style.maxWidth = fills ? 'none' : `${place.w}px`
-    if (place.h != null) host.style.maxHeight = `${place.h}px`
+    if (place.h != null && !flat) host.style.maxHeight = `${place.h}px`
     // 自己處理點擊的演員當一般網頁排版:限制在好讀的寬度,高度用滿,放不下在演員裡捲動
     const asPage = interactive && !interact && !!ACTORS[script.cast[actor]?.actor]?.page
     if (asPage) {
@@ -961,11 +965,11 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     matchVideoWidth()
     // 尺寸固定的演員(fixedSize):放進一般大小的舞台(1920×1080,演員佔滿),再整個等比例縮放到這一格裡
     const def = ACTORS[script.cast[actor]?.actor]
-    const fixed = !split && !!def?.fixedSize
+    const fixed = !flat && !split && !!def?.fixedSize
     // matchVideo 的頁面(onagent、launch 0.3),其他可以直接操作的演員:和播放時一樣 —— 照腳本的位置換算到影片畫面上(版面大小與倍率都和影片相同),互動時不會變大或跳動。
     // 影片舞台上的這位演員互動時已經拿掉(stage.detach),所以不量它,量影片舞台本身
     // 固定尺寸的演員(3D 列印的繪圖軟體)也一樣:版面照腳本的位置(place)大小,不放大成 1920×1080
-    const zoomed = matchVideo && !beside && !asPage && !!def?.selfPress
+    const zoomed = !flat && matchVideo && !beside && !asPage && !!def?.selfPress
     const videoStage = (): HTMLElement | undefined => {
       const layer = host.parentElement
       return [...(layer?.parentElement?.querySelectorAll<HTMLElement>('.live-stage') ?? [])].find((el) => !layer?.contains(el))
@@ -1117,7 +1121,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       root.replaceChildren()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [script, answers, moment, actor, choicesRef, toggles, drops, split])
+  }, [script, answers, moment, actor, choicesRef, toggles, drops, split, flat])
 
   // stage.split 的拖曳:計畫照「互動點的狀態 + 放下過的步驟」算(在旁邊卡片的樹上拖)
   const splitPlan = useMemo(() => {
@@ -1175,7 +1179,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
   )
 
   return (
-    <div className={controls.length ? `${styles.staticLayer} ${styles.withRail}` : styles.staticLayer} data-testid={parked ? 'static-actor-parked' : 'static-actor'} style={parked ? { opacity: 0, zIndex: -1 } : undefined} inert={parked}>
+    <div className={[styles.staticLayer, controls.length ? styles.withRail : '', flat ? `${styles.flatLayer} fs-safe` : ''].filter(Boolean).join(' ')} data-fs-safe={flat ? '' : undefined} data-testid={parked ? 'static-actor-parked' : 'static-actor'} style={parked ? { opacity: 0, zIndex: -1 } : undefined} inert={parked}>
       {controls.length > 0 && (
         <div className={styles.staticRail} role="group">
           {controls.map((c) => (

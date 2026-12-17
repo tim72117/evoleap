@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { chatArea, chatPart, share } from './focus'
+import { chatArea, share } from './focus'
 
 describe('then-now:直式版面放大目前在看的區塊', () => {
   it('打開網頁、人工測試看預覽;聊天、貼上看工作區', () => {
-    expect([chatArea(1, 0), chatArea(2, 100), chatArea(2, 5000), chatArea(3, 1000), chatArea(3, 5000)]).toEqual(['work', 'work', 'view', 'view', 'work'])
-    expect([chatPart(2, 100), chatPart(2, 2000), chatPart(3, 3000), chatPart(3, 7000)]).toEqual(['chat', 'editor', 'chat', 'editor'])
+    expect([chatArea(1, 0), chatArea(2, 100), chatArea(2, 5000), chatArea(3, 1000), chatArea(5, 500), chatArea(5, 3000)]).toEqual(['work', 'work', 'view', 'view', 'work', 'view'])
   })
 
   it('切換是漸進的,而且只看時間', () => {

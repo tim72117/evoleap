@@ -7,7 +7,7 @@ import fableSky from './actors/fable-sky/actor'
 import fableScene from './actors/fable-scene/actor'
 import fableWorld from './actors/fable-world/actor'
 // 宣傳片的場景(kid-day-scene)登記在 promo/registerActors.ts,import 它就一起登記並併進 SCENES
-import { PROMO_SCENES } from '../promo/registerActors'
+import { PROMO_SCENES } from '../../record/registerActors'
 
 for (const def of [fableSky, fableWorld, fableScene]) ACTORS[def.name] = def
 

@@ -51,12 +51,23 @@ func (c *client) raw(method, path string, body []byte) ([]byte, error) {
 		case res.StatusCode == http.StatusForbidden && e.Message != "":
 			return nil, fmt.Errorf("沒有權限:%s", e.Message)
 		case e.Message != "":
-			return nil, fmt.Errorf("%s(HTTP %d)", e.Message, res.StatusCode)
+			return nil, &httpError{Status: res.StatusCode, msg: fmt.Sprintf("%s(HTTP %d)", e.Message, res.StatusCode)}
 		}
-		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
+		return nil, &httpError{Status: res.StatusCode, msg: fmt.Sprintf("HTTP %d", res.StatusCode)}
 	}
 	return data, nil
 }
+
+// httpError 是伺服器回非 2xx 的錯誤;mustDo 對 404 用專用結束碼 exitNotFound,讓腳本不必比對錯誤文字
+type httpError struct {
+	Status int
+	msg    string
+}
+
+func (e *httpError) Error() string { return e.msg }
+
+// exitNotFound:指令因為伺服器回 404(找不到資源,例如沒有草稿)而結束
+const exitNotFound = 4
 
 // do 送出 JSON(body 為 nil 時不送)並把回應解進 out
 func (c *client) do(method, path string, body any, out any) error {
