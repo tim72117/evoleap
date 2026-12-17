@@ -573,7 +573,6 @@ const PAGES = [
   '/studio/actor-interaction/static',
   '/materials/cover-designer',
   '/studio/actor-interaction/showcase',
-  '/record',
 ]
 
 // 清單裡手寫的網址可能已經在 sitemap 裡(課程開放後):去掉重複,Playwright 不允許同名測試

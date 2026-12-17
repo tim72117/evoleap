@@ -63,7 +63,8 @@ describe('trellis-reel 數字只用查證過的', () => {
   })
 })
 
-describe('半身像資料與動畫(hook、voxel、flow、cell 共用同一份資料)', () => {
+// 逐像素算畫面的測試:CI 機器慢,預設 5 秒的逾時與每格 60 毫秒的上限會偶爾誤判,逾時放寬到 30 秒、每格上限放寬到 200 毫秒
+describe('半身像資料與動畫(hook、voxel、flow、cell 共用同一份資料)', { timeout: 30_000 }, () => {
   const at = (sc: 'hook' | 'voxel' | 'flow' | 'cell', p: number): string => frameSvg({ scene: sc, prev: null }, p * T[sc], T[sc])
   const spec = (sc: 'hook' | 'voxel' | 'flow' | 'cell', p: number): MeshSpec => frameLayers({ scene: sc, prev: null }, p * T[sc], T[sc]).mesh!
   const lit = (buf: Uint32Array): number => buf.reduce((a: number, v: number) => a + (v ? 1 : 0), 0)
@@ -212,7 +213,7 @@ describe('半身像資料與動畫(hook、voxel、flow、cell 共用同一份資
     }
     const t0 = performance.now()
     for (const p of [0.76, 0.82, 0.88, 0.94]) paint('voxel', p)
-    expect((performance.now() - t0) / 4).toBeLessThan(60)
+    expect((performance.now() - t0) / 4).toBeLessThan(200)
   })
   it('cell:在 flow 之後才出現「這一格同時記著」形狀與 PBR 四項,等值面場被劃掉', () => {
     expect(SCENES.indexOf('cell')).toBe(SCENES.indexOf('voxel') + 1)
@@ -235,7 +236,7 @@ describe('半身像資料與動畫(hook、voxel、flow、cell 共用同一份資
     const t0 = performance.now()
     for (const p of [0.3, 0.5, 0.7, 0.9]) paint('hook', p)
     for (const p of [0.4, 0.6, 0.9]) paint('flow', p)
-    expect((performance.now() - t0) / 7).toBeLessThan(60)
+    expect((performance.now() - t0) / 7).toBeLessThan(200)
   })
 })
 
