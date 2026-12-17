@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/tim72117/evoleap/internal/store"
 )
@@ -42,6 +43,35 @@ func (s *Server) handleScriptDraftGet(w http.ResponseWriter, r *http.Request, _ 
 	_, _ = w.Write([]byte(content))
 }
 
+// by-id 版:先把 script id 換成草稿路徑,其餘照路徑版處理。
+func (s *Server) draftPathFromID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	path, err := s.cfg.Store.DraftPathByID(r.Context(), r.PathValue("scriptId"))
+	if err != nil {
+		writeDraftError(w, err)
+		return "", false
+	}
+	return path, true
+}
+
+func (s *Server) handleScriptDraftGetByID(w http.ResponseWriter, r *http.Request, u store.User) {
+	path, ok := s.draftPathFromID(w, r)
+	if !ok {
+		return
+	}
+	r.SetPathValue("path", path)
+	s.handleScriptDraftGet(w, r, u)
+}
+
+func (s *Server) handleScriptDraftDropByID(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id := r.PathValue("scriptId")
+	path, err := s.cfg.Store.DropScriptDraftByID(r.Context(), id)
+	if err != nil {
+		writeDraftError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dropped": path, "scriptId": id})
+}
+
 func (s *Server) handleScriptDraftPut(w http.ResponseWriter, r *http.Request, user store.User) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxScriptBytes+1))
 	if err != nil {
@@ -73,11 +103,24 @@ func (s *Server) handleScriptDraftDrop(w http.ResponseWriter, r *http.Request, _
 func (s *Server) handleScriptPublish(w http.ResponseWriter, r *http.Request, user store.User) {
 	var req struct {
 		Paths []string `json:"paths"`
+		IDs   []string `json:"ids"`
 		Force bool     `json:"force"`
 	}
-	if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Paths) == 0 {
-		writeError(w, http.StatusBadRequest, "bad_request", "要給 paths")
+	if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Paths)+len(req.IDs) == 0 {
+		writeError(w, http.StatusBadRequest, "bad_request", "要給 ids(script id)或 paths")
 		return
+	}
+	if len(req.IDs) > 0 {
+		byID, err := s.cfg.Store.DraftPathsByIDs(r.Context(), req.IDs)
+		if err != nil {
+			writeDraftError(w, err)
+			return
+		}
+		for _, p := range byID {
+			if !slices.Contains(req.Paths, p) {
+				req.Paths = append(req.Paths, p)
+			}
+		}
 	}
 	published, err := s.cfg.Store.PublishScriptDrafts(r.Context(), user.Email, req.Paths, req.Force)
 	if err != nil {

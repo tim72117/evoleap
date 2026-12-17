@@ -2,6 +2,22 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.92.0] - 2026-12-17
+
+腳本草稿改用 script id 操作,以及 launch 互動版用的示範網頁。沒有資料庫結構變更、沒有不相容變更(路徑版 API 與 `-path` 照舊可用)。
+
+### 新增
+
+- `script drafts` 與草稿儲存的回應每筆帶 `scriptId`、`title`(旁白、音軌清單的草稿帶主腳本的 id)。
+- `GET`、`DELETE /api/admin/script-drafts/by-id/{scriptId}`;`POST /api/admin/script-publish` 接 `ids`(可與 `paths` 並用,重複的只發布一次)。
+- CLI:`script draft-get -id`、`script draft-drop -id`、`script publish -id 腳本ID[,腳本ID…]`;`-id` 與 `-path` 擇一。只有旁白或音軌清單有草稿時,依 id 一樣找得到;依 id 丟棄會連旁白、音軌清單的草稿一起丟。
+- 示範網頁 `gh404b`、`lx13-buy`(買網域)、`lx14-dns`(DNS 紀錄)、`lx15-connect`(把網域接到網站),給 launch 1.2、1.5、1.6、1.7 的互動版用。
+
+### 注意事項
+
+- 路徑開頭是 `by-id/` 的腳本,草稿的取得與丟棄不能再用路徑版(會被當成 script id)。
+- 後端要先部署這一版,CLI 的 `-id` 才能用在正式機。
+
 ## [0.91.0] - 2026-12-16
 
 software 1.2(安裝 AI 程式助手)改成可互動的版本,以及配合它的播放器調整。

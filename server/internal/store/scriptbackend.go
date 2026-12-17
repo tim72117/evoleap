@@ -971,10 +971,10 @@ func (nb scriptBackend) getDrafts(tx *gorm.DB, paths []string) ([]scriptDraftRow
 			course, lesson = v.DraftCourseID, nbLessonID(lids, v.DraftCourseID, v.DraftLessonKey)
 		}
 		if v.IsDraftMain {
-			add(scriptDraftRow{Path: main, CourseID: course, LessonID: lesson, Content: v.Content, BaseHash: v.BaseHash, UpdatedBy: v.CreatedBy, UpdatedAt: v.CreatedAt})
+			add(scriptDraftRow{ScriptID: s.ID, Title: s.Title, Path: main, CourseID: course, LessonID: lesson, Content: v.Content, BaseHash: v.BaseHash, UpdatedBy: v.CreatedBy, UpdatedAt: v.CreatedAt})
 		}
 		for _, t := range tracks[v.ID] {
-			r := scriptDraftRow{Path: companionPath(main, t.Kind), CourseID: course, LessonID: lesson, Content: t.Content, BaseHash: t.BaseHash, UpdatedBy: t.UpdatedBy}
+			r := scriptDraftRow{ScriptID: s.ID, Title: s.Title, Path: companionPath(main, t.Kind), CourseID: course, LessonID: lesson, Content: t.Content, BaseHash: t.BaseHash, UpdatedBy: t.UpdatedBy}
 			if t.UpdatedAt != nil {
 				r.UpdatedAt = *t.UpdatedAt
 			}

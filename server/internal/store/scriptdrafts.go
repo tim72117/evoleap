@@ -19,7 +19,10 @@ import (
 
 // scriptDraftRow 是一份草稿(不是資料表,由 sb.getDrafts 從草稿版本組出來)。
 type scriptDraftRow struct {
-	Path string
+	// ScriptID、Title 由 getDrafts 帶出(旁白、音軌清單帶主腳本的 id);寫入時不用給
+	ScriptID string
+	Title    string
+	Path     string
 	// CourseID、LessonID 是發布時要掛到哪一課;空的照發布當下的歸屬(沒有歸屬的是未歸屬腳本)
 	CourseID string
 	LessonID string
@@ -39,6 +42,9 @@ var (
 
 // ScriptDraft 是給 API 回傳的草稿資訊(不含內容)。
 type ScriptDraft struct {
+	// ScriptID 是腳本檔的 script id(對外的主要識別);Path 只是它的名字
+	ScriptID  string    `json:"scriptId"`
+	Title     string    `json:"title,omitempty"`
 	Path      string    `json:"path"`
 	CourseID  string    `json:"courseId,omitempty"`
 	LessonID  string    `json:"lessonId,omitempty"`
@@ -58,7 +64,7 @@ func contentHash(content string) string {
 
 // publishedHash 回傳這個路徑已發布內容的指紋;還沒有已發布版本回空字串。
 func publishedHash(tx *gorm.DB, path string) (string, error) {
-		files, err := sb.getFiles(tx, fileFilter{Path: path})
+	files, err := sb.getFiles(tx, fileFilter{Path: path})
 	if err != nil {
 		return "", err
 	}
@@ -102,6 +108,12 @@ func (s *Store) PutScriptDraft(ctx context.Context, user, path, courseID, lesson
 		if err := sb.putDraft(tx, row); err != nil {
 			return err
 		}
+		// 重新讀一次,帶出 script id(新草稿到這裡才有)
+		if saved, err := sb.getDrafts(tx, []string{path}); err != nil {
+			return err
+		} else if len(saved) > 0 {
+			row = saved[0]
+		}
 		out, err = draftInfo(tx, row)
 		return err
 	})
@@ -114,7 +126,7 @@ func draftInfo(tx *gorm.DB, row scriptDraftRow) (ScriptDraft, error) {
 		return ScriptDraft{}, err
 	}
 	return ScriptDraft{
-		Path: row.Path, CourseID: row.CourseID, LessonID: row.LessonID, Bytes: len(row.Content),
+		ScriptID: row.ScriptID, Title: row.Title, Path: row.Path, CourseID: row.CourseID, LessonID: row.LessonID, Bytes: len(row.Content),
 		UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt, New: hash == "", Stale: hash != row.BaseHash,
 	}, nil
 }
@@ -228,4 +240,61 @@ func (s *Store) PublishScriptDrafts(ctx context.Context, user string, paths []st
 		return nil, err
 	}
 	return published, nil
+}
+
+// draftMainPaths 讀一次草稿,回傳 script id → 主腳本路徑(旁白、音軌清單的草稿也算,只改旁白時一樣找得到)。
+func (s *Store) draftMainPaths(ctx context.Context) (map[string]string, error) {
+	rows, err := sb.getDrafts(s.db.WithContext(ctx), nil)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, r := range rows {
+		if _, ok := out[r.ScriptID]; !ok && r.ScriptID != "" {
+			main, _ := splitCompanion(r.Path)
+			out[r.ScriptID] = main
+		}
+	}
+	return out, nil
+}
+
+// DraftPathByID 由 script id 找到它的主腳本路徑;這個 id 沒有任何草稿(主腳本、旁白、音軌清單)回 ErrDraftNotFound。
+func (s *Store) DraftPathByID(ctx context.Context, id string) (string, error) {
+	paths, err := s.DraftPathsByIDs(ctx, []string{id})
+	if err != nil {
+		return "", err
+	}
+	return paths[0], nil
+}
+
+// DraftPathsByIDs 把多個 script id 換成主腳本路徑,順序不變、重複的只留一個;任一個沒有草稿就整批失敗。
+func (s *Store) DraftPathsByIDs(ctx context.Context, ids []string) ([]string, error) {
+	byID, err := s.draftMainPaths(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		p, ok := byID[id]
+		if !ok {
+			return nil, fmt.Errorf("%w:%s", ErrDraftNotFound, id)
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// DropScriptDraftByID 丟掉這個 script id 的所有草稿(主腳本連旁白、音軌清單);已發布版本不受影響。
+func (s *Store) DropScriptDraftByID(ctx context.Context, id string) (string, error) {
+	main, err := s.DraftPathByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	base := strings.TrimSuffix(main, ".json")
+	if _, err := sb.deleteDrafts(s.db.WithContext(ctx), []string{main, base + ".voice.json", base + ".mix.json"}); err != nil {
+		return "", err
+	}
+	return main, nil
 }

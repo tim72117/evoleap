@@ -129,9 +129,9 @@ var resources = []resource{
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},
 		{verb: "draft-push", usage: "evoleap script draft-push -file 檔案 [-path 路徑] [-course ID -lesson ID]", run: cmdScriptDraftPush},
-		{verb: "draft-get", usage: "evoleap script draft-get -path 路徑 [-out 檔案]", run: cmdScriptDraftGet},
-		{verb: "draft-drop", usage: "evoleap script draft-drop -path 路徑", run: cmdScriptDraftDrop},
-		{verb: "publish", usage: "evoleap script publish [-force] 路徑…(連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
+		{verb: "draft-get", usage: "evoleap script draft-get -id 腳本ID [-out 檔案](或 -path 路徑)", run: cmdScriptDraftGet},
+		{verb: "draft-drop", usage: "evoleap script draft-drop -id 腳本ID(或 -path 路徑)", run: cmdScriptDraftDrop},
+		{verb: "publish", usage: "evoleap script publish [-force] -id 腳本ID[,腳本ID…](或 路徑…;連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
 	}},
 	{name: "db", commands: []command{
 		{verb: "pull", usage: "evoleap db pull [-to http://localhost:8190](正式機唯讀,經本機後端寫進本機資料庫)", run: cmdDBPull},
