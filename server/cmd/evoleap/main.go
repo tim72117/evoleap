@@ -36,6 +36,8 @@
 //	                                列出登記表有、譯文沒有(missing)或過時(stale)的欄位
 //	script list [-owners]           所有腳本檔的路徑(只給管理員);-owners 附上 script id、是否有歸屬(owned:有課或無課的未歸屬腳本)、所屬課程與課
 //	script get -path 路徑 [-out 檔案]
+//	script outline (-path 路徑 [-draft] | -id 腳本ID | -file 本機檔) [-n 旁白字數] [-json]
+//	                                唯讀大綱:一步一行(索引、id、動作、旁白前幾字),demo 項目縮排列出;不必整份下載就看得到結構(scriptoutline.go)
 //	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
@@ -127,6 +129,7 @@ var resources = []resource{
 	{name: "script", commands: []command{
 		{verb: "list", usage: "evoleap script list [-owners]", run: cmdScriptList},
 		{verb: "get", usage: "evoleap script get -path 路徑 [-out 檔案]", run: cmdScriptGet},
+		{verb: "outline", usage: "evoleap script outline (-path 路徑 [-draft] | -id 腳本ID | -file 本機檔) [-n 旁白字數] [-json](唯讀大綱:一步一行,含索引、id、動作、旁白前幾字)", run: cmdScriptOutline},
 		{verb: "delete", usage: "evoleap script delete -id 腳本ID [-force](或 -path 路徑;刪已發布版本,還有課在用會拒絕)", run: cmdScriptDelete},
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},

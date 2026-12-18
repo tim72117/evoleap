@@ -2,6 +2,15 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.97.0] - 2026-12-18
+
+`evoleap script outline`:唯讀的腳本大綱。沒有資料庫結構變更,沒有移除或改名的公開符號,既有指令行為不變。
+
+### 新增
+
+- CLI `evoleap script outline (-path 路徑 [-draft] | -id 腳本ID | -file 本機檔) [-n 旁白字數] [-json]`:一步一行列出索引、`id`、動作欄位、毫秒數、旁白前幾個字,另有 `cast`(演員與是否隱藏)與 `phases`;檢查點的 demo 項目縮排列出(編號如 `16.5`);`options`、`skip`、`interact` 顯示分支數與共幾步。大小約為整份腳本的五分之一(`launch/0.3`、`launch/1.2` 實測 19%、20%)。
+- 動作欄位依 JSON 出現的順序列出;巢狀的 `do[]`、`props` 等只標 `[…]`/`{…}`,要看內容仍需整份取出(局部讀取見 ISS-38.2)。
+
 ## [0.96.0] - 2026-12-18
 
 claude-code 的課直接進播放器、開發站預設開草稿、fc2-git 卡片外框。沒有資料庫結構變更。**不相容變更**:移除演員 `fc6-flow`、`loop-cycle`(沒有已發布腳本使用才移除,舊腳本若引用會載入失敗)。
