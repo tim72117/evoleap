@@ -35,6 +35,7 @@
 // 狀態 tried:完整疊好過的層高
 import { TAP_AT, tapPlan, tapped } from '../print3d-design/tap'
 import { kit } from '../../kit'
+import { dockHost } from '../../flatStage'
 import { defineActor, type CommonStepFields, type ScriptStep } from '../../types'
 import './actor.css'
 import { FILAMENTS, drawPrinter, type FilamentColor, type Layer, type Part } from './gl'
@@ -201,11 +202,13 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     const choices = props.choices ?? []
     // 靜態互動(外層標 data-pressable):可以點的畫成按鈕;影片裡是一般元素
     const pressable = !!root.closest('[data-pressable]')
-    if (pressable) root.classList.add('pl-pressable')
+    if (pressable) root.classList.add('pl-pressable', 'pl-float')
     const btn = (name: string, label: string, cls = '') =>
       pressable ? `<button type="button" class="pl-btn ${cls}" data-t="${name}">${label}</button>` : `<div class="pl-btn ${cls}" data-t="${name}">${label}</div>`
     let latest: Print3dState | null = null
     const proxies = ['model', 'nozzle', 'spool', 'bed', 'screen', 'xaxis', 'yaxis', 'zaxis']
+    // 可操作時進度標籤收成畫板內上方的下拉(在面板外面);看影片時還是面板裡的一排
+    const tabsHtml = `<div class="pl-tabs">${pressable ? '<button type="button" class="pl-tabs-toggle" aria-haspopup="true" aria-expanded="false"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>' : ''}${MODES.slice(1).concat('layers').map((m) => btn(`mode:${m}`, MODE_NAMES[m], 'pl-tab')).join('')}</div>`
     root.innerHTML = `
       <div class="pl-scene">
         <canvas class="pl-gl" aria-hidden="true"></canvas>
@@ -218,7 +221,7 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         ${proxies.map((n) => `<i class="pl-proxy" data-name="${n}"${pressable && n !== 'model' ? ` data-t="part:${n}" title="${PARTS[n as Part].name}"` : ''}></i>`).join('')}
       </div>
       <div class="pl-panel">
-        <div class="pl-tabs">${MODES.slice(1).concat('layers').map((m) => btn(`mode:${m}`, MODE_NAMES[m], 'pl-tab')).join('')}</div>
+        ${pressable ? '' : tabsHtml}
         <div class="pl-mode" data-for="layers">
           <div class="pl-stat pl-layer"><span>層高</span><b></b></div>
           <div class="pl-stat pl-count"><span>疊了幾層</span><b></b></div>
@@ -255,7 +258,8 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
           ${btn('heat', '打開加熱', 'pl-big')}
           <div class="pl-info pl-warn"><h3></h3><p></p></div>
         </div>
-      </div>`
+      </div>
+      ${pressable ? tabsHtml : ''}`
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
     const world = q<SVGGElement>('.pl-world')
     const gl = q<HTMLCanvasElement>('.pl-gl')
@@ -265,6 +269,44 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     const countText = q('.pl-count b')
     const tallText = q('.pl-tall b')
     const isTall = kit.tallWatch(root)
+
+    // 可操作時(手機與桌面同一套):修改面板浮在 3D 底上、進度標籤是畫板內上方的下拉、「收起/調整」放進舞台的下方浮動工具列
+    const tabs = root.querySelector<HTMLElement>('.pl-tabs')!
+    const tabsToggle = pressable ? root.querySelector<HTMLButtonElement>('.pl-tabs-toggle') : null
+    const closeTabs = (): void => {
+      tabs.classList.remove('is-open')
+      tabsToggle?.setAttribute('aria-expanded', 'false')
+    }
+    tabsToggle?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const open = tabs.classList.toggle('is-open')
+      tabsToggle.setAttribute('aria-expanded', String(open))
+    })
+    document.addEventListener('pointerdown', (e) => {
+      if (root.isConnected && e.target instanceof Node && !tabs.contains(e.target)) closeTabs()
+    })
+    const dockBtn = document.createElement('button')
+    dockBtn.type = 'button'
+    dockBtn.setAttribute('aria-expanded', 'true')
+    dockBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2.2" /><circle cx="8" cy="17" r="2.2" /></svg><span>收起</span>'
+    dockBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const closed = root.classList.toggle('pl-panel-closed')
+      dockBtn.setAttribute('aria-expanded', String(!closed))
+      dockBtn.querySelector('span')!.textContent = closed ? '調整' : '收起'
+      redraw()
+    })
+    const syncDock = (): void => {
+      const host = pressable && root.isConnected ? dockHost(root) : null
+      if (host && dockBtn.parentElement !== host) host.prepend(dockBtn)
+      if (!host) dockBtn.remove()
+      const z = Number(root.dataset.plZ) || 1
+      const room = host ? Math.max(0, root.getBoundingClientRect().bottom - host.getBoundingClientRect().top) / z + 14 : 0
+      if (root.dataset.dockRoom !== String(Math.round(room))) {
+        root.dataset.dockRoom = String(Math.round(room))
+        root.style.setProperty('--pl-dock-room', room ? `${room.toFixed(1)}px` : '')
+      }
+    }
 
     // 乾淨舞台(flat):演員的尺寸是 1920 寬(直式 860 寬)畫布的 px,在安全區裡自己用 CSS 的 scale 縮成設計寬度
     // (舞台量游標與說明位置認 scale);大小與位置用 CSS 變數 + !important(見 actor.css 的 [data-pl-flat]),舞台寫的行內 place 不理它
@@ -281,16 +323,20 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
       if (w <= 0 || h <= 0) return
       const z = Math.min(1, w / (h > w * 1.1 ? 860 : 1920))
       root.dataset.plFlat = '1'
+      root.dataset.plZ = String(z)
       root.style.scale = z.toFixed(4)
       root.style.setProperty('--pl-w', `${(w / z).toFixed(1)}px`)
       root.style.setProperty('--pl-h', `${(h / z).toFixed(1)}px`)
+      syncDock()
     }
     requestAnimationFrame(() => {
       fitFlat()
       const safe = root.closest('[data-fs-safe]')
       if (safe && typeof ResizeObserver === 'function') {
-        const fit = new ResizeObserver(() => (root.isConnected ? fitFlat() : fit.disconnect()))
+        const fit = new ResizeObserver(() => (root.isConnected ? fitFlat() : (fit.disconnect(), dockBtn.remove())))
         fit.observe(safe)
+        const host = dockHost(root)
+        if (host) fit.observe(host)
       }
     })
     // 舞台的聚光燈用 offsetLeft 量位置,SVG 元素量不到:疊一個看不見的 HTML 框當目標,位置照 viewBox 換算
@@ -408,6 +454,12 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
         latest = to
         const machine = to.mode !== 'layers'
         root.dataset.mode = to.mode
+        if (tabsToggle) {
+          if (tabsToggle.dataset.mode !== to.mode) closeTabs()
+          tabsToggle.dataset.mode = to.mode
+          tabsToggle.querySelector('span')!.textContent = MODE_NAMES[to.mode]
+        }
+        syncDock()
         for (const input of ranges) {
           const value = String(to.pose[AXES[input.dataset.axis as keyof typeof AXES].key])
           if (input.value !== value) input.value = value
@@ -468,8 +520,13 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
 
         // 整台機器置中縮放進畫面(轉視角時外框大小會變)
         const ext = bounds(cam, EXTENT)
-        const k = Math.min(VIEW.w / ext.w, (VIEW.h - 50) / ext.h)
-        fit = { k, x: VIEW.x + VIEW.w / 2 - (ext.x + ext.w / 2) * k, y: VIEW.y + 25 + VIEW.h / 2 - (ext.y + ext.h / 2) * k }
+        // 可操作時面板浮在畫面下方:機器縮進上方剩下的空間(面板蓋住的比例 reserve)
+        const sr = scene.getBoundingClientRect()
+        const pr = q('.pl-panel').getBoundingClientRect()
+        const reserve = pressable && !root.classList.contains('pl-panel-closed') && pr.height > 0 && sr.height > 0 ? Math.min(0.7, Math.max(0, (sr.bottom - pr.top) / sr.height)) : 0
+        const room = VIEW.h * (1 - reserve)
+        const k = Math.min(VIEW.w / ext.w, (room - 50) / ext.h)
+        fit = { k, x: VIEW.x + VIEW.w / 2 - (ext.x + ext.w / 2) * k, y: VIEW.y + 25 + room / 2 - (ext.y + ext.h / 2) * k }
         world.setAttribute('transform', `translate(${fit.x.toFixed(1)} ${fit.y.toFixed(1)}) scale(${k.toFixed(4)})`)
 
         // 3D 畫面:畫布和 SVG 疊在一起,看得到的 viewBox 範圍依 xMidYMid meet 推算

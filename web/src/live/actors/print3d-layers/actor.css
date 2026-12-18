@@ -176,3 +176,23 @@
   .A-print3d-layers.pl-pressable .pl-panel button { transition: none; }
 }
 /* ===== 試做結束:選單面板的玻璃樣式 ===== */
+
+/* ===== 可操作時(手機與桌面同一套,同 print3d-nametag):修改面板浮在 3D 底上、進度標籤是畫板內上方的下拉、工具列在舞台下方 ===== */
+.A-print3d-layers.pl-float { position: relative; background-image: none; }
+.A-print3d-layers.pl-float .pl-scene { position: absolute; inset: 0; border-radius: 36px; background: #fff; box-shadow: inset 0 0 0 1px rgba(92, 76, 48, .16); }
+.A-print3d-layers.pl-float .pl-panel {
+  position: absolute; z-index: 3; left: 50%; translate: -50% 0; width: min(calc(100% - 48px), 860px); margin: 0; max-height: 50%; overflow-y: auto;
+  bottom: calc(var(--pl-dock-room, 24px) + 14px); padding: 28px; border-radius: 40px;
+  background: rgba(251, 249, 244, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 2px 1px #fff, 0 0 0 1px rgba(92, 76, 48, .2), 0 24px 50px -14px rgba(40, 32, 16, .45);
+}
+.A-print3d-layers.pl-float.pl-panel-closed .pl-panel { display: none; }
+.A-print3d-layers .pl-tabs-toggle { display: none; }
+.A-print3d-layers.pl-float .pl-tabs { position: absolute; z-index: 4; top: 24px; left: 50%; translate: -50% 0; display: block; width: 320px; margin: 0; padding: 0; border: 0; border-radius: 40px; }
+.A-print3d-layers.pl-float .pl-tabs-toggle { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 76px; margin: 0; padding: 0 20px; font: inherit; font-size: 28px; font-weight: 600; color: #fff; white-space: nowrap; border: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(18, 133, 123, .92), rgba(12, 106, 99, .9)); box-shadow: 0 6px 16px -6px rgba(15, 118, 110, .5); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.A-print3d-layers .pl-tabs-toggle svg { width: 30px; height: 30px; flex: none; }
+.A-print3d-layers.pl-float .pl-tabs:not(.is-open) .pl-tab { display: none; }
+.A-print3d-layers.pl-float .pl-tabs.is-open .pl-tabs-toggle { display: none; }
+.A-print3d-layers.pl-float .pl-tabs.is-open { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px; background: rgba(255, 255, 255, .96); box-shadow: 0 18px 40px -12px rgba(76, 62, 36, .45), inset 0 0 0 1px rgba(92, 76, 48, .16); }
+.A-print3d-layers.pl-float .pl-tabs.is-open .pl-btn { min-height: 76px; padding: 0 24px; font-size: 28px; color: #14181d; background: none; border: 0; border-radius: 999px; margin: 0; }
+.A-print3d-layers.pl-float .pl-tabs.is-open .pl-btn.is-on { color: #fff; background: linear-gradient(180deg, rgba(18, 133, 123, .82), rgba(12, 106, 99, .74)); }
