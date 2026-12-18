@@ -1,0 +1,18 @@
+body{margin:0;font-family:"Helvetica Neue",Helvetica,Arial,"PingFang TC",sans-serif;color:#0b0b0b;background:#fff}
+.bar{display:flex;gap:22px;padding:7px 30px;background:#0b0b0b;color:#bbb;font-size:12px}.sp{flex:1}
+.mast{display:flex;align-items:center;gap:30px;padding:0 30px;border-bottom:1px solid #e5e5e5}
+.logo{font-size:28px;font-weight:900;letter-spacing:-.03em;padding:14px 0}
+.nav{display:flex;gap:22px;font-size:14px;font-weight:600;flex-wrap:wrap}.nav .on{box-shadow:inset 0 -3px #1fd37a}.nav span{padding:20px 0}
+.wrap{display:flex;gap:36px;max-width:1040px;margin:0 auto;padding:28px 30px}
+main{flex:1;min-width:0}aside{width:290px;flex:none}
+.cat{display:inline-block;background:#1fd37a;color:#0b0b0b;font-size:12px;font-weight:800;padding:4px 10px;letter-spacing:.04em;text-transform:uppercase}
+.ttl{font-size:44px;line-height:1.08;font-weight:900;letter-spacing:-.025em;margin:14px 0 16px}
+.by{display:flex;align-items:center;gap:10px;font-size:14px;color:#555;margin-bottom:20px}.av{width:34px;height:34px;border-radius:50%;background:#ccc}.dot{color:#aaa}
+.hero{display:block;width:100%;height:auto}.cap{font-size:11px;color:#888;margin:6px 0 20px}
+main p{font-size:16px;line-height:1.7;margin:0 0 16px;color:#1e1e1e}
+.nl{background:#0b0b0b;color:#fff;padding:20px;margin-bottom:20px}.nh{font-weight:900;font-size:18px;margin-bottom:8px;color:#1fd37a}.nl p{font-size:14px;color:#ccc;margin:0 0 12px}
+.inp{background:#fff;color:#999;padding:9px;font-size:13px;margin-bottom:8px}.btn{background:#1fd37a;color:#0b0b0b;font-weight:800;text-align:center;padding:10px;font-size:14px}
+.ad{display:grid;place-items:center;background:#efefef;border:1px dashed #ccc;margin-bottom:20px;color:#aaa;font-size:12px}
+.rh{font-weight:900;font-size:16px;border-bottom:3px solid #0b0b0b;padding-bottom:6px;margin-bottom:6px}.ri{padding:11px 0;border-bottom:1px solid #eee}.ri i{display:block;height:9px;border-radius:5px;background:#dcdcdc;margin-bottom:6px}.ri i.s{width:60%;margin-bottom:0}
+.foot{background:#0b0b0b;color:#aaa;padding:22px 30px;font-size:12px;margin-top:20px}.fl{display:flex;gap:22px;margin-bottom:10px}.fine{color:#666;font-size:10px}
+@media (max-width:760px){.wrap{display:block}aside{width:auto}.ttl{font-size:28px}.nav{display:none}}

@@ -224,7 +224,7 @@ const actor = defineActor<MailKind, MailStep, MailProps, MailState, MailTarget>(
       reload: 'reload',
     }
     const target = to[kind]
-    return target ? { moves: [{ at: 150, target }], clickAt: TAP_AT } : null
+    return target ? { moves: [{ at: 150, target, shape: kind === 'type' ? 'text' : kind === 'go' || kind === 'reload' ? 'pointer' : undefined }], clickAt: TAP_AT } : null
   },
 
   mount(root, props) {

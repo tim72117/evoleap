@@ -20,7 +20,7 @@
 // 互動點的自動示範台詞(demoNarration)也是。
 //   --api http://127.0.0.1:8190   改向別台伺服器取(預設 https://evoleap.io)
 //   --dir 資料夾                   改讀本機資料夾(還沒上傳的草稿),清單寫在腳本旁邊
-//   --draft                        優先讀伺服器上的草稿(沒有草稿的腳本退回已發布版本,啟動時逐檔印出來源);清單只寫在本機,不能和 --push、--batch 一起用
+//   --draft                        優先讀伺服器上的草稿(沒有草稿的腳本退回已發布版本,啟動時逐檔印出來源);清單只寫在本機,不能和 --push 一起用;可以和 --batch 一起用(送出與收結果都讀草稿,收完印出 draft-push 指令)
 //   --push                         產生後把 .voice.json 上傳回伺服器(沿用腳本屬於哪一課);沒加只寫在本機並印出上傳指令
 // 產生結果:
 //   l0/0.0-tools.voice.json   旁白文字 → { file, ms, levels }(levels:每 50ms 音量 0..9,要 ffmpeg;沿用的音檔保留原值;舞台用 ms 排時間,課程頁播 file);暫存在 web/recordings/live/<主機>/
@@ -490,7 +490,7 @@ async function build(rel, audio) {
 async function main() {
   if (flag('sample')) return sample()
   if (flag('collect')) return collectBatch(apiKey())
-  if (common.draft && (common.push || flag('batch'))) die('--draft 讀的是草稿,不能和 --push、--batch 一起用(清單會上傳或排進批次,對象是已發布版本)')
+  if (common.draft && common.push) die('--draft 讀的是草稿,不能和 --push 一起用(清單會上傳成已發布版本);清單寫在本機,收完後用印出的 draft-push 指令上傳成草稿')
   source = openSource(common)
   const named = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['max-sec', 'limit', 'voices', 'sample'].includes(args[i - 1].slice(2))))
   const targets = flag('all') ? (await source.paths()).filter((f) => !isManifest(f)) : named.map(normalizeRel)
@@ -556,7 +556,7 @@ async function submitBatch(targets, key) {
   const name = batch.name ?? batch.metadata?.name
   if (!name) die(`送出了,但回應裡找不到批次名稱:${JSON.stringify(batch).slice(0, 500)}`)
   fs.mkdirSync(path.dirname(BATCH_FILE), { recursive: true })
-  fs.writeFileSync(BATCH_FILE, JSON.stringify({ name, model, created: new Date().toISOString(), api: source.server, dir: source.root ?? undefined, targets, items: [...items.values()].map(({ key, text, targets: t }) => ({ key, text, targets: t })) }, null, 2) + '\n')
+  fs.writeFileSync(BATCH_FILE, JSON.stringify({ name, model, created: new Date().toISOString(), api: source.server, dir: source.root ?? undefined, draft: common.draft && !source.root ? true : undefined, targets, items: [...items.values()].map(({ key, text, targets: t }) => ({ key, text, targets: t })) }, null, 2) + '\n')
   console.log(`送出 ${items.size} 段旁白(${targets.length} 份腳本),批次 ${name}。之後跑 npm run voice -- --collect 收結果`)
 }
 
@@ -566,7 +566,7 @@ async function collectBatch(key) {
   // 結果寫回送出時的腳本來源;這次另外指定了不一樣的就停下來
   if (common.api && saved.api && common.api.replace(/\/+$/, '') !== saved.api) die(`這一批是從 ${saved.api} 送出的,和 --api 不同`)
   if (common.dir && path.resolve(common.dir) !== saved.dir) die(`這一批是從 ${saved.dir ?? saved.api} 送出的,和 --dir 不同`)
-  source = openSource({ api: saved.api, dir: saved.dir })
+  source = openSource({ api: saved.api, dir: saved.dir, draft: saved.draft })
   const job = await api('GET', `${API}/${saved.name}`, key)
   const state = String(job.metadata?.state ?? job.state ?? '')
   if (!/SUCCEEDED/.test(state)) {

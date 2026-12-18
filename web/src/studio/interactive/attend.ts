@@ -43,6 +43,7 @@ export function createAttend(root: HTMLElement, scopes: () => ParentNode[]): { u
       const seen = new Set<string>()
       for (const scope of scopes()) {
         for (const el of scope.querySelectorAll<HTMLElement>(TARGETS)) {
+          if (el.matches('[data-docked="true"]')) continue // 已停靠的工具鈕不可點,不提示
           const when = el.getAttribute('data-attend')
           if (when && !el.matches(when)) continue
           const r = el.getBoundingClientRect()

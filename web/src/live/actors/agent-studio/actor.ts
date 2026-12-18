@@ -296,11 +296,11 @@ const actor = defineActor<Kind, StudioStep, StudioProps, StudioState, string>({
   },
 
   cursor(kind, step, prev): CursorPlan | null {
-    const click = (target: string): CursorPlan => ({ moves: [{ at: CLICK - 100, target }], clickAt: CLICK })
+    const click = (target: string): CursorPlan => ({ moves: [{ at: CLICK - 100, target, shape: 'pointer' }], clickAt: CLICK })
     switch (kind) {
       case 'need': {
         const at = needTyped(step.need ?? '') + T.sendGap - 150
-        return { moves: [{ at: T.type, target: 'composer' }, { at, target: 'send' }], clickAt: at }
+        return { moves: [{ at: T.type, target: 'composer', shape: 'text' }, { at, target: 'send', shape: 'pointer' }], clickAt: at }
       }
       case 'ask': return click(`card:${step.ask}`)
       case 'pick': return step.pick ? click(`part:${step.pick}`) : null

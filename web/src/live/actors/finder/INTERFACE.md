@@ -51,7 +51,7 @@ props 不是開放的:`init` 不檢查多餘的鍵(寫錯鍵名會被悄悄忽�
 | `highlight` | 值:項目路徑;`false` 或 `null` 取消 | 900 | 項目存在 | 不存在 → 丟錯 | 穩定 | `actor.ts:293-298` |
 
 - 時間由動作種類決定(`duration` 不看步驟內容與 props):`actor.ts:164-178`、`actor.ts:303-305`;未知種類 600(實際不會發生)。可用共同欄位 `ms` 覆寫。
-- `drag`、`select` 的虛擬滑鼠由 `cursor` 產生(`actor.ts:309-321`):`select` 滑鼠移到 `file:<名稱>` 並點下;`drag` 先移到被選項目再拖到目標。需要這些目標存在於畫面上,否則滑鼠位置待確認(見第 8 節「待確認」)。
+- `drag`、`select` 的虛擬滑鼠由 `cursor` 產生(`actor.ts:309-321`):`select` 滑鼠移到 `file:<名稱>` 並點下;`drag` 先移到被選項目再拖到目標。`drag` 兩段移動都帶 `shape: 'grab'`(抓取),`select` 不寫(箭頭,同 macOS Finder)。需要這些目標存在於畫面上,否則滑鼠位置待確認(見第 8 節「待確認」)。
 - 動作的值是步驟裡「動作名稱」那個鍵;沒有額外欄位(`fields` 全空)。`show`/`hide` 是舞台動作,不算 finder 的欄位,但可帶一個 finder 動作(一次只能一個,多個舞台會報錯:`../../stage.ts:426`)。
 - 動作名稱 `open`、`select`、`create`、`delete`、`rename`、`drop`、`drag`、`highlight` 可能與同腳本其他演員撞名(例如 `claude-desktop` 的 `select`/`choose`、`workspace` 內嵌 finder);撞名時舞台要求寫 `on`(`../../stage.ts:399`)。腳本現況 `open.on` 12 次、`mkdir.on` 8 次、`create.on` 5 次,都有寫。
 

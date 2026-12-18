@@ -38,21 +38,14 @@
 .A-browser.card .bw-window { max-width: 64em; margin: 0 auto; border-radius: 1.1em; box-shadow: 0 0 0 1px rgba(60, 50, 35, 0.06), 0 0.4em 0.8em rgba(40, 32, 20, 0.1), 0 1.4em 2.8em -0.6em rgba(40, 32, 20, 0.28); }
 .A-browser.card .bw-bar { padding: 0.65em 0.9em; }
 /* props.fill:視窗填滿容器(ai-float 底下的瀏覽器用同樣的規則,見 ai-float/actor.css) */
-.A-browser.card.fill:not(.board):not(.as-phone) .bw-window { max-width: none; }
+.A-browser.card.fill:not(.board) .bw-window { max-width: none; }
 .A-browser.card .bw-tab { display: none; }
 .A-browser.card .bw-view { background: #fff; }
 .A-browser.card .bw-frame { box-shadow: none; pointer-events: auto; cursor: pointer; font-size: 16px; } /* 網頁會繼承外框的字級:固定成瀏覽器預設 */
 /* props.maxWidth:視窗外框限寬並靠左(窄畫面 max-width 不生效,維持滿寬);手機外框不受影響;優先於 fill 與 ai-float 基底的 max-width:none */
-.A-browser.card.has-max-w:not(.board):not(.as-phone) .bw-window,
-.A-ai-float .af-base-host .A-browser.card.has-max-w:not(.board):not(.as-phone) .bw-window,
-.A-ai-float .af-base-host.A-browser.card.has-max-w:not(.board):not(.as-phone) .bw-window { max-width: var(--bw-max-w); margin-left: 0; margin-right: auto; }
-/* 手機上:畫成手機(外框在 phoneFrame.css),網址列是手機瀏覽器那一條 */
-.A-browser.card.as-phone { display: flex; justify-content: center; padding: 0 1em 1.1em; }
-.A-browser.card.as-phone .bw-window { display: block; }
-.A-browser.card.as-phone .bw-screen { display: flex; }
-.A-browser.card.as-phone .light { display: none; }
-.A-browser.card.as-phone .bw-bar { padding: 0.35em 0.7em 0.55em; background: #fbfaf8; }
-.A-browser.card.as-phone .bw-url { margin: 0; padding: 0.35em 0.9em; background: #ece8e1; text-align: center; font-size: 0.8em; }
+.A-browser.card.has-max-w:not(.board) .bw-window,
+.A-ai-float .af-base-host .A-browser.card.has-max-w:not(.board) .bw-window,
+.A-ai-float .af-base-host.A-browser.card.has-max-w:not(.board) .bw-window { max-width: var(--bw-max-w); margin-left: 0; margin-right: auto; }
 
 /* 頁面宣告了框外內容(data-bw-outside):上、下各讓出一列,瀏覽器(或手機)用剩下的高度 */
 .A-browser .bw-outside { min-width: 0; pointer-events: auto; }
@@ -60,13 +53,8 @@
 .A-browser.card.has-outside { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
 .A-browser.card.has-outside > .bw-above { grid-row: 1; }
 .A-browser.card.has-outside > .bw-window { grid-row: 2; min-height: 0; }
-.A-browser.card.has-outside:not(.as-phone) > .bw-window { width: 100%; }
+.A-browser.card.has-outside > .bw-window { width: 100%; }
 .A-browser.card.has-outside > .bw-below { grid-row: 3; }
-/* 手機:底部多留一點,框外最後一行才不會被「恢復播放」蓋住 */
-.A-browser.card.has-outside.as-phone { padding-bottom: 1.2em; justify-items: center; }
-.A-browser.card.has-outside.as-phone > .bw-outside { justify-self: stretch; }
-/* 手機讓出高度後,機身改短一點而不是整支縮小,網頁的字才讀得到 */
-.live-stage .slot .A-browser.card.has-outside > .pf-phone.pf-phone { aspect-ratio: 9 / 13; min-width: 0; }
 
 /* look: board:畫板。沒有瀏覽器框與網址列,淡格線畫布,網頁(背景透明)直接畫在上面 */
 .A-browser.card.board .bw-bar { display: none; }
@@ -78,3 +66,13 @@
   background-size: 1.2em 1.2em;
 }
 .A-browser.card.board .bw-view, .A-browser.card.board .bw-frame { background: transparent; }
+
+/* chrome: false:只畫網頁內容區。標題列、紅黃綠、網址列、視窗外框(邊框、圓角、陰影、最大寬度、置中邊距)與卡片內距都取消,內容直接貼滿容器 */
+.A-browser.no-chrome .bw-bar { display: none; }
+.A-browser.card.no-chrome { padding: 0; }
+.A-browser.no-chrome .bw-window,
+.A-browser.card.no-chrome .bw-window,
+.A-browser.card.no-chrome:not(.board) .bw-window,
+.A-ai-float .af-base-host .A-browser.card.no-chrome:not(.board) .bw-window { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.A-browser.no-chrome .bw-view { background: #fff; }
+.A-browser.no-chrome .bw-frame { box-shadow: none; }

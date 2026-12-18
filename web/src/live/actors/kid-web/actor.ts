@@ -215,7 +215,7 @@ const actor = defineActor<KidKind, KidStep, KidProps, KidState, KidTarget>({
     if (!step.tap) return null
     if (kind === 'inspect' && isTag(step.inspect)) return { moves: [{ at: 150, target: `${step.tap === 'block' ? 'block' : 'part'}:${step.inspect}` }], clickAt: TAP_AT }
     if (kind === 'edit' && isTag(step.edit)) return { moves: [{ at: 150, target: `part:${step.edit}` }], clickAt: TAP_AT }
-    if (kind === 'reload') return { moves: [{ at: 150, target: 'reload' }], clickAt: TAP_AT }
+    if (kind === 'reload') return { moves: [{ at: 150, target: 'reload', shape: 'pointer' }], clickAt: TAP_AT }
     return null
   },
 

@@ -67,6 +67,7 @@ import type {
   CastEntry,
   CommonStepFields,
   CursorPlan,
+  CursorShape,
   FocusSpec,
   Place,
   StageCaption,
@@ -138,7 +139,7 @@ const STAGE_HTML = `
     <div class="st-fx">
       <div class="st-bubble" hidden></div>
       <div class="st-ripple" hidden></div>
-      <div class="st-cursor" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5v17.2l4.6-4.3 3 6.6 3-1.4-3-6.4h6.3z"/></svg></div>
+      <div class="st-cursor" hidden data-shape="arrow"><svg class="cs-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5v17.2l4.6-4.3 3 6.6 3-1.4-3-6.4h6.3z"/></svg><svg class="cs-text" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5h8M8 20.5h8M12 3.5v17" fill="none" stroke-linecap="round"/></svg><svg class="cs-pointer" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 2.8c.9 0 1.5.6 1.5 1.5v6.2l.5-.1c.8-.1 1.4.3 1.6 1l.4-.1c.8-.1 1.5.3 1.7 1l.3-.1c.8-.1 1.6.5 1.6 1.4V17c0 2.8-2.2 5-5 5h-1.6c-1.7 0-3-.7-4-1.9L4.3 15c-.5-.8 0-1.7.9-1.8.5 0 .9.1 1.2.5L8 15.5V4.3c0-.9.6-1.5 1.5-1.5z"/></svg><svg class="cs-grab" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11.5V8.2c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4V7c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4v.3c0-.8.6-1.4 1.4-1.4S14.4 6.5 14.4 7.3V8c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4v5.6c0 3.9-2.3 6.4-5.6 6.4-2.4 0-3.8-1.1-5-3.2l-1.6-2.9c-.4-.8 0-1.6.8-1.8.6-.1 1.1.1 1.5.6z"/></svg></div>
     </div>
   </div>
   <!-- 不跟鏡頭縮放的疊加畫面:章節卡 -->
@@ -904,6 +905,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const from: readonly [number, number] = at ? [at.x + at.w * 0.55, at.y + at.h * 0.6] : [sw * 0.78, sh * 0.95]
     const k = kit.cursor(c.local, moves, { from, clickMs: 220 })
     cur.hidden = false
+    // 游標型式:滑鼠到了哪一點(每段移動 550ms)就用那一點的型式;還沒到第一點用箭頭
+    let shape: CursorShape = 'arrow'
+    for (const m of c.plan.moves) if (c.local >= m.at + 550) shape = m.shape ?? 'arrow'
+    if (cur.dataset.shape !== shape) cur.dataset.shape = shape
     cur.style.transform = `translate(${k.x.toFixed(1)}px, ${k.y.toFixed(1)}px) scale(${k.down ? 0.88 : 1})`
     cur.style.opacity = (at && c.joined ? 1 : kit.progress(c.local, 0, 200)).toFixed(3)
     if (k.ripple) {

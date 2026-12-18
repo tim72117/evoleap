@@ -51,6 +51,7 @@ html.vp-lock, html.vp-lock body { overflow: hidden; }
   font-size: calc(var(--vp-scale, 0.5) * 42px); line-height: 1.4;
   transition: bottom 0.2s, opacity 0.2s;
   pointer-events: none;
+  z-index: 2; /* 高於演員內部的層(mac-screen 手機層等),低於練習點 .vp-stop 的 3 */
 }
 .vp.show-ui .vp-caption, .vp.paused .vp-caption { bottom: calc(8% + 56px); }
 

@@ -379,7 +379,7 @@ const actor = defineActor<Kind, Step, Props, State, string>({
     else if (kind === 'add') target = `pool:${step.add}`
     else if (kind === 'pull') target = typeof step.entry === 'number' ? `entry:${step.pull}:${step.entry}` : `part:${step.pull}`
     else target = `part:${step.turn ?? step.use ?? step.follow}`
-    return { moves: [{ at: 150, target }], clickAt: TAP_AT }
+    return { moves: [{ at: 150, target, shape: kind === 'pick' || kind === 'add' ? 'pointer' : undefined }], clickAt: TAP_AT }
   },
 
   mount(root, props) {

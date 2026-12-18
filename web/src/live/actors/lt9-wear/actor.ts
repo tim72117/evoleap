@@ -454,7 +454,7 @@ const actor = defineActor<WearKind, WearStep, WearProps, WearState, WearTarget>(
     if (kind === 'pick' && isPart(step.pick)) return { moves: [{ at: 150, target: `part:${step.pick}` }], clickAt: TAP_AT }
     if (kind === 'wear' && isPart(step.wear)) {
       const prop = firstProp(step)
-      if (prop) return { moves: [{ at: 150, target: `tool:${toolKey(step.wear, prop, (step as Record<string, unknown>)[prop])}` }], clickAt: TAP_AT }
+      if (prop) return { moves: [{ at: 150, target: `tool:${toolKey(step.wear, prop, (step as Record<string, unknown>)[prop])}`, shape: 'pointer' }], clickAt: TAP_AT }
     }
     return null
   },

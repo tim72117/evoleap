@@ -22,16 +22,31 @@
 //   status    { left?, right? }:look: vscode 的狀態列字句,可用 {lines}(目前行數)、{ln}(游標第幾行)、{col}(第幾欄);沒寫就不畫狀態列
 //   empty     還沒打開檔案時的提示字(預設「打開一個檔案開始寫程式」)
 //
-// 目標:window、code(程式碼區)、caret(游標所在的那一行)、ghost(灰色建議的第一行)、tab:<檔名>、status(狀態列)
+//   git       { commits?, work?, ignore?, view?, name? }(要 look: vscode):VS Code 的 Git 畫面——活動列切三個視圖:檔案總管(files)、原始檔控制(scm:訊息框與「✓ 提交」、
+//             已暫存的變更與變更兩組,每列有「忽略」「＋」「－」)、Git 圖表(graph:左邊線與點、右邊訊息、分支與標籤);底部是終端機(可以打 git status、add、commit、log…)。
+//             狀態與操作和 fc2-git 共用同一份邏輯(../fc2-git/core.ts)。commits、work(M、U、D)、ignore 同 fc2-git 的 props;view 是一開始的視圖(預設 scm);name 是專案資料夾名
+//   git 動作:change、create、remove、add、unstage、commit、restore、ignore、unignore、branch、switch、merge、tag(同 fc2-git);view("files"｜"scm"｜"graph");
+//             term("git status"):在終端機打這行指令並印出輸出(只能放不改狀態的指令:git status、git log、git check-ignore、ls、cat)。
+//             學員自己按列上的小按鈕、打終端機,走和腳本同一條路(ai-float 把 data-t 為 git:<動作>:<參數> 的點擊轉成這裡的動作)
+//
+// 目標:window、code(程式碼區)、caret(游標所在的那一行)、ghost(灰色建議的第一行)、tab:<檔名>、status(狀態列);
+//       有 git 時另有 scm(側欄)、graph(圖表)、term(終端機)、msg(訊息框)、submit(提交鈕)、file:<檔名>(原始檔控制或檔案總管的那一列)、commit:<雜湊或 last>、view:<視圖>(活動列的按鈕)
 import { kit } from '../../kit'
-import { defineActor, type CommonStepFields } from '../../types'
+import { defineActor, type CommonStepFields, type CursorPlan, type ScriptStep } from '../../types'
 import { HAND_CPS, HAND_PAUSE_MS, handFrame, handMs } from '../then-now/handEdit'
 import type { HandProps, TestRun } from '../then-now/content'
 import { fixStart, passed, rerunStart, testLength } from '../then-now/sample'
+import { applyCore, emptyCore, hashOf, initCore, riskNote, type CoreKind, type GitCore, type Status } from '../fc2-git/core'
+import { historyStep, runTerminal } from '../../../gitPractice/terminal'
+import { filesHtml, graphHtml, GIT_VIEWS, scmHtml, termLogHtml, type GitView, type ScmLabels, type TermEntry } from './git'
 import './actor.css'
 
-type EditorKind = 'open' | 'type' | 'paste' | 'suggest' | 'accept' | 'write' | 'play' | 'run'
-type EditorStep = CommonStepFields & { run?: string; play?: string; open?: string; type?: string; paste?: string; suggest?: string; accept?: boolean; write?: boolean; cps?: number; pause?: number; lead?: number; tail?: number }
+/** Git 畫面(props.git)可以做的操作:和 fc2-git 共用 ../fc2-git/core.ts */
+const GIT_KINDS = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'branch', 'switch', 'merge', 'tag'] as const satisfies readonly CoreKind[]
+type GitKind = (typeof GIT_KINDS)[number]
+const isGitKind = (k: string): k is GitKind => (GIT_KINDS as readonly string[]).includes(k)
+type EditorKind = 'open' | 'type' | 'paste' | 'suggest' | 'accept' | 'write' | 'play' | 'run' | 'view' | 'term' | GitKind
+type EditorStep = CommonStepFields & Partial<Record<GitKind, string>> & { view?: GitView; term?: string; run?: string; play?: string; open?: string; type?: string; paste?: string; suggest?: string; accept?: boolean; write?: boolean; cps?: number; pause?: number; lead?: number; tail?: number }
 interface Draft {
   file: string
   lines: string[]
@@ -64,7 +79,16 @@ interface Buttons {
   save?: { label: string; done: string }
   open?: { label: string; done: string }
 }
+/** props.git:起始狀態(同 fc2-git 的 commits、work、ignore)、一開始的視圖、專案資料夾名 */
+interface GitProps {
+  commits?: string[]
+  work?: Record<string, Status>
+  ignore?: string[]
+  view?: GitView
+  name?: string
+}
 interface EditorProps {
+  git?: GitProps
   terminal?: Terminal
   plays?: Record<string, Play>
   buttons?: Buttons
@@ -93,10 +117,14 @@ interface EditorState {
   opened: boolean
   /** 標出來的那一行(用行內容的一部分指認) */
   mark: string | null
+  /** props.git 的狀態(沒有就是 null)、目前的視圖、終端機裡腳本打過的指令 */
+  git: GitCore | null
+  view: GitView
+  termLog: TermEntry[]
 }
-type EditorTarget = 'window' | 'code' | 'caret' | 'ghost' | 'status' | `tab:${string}`
+type EditorTarget = 'window' | 'code' | 'caret' | 'ghost' | 'status' | 'scm' | 'graph' | 'term' | 'msg' | 'submit' | `tab:${string}` | `file:${string}` | `commit:${string}` | `view:${string}`
 
-const KINDS: readonly EditorKind[] = ['open', 'type', 'paste', 'suggest', 'accept', 'write', 'play', 'run']
+const KINDS: readonly EditorKind[] = ['open', 'type', 'paste', 'suggest', 'accept', 'write', 'play', 'run', 'view', 'term', ...GIT_KINDS]
 
 /** 終端機輸出:測試跑到 t 毫秒的樣子(有 fix 的:失敗後停一下、改程式、重跑) */
 function termHtml(run: TestRun, t: number): string {
@@ -149,11 +177,17 @@ function foldPlay(st: EditorState, play: Play, t: number): { text: string; saved
 const playEnd = (p: Play): number => Math.max(0, ...p.events.map((e) => e.at + (e.ms ?? 0)))
 const CPS = 28
 const T = { open: 500, typeLead: 250, typeTail: 500, paste: 600, suggest: 700, accept: 500, write: 0 }
+/** Git 操作演多久(毫秒):畫面只是換成新的狀態,留一點時間讓人看得到 */
+const GIT_MS: Record<GitKind | 'view' | 'term', number> = { change: 400, create: 400, remove: 400, add: 500, unstage: 500, commit: 900, restore: 500, ignore: 600, unignore: 600, branch: 700, switch: 700, merge: 800, tag: 600, view: 300, term: 1100 }
+/** Git 畫面固定的介面文字 */
+const SCM_LABELS: ScmLabels = { title: '原始檔控制', placeholder: '訊息(Ctrl+Enter 在「main」提交)', commit: '提交', staged: '已暫存的變更', changes: '變更', restore: '還原', stage: '暫存', unstage: '取消暫存', clean: '沒有變更' }
+const VIEW_TITLE: Record<GitView, string> = { files: '檔案總管', scm: SCM_LABELS.title, graph: 'Git 圖表' }
+const GRAPH_LABELS = { empty: '還沒有任何 commit', uncommitted: '未提交的變更', hash: '提交', desc: '說明' }
 const NO_HAND: HandProps = { missed: [], breaks: [] }
 /** write 前後的停留(毫秒)預設 */
 const WRITE_LEAD = 250
 const WRITE_TAIL = 500
-const fillText = (s: string, vars: Record<string, number>): string => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
+const fillText = (s: string, vars: Record<string, number | string>): string => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
 
 // ---------- 上色(極簡,只求看起來像程式碼) ----------
 const span = (cls: string, s: string) => `<span class="ed-${cls}">${kit.esc(s)}</span>`
@@ -179,6 +213,9 @@ function highlight(line: string, file: string): string {
 }
 const extOf = (f: string) => (/\.(\w+)$/.exec(f)?.[1] ?? '').toLowerCase()
 
+/** 活動列(Git 畫面)的圖示 */
+const VIEW_ICON: Record<GitView, string> = { files: 'M8 3h7l4 4v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3v4h4M4 7v13a1 1 0 0 0 1 1h10', scm: 'M6 3v12.5M6 18m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M18 5.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M18 8c0 5-6 4-11.2 8', graph: 'M6 4v16M6 12c0 6 12 0 12 6M6 4h.01M6 20h.01M18 18h.01' }
+
 const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, EditorTarget>({
   name: 'editor',
   kinds: KINDS,
@@ -186,6 +223,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
 
   hotspots(st) {
     const tabs = st.tabs.filter((f) => f !== st.active).map((f) => ({ target: `tab:${f}`, label: `切換到 ${f}`, step: { open: f } }))
+    if (st.git) return tabs
     if (!st.active) return tabs
     if (st.ghost) return [...tabs, { target: 'ghost', label: '按 Tab 接受建議', step: { accept: true } }]
     return [...tabs, { target: 'code', label: '輸入程式碼', input: { placeholder: '打一行程式碼', step: (text: string) => ({ type: `${text}\n` }) } }]
@@ -198,11 +236,42 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
       if (!draft.file || !Array.isArray(draft.lines) || !draft.lines.length) throw new Error('editor props.draft 要寫 file 和 lines')
       files[draft.file] ??= ''
     }
+    let git: GitCore | null = null
+    if (props.git) {
+      if (props.look !== 'vscode') throw new Error('editor props.git 要搭配 look: "vscode"')
+      if (props.draft || props.terminal?.runs && Object.keys(props.terminal.runs).length) throw new Error('editor props.git 不能和 draft、terminal.runs 一起用(終端機是 git 的終端機)')
+      if (props.git.view !== undefined && !GIT_VIEWS.includes(props.git.view)) throw new Error(`editor props.git.view 只能是 ${GIT_VIEWS.join('、')}`)
+      git = initCore(emptyCore(props.git.ignore), props.git, 'editor')
+      // 起始就標修改、刪除的檔是存進版控過的
+      git = { ...git, tracked: [...new Set([...git.tracked, ...Object.entries(props.git.work ?? {}).filter(([, v]) => v !== 'U').map(([n]) => n)])] }
+      // .gitignore 的內容永遠是 git.rules,檔案本身只是個分頁
+      files['.gitignore'] ??= ''
+    }
     const tabs = Object.keys(files)
-    return { files, tabs, active: draft?.file ?? tabs.at(-1) ?? null, ghost: null, draft, written: false, terminal: props.terminal ?? null, plays: props.plays ?? {}, ran: null, saved: false, opened: false, mark: null }
+    return { files, tabs, active: draft?.file ?? (git ? '.gitignore' : tabs.at(-1) ?? null), ghost: null, draft, written: false, terminal: props.terminal ?? null, plays: props.plays ?? {}, ran: null, saved: false, opened: false, mark: null, git, view: props.git?.view ?? 'scm', termLog: [] }
   },
 
   apply(st, kind, s) {
+    if (isGitKind(kind)) {
+      if (!st.git) throw new Error(`${kind}:props 要寫 git`)
+      return { ...st, git: applyCore(st.git, kind, s as Record<string, unknown>), termLog: st.termLog.map((t) => (t.stale ? t : { ...t, stale: true })) }
+    }
+    if (kind === 'view') {
+      if (!st.git) throw new Error('view:props 要寫 git')
+      if (!GIT_VIEWS.includes(s.view as GitView)) throw new Error(`view 只能是 ${GIT_VIEWS.join('、')}`)
+      return { ...st, view: s.view as GitView }
+    }
+    if (kind === 'term') {
+      if (!st.git) throw new Error('term:props 要寫 git')
+      // 照這一步演到這裡的狀態算輸出;只能放讀取的指令(會改狀態的要用 add、commit、ignore 這些動作演)
+      const cmd = s.term
+      if (typeof cmd !== 'string' || !cmd.trim()) throw new Error('term 要給指令')
+      const r = runTerminal(cmd, st.git, hashOf)
+      if (r.presses.length) throw new Error(`term:「${cmd}」會改變狀態,終端機這一步只能放 git status、git log、git check-ignore、ls、cat;要改請用 add、commit、ignore 這些動作`)
+      const bad = r.lines.find((l) => l.tone === 'err')
+      if (bad) throw new Error(`term:「${cmd}」${bad.text}`)
+      return { ...st, termLog: r.clear ? [] : [...st.termLog, { cmd, lines: r.lines }] }
+    }
     if (kind === 'open') {
       const f = s.open
       if (typeof f !== 'string' || !f.trim()) throw new Error('open 要給檔名')
@@ -239,6 +308,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
   },
 
   duration(kind, step, props) {
+    if (kind === 'view' || kind === 'term' || isGitKind(kind)) return GIT_MS[kind]
     if (kind === 'run') {
       const r = props.terminal?.runs[step.run ?? '']
       return r ? testLength(r) + 400 : 1
@@ -252,6 +322,21 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     return T[kind]
   },
 
+  // 虛擬滑鼠(Git 畫面):按鈕、列、活動列是手指(pointer),訊息框與終端機是輸入游標(text)
+  cursor(kind, step): CursorPlan | null {
+    if (kind === 'view') return { moves: [{ at: 0, target: `view:${step.view}`, shape: 'pointer' }], clickAt: 200 }
+    if (kind === 'term') return { moves: [{ at: 0, target: 'term', shape: 'text' }], clickAt: 250 }
+    if (kind === 'commit') return { moves: [{ at: 0, target: 'msg', shape: 'text' }, { at: 450, target: 'submit', shape: 'pointer' }], clickAt: 800 }
+    // ignore 是 AI 改 .gitignore 的演出:游標指到右邊的 .gitignore 編輯區(輸入游標),學員不能自己按忽略
+    if (kind === 'ignore') return { moves: [{ at: 0, target: 'code', shape: 'text' }], clickAt: 300 }
+    if (kind === 'add' || kind === 'unstage') {
+      const value = step[kind]
+      const file = value
+      return file && file !== '.' ? { moves: [{ at: 0, target: `file:${file}`, shape: 'pointer' }], clickAt: 350 } : null
+    }
+    return null
+  },
+
   mount(root, props) {
     const vs = props.look === 'vscode'
     root.classList.add('A-editor')
@@ -259,12 +344,25 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     if (vs) {
       root.classList.add('ed-vscode')
       root.dataset.theme = props.theme === 'light' ? 'light' : 'dark'
+      // 容器窄(< 400px,手機上停靠的 VS Code):樣式用 data-narrow 縮側欄與字級(CSS 看不到編輯器自己的寬度,外層的 container query 是舞台的寬)
+      if (typeof ResizeObserver === 'function') {
+        const narrowWatch = new ResizeObserver(() => (root.isConnected ? void (root.dataset.narrow = String(root.clientWidth > 0 && root.clientWidth < 400)) : narrowWatch.disconnect()))
+        narrowWatch.observe(root)
+      }
       // VS Code 風格:活動列、檔案分頁、程式碼區、狀態列(圖示只是示意,沒有功能)
       const ico = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+      const gitDom = props.git
+        ? `<div class="ed-act ed-act-git">${GIT_VIEWS.map((v) => `<button type="button" class="ed-ab" data-view="${v}" data-t="ed:view:${v}" title="${VIEW_TITLE[v]}" aria-label="${VIEW_TITLE[v]}">${ico(VIEW_ICON[v])}${v === 'scm' ? '<i class="ed-badge" hidden></i>' : ''}</button>`).join('')}<span class="ed-ab ed-dec" aria-hidden="true">${ico('M8 5l10 7-10 7zM4 4v16')}</span><span class="ed-ab ed-dec" aria-hidden="true">${ico('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 12l4 4-4 4-4-4z')}</span><span class="ed-sp"></span><span class="ed-ab ed-dec" aria-hidden="true">${ico('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0')}</span><span class="ed-ab ed-dec" aria-hidden="true">${ico('M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1')}</span></div>` +
+          `<div class="ed-gside"><div class="ed-gtitle"><span class="ed-gt"></span><span class="ed-tis" aria-hidden="true"><i title="提交">${ico('M5 12.5l4.5 4.5L19 7.5')}</i><i title="重新整理">${ico('M19 8a8 8 0 1 0 1 6M19 3v5h-5')}</i><i title="更多動作">${ico('M5 12h.01M12 12h.01M19 12h.01')}</i></span></div><div class="ed-gscm"><div class="ed-msgrow"><div class="ed-msgbox"><input class="ed-msg" type="text" autocomplete="off" spellcheck="false" placeholder="${kit.esc(SCM_LABELS.placeholder)}" aria-label="${kit.esc(SCM_LABELS.placeholder)}"><span class="ed-spark" aria-hidden="true">✦</span></div><div class="ed-commitrow"><button type="button" class="ed-commit" data-go="commit">✓ ${kit.esc(SCM_LABELS.commit)}</button><span class="ed-dd" aria-hidden="true">⌄</span></div></div><div class="ed-notice" role="status"></div><div class="ed-gscm-list"></div></div><div class="ed-gfiles"></div></div>`
+        : ''
+      const gitGraph = props.git ? '<div class="ed-graph" hidden></div>' : ''
+      const gitTerm = props.git
+        ? `<div class="ed-term-bar"><span class="ed-term-t"></span></div><div class="ed-term-out"><div class="ed-term-log"></div><div class="ed-term-user"></div></div><label class="ed-cmdline"><span class="ed-ps"></span><input class="ed-cmd" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="終端機指令"></label>`
+        : '<div class="ed-term-bar"><span class="ed-term-t"></span></div><div class="ed-term-out"></div>'
       root.innerHTML =
-        `<div class="ed-window"><div class="ed-vsmain"><div class="ed-act">${ico('M7 3h7l4 4v14H7zM14 3v4h4')}${ico('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5')}${ico('M6 4v10M18 8v6M6 14a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4')}</div>` +
-        `<div class="ed-pane"><div class="ed-tabs"></div><div class="ed-code"><div class="ed-scroll"><div class="ed-lines"></div></div><div class="ed-empty"></div></div></div></div>` +
-        `<div class="ed-term" hidden><div class="ed-term-bar"><span class="ed-term-t"></span></div><div class="ed-term-out"></div></div>` +
+        `<div class="ed-window"><div class="ed-vsmain">${props.git ? gitDom : `<div class="ed-act">${ico('M7 3h7l4 4v14H7zM14 3v4h4')}${ico('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5')}${ico('M6 4v10M18 8v6M6 14a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4')}</div>`}` +
+        `<div class="ed-pane"><div class="ed-tabs"></div><div class="ed-code"><div class="ed-scroll"><div class="ed-lines"></div></div><div class="ed-empty"></div></div></div>${gitGraph}</div>` +
+        `<div class="ed-term" hidden>${gitTerm}</div>` +
         `<div class="ed-status" hidden><span class="ed-st-l"></span><span class="ed-st-r"></span></div></div>`
     } else {
       root.innerHTML =
@@ -287,7 +385,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     const term = vs ? $('.ed-term') : null
     const termOut = vs ? $('.ed-term-out') : null
     if (term) {
-      term.hidden = !props.terminal
+      term.hidden = !props.terminal && !props.git
       $('.ed-term-t').textContent = props.terminal?.title ?? '終端機'
     }
     // 存檔、打開兩顆按鈕(只有 look: vscode 且有 props.buttons):放在分頁列右邊
@@ -300,6 +398,103 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     const ptr = vs ? document.createElement('div') : null
     if (ptr) code.appendChild(ptr)
 
+    // ---------- Git 畫面(props.git):原始檔控制、檔案總管、Git 圖表、終端機 ----------
+    if (props.git) root.classList.add('ed-git')
+    const gitName = props.git?.name ?? props.project ?? 'project'
+    const gq = <E extends HTMLElement = HTMLElement>(sel: string): E => root.querySelector<E>(sel)!
+    const g = props.git
+      ? { side: gq('.ed-gside'), title: gq('.ed-gt'), scm: gq('.ed-gscm'), scmList: gq('.ed-gscm-list'), filesBox: gq('.ed-gfiles'), graph: gq('.ed-graph'), pane: gq('.ed-pane'), msg: gq<HTMLInputElement>('.ed-msg'), commit: gq('.ed-commit'), notice: gq('.ed-notice'), log: gq('.ed-term-log'), user: gq('.ed-term-user'), out: gq('.ed-term-out'), cmd: gq<HTMLInputElement>('.ed-cmd'), ps: gq('.ed-ps'), acts: [...root.querySelectorAll<HTMLElement>('button.ed-ab')], badge: gq('.ed-badge') }
+      : null
+    /** 最近一次畫的狀態:學員按按鈕、打指令時用它判斷做不做得了 */
+    let latest: EditorState | null = null
+    let lastGit: GitCore | null = null
+    /** 按鈕上的提示(做了什麼、為什麼不行):成功的那一句要留到狀態換掉的那一格 */
+    let hold = false
+    const say = (text: string, bad = false, keep = !bad): void => {
+      if (!g) return
+      g.notice.textContent = text
+      g.notice.dataset.bad = bad ? '1' : '0'
+      hold = keep
+    }
+    // 學員的操作:寫在代理元素的 data-t 上送出 click,走和腳本一樣的路(ai-float 轉成動作)
+    const send = props.git ? document.createElement('i') : null
+    if (send) {
+      send.hidden = true
+      root.append(send)
+    }
+    const fire = (name: string): void => {
+      if (!send) return
+      send.dataset.t = name
+      send.click()
+      delete send.dataset.t
+    }
+    if (g) {
+      const submit = (): void => {
+        const text = g.msg.value.trim()
+        if (!text) return say('先寫一句這次改了什麼', true)
+        fire(`git:commit:${text}`)
+        if (latest?.git?.stage.length) g.msg.value = ''
+      }
+      g.commit.addEventListener('click', (e) => {
+        e.stopPropagation()
+        submit()
+      })
+      for (const input of [g.msg, g.cmd]) {
+        input.addEventListener('keyup', (e) => e.stopPropagation())
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation()
+          if (input === g.msg && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) submit()
+        })
+      }
+      // 終端機:學員打的指令印在腳本打過的後面;會改狀態的指令轉成一般的操作
+      const print = (list: { text: string; tone?: string }[]): void => {
+        for (const l of list) {
+          const row = document.createElement('div')
+          row.className = 'ed-ln'
+          if (l.tone) row.dataset.tone = l.tone
+          row.textContent = l.text || ' '
+          g.user.append(row)
+        }
+        g.out.scrollTop = g.out.scrollHeight
+      }
+      const history: string[] = []
+      let at = 0
+      const run = (line: string): void => {
+        const echo = document.createElement('div')
+        echo.className = 'ed-ln ed-echo'
+        const mark = document.createElement('span')
+        mark.className = 'ed-ps'
+        mark.textContent = g.ps.textContent
+        echo.append(mark, ` ${line}`)
+        g.user.append(echo)
+        if (!line.trim() || !latest?.git) return print([])
+        if (history[history.length - 1] !== line) history.push(line)
+        at = history.length
+        const result = runTerminal(line, latest.git, hashOf)
+        if (result.clear) {
+          g.user.replaceChildren()
+          g.log.replaceChildren()
+        }
+        print(result.lines)
+        for (const name of result.presses) fire(name)
+      }
+      g.cmd.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          const line = g.cmd.value
+          g.cmd.value = ''
+          run(line)
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const step = historyStep(history, at, e.key === 'ArrowUp' ? -1 : 1)
+          at = step.index
+          g.cmd.value = step.text
+        }
+      })
+      gq('.ed-term').addEventListener('click', () => {
+        if (!window.getSelection()?.toString()) g.cmd.focus()
+      })
+    }
+
     return {
       render(frame, ms) {
         const v = frame.view
@@ -307,7 +502,8 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
         const ev = v.ev && KINDS.includes(v.ev.kind as EditorKind) ? v.ev : null
         const st = v.ev?.kind === 'hide' ? v.prev : v.state
         const active = st.active
-        let text = active ? st.files[active] : ''
+        latest = st
+        let text = active ? (st.git && active === '.gitignore' ? st.git.rules.join('\n') : st.files[active]) : ''
         let typing = false
         // 手打(write):照進度算出目前的字、游標在哪、滑鼠在哪
         let at: { line: number; col: number } | null = null
@@ -353,7 +549,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
           typing = !t.done
         }
         // 終端機:還沒跑 → 執行按鈕(互動頁才看得到);跑的時候照時間演;跑過了 → 停在結果
-        if (term && termOut && props.terminal) {
+        if (term && termOut && props.terminal && !props.git) {
           const tr = props.terminal
           if (ev?.kind === 'run') kit.setIf(termOut, 'html', termHtml(tr.runs[(ev.step as EditorStep).run!], ev.local))
           else if (st.ran) kit.setIf(termOut, 'html', termHtml(tr.runs[st.ran], testLength(tr.runs[st.ran]) + 1e6))
@@ -409,9 +605,41 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
         )
         // 狀態列(look: vscode):字句由腳本的 props.status 決定
         if (status && props.status) {
-          const vars = { lines: active ? rows.length : 0, ln: caretLine + 1, col: Math.min(caretCol, rows[caretLine]?.length ?? 0) + 1 }
+          const vars = { lines: active ? rows.length : 0, ln: caretLine + 1, col: Math.min(caretCol, rows[caretLine]?.length ?? 0) + 1, branch: st.git?.head ?? '', changes: st.git ? st.git.work.length + st.git.stage.length : 0 }
           kit.setIf($('.ed-st-l'), 'text', fillText(props.status.left ?? '', vars))
           kit.setIf($('.ed-st-r'), 'text', fillText(props.status.right ?? '', vars))
+        }
+        // Git 畫面:側欄(檔案總管或原始檔控制)、圖表、終端機;視圖由 state.view 決定
+        if (g && st.git) {
+          const gs = st.git
+          const view = st.view
+          kit.setIf(g.title, 'text', VIEW_TITLE[view])
+          g.side.hidden = view === 'graph'
+          g.pane.hidden = view === 'graph'
+          g.graph.hidden = view !== 'graph'
+          g.scm.hidden = view !== 'scm'
+          g.filesBox.hidden = view !== 'files'
+          for (const b of g.acts) b.classList.toggle('on', b.dataset.view === view)
+          const dirty = gs.work.length + gs.stage.length
+          g.badge.hidden = !dirty
+          g.commit.parentElement!.dataset.dim = gs.stage.length ? '0' : '1'
+          const ph = `訊息(Ctrl+Enter 在「${gs.head}」提交)`
+          if (g.msg.placeholder !== ph) g.msg.placeholder = ph
+          kit.setIf(g.badge, 'text', String(dirty))
+          if (view === 'scm') kit.setIf(g.scmList, 'html', scmHtml(gs, SCM_LABELS))
+          if (view === 'files') kit.setIf(g.filesBox, 'html', filesHtml(gs, gitName))
+          if (view === 'graph') kit.setIf(g.graph, 'html', graphHtml(gs, GRAPH_LABELS))
+          const prompt = `${gitName} (${gs.head}) $`
+          kit.setIf(g.ps, 'text', prompt)
+          const before = g.log.innerHTML
+          kit.setIf(g.log, 'html', termLogHtml(st.termLog, prompt))
+          if (g.log.innerHTML !== before) g.out.scrollTop = g.out.scrollHeight
+          // 提示:狀態換了就清掉,只留剛按的那個操作留下的那一句
+          if (gs !== lastGit) {
+            lastGit = gs
+            if (hold) hold = false
+            else g.notice.textContent = ''
+          }
         }
         // 打開新分頁時程式碼區淡入
         kit.css(lines, { opacity: ev?.kind === 'open' ? kit.progress(ev.local, 0, 250).toFixed(3) : '1' })
@@ -423,7 +651,47 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
         kit.css(scroll, { transform: `translateY(${(-over * lh).toFixed(1)}px)` })
       },
 
+      press(name) {
+        const gs = latest?.git
+        if (!g || !gs) return null
+        if (name.startsWith('ed:view:')) {
+          const view = name.slice('ed:view:'.length)
+          return GIT_VIEWS.includes(view as GitView) ? ([{ view }] as unknown as ScriptStep[]) : null
+        }
+        if (!name.startsWith('git:')) return null
+        const [, op, ...rest] = name.split(':')
+        const arg = rest.join(':').trim()
+        if (!isGitKind(op) || op === 'ignore' || op === 'unignore') return null
+        if (!arg) {
+          say('先寫一句這次改了什麼', true)
+          return null
+        }
+        try {
+          applyCore(gs, op, { [op]: arg })
+        } catch (e) {
+          say(e instanceof Error ? e.message : String(e), true)
+          return null
+        }
+        // 照做(真的 git 也不會擋),但不該存的檔提醒一下
+        if (op === 'add') {
+          const risk = riskNote(arg === '.' ? gs.work.map((f) => f.name) : [arg])
+          say(risk ?? `$ git add ${arg}`, !!risk)
+        } else say(op === 'commit' ? `$ git commit -m "${arg}"` : `$ git ${op} ${arg}`)
+        return [{ [op]: arg }] as unknown as ScriptStep[]
+      },
+
       target(name) {
+        if (name === 'scm') return g?.side ?? null
+        if (name === 'graph') return g?.graph ?? null
+        if (name === 'term') return term
+        if (name === 'msg') return g?.msg ?? null
+        if (name === 'submit') return g?.commit ?? null
+        if (name.startsWith('view:')) return g?.acts.find((b) => b.dataset.view === name.slice(5)) ?? null
+        if (name.startsWith('file:')) return [...root.querySelectorAll<HTMLElement>('.ed-fr, .ed-tr')].find((el) => (el.dataset.file ?? el.dataset.path) === name.slice(5)) ?? null
+        if (name.startsWith('commit:')) {
+          const rows = [...root.querySelectorAll<HTMLElement>('.ed-gr[data-commit]')]
+          return name === 'commit:last' ? rows[0] ?? null : rows.find((el) => el.dataset.commit === name.slice(7)) ?? null
+        }
         if (name === 'window') return $('.ed-window')
         if (name === 'code') return code
         if (name === 'caret') return lines.querySelector<HTMLElement>('.ed-row.cur')

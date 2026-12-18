@@ -248,6 +248,11 @@ export function openSource({ api, dir, draft: useDraft } = {}) {
     }
     if (!push) {
       console.log(`  已寫到 ${file}(還沒上傳)`)
+      if (readDraft) {
+        // 草稿模式:清單只能傳成草稿(不能直接變已發布版本)
+        console.log(`  上傳成 ${server} 的草稿:\n    ${command(['script', 'draft-push', '-path', rel, '-file', file])}`)
+        return
+      }
       try {
         console.log(`  上傳到 ${server}:重跑時加 --push,或執行\n    ${command(await pushArgs(rel))}`)
       } catch (e) {

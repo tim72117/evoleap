@@ -82,9 +82,13 @@ for (const f of files) {
   if ('safeArea' in s) {
     const a = s.safeArea
     if (s.stage !== 'flat') add('違規', 'safe-area-needs-flat', 'safeArea', 'safeArea 只有 "stage": "flat" 才用得到')
-    else if (!a || typeof a !== 'object' || Array.isArray(a)) add('違規', 'bad-safe-area', 'safeArea', 'safeArea 要寫成物件 { maxWidth?, inset? }')
+    else if (!a || typeof a !== 'object' || Array.isArray(a)) add('違規', 'bad-safe-area', 'safeArea', 'safeArea 要寫成物件 { maxWidth?, inset?, reserve? }')
     else {
-      for (const k of Object.keys(a)) if (k !== 'maxWidth' && k !== 'inset') add('違規', 'bad-safe-area', `safeArea.${k}`, '不認得的欄位(只有 maxWidth、inset)')
+      for (const k of Object.keys(a)) if (k !== 'maxWidth' && k !== 'inset' && k !== 'reserve') add('違規', 'bad-safe-area', `safeArea.${k}`, '不認得的欄位(只有 maxWidth、inset、reserve)')
+      if (a.reserve !== undefined) {
+        if (!a.reserve || typeof a.reserve !== 'object' || Array.isArray(a.reserve)) add('違規', 'bad-safe-area', 'safeArea.reserve', '要寫成 { tools?: "auto" | "none" }')
+        else for (const [k, v] of Object.entries(a.reserve)) if (k !== 'tools' || (v !== 'auto' && v !== 'none')) add('違規', 'bad-safe-area', `safeArea.reserve.${k}`, '只有 tools,值是 "auto" 或 "none"')
+      }
       if (a.maxWidth !== undefined && a.maxWidth !== 'none' && !(typeof a.maxWidth === 'number' && a.maxWidth > 0)) add('違規', 'bad-safe-area', 'safeArea.maxWidth', '要是正數(px)或 "none"')
       for (const [k, v] of Object.entries(a.inset ?? {})) if (!['top', 'right', 'bottom', 'left'].includes(k) || typeof v !== 'number' || v < 0) add('違規', 'bad-safe-area', `safeArea.inset.${k}`, '只有 top/right/bottom/left,值是 0 以上的數字(px)')
     }

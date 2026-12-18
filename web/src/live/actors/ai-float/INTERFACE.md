@@ -28,9 +28,8 @@
 | `ai.looks` | `{ 名稱: 覆蓋 ai 的 props }` | 無 | 否 | 實驗 | 具名的 AI 介面外觀(例如 `chat`、`agent`)。腳本用 `aiLook` 動作切換。聊天版寫 `{ "chat": true }`(Chat 分頁),agent 版寫 `{}`:除了 `chat` 其他 props 都相同時是同一個 Claude 桌面視窗,切換**就地**把分頁在 Chat 與 Code 之間切(不重掛、面板與輸入框不動);其他 props(例如 `title`)不同才整個面板重掛。外觀名稱也可以由提示詞的 `look` 指定:基底帶進來、還沒送出的提示詞指定了 `look` 時,面板先照那個外觀畫(對話區先清空),送出時 state 才真的換外觀。沒寫 `looks` 的腳本行為不變 | `model.ts`、`actor.ts` mountChat |
 | `asks` | `{ <代號>: Ask }` | `{}` | 否 | 穩定 | 提示詞表,見下;每一筆另可寫 `look`(帶入或送出這句時先換成 `ai.looks` 的外觀,對話從空白開始)、`resultCue`(學員按套用、基底演完後發的互動代號 bw:cue) | `model.ts:140-145`;每一筆另可寫 `look`(帶入或送出這句時先換成 `ai.looks` 的外觀,對話從空白開始)、`resultCue`(學員按套用、基底演完後發的互動代號 bw:cue)、`cue`(回覆走完時發的代號)|
 | `triggers` | `[{ on? , target?, ask? }]` | `[]` | 否 | 實驗 | 基底上哪個互動打開面板(`on` CSS 選擇器,連網頁 shadow root 都比;`target` 基底目標名稱);`ask` 指向 `asks` 代號,沒寫只打開面板。每筆要有 `on` 或 `target`,`ask` 要存在,否則 init 丟錯。0 份腳本用 | `model.ts:146-149`、`actor.ts:190-200` |
-| `tools` | `[{ pane, label, icon?, when?, show?, panelShow?, actor?, props?, sync? }]` | `[]` | 否 | 穩定 | 浮動工具列,兩種:(1) 沒寫 `actor`:把基底(要有 `props.tabs`,即 env-tabs 類)的某個分頁改畫成浮在上面的面板(例如終端機),`pane` 要是基底的分頁 id、`tools` 之外要留一個分頁當首頁,否則 init 丟錯;(2) 寫了 `actor`(2026-12-17 新增,向下相容):**獨立工具**,面板裡掛另一位演員(`props` 是它的登場設定,例如 `editor` 的 `look: "vscode"`),`pane` 只是工具代號,基底可以是任何演員(包括沒有分頁的瀏覽器)。共同:`label` 必填、`pane` 不可重複;`icon`:`terminal`、`code`、`devtools`、`folder`(沒寫或其他 = `box`);`when`:CSS 選擇器,基底畫面看得到時圖示呼吸;`show`:CSS 選擇器,基底畫面看得到才顯示圖示與面板(沒寫一直顯示);`panelShow`:面板另外要看得到這個才畫出來(圖示照 `show`,沒寫同 `show`)。獨立工具專用:`sync` `{ 基底動作名稱: 工具演員的動作 }`,基底做那個動作時工具同步做指定的動作(時間同基底那一步、init 驗證兩邊的動作名稱),工具狀態有變時面板自動打開。`sync` 的值也可以寫成清單 `[{ when?, is?, step }]`:`when` 是基底做完那一步之後的狀態欄位(例如 then-now 的 `{ "mode": "frame", "framed": 2 }`),全部相等才算;`is`(2026-12-17 新增)是基底那一步的值,例如 browser `click` 的選擇器,等於它(寫清單 = 其中任一個)才算;第一個符合的 `step` 生效,沒有符合的就不動。獨立工具可以掛 `devtools`(`look: "panel"`,只畫開發者工具面板,見 README 演員表):基底 `click` 某個選擇器時,`sync` 讓面板選到對應節點,例如 `"sync": { "click": [{ "is": "#buy", "step": { "open": "buy" } }] }`。找不到 `actor`、`sync` 的名稱不對 → init 丟錯 | `model.ts:151-154`、`model.ts:70`、`actor.ts:65`、`actor.ts:85`、`actor.ts:284-288` |
-| `avoid`、`tools[].avoid` | `"none"`｜`"shrink"` | `none` | 否 | 實驗 | AI 面板(`avoid`)或該工具面板(`tools[].avoid`)打開時基底怎麼辦:`none` 浮在上面蓋住;`shrink` 量面板佔的位置,基底(`.af-base`)內距讓出同樣大小(寬畫面讓右邊 `--af-dock-r`,窄畫面底部抽屜不讓位、浮在基底上,抽屜高度改 58%),面板仍是浮動的。其他值載入就報錯 |
-| `place` | `"right"`｜`"center"` | `right` | 否 | 實驗 | AI 面板(與獨立工具面板)的水平位置:`right` 靠右浮在工具列旁;`center` 水平置中,兩側都讓出工具列的寬度,不和右側工具列重疊,基底不被擠(`avoid: shrink` 在置中時不讓位)。窄畫面(容器 ≤ 640px,底部抽屜)與手機不受影響。只有靜態 prop,沒有「中途切換」的動作。其他值 → init 丟錯 | `model.ts` initState、`actor.css`(`data-place`) |
+| `tools` | `[{ pane, label, icon?, when?, show?, panelShow?, actor?, dock?, props?, sync? }]` | `[]` | 否 | 穩定 | 浮動工具列,兩種:(1) 沒寫 `actor`:把基底(要有 `props.tabs`,即 env-tabs 類)的某個分頁改畫成浮在上面的面板(例如終端機),`pane` 要是基底的分頁 id、`tools` 之外要留一個分頁當首頁,否則 init 丟錯;(2) 寫了 `actor`(2026-12-17 新增,向下相容):**獨立工具**,面板裡掛另一位演員(`props` 是它的登場設定,例如 `editor` 的 `look: "vscode"`),`pane` 只是工具代號,基底可以是任何演員(包括沒有分頁的瀏覽器)。共同:`label` 必填、`pane` 不可重複;`icon`:`terminal`、`code`、`devtools`、`folder`(沒寫或其他 = `box`);`when`:CSS 選擇器,基底畫面看得到時圖示呼吸;`show`:CSS 選擇器,基底畫面看得到才顯示圖示與面板(沒寫一直顯示);`panelShow`:面板另外要看得到這個才畫出來(圖示照 `show`,沒寫同 `show`)。獨立工具專用:`sync` `{ 基底動作名稱: 工具演員的動作 }`,基底做那個動作時工具同步做指定的動作(時間同基底那一步、init 驗證兩邊的動作名稱),工具狀態有變時面板自動打開。`sync` 的值也可以寫成清單 `[{ when?, is?, step }]`:`when` 是基底做完那一步之後的狀態欄位(例如 then-now 的 `{ "mode": "frame", "framed": 2 }`),全部相等才算;`is`(2026-12-17 新增)是基底那一步的值,例如 browser `click` 的選擇器,等於它(寫清單 = 其中任一個)才算;第一個符合的 `step` 生效,沒有符合的就不動。獨立工具可以掛 `devtools`(`look: "panel"`,只畫開發者工具面板,見 README 演員表):基底 `click` 某個選擇器時,`sync` 讓面板選到對應節點,例如 `"sync": { "click": [{ "is": "#buy", "step": { "open": "buy" } }] }`。找不到 `actor`、`sync` 的名稱不對 → init 丟錯 | `model.ts:151-154`、`model.ts:70`、`actor.ts:65`、`actor.ts:85`、`actor.ts:284-288` |
+| `place` | `"right"`｜`"center"` | `right` | 否 | 實驗 | AI 面板(與獨立工具面板)的水平位置:`right` 靠右浮在工具列旁;`center` 水平置中,兩側都讓出工具列的寬度,不和右側工具列重疊,基底不被擠。窄畫面(容器 ≤ 640px,底部抽屜)與手機不受影響。只有靜態 prop,沒有「中途切換」的動作。其他值 → init 丟錯 | `model.ts` initState、`actor.css`(`data-place`) |
 | `sessions` | `boolean`｜`string[]` | 無(不顯示) | 否 | 實驗 | 面板左側顯示 claude-desktop 舊版的 session 側欄(重用它的 `.cd-sidebar`、`.sess` 標記與樣式,和 AI 面板同一個視窗)。`true`:側欄列出 `ai.title`(目前的 session,標示為選取)加 `ai.sessions`;字串陣列:其他 session 的名稱(等同 `ai.sessions`)。列可用鍵盤聚焦(`tabindex=0`、`role=button`)、有 hover 與聚焦樣式,點選不切換(要切換寫 `{ "ai": { "session": "名稱" } }`)。面板所在區域不到 760px(`SESSIONS_MIN_PX`)或手機窄版時不顯示,面板寬度在有側欄時加寬 | `actor.ts`(`data-sessions`)、`actor.css` |
 | `toolbar` | `"used"` | 無(工具列一直都在) | 否 | 穩定 | `"used"`:浮動工具列等 AI 面板打開過(或已有對話)、或有獨立工具開著時才出現 | `actor.ts:291`、`model.ts:82-83` |
 
@@ -65,6 +64,18 @@
 | `tool` | 值:`{ "<工具代號>": <工具演員的動作> }`(只能一個鍵;動作可帶 `ms` 覆寫長度) | `ms` 或工具演員自己的 `duration` | 代號是 `tools` 裡有 `actor` 的工具 | 代號不存在、不是單一鍵 → 丟錯;工具演員的 `apply` 錯誤原樣丟出;成功後面板打開(收掉 AI 面板與基底分頁工具) | 實驗(2026-12-17 新增) | `model.ts` applyStep |
 | `toolOpen` | 值:工具代號 | 400 | 同上 | 代號不存在 → 丟錯 | 實驗 | `model.ts` |
 | `toolClose` | 值:`true` | 400 | 無 | 無 | 實驗 | `model.ts` |
+| `toolDock` | 值:工具代號;`ms`(選填,大於 0 的毫秒數,預設 700) | `ms` | 無 | 代號不存在、`ms` 不是正數 → 丟錯 | 實驗 | `model.ts`、`dock.ts` |
+| `toolFloat` | 值:工具代號;`ms`(同上) | `ms` | 無 | 同上 | 實驗 | `model.ts`、`dock.ts` |
+
+**停靠(`toolDock`、`toolFloat`,2026-12-18)**:獨立工具(`tools[].actor`)的面板平時浮在基底上方;`toolDock` 讓它從目前的浮動位置與大小,用動畫(FLIP:量起點與終點矩形,位置與寬高一起過渡,字級跟著放大)移到基底的展示區並長成那個大小,`toolFloat` 反向飛回浮動。規則:
+- 展示區:flat 舞台是安全區 `.fs-safe`(已含 `safeArea.maxWidth`、`inset` 與右側工具列預留 `reserve.tools`);非 flat 是基底 host(`.af-base-host`)的範圍,再扣掉右側工具列的寬;窄畫面(外框寬度 640px 以下的底部抽屜)是整個基底區。
+- 停靠後面板蓋在基底上面,基底只是被遮住,不位移、不縮放、不重排(浮動的用意是不影響基底)。
+- 時間軸:狀態由動作決定(`state.docked`),動畫進度只看這一步已過的毫秒(`dockProgress`),不靠 CSS 計時器,拖時間軸回放正確;`durationOf` 把 `ms` 計入。面板原本沒開時,`toolDock`、`toolFloat` 會順便打開它並直接是目標狀態(沒有飛行動畫,只淡入)。`prefers-reduced-motion: reduce` 時直接切換。
+- 一開始就停靠(常駐):獨立工具寫 `"dock": true`(只有 `actor` 的工具、最多一個),初始狀態就是面板開著且停靠在展示區(`panel`、`docked` 的初值),不需要 `toolDock`。型別不是布林、超過一個 → init 丟錯。
+- 停靠是工具自己的狀態:收起面板(`toolClose`)會一起清掉停靠;換成別的面板時仍記得。**停靠中的工具和 AI 面板共存**:AI 面板打開(`ai`、`aiOpen`、`aiSend`、`aiChoose`)不收起停靠中的工具面板,AI 面板浮在它上面(停靠面板 z-index 4 < AI 面板 5);AI 面板收起後它仍在基底。對停靠中的工具,`tool` 動作也不關閉 AI 面板。浮動(沒停靠)的工具面板維持以前的規則:與 AI 面板同時間只開一個。
+- 停靠中的面板常駐:不顯示關閉鈕(✕),`af:tool-close` 不做事;收起只由腳本的 `toolClose`、`toolFloat`。
+- 工具列:停靠中(面板開著且在基底裡)的工具,圖示用綠色底標示(`data-docked="true"`,不同於一般、呼吸、選中),`aria-disabled="true"`、`tabindex=-1`(不可聚焦)、游標是預設箭頭、沒有 hover 效果;按它不做任何事(`press` 回 null)。放開只由腳本的 `toolFloat` 觸發,學員不能用工具列放開;其他工具圖示照舊。關閉鈕(✕)仍可收起面板(同時清掉停靠)。
+- 面板內字級:裡面的演員依面板寬高倍率放大(取寬高比例小的),用 em 與容器查詢的演員(例如 editor 的 `look: vscode`)放大後版面不會爆。
 
 - 面板與工具面板同時間只開一個:`ai`、`aiOpen`、`aiSend`、`aiChoose` 前若有工具面板開著,自動先把基底切回首頁(`model.ts:228`)。
 - `aiSend` 的時間表(`model.ts:309-315`):帶入提示詞(`type` 逐字、`auto` 550、`ready` 150)→ 按下送出 350 → 停 300 → 逐則回覆(`ai.cps` 不影響,見第 8 節)。
@@ -182,15 +193,21 @@
 
 ## 9. 異動紀錄
 
+- 2026-12-18:(1) `asks.*.result` 可以寫 `{ "tool": { "<工具代號>": <工具演員的動作> } }`,按套用時那個工具演出結果、面板打開,時間算上工具的動作;init 驗證工具存在、動作名稱對。(2) 學員按獨立工具面板上的 `data-t` 按鈕時,`press` 先問各工具演員的 `press`,轉成 `{ "tool": { 代號: 動作 }, auto: true }`(例如 editor 的原始檔控制按鈕);基底的 `press` 在後。(3) 新增 `cursor()`(虛擬滑鼠):`aiOpen` → `fab` pointer;`aiSend` → `prompt` text、`send` pointer;`aiApply` → `apply` pointer。(4) 移除 `avoid`、`tools[].avoid`(`shrink`):浮動面板只浮在基底上方、不影響基底,不留相容分支。拿掉 `dockRoom`、`dockScale`、`--af-dock-r/-b/-k`、`.af-wrap[data-avoid]` 與相關 CSS;腳本仍寫 `avoid` 會被 check-script-interface 報「unknown-prop」。(flat 舞台右側工具列預留 `--fs-tools` 不受影響。)
+
 - 2026-12-18:`base` 改為選填,沒寫時預設基底是 `mac-screen`(擬真 macOS 桌面,`../mac-screen/INTERFACE.md`);已有明確基底的腳本不受影響。其 Dock 與選單列不是按鈕,工具列避讓不受影響;桌面圖示與選單列右側靠 `--af-reserve-base` 讓出浮動工具列。
 
 | 日期 | 版本 | 說明 |
 |---|---|---|
+| 2026-12-18 | — | 新增 `tools[].dock: true`(一開始就停靠並開著,常駐);停靠中的工具與 AI 面板共存(AI 面板打開不再收起它、`tool` 動作不關 AI 面板),停靠中不顯示關閉鈕。 |
+| 2026-12-18 | — | 新增停靠:動作 `toolDock`、`toolFloat`(值是獨立工具代號,可加 `ms`),面板用動畫飛到基底展示區並長成該大小、再飛回浮動;狀態 `docked`、動畫資訊 `from.dock`;純函式在 `dock.ts`(`dockRect`、`lerpRect`、`dockFontScale`、`dockProgress`)。停靠中的工具列圖示標色、不可點(`toolDocked`),放開只由腳本。 |
 | 2026-12-17 | — | 初版規範(改動中,待定稿):依 `actor.ts`、`model.ts` 現況整理,未改程式 |
 | 2026-12-17 | — | 外觀:右側工具列按鈕平時一律不填色(只有圖示線條),對應的面板開著(`aria-expanded="true"`:AI 面板、基底分頁工具、獨立工具)才填深色圓底、圖示反白;展開/收合箭頭不屬於面板,永遠不填色。拿掉原本「交給 AI」平時填黑底的畫法 |
 | 2026-12-17 | — | 新增獨立工具:`tools[]` 可寫 `actor`/`props`/`sync`(面板裡掛另一位演員,基底不需要有分頁),`show`、`panelShow`(選擇器控制圖示與面板),圖示 `code`;新動作 `tool`、`toolOpen`、`toolClose`;新目標 `tool:*`。沒寫 `actor` 的 `tools` 行為不變 |
 | 2026-12-17 | — | flat 舞台(腳本 `"stage": "flat"`)有 ai-float 時,頁面不限制最大內容寬(基底撐滿視窗寬),工具列的位置與 `--af-reserve` 的算法沒有改變(貼視窗右緣、面板讓開) |
 | 2026-12-17 | — | 新增 `place`(`right`｜`center`:面板水平置中)、`sessions`(面板左側 session 側欄,重用 claude-desktop 的側欄)。安全區:flat 舞台下右側工具列與面板留在 `.fs-safe` 內(拿掉往視窗右緣挪的算法,基底仍撐滿、`--af-reserve-base` 照舊讓出膠囊寬度);非 flat 舞台維持原本往外挪的算法。舊 2026-12-17「貼視窗右緣」那一筆作廢 |
+| 2026-12-18 | — | 右側工具列的空間改由 flat 舞台統一保留:頁面根節點 `.fs-root` 的 `--fs-tools`(= `--fs-tools-w` × `--fs-tools-on`)讓 `.fs-safe` 右側讓出工具列的寬(收合膠囊寬 + 14px),工具列貼在安全區右緣外的那一條;ai-float 量到寬度寫回 `--fs-tools-w`(量到之前用 `flatStage.css` 的預設 62px,工具列 `display: none` 時為 0)。基底、面板與同場的其他演員(browser、claude-desktop、then-now…)拿到的安全區已不含工具列,所以 flat 下 `--af-reserve` 固定 `1em`、`--af-reserve-base` 為 `0px`(不重複讓位);`avoid: shrink` 的 `--af-dock-r/b` 與窄畫面(安全區 < 640)底部抽屜行為不變。腳本可寫 `safeArea.reserve.tools: "none"`(需 `"stage": "flat"`)不保留:工具列壓在安全區內,`--af-reserve`、`--af-reserve-base` 回到量工具列寬度的舊值讓基底與面板自己避開。縮放舞台(明寫 `"scaled"`、直式錄影)仍用視窗右緣往外挪的算法。上方 2026-12-17 兩筆「`--af-reserve-base` 照舊讓出膠囊寬度」作廢 |
+| 2026-12-18 | — | 手機窄版(容器 ≤ 640px)AI 面板改為矮的底部面板(高約 38%、最小 17em,內容捲動、輸入列在底);獨立工具面板仍 82%。AI 面板開著時,停靠區(`dockTarget`)讓出面板高度,停靠的 VS Code(終端機、原始檔控制)不被蓋住。手機版 `.ios` 的模型晶片與資料夾晶片改為顯示(小字、可換行)。面板標題 `.cd-sessTitle`、路徑 `.cd-sessMeta` 單行省略(nowrap + ellipsis)。互動模式 attend 不再對已停靠的工具鈕(`[data-docked="true"]`)畫光圈 |
 | 2026-12-17 | — | 獨立工具可掛 `devtools`(`look: "panel"`):新圖示 `devtools`;`sync` 清單項目新增 `is`(比對基底那一步的值,例如 click 的選擇器) |
 
 ## 機器可讀規範(給 check-script-interface.mjs)
@@ -206,7 +223,6 @@
     "triggers": "experimental",
     "tools": "stable",
     "toolbar": "stable",
-    "avoid": "experimental",
     "place": "experimental",
     "sessions": "experimental"
   },
@@ -223,7 +239,9 @@
     "aiLook": { "status": "experimental", "fields": [] },
     "tool": { "status": "experimental", "fields": [] },
     "toolOpen": { "status": "experimental", "fields": [] },
-    "toolClose": { "status": "experimental", "fields": [] }
+    "toolClose": { "status": "experimental", "fields": [] },
+    "toolDock": { "status": "experimental", "fields": ["ms"] },
+    "toolFloat": { "status": "experimental", "fields": ["ms"] }
   },
   "targets": ["window", "fab", "panel", "prompt", "send", "apply", "base:*", "tool:*"],
   "targetsOpen": true

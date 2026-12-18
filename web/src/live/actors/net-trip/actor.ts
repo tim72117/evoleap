@@ -358,7 +358,7 @@ const actor = defineActor<NetKind, NetStep, NetTripProps, NetState, NetTarget>({
   },
 
   cursor(kind): CursorPlan | null {
-    if (kind === 'type') return { moves: [{ at: 0, target: 'addressbar' }], clickAt: T.click }
+    if (kind === 'type') return { moves: [{ at: 0, target: 'addressbar', shape: 'text' }], clickAt: T.click }
     return null
   },
 

@@ -135,7 +135,126 @@
 .A-editor.ed-vscode .ed-ptr { position: absolute; left: 45%; top: 45%; width: 0; height: 0; }
 .A-editor.ed-vscode .ed-ptr .ed-mouse { left: 0; top: 0; }
 .A-editor.ed-vscode .ed-row.ed-mark { background: rgba(250, 204, 21, 0.28); }
+/* ---------- props.git:VS Code 的 Git 畫面(活動列、側欄、圖表、終端機) ---------- */
+.A-editor.ed-vscode.ed-git { --ed-side: #252526; --ed-hover: rgba(255, 255, 255, 0.06); --ed-dim: #8b8b8b; --ed-m: #e2c08d; --ed-u: #73c991; --ed-d: #c74e39; --ed-warn: #e5b94e; --ed-bad: #f48771; }
+.A-editor.ed-vscode.ed-git[data-theme="light"] { --ed-side: #f3f3f3; --ed-hover: rgba(0, 0, 0, 0.06); --ed-dim: #6f6f6f; --ed-m: #895503; --ed-u: #2e7d4f; --ed-d: #ad0707; --ed-warn: #8a6100; --ed-bad: #c4281c; }
+.A-editor.ed-git [hidden] { display: none !important; }
+.A-editor.ed-git .ed-caret { display: none; }
+.A-editor.ed-git .ed-gside { flex: none; width: 14em; display: flex; flex-direction: column; min-width: 0; background: var(--ed-side); border-right: 1px solid var(--ed-line); font-size: 0.82em; }
+.A-editor.ed-git .ed-gscm, .A-editor.ed-git .ed-gfiles { flex: 1; min-height: 0; overflow: auto; }
+.A-editor.ed-git .ed-gscm { display: flex; flex-direction: column; }
+.A-editor.ed-git .ed-gscm-list { flex: 1; min-height: 0; }
+.A-editor.ed-git .ed-notice { flex: none; min-height: 0; padding: 0 1em; font-size: 0.9em; color: var(--ed-dim); }
+.A-editor.ed-git .ed-notice:not(:empty) { padding: 0.15em 1em 0.45em; }
+.A-editor.ed-git .ed-notice[data-bad="1"] { color: var(--ed-warn); }
+.A-editor.ed-git .ed-none { padding: 0.5em 1em; color: var(--ed-dim); }
+.A-editor.ed-git .ed-fr, .A-editor.ed-git .ed-tr { display: flex; align-items: center; gap: 0.45em; min-height: 1.9em; padding: 0 0.8em 0 1em; white-space: nowrap; }
+.A-editor.ed-git .ed-fn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.A-editor.ed-git [data-s="M"] .ed-fn, .A-editor.ed-git [data-s="M"].ed-fl, .A-editor.ed-git .ed-fl[data-s="M"], .A-editor.ed-git .ed-fr[data-s="M"] .ed-fl { color: var(--ed-m); }
+.A-editor.ed-git .ed-fr[data-s="U"] .ed-fn, .A-editor.ed-git .ed-fr[data-s="U"] .ed-fl, .A-editor.ed-git .ed-fl[data-s="U"] { color: var(--ed-u); }
+.A-editor.ed-git .ed-fr[data-s="D"] .ed-fn, .A-editor.ed-git .ed-fr[data-s="D"] .ed-fl, .A-editor.ed-git .ed-fl[data-s="D"] { color: var(--ed-d); text-decoration: line-through; }
+/* 活動列:細線條圖示,選中的有左側亮線 */
+.A-editor.ed-git .ed-act-git { gap: 0; padding: 0.3em 0 0.5em; }
+.A-editor.ed-git .ed-ab { position: relative; display: grid; place-items: center; width: 100%; height: 2.9em; padding: 0; border: 0; border-left: 2px solid transparent; background: none; color: var(--ed-act-fg); font: inherit; cursor: default; }
+.A-editor.ed-git .ed-ab svg { width: 1.5em; height: 1.5em; stroke-width: 1.4; }
+.A-editor.ed-git .ed-ab.on { color: #fff; border-left-color: #fff; }
+.A-editor.ed-git .ed-dec { opacity: 0.8; }
+.A-editor.ed-git .ed-sp { flex: 1; }
+[data-pressable] .A-editor.ed-git button.ed-ab { cursor: pointer; }
+[data-pressable] .A-editor.ed-git button.ed-ab:not(.on):hover { color: #fff; }
+.A-editor.ed-git .ed-badge { position: absolute; right: 0.25em; bottom: 0.3em; min-width: 1.5em; height: 1.5em; padding: 0 0.3em; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; font-style: normal; font-size: 0.6em; font-weight: 600; line-height: 1; color: #fff; background: #007acc; box-shadow: 0 0 0 1.5px var(--ed-act); }
+/* 側欄標題列:大寫小標,右邊三個示意圖示按鈕 */
+.A-editor.ed-git .ed-gtitle { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 2.6em; padding: 0 0.6em 0 1.2em; font-size: 0.8em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ed-num-on); }
+.A-editor.ed-git .ed-tis { display: flex; gap: 0.1em; }
+.A-editor.ed-git .ed-tis i { display: grid; place-items: center; width: 2em; height: 2em; border-radius: 0.4em; color: var(--ed-num-on); }
+.A-editor.ed-git .ed-tis i:hover { background: var(--ed-hover); }
+.A-editor.ed-git .ed-tis svg { width: 1.25em; height: 1.25em; }
+/* 訊息框與提交鈕 */
+.A-editor.ed-git .ed-msgrow { flex: none; display: flex; flex-direction: column; gap: 0.5em; padding: 0.2em 0.9em 0.6em; }
+.A-editor.ed-git .ed-msgbox { position: relative; display: flex; }
+.A-editor.ed-git .ed-msg, .A-editor.ed-git .ed-cmd { flex: 1; min-width: 0; font: inherit; color: var(--ed-fg); background: var(--ed-bg); border: 1px solid var(--ed-edge); border-radius: 0.4em; padding: 0.5em 1.9em 0.5em 0.7em; outline: none; }
+.A-editor.ed-git .ed-msg::placeholder { color: var(--ed-dim); }
+.A-editor.ed-git .ed-msg:focus, .A-editor.ed-git .ed-cmd:focus { border-color: var(--ed-status); }
+.A-editor.ed-git .ed-spark { position: absolute; top: 0.3em; right: 0.55em; font-size: 0.85em; color: var(--ed-dim); pointer-events: none; }
+.A-editor.ed-git .ed-commitrow { display: flex; border-radius: 0.4em; overflow: hidden; background: #0e639c; color: #fff; transition: opacity 0.15s; }
+.A-editor.ed-git .ed-commitrow[data-dim="1"] { opacity: 0.5; }
+.A-editor.ed-git .ed-commit { flex: 1; font: inherit; padding: 0.5em 0.8em; border: 0; color: inherit; background: none; white-space: nowrap; cursor: default; }
+.A-editor.ed-git .ed-dd { flex: none; display: grid; place-items: center; width: 2.2em; border-left: 1px solid rgba(255, 255, 255, 0.35); }
+[data-pressable] .A-editor.ed-git .ed-commit { cursor: pointer; }
+[data-pressable] .A-editor.ed-git .ed-commitrow:not([data-dim="1"]):hover { background: #1177bb; }
+/* 群組標題:▾ 與數量膠囊 */
+.A-editor.ed-git .ed-grp { display: flex; align-items: center; justify-content: space-between; padding: 0.35em 0.8em 0.35em 0.5em; font-size: 0.8em; font-weight: 700; letter-spacing: 0.03em; color: var(--ed-num-on); }
+.A-editor.ed-git .ed-grp b { font-weight: 700; }
+.A-editor.ed-git .ed-chev { display: inline-block; width: 1.3em; font-style: normal; font-size: 0.9em; color: var(--ed-dim); }
+.A-editor.ed-git .ed-grp em { font-style: normal; font-weight: 600; min-width: 1.8em; padding: 0 0.5em; box-sizing: border-box; text-align: center; border-radius: 999px; color: #fff; background: #4d4d4d; }
+/* 檔案列:彩色圖示、檔名、灰字路徑、右側狀態字母;滑過才出現動作鈕 */
+.A-editor.ed-git .ed-fr, .A-editor.ed-git .ed-tr { position: relative; display: flex; align-items: center; gap: 0.5em; min-height: 2.1em; padding: 0 0.9em 0 1.3em; white-space: nowrap; }
+.A-editor.ed-git .ed-fr:hover, .A-editor.ed-git .ed-tr:hover { background: var(--ed-hover); }
+.A-editor.ed-git .ed-fr.sel, .A-editor.ed-git .ed-fr:focus-within { background: rgba(0, 122, 204, 0.18); }
+.A-editor.ed-git .ed-fd { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; color: var(--ed-dim); }
+.A-editor.ed-git .ed-acts { margin-left: auto; display: none; gap: 0.15em; flex: none; }
+.A-editor.ed-git .ed-fr:hover .ed-acts, .A-editor.ed-git .ed-fr:focus-within .ed-acts { display: flex; }
+.A-editor.ed-git .ed-ib { display: grid; place-items: center; font: inherit; padding: 0; min-width: 1.7em; height: 1.7em; border: 0; border-radius: 0.35em; color: var(--ed-fg); background: none; cursor: default; }
+[data-pressable] .A-editor.ed-git .ed-ib { cursor: pointer; }
+[data-pressable] .A-editor.ed-git .ed-ib:hover { background: rgba(128, 128, 128, 0.3); }
+.A-editor.ed-git .ed-fl { flex: none; width: 1.2em; margin-left: 0.2em; text-align: center; font-size: 0.9em; font-weight: 600; }
+.A-editor.ed-git .ed-fr:hover .ed-fl { margin-left: 0; }
+.A-editor.ed-git .ed-fi { flex: none; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; color: var(--ed-dim); }
+.A-editor.ed-git .ed-fi text { fill: currentColor; stroke: none; font-size: 7.5px; font-weight: 700; font-family: ui-sans-serif, system-ui, sans-serif; }
+.A-editor.ed-git .ed-fi-html { color: #e44d26; } .A-editor.ed-git .ed-fi-css { color: #42a5f5; } .A-editor.ed-git .ed-fi-js { color: #e5c33c; }
+.A-editor.ed-git .ed-fi-ts { color: #3178c6; } .A-editor.ed-git .ed-fi-json { color: #cbcb41; } .A-editor.ed-git .ed-fi-md { color: #6ab0de; }
+.A-editor.ed-git .ed-fi-key { color: #e8b04a; } .A-editor.ed-git .ed-fi-db { color: #c586c0; } .A-editor.ed-git .ed-fi-log { color: #9a9a9a; }
+.A-editor.ed-git .ed-fi-img { color: #4ec9b0; } .A-editor.ed-git .ed-fi-git { color: #f1502f; } .A-editor.ed-git .ed-fi-dir { color: #dcb67a; }
+.A-editor.ed-git .ed-fr[data-risk] .ed-fn { text-decoration: underline wavy var(--ed-warn); text-underline-offset: 0.2em; }
+.A-editor.ed-git .ed-proj { padding: 0.2em 1em 0.4em; font-size: 0.78em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ed-num-on); }
+.A-editor.ed-git .ed-tr.ignored, .A-editor.ed-git .ed-tr.ignored .ed-fn { color: var(--ed-dim); opacity: 0.7; }
+/* Git 圖表:左邊線與點,右邊訊息、分支與標籤、雜湊 */
+.A-editor.ed-git .ed-graph { flex: 1; min-width: 0; overflow: auto; background: var(--ed-bg); font-size: 0.85em; }
+.A-editor.ed-git .ed-ghead { display: flex; justify-content: space-between; padding: 0.5em 1em; font-size: 0.85em; color: var(--ed-num-on); border-bottom: 1px solid var(--ed-line); background: var(--ed-tabs); }
+.A-editor.ed-git .ed-gbody { position: relative; display: flex; padding: 0.3em 0.5em 0.5em; }
+.A-editor.ed-git .ed-gsvg { flex: none; display: block; }
+.A-editor.ed-git .ed-glist { flex: 1; min-width: 0; }
+.A-editor.ed-git .ed-gr { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; height: 2.125em; padding: 0 0.5em; white-space: nowrap; }
+.A-editor.ed-git .ed-gr[data-head] { font-weight: 600; }
+.A-editor.ed-git .ed-gr[data-uncommitted] { color: var(--ed-dim); font-style: italic; }
+.A-editor.ed-git .ed-gm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.A-editor.ed-git .ed-gh { flex: none; font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; color: var(--ed-dim); }
+.A-editor.ed-git .ed-chip { display: inline-block; margin-right: 0.5em; padding: 0 0.55em; border-radius: 0.25em; font-size: 0.85em; font-weight: 600; color: #fff; background: #3b7fd1; }
+.A-editor.ed-git .ed-chip.head { background: #2e8b57; }
+.A-editor.ed-git .ed-chip.tag { background: #b8860b; }
+.A-editor.ed-git .ed-gempty { padding: 2em 1em; text-align: center; color: var(--ed-dim); }
+/* 終端機(git):輸出在上、指令列在下 */
+.A-editor.ed-git .ed-term { min-height: 5.5em; max-height: 40%; }
+.A-editor.ed-git .ed-term-out { flex: 1; min-height: 0; font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 0.78em; line-height: 1.5; }
+.A-editor.ed-git .ed-term-out:empty { display: block; }
+.A-editor.ed-git .ed-ln { white-space: pre-wrap; word-break: break-all; }
+.A-editor.ed-git .ed-ps { color: var(--ed-u); }
+.A-editor.ed-git .ed-ln[data-tone="green"] { color: var(--ed-u); }
+.A-editor.ed-git .ed-ln[data-tone="red"], .A-editor.ed-git .ed-ln[data-tone="err"] { color: var(--ed-bad); }
+.A-editor.ed-git .ed-ln[data-tone="yellow"] { color: var(--ed-warn); }
+.A-editor.ed-git .ed-ln[data-tone="dim"] { color: var(--ed-dim); }
+.A-editor.ed-git .ed-ln[data-tone="ai"] { color: var(--ed-c-attr); }
+.A-editor.ed-git .ed-cmdline { flex: none; display: flex; align-items: center; gap: 0.5em; padding: 0.2em 0.9em 0.45em; font-family: ui-monospace, Consolas, monospace; font-size: 0.78em; }
+.A-editor.ed-git .ed-cmd { border: 0; border-radius: 0; padding: 0.1em 0; background: transparent; font-family: inherit; }
 /* 面板窄(手機):字再小一點,一行才放得下 */
 @container (max-width: 640px) {
+  .A-editor.ed-git .ed-fd { display: none; }
   .A-editor.ed-vscode { font-size: 12px; }
+  .A-editor.ed-git .ed-gside { width: 11em; }
 }
+
+/* 終端機輸出打完之後 git 狀態又改過(add、commit…):舊輸出淡掉,不再當現況 */
+.A-editor.ed-git .ed-ln[data-stale="1"] { opacity: 0.45; }
+/* 容器窄(< 400px,手機停靠;actor.ts 依寬度設 data-narrow):側欄變窄、字級與縮排略縮、分頁橫向捲動、檔名顯示更多字 */
+.A-editor.ed-vscode[data-narrow="true"] .ed-act { width: 2.2em; gap: 0.7em; }
+.A-editor.ed-git[data-narrow="true"] .ed-ab { height: 2.5em; }
+.A-editor.ed-git[data-narrow="true"] .ed-ab svg { width: 1.25em; height: 1.25em; }
+.A-editor.ed-git[data-narrow="true"] .ed-gside { width: 38%; min-width: 7.5em; font-size: 0.74em; }
+.A-editor.ed-git[data-narrow="true"] .ed-fr, .A-editor.ed-git[data-narrow="true"] .ed-tr { gap: 0.35em; padding: 0 0.5em 0 0.7em; }
+.A-editor.ed-git[data-narrow="true"] .ed-gtitle { padding: 0 0.3em 0 0.7em; }
+.A-editor.ed-git[data-narrow="true"] .ed-msgrow { padding: 0.2em 0.5em 0.5em; }
+.A-editor.ed-vscode[data-narrow="true"] .ed-tabs { overflow-x: auto; scrollbar-width: none; }
+.A-editor.ed-vscode[data-narrow="true"] .ed-tabs::-webkit-scrollbar { display: none; }
+.A-editor.ed-vscode[data-narrow="true"] .ed-tab { flex: none; padding: 0 0.7em; font-size: 0.78em; white-space: nowrap; }
+.A-editor.ed-vscode[data-narrow="true"] .ed-lines { font-size: 0.72em; }
+.A-editor.ed-vscode[data-narrow="true"] .ed-num { width: 2.2em; padding-right: 0.5em; }

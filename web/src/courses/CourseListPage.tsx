@@ -18,6 +18,7 @@ import { PosterCover } from './PosterCover'
 import { TopicIcon } from './TopicIcon'
 import { coverFor } from './covers'
 import { StageBadges } from './StageBadges'
+import { lessonDraft, useScriptDrafts } from './scriptDraft'
 import { cardHasTag, hotTags } from './hotTags'
 import { clearListReturn, readListReturn, saveListReturn } from './listReturn'
 import { LessonListStatus } from './LessonGroup'
@@ -39,6 +40,8 @@ type Card = {
   unit?: string
   to: string | null
   status: 'open' | 'draft' | 'planned'
+  /** 管理員:已發布的課另外有還沒發布的腳本草稿(含旁白、音軌清單) */
+  hasDraft?: boolean
   /** 單課的搜尋標題(動機寫法);有填時封面大標用它 */
   seoTitle?: string
   /** 主題還沒發布(只有管理員拿得到) */
@@ -56,6 +59,7 @@ type Card = {
 function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: boolean; skipped: Set<string> } {
   const admin = !!useAuth().user?.isAdmin
   const states = useCourseMapStates(courses.map((c) => c.id))
+  const scriptDrafts = useScriptDrafts(admin) ?? []
   const cards: Card[] = []
   const skipped = new Set<string>()
   let loading = false
@@ -97,6 +101,7 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
         mark: l.id,
         openedAt: l.openedAt ? Date.parse(l.openedAt) : undefined,
         script: l.script,
+        hasDraft: admin && l.status === 'open' && lessonDraft(scriptDrafts, course.id, l.id, l.script) !== null,
       })
     }
     if (lessons.length === 0) {
@@ -132,7 +137,7 @@ function LessonCard({ card, views, onOpen }: { card: Card; views: number | null;
   const admin = !!useAuth().user?.isAdmin
   const tags = (
     <span className={styles.tags}>
-      {(card.status === 'draft' || card.unpublished) && <span className={styles.tag}>{t.home.map.draft}</span>}
+      {(card.status === 'draft' || card.unpublished || card.hasDraft) && <span className={styles.tag}>{t.home.map.draft}</span>}
       {card.status === 'planned' && <span className={styles.tag}><span aria-hidden="true">🌱 </span>{t.courses.planned}</span>}
     </span>
   )
@@ -141,19 +146,19 @@ function LessonCard({ card, views, onOpen }: { card: Card; views: number | null;
   return (
     <li className={`${styles.card} cardHover`}>
       {Custom ? (
-        <Custom id={card.seed} title={card.title} summary={card.summary} mark={card.mark}>{tags}</Custom>
+        <Custom id={card.seed} title={card.title} seoTitle={card.seoTitle} summary={card.summary} mark={card.mark}>{tags}</Custom>
       ) : (
         <PosterCover id={card.seed} title={card.title} head={coverHead(card.seoTitle)} summary={card.summary} mark={card.mark}>{tags}</PosterCover>
       )}
-      {/* 下方:第一行課名、第二行主題(彩色圖示)。課名給畫面看,讀屏用下面蓋滿整張卡的 h3 連結 */}
+      {/* 下方:第一行描述(沒有描述才用課名)、第二行「課名 · 主題」(彩色圖示)。課名給畫面看,讀屏用下面蓋滿整張卡的 h3 連結 */}
       <div className={styles.info}>
         <span className={styles.avatar}>
           <TopicIcon topicId={card.topicId} />
         </span>
         <div className={styles.meta}>
-          <p className={styles.lessonTitle} aria-hidden="true">{card.title}</p>
+          <p className={styles.lessonTitle} aria-hidden="true">{card.summary || card.title}</p>
           <p className={styles.topicLine}>
-            {card.topic}
+            {card.summary ? `${card.title} · ${card.topic}` : card.topic}
             {views !== null && (
               // 只畫眼睛加數字;文字版放在 aria-label(給螢幕閱讀器)與 title
               <span className={styles.views} role="img" aria-label={t.courses.views(views)}>

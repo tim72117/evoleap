@@ -21,6 +21,11 @@
   --fs-bottom: calc(var(--fs-chrome-bottom) + var(--fs-inset-bottom));
   --fs-left: calc(max(var(--fs-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
   --fs-right: calc(max(var(--fs-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));
+  /* 右側浮動工具列(ai-float 的 .af-bar)佔的寬:工具列量到後寫 --fs-tools-w(px,收合時的寬 + 間隙),沒有工具列為 0;
+     腳本 safeArea.reserve.tools 為 "none" 時 flatVars 把 --fs-tools-on 設 0,不保留。安全區右側讓出 --fs-tools,工具列自己貼在讓出的那一條裡 */
+  --fs-tools-w: 0px;
+  --fs-tools-on: 1;
+  --fs-tools: calc(var(--fs-tools-w) * var(--fs-tools-on));
   /* 頁面上方有「播放器外殼」(.box)被讓出一段時,這裡填它的下緣位移(手機工具列:--tool-h) */
   --fs-box-bottom: 0px;
 }
@@ -29,7 +34,7 @@
 .fs-root .fs-safe {
   position: absolute !important;
   left: max(var(--fs-left), calc((100% - var(--fs-max-w)) / 2)) !important;
-  right: max(var(--fs-right), calc((100% - var(--fs-max-w)) / 2)) !important;
+  right: max(calc(var(--fs-right) + var(--fs-tools)), calc((100% - var(--fs-max-w)) / 2)) !important;
   top: var(--fs-top) !important;
   bottom: var(--fs-bottom) !important;
   width: auto !important;
@@ -76,8 +81,10 @@
   font-size: 15px;
 }
 
-/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:右側工具列與面板留在安全區內(右緣 --fs-right),基底撐滿安全區並讓出膠囊的寬度(--af-reserve-base)。
-   腳本的 safeArea.maxWidth 寫在頁面根節點的內嵌樣式,優先於這一條 */
+/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:安全區右側統一讓出右側工具列的寬(--fs-tools),
+   工具列貼在安全區右緣外的那一條,演員(基底、面板、其他演員)拿到的安全區已經不含工具列。
+   工具列量到寬度之前先用預設值(收合的膠囊約 48px + 間隙),避免它出現的那一刻畫面突然縮窄。腳本的 safeArea.maxWidth、reserve 寫在頁面根節點的內嵌樣式,優先於這一條 */
 .fs-root:has(.A-ai-float) {
   --fs-max-w: 100000px;
+  --fs-tools-w: 62px;
 }

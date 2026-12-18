@@ -23,9 +23,10 @@
 | `site` | string | 無 | 是 | 穩定 | 一開始顯示的網頁版本代號;沒寫或找不到 init 丟錯(訊息列出有哪些版本) | `actor.ts:331-333` |
 | `width` | `phone`/`tablet`/`desktop` | `desktop` | 否 | 穩定 | 起始寬度(390 / 768 / 1280 像素);其他值 init 丟錯 | `actor.ts:334-335`、`:262-266` |
 | `url` | string | 空字串(2026-12-17 起;原本預設 bakery 路徑已移除,腳本自己寫) | 否 | 穩定 | 網址列文字;頁面裡有 `data-bw-url` 時以頁面為準 | `actor.ts:416`、`:470`、`:496` |
-| `look` | `card`/`board` | 無(舊式視窗) | 否 | 穩定(`card`);實驗(`board`) | `card`:網頁照畫面寬度排版、學員可直接捲動點擊,手機畫成手機外框;`board`:不畫瀏覽器框,鋪淡格線畫布(架構圖用)。其他值 mount 丟錯。env-tabs 的網頁分頁固定傳 `card`(分頁寫 `look: "board"` 才是 board) | `actor.ts:408-415`、`../env-tabs/actor.ts:76-81` |
+| `look` | `card`/`board` | 無(舊式視窗) | 否 | 穩定(`card`);實驗(`board`) | `card`:網頁照畫面寬度排版、學員可直接捲動點擊,窄畫面只做響應式排版(不自動變手機;要手機外觀用 phone-frame 包覆);`board`:不畫瀏覽器框,鋪淡格線畫布(架構圖用)。其他值 mount 丟錯。env-tabs 的網頁分頁固定傳 `card`(分頁寫 `look: "board"` 才是 board) | `actor.ts:408-415`、`../env-tabs/actor.ts:76-81` |
 | `contentMaxWidth` | number(像素) | 無(滿寬) | 否 | 實驗 | 只對 `look: card`:網頁內容欄最大寬度,版面寬度超過它時 `.bw-body` 限寬並置中(視窗仍滿寬);窄畫面不受影響 |
-| `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board、非手機外框):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 與 ai-float 的 `max-width:none`(avoid:'shrink' 只縮高度/讓位,不衝突)。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
+| `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 與 ai-float 的 `max-width:none`。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
+| `chrome` | boolean | `true` | 否 | 實驗 | `false` = 只畫「網頁內容區」:沒有視窗標題列、紅黃綠、分頁標籤、網址列,也沒有視窗外框(邊框、圓角、陰影、最大寬度、置中邊距)與卡片的內距,內容直接貼滿容器、捲動條在容器內側;給外面已經有視窗的地方嵌入用(例如 `mac-screen` 的桌面瀏覽器視窗,2026-12-18)。不是布林 → init 丟錯。以 class `no-chrome` 實作 | `actor.ts`、`actor.css` |
 | `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(同 ai-float 底下瀏覽器的 `max-width:none` 規則,改成共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
 
 README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的腳本只有 1 份寫 `look`,其餘為舊式視窗,見第 8 節。
@@ -46,7 +47,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 
 表單送出(submit)與頁內以外的連結一律不會離開頁面(`actor.ts:423-436`);要演「送出後重新整理」接著寫 `reload`。
 
-共同:`hotspots` 把 `tab` 當成「重新整理」互動熱點(`actor.ts:326-328`)。`cursor` 只有 `click`、`fill`、`go` 有滑鼠(`actor.ts:383-392`)。`autoFocus`:`click`/`fill` 看被點元素(`sel:…`)、`site`/`width`/`reload` 看 `content`、其餘看 `viewport`(`actor.ts:377-381`);**放在 env-tabs 裡不生效**(env-tabs 的 `autoFocus` 固定 undefined)。
+共同:`hotspots` 把 `tab` 當成「重新整理」互動熱點(`actor.ts:326-328`)。`cursor` 只有 `click`、`fill`、`go` 有滑鼠(`actor.ts:383-392`);游標型式 `shape`:`fill` 的欄位是 `text`、`go` 的連結是 `pointer`,`click` 不確定目標種類所以不寫(箭頭)。`autoFocus`:`click`/`fill` 看被點元素(`sel:…`)、`site`/`width`/`reload` 看 `content`、其餘看 `viewport`(`actor.ts:377-381`);**放在 env-tabs 裡不生效**(env-tabs 的 `autoFocus` 固定 undefined)。
 
 ## 5. 目標(targets)
 
@@ -135,7 +136,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 {
   "actor": "browser",
   "status": "stable",
-  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental" },
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental", "chrome": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {
@@ -151,3 +152,5 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
   "targetsOpen": false
 }
 ```
+
+| 2026-12-18 | — | **移除窄畫面自動變手機**(破壞性):`look: card` 不再在窄畫面(安全區 < 640px / 短邊 < 600px)自動套手機外框、動態島、9:41 狀態列、Home 指示條、「網頁至少 320 寬再縮放」的排版;窄畫面只做響應式排版,網頁依真實寬度排。手機外觀改由新演員 `phone-frame` 包覆(`props: { actor: "browser", props }`,動作寫成 `{ "inner": … }`)。`chrome: false` 同時不再需要排除手機分支。需要手機外框的腳本要先遷移再部署 |

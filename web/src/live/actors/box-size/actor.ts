@@ -145,7 +145,7 @@ export default defineActor<Kind, Step, BoxSizeProps, BoxSizeState, string>({
 
   cursor(kind, step) {
     const target = kind === 'pick' ? `field:${step.pick}` : kind === 'type' ? `key:${String(step.type)[0]}` : kind
-    return { moves: [{ at: 120, target }], clickAt: 150 }
+    return { moves: [{ at: 120, target, shape: 'pointer' }], clickAt: 150 }
   },
 
   init: initState,

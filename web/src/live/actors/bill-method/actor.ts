@@ -28,7 +28,7 @@ export default defineActor<Kind, Step, Record<string, unknown>, BillState, strin
   interrupts: () => false,
   cursor(kind, step) {
     const target = kind === 'cycle' ? `cycle:${step.cycle}` : kind === 'plan' ? `plan:${step.plan}` : kind === 'fit' ? `fit:${step.fit}` : kind === 'care' ? `care:${step.care}` : 'restart'
-    return { moves: [{ at: 120, target }], clickAt: 200 }
+    return { moves: [{ at: 120, target, shape: 'pointer' }], clickAt: 200 }
   },
   init: initState,
   apply: applyStep,

@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ACTORS } from '../index'
 import { ensureActors } from '../lazy'
 import { defineActor, type AnyActor } from '../../types'
-import { applyStep, baseFrameAt, baseState, chatAt, closeStep, dockRoom, DRAWER_MAX_WIDTH, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
+import { applyStep, baseFrameAt, baseState, chatAt, closeStep, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
+import actor from './actor'
 import macScreen from '../mac-screen/actor'
 import { askRequest, type AdsState } from '../ads-console/model'
 
@@ -142,9 +143,30 @@ describe('ai-float 的狀態', () => {
     expect(applyStep(none, 'base', { base: { add: 1 } }).tools.pad.log).toHaveLength(0)
   })
 
-  it('avoid 只能寫 none 或 shrink', () => {
-    expect(() => initState({ ...props, avoid: 'dock' as never })).toThrow('avoid')
-    expect(() => initState({ ...props, avoid: 'shrink' })).not.toThrow()
+  it('提示詞的結果可以改獨立工具:套用時工具演、面板打開,時間算上工具的動作', () => {
+    const tools = [{ pane: 'pad', label: '記事', actor: 'test-pad' }]
+    const p: AiFloatProps = { base: props.base, tools, asks: { mix: { prompt: '混', reply: [{ say: '好' }], result: [{ add: 2 }, { tool: { pad: { write: 4 } } }, { tool: { pad: { write: 1, ms: 50 } } }] }, only: { prompt: '只改工具', result: [{ tool: { pad: { write: 7 } } }] } } }
+    let st = run(initState(p), [{ aiSend: 'mix' }, { aiApply: true }])
+    expect([st.panel, st.open, st.tools.pad.log.map((e) => [e.ref, e.state])]).toEqual(['pad', false, [[null, { n: 4 }], [null, { n: 5 }]]])
+    expect(baseState(st)).toBe(2)
+    // 基底的 100 + 工具的 777 + 50
+    expect(durationOf('aiApply', { aiApply: 'mix' }, p, run(initState(p), [{ aiSend: 'mix' }]))).toBe(100 + 777 + 50)
+    expect(toolFrameAt(st, 'pad', 0.5, baseFrameAt(st, 0.5, 0), 0).view?.state).toEqual({ n: 5 })
+    st = run(initState(p), [{ aiSend: 'only' }, { aiApply: true }])
+    expect(durationOf('aiApply', { aiApply: 'only' }, p, run(initState(p), [{ aiSend: 'only' }]))).toBe(777)
+    expect(st.panel).toBe('pad')
+    // 設定不對:結果指到不存在或沒有 actor 的工具、工具沒有那個動作
+    expect(() => initState({ base: props.base, asks: { x: { prompt: 'p', result: [{ tool: { pad: { write: 1 } } }] } } })).toThrow('asks.x.result')
+    expect(() => initState({ base: p.base, tools, asks: { x: { prompt: 'p', result: [{ tool: { pad: { fly: 1 } } }] } } })).toThrow('沒有這個動作')
+    expect(() => initState({ base: p.base, tools, asks: { x: { prompt: 'p', result: [{ tool: { pad: { write: 1 }, other: { write: 1 } } }] } } })).toThrow('工具代號')
+  })
+
+  it('虛擬滑鼠:按鈕是 pointer、輸入框是 text', () => {
+    const c = (k: string) => actor.cursor!(k as never, {} as never, undefined)
+    expect(c('aiOpen')?.moves[0]).toMatchObject({ target: 'fab', shape: 'pointer' })
+    expect(c('aiSend')?.moves.map((m) => m.shape)).toEqual(['text', 'pointer'])
+    expect(c('aiApply')?.moves[0].shape).toBe('pointer')
+    expect(c('base')).toBeNull()
   })
 
   it('place 只能寫 right 或 center;sessions 只能是布林或字串陣列', () => {
@@ -196,15 +218,6 @@ describe('ai-float 和 ads-console 的 base:ask', () => {
   })
 })
 
-describe('avoid: shrink 的讓位量', () => {
-  it('寬畫面讓右邊,窄畫面(抽屜門檻內,和 actor.css 同一個 640)不讓位(面板浮在上面),沒有面板是 0', () => {
-    expect(dockRoom({ width: 1000, height: 600 }, { left: 700, top: 0 })).toEqual({ r: 306, b: 0 })
-    expect(dockRoom({ width: DRAWER_MAX_WIDTH, height: 800 }, { left: 0, top: 400 })).toEqual({ r: 0, b: 0 })
-    expect(dockRoom({ width: DRAWER_MAX_WIDTH + 1, height: 800 }, { left: 0, top: 400 }).b).toBe(0)
-    expect(dockRoom({ width: 1000, height: 600 }, null)).toEqual({ r: 0, b: 0 })
-  })
-})
-
 describe('聊天模式只在腳本用到時注入', () => {
   it('沒寫 chat、looks 也沒有 chat:不用', () => {
     expect(usesChatMode(undefined)).toBe(false)
@@ -224,5 +237,17 @@ describe('ai-float 預設基底', () => {
     expect(initState({ base: { actor: 'test-counter' } }).base.actor).toBe('test-counter')
     const st = run(initState({}), [{ base: { app: '終端機' } }])
     expect((baseState(st) as { appName: string }).appName).toBe('終端機')
+  })
+})
+
+describe('ai-float 窄畫面樣式(CSS 結構)', () => {
+  const readCss = async (): Promise<string> => ((await import(/* @vite-ignore */ `${'node:'}fs`)) as { readFileSync(p: URL, enc: string): string }).readFileSync(new URL('./actor.css', import.meta.url), 'utf8')
+  it('手機:AI 面板是矮的底部面板(約 38%),獨立工具面板仍 82%;晶片顯示;標題路徑單行省略', async () => {
+    const css = await readCss()
+    expect(css).toMatch(/\.A-ai-float \.af-panel \{ height: 38%;/)
+    expect(css).toMatch(/\.af-panel, \.A-ai-float \.af-tool-panel \{[^}]*height: 82%/)
+    expect(css).toMatch(/\.ios \.cd-bar \.cd-folder \{ display: inline-flex/)
+    expect(css).toMatch(/\.ios \.cd-bar \.cm-model \{ display: inline;/)
+    expect(css).toMatch(/\.cd-sessMeta \{[^}]*white-space: nowrap; text-overflow: ellipsis/)
   })
 })

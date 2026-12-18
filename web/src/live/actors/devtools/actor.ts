@@ -58,7 +58,7 @@
 import { askRelevant as relevantAsk, mountAsks, SPARK, type AiAsk } from '../../aiAsks'
 import { chatKind, chatMs, mountAiPane, type Assistant } from '../../aiPane'
 import { kit } from '../../kit'
-import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
+import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type CursorShape, type Hotspot } from '../../types'
 import type { ClaudeStep } from '../claude-desktop/actor'
 import './actor.css'
 
@@ -762,16 +762,16 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
 
   cursor(kind, step, prev): CursorPlan | null {
     if (prev?.play || prev?.panel) return null
-    const one = (target: string): CursorPlan => ({ moves: [{ at: 150, target }], clickAt: 700 })
+    const one = (target: string, shape?: CursorShape): CursorPlan => ({ moves: [{ at: 150, target, shape }], clickAt: 700 })
     switch (kind) {
       case 'open':
         return typeof step.open === 'string' ? { moves: [{ at: 150, target: `el:${step.open}` }, { at: 900, target: 'menu' }], clickAt: 1450 } : null
       case 'close':
-        return one('close')
+        return one('close', 'pointer')
       case 'tab':
-        return one(`tab:${String(step.tab).toLowerCase()}`)
+        return one(`tab:${String(step.tab).toLowerCase()}`, 'pointer')
       case 'pick':
-        return one('picker')
+        return one('picker', 'pointer')
       case 'hover':
         if (step.hover === false) return null
         return one(prev?.temp.picking ? `el:${step.hover}` : `node:${step.hover}`)
@@ -783,9 +783,9 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
       case 'click':
         return one(`el:${step.click}`)
       case 'clear':
-        return one('clear')
+        return one('clear', 'pointer')
       case 'reload':
-        return one('reload')
+        return one('reload', 'pointer')
       case 'request':
         return step.request === false ? null : one(`request:${step.request}`)
     }

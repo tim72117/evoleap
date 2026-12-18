@@ -1,0 +1,104 @@
+/* 封面 launch/0.3「如何避免 AI 將秘密推到 Git 上」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  top: 4.5cqw;
+  left: 5.5cqw;
+  width: 89cqw;
+  height: auto;
+  --danger: #ff6b6b;
+}
+
+.secret {
+  fill: color-mix(in srgb, var(--danger) 14%, transparent);
+  stroke: var(--danger);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.secretLine {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.secretText {
+  fill: var(--danger);
+  font-size: 5px;
+  font-weight: 800;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.flow {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 0.9;
+  stroke-dasharray: 2.4 2;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.blockRing {
+  fill: var(--bg);
+  stroke: var(--danger);
+  stroke-width: 1.4;
+}
+
+.blockSlash {
+  stroke: var(--danger);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.shield {
+  fill: color-mix(in srgb, var(--hl) 22%, var(--bg));
+  stroke: var(--hl);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.shieldInner {
+  fill: none;
+  stroke: var(--hl);
+  stroke-width: 0.6;
+  opacity: 0.5;
+}
+
+.ai {
+  fill: var(--fg);
+  font-size: 11px;
+  font-weight: 900;
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.spark {
+  fill: var(--hl);
+}
+
+.gitLine {
+  fill: none;
+  stroke: var(--hl);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.node {
+  fill: var(--bg);
+  stroke: var(--hl);
+  stroke-width: 1.3;
+}
+
+.nodeOn {
+  fill: var(--hl);
+}
+
+.arrow {
+  fill: var(--hl);
+}
+
+.dot {
+  fill: var(--danger);
+}

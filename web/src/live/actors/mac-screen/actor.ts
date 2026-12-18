@@ -20,7 +20,9 @@
 //
 // 目標(腳本裡寫成「演員代號:目標」):window、menubar、dock、dock:<代號>、item:<桌面圖示名稱>
 import { kit } from '../../kit'
-import { defineActor, type ActorView, type CommonStepFields } from '../../types'
+import { defineActor, type ActorFrame, type ActorInstance, type ActorView, type AnyActor, type CommonStepFields, type CursorPlan } from '../../types'
+import { ACTORS } from '../index'
+import { ensureActors } from '../lazy'
 import './actor.css'
 
 export type MacWallpaper = 'dawn' | 'meadow' | 'dusk' | 'ocean' | 'sand'
@@ -36,19 +38,32 @@ export interface MacScreenProps {
   dock?: DockEntry[]
   desktop?: DesktopItem[]
 }
+/** 桌面上開著的瀏覽器視窗:site 是 browser 演員的網頁素材代號,url 是網址列文字,title 是分頁標題,color 是分頁的 favicon 色塊 */
+export interface MacWindow {
+  site: string
+  url: string
+  title: string
+  color: string
+}
 export interface MacScreenState {
   appName: string
   time: string
+  win: MacWindow | null
 }
 
-const KINDS = ['app', 'clock'] as const
+const KINDS = ['app', 'clock', 'browse', 'closeWindow'] as const
 type Kind = (typeof KINDS)[number]
-export type MacScreenStep = CommonStepFields & ({ app: string } | { clock: string })
-type Target = 'window' | 'menubar' | 'dock' | `dock:${string}` | `item:${string}`
+export type MacScreenStep = CommonStepFields & ({ app: string } | { clock: string } | { browse: { site: string; url: string; title: string; color?: string } } | { closeWindow: true })
+type Target = 'window' | 'menubar' | 'dock' | `dock:${string}` | `item:${string}` | 'win' | 'win:addressbar' | 'win:close' | 'win:content'
 
 export const WALLPAPERS: readonly MacWallpaper[] = ['dawn', 'meadow', 'dusk', 'ocean', 'sand']
 export const DEFAULT_DOCK: DockEntry[] = [{ app: 'finder', running: true }, 'browser', 'messages', 'notes', 'terminal', 'settings']
 export const DEFAULT_TIME = '週三 9:41'
+/** 開、關桌面視窗的動畫長度(毫秒) */
+export const WIN_MS = 550
+const ico = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+/** 瀏覽器視窗(Chrome 風格):分頁列(紅黃綠、分頁、新分頁)、工具列(上一頁、下一頁、重新整理、網址列含鎖頭)、內容區放 browser 演員 */
+const WINDOW_HTML = `<div class="ms-win" hidden><div class="ms-wtabs"><span class="ms-dots"><i class="r"></i><i class="y"></i><i class="g"></i></span><div class="ms-wtab"><i class="ms-fav"></i><span class="ms-wtitle"></span><b>×</b></div><span class="ms-wplus">+</span></div><div class="ms-wtool"><span class="ms-nav">${ico('M15 6l-6 6 6 6')}${ico('M9 6l6 6-6 6')}${ico('M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5')}</span><div class="ms-addr">${ico('M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z')}<span class="ms-url"></span></div><span class="ms-wmore">${ico('M12 5h.01M12 12h.01M12 19h.01')}</span></div><div class="ms-wbody"></div></div>`
 
 const g = (a: string, b: string): string => `linear-gradient(160deg,${a},${b})`
 const svg = (inner: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`
@@ -97,14 +112,33 @@ const actor = defineActor<Kind, MacScreenStep, MacScreenProps, MacScreenState, T
     if (props.dock !== undefined && !Array.isArray(props.dock)) fail('dock 要寫陣列')
     dockOf(props)
     for (const d of props.desktop ?? []) text((d as DesktopItem)?.name, 'desktop 每一項的 name')
-    return { appName: text(props.appName ?? 'Finder', 'appName'), time: text(props.time ?? DEFAULT_TIME, 'time') }
+    return { appName: text(props.appName ?? 'Finder', 'appName'), time: text(props.time ?? DEFAULT_TIME, 'time'), win: null }
   },
   apply(st, kind, step) {
     if (kind === 'app') return { ...st, appName: text((step as { app: unknown }).app, 'app') }
     if (kind === 'clock') return { ...st, time: text((step as { clock: unknown }).clock, 'clock') }
+    if (kind === 'browse') {
+      const b = (step as { browse?: Partial<MacWindow> }).browse
+      if (!b || typeof b !== 'object') return fail('browse 要寫成 { site, url, title, color? }')
+      return { ...st, win: { site: text(b.site, 'browse.site'), url: text(b.url, 'browse.url'), title: text(b.title, 'browse.title'), color: typeof b.color === 'string' && b.color ? b.color : '#8a8f98' } }
+    }
+    if (kind === 'closeWindow') {
+      if (!st.win) return fail('closeWindow:桌面上沒有開著的視窗')
+      return { ...st, win: null }
+    }
     return fail(`不會「${kind}」`)
   },
-  duration: () => 300,
+  duration: (kind) => (kind === 'browse' ? WIN_MS : kind === 'closeWindow' ? WIN_MS - 150 : 300),
+  // 視窗裡的網頁是 browser 演員(要先下載它與腳本用到的網頁素材)
+  load: (script) => ensureActors(['browser'], script),
+  cursor(kind, _step, prev): CursorPlan | null {
+    if (kind === 'browse') {
+      const bar = { at: prev?.win ? 0 : 450, target: 'win:addressbar', shape: 'text' as const }
+      return { moves: prev?.win ? [bar] : [{ at: 0, target: 'dock:browser', shape: 'pointer' }, bar], clickAt: prev?.win ? 300 : 650 }
+    }
+    if (kind === 'closeWindow') return { moves: [{ at: 0, target: 'win:close', shape: 'pointer' }], clickAt: 250 }
+    return null
+  },
   autoFocus: () => undefined,
 
   mount(root, props) {
@@ -119,6 +153,7 @@ const actor = defineActor<Kind, MacScreenStep, MacScreenProps, MacScreenState, T
       `<div class="ms-menubar"><span class="ms-logo">${APPLE}</span><b class="ms-app"></b>${MENUS.map((m) => `<span class="ms-menu">${m}</span>`).join('')}` +
       `<span class="ms-fill"></span><span class="ms-status">${WIFI}${BATTERY}${CONTROL}</span><span class="ms-time"></span></div>` +
       `<div class="ms-items">${desktop.map((d) => `<div class="ms-item" data-name="${kit.esc(d.name)}">${itemIcon(d.kind)}<span>${kit.esc(d.name)}</span></div>`).join('')}</div>` +
+      WINDOW_HTML +
       `<div class="ms-dockbox"><div class="ms-dock">${dock
         .map((e) => `<div class="ms-dock-item" data-app="${e.app}" data-keep="${e.running ? 1 : 0}"><i style="background:${APPS[e.app].bg}">${APPS[e.app].glyph}</i><u></u></div>`)
         .join('')}${dock.some((e) => e.app === 'trash') ? '' : `<span class="ms-sep"></span><div class="ms-dock-item" data-app="trash" data-keep="0"><i style="background:${APPS.trash.bg}">${APPS.trash.glyph}</i><u></u></div>`}</div></div>` +
@@ -131,10 +166,39 @@ const actor = defineActor<Kind, MacScreenStep, MacScreenProps, MacScreenState, T
     const ptimeEl = root.querySelector<HTMLElement>('.ms-ptime')!
     const items = [...root.querySelectorAll<HTMLElement>('.ms-dock-item')]
     const start = actor.init!(props)
+    const win = root.querySelector<HTMLElement>('.ms-win')!
+    const wbody = win.querySelector<HTMLElement>('.ms-wbody')!
+    const winEls = { title: win.querySelector<HTMLElement>('.ms-wtitle')!, url: win.querySelector<HTMLElement>('.ms-url')!, fav: win.querySelector<HTMLElement>('.ms-fav')! }
+    // 視窗裡的網頁:browser 演員(第一次開視窗時才掛上),畫面照狀態的網頁素材代號畫
+    let page: { inst: ActorInstance<unknown>; def: AnyActor } | null = null
+    const drawPage = (w: MacWindow, ms: number): void => {
+      const def = ACTORS.browser
+      if (!def) return
+      if (!page) page = { inst: def.mount(wbody, { look: 'card', fill: true, chrome: false, site: w.site, url: '' }) as ActorInstance<unknown>, def }
+      const bs = def.init!({ look: 'card', fill: true, chrome: false, site: w.site, url: '' })
+      page.inst.render({ events: [], view: { state: bs, prev: bs, ev: null } } as ActorFrame<unknown>, ms)
+    }
 
     return {
-      render(frame) {
-        const st = (frame.view as ActorView<MacScreenState> | null)?.state ?? start
+      render(frame, ms) {
+        const view = frame.view as ActorView<MacScreenState> | null
+        const st = view?.state ?? start
+        // 視窗:開(從無到有)淡入並由下往上浮起,關(從有到無)反過來;換頁(視窗一直開著)不做動畫
+        const w = st.win ?? view?.prev.win ?? null
+        const ev = view?.ev && ('browse' in (view.ev.step as object) || 'closeWindow' in (view.ev.step as object)) ? view.ev : null
+        const opening = !!st.win && !view?.prev.win
+        const closing = !st.win && !!view?.prev.win
+        const t = ev && (opening || closing) ? kit.ease.inOutCubic(kit.progress(ev.local, 0, WIN_MS - (closing ? 150 : 0))) : 1
+        const shown = !w ? 0 : closing && ev ? 1 - t : closing ? 0 : opening && ev ? t : 1
+        win.hidden = shown <= 0
+        win.style.opacity = shown.toFixed(3)
+        win.style.transform = shown < 1 ? `translateY(${((1 - shown) * 2.5).toFixed(2)}em) scale(${(0.97 + 0.03 * shown).toFixed(3)})` : ''
+        if (w) {
+          kit.setIf(winEls.title, 'text', w.title)
+          kit.setIf(winEls.url, 'text', w.url)
+          winEls.fav.style.background = w.color
+          if (shown > 0) drawPage(w, ms)
+        }
         kit.setIf(appEl, 'text', st.appName)
         kit.setIf(timeEl, 'text', st.time)
         kit.setIf(ptimeEl, 'text', clockOf(st.time))
@@ -147,6 +211,10 @@ const actor = defineActor<Kind, MacScreenStep, MacScreenProps, MacScreenState, T
         if (name === 'window') return root.querySelector<HTMLElement>('.ms-desk')
         if (name === 'menubar') return root.querySelector<HTMLElement>('.ms-menubar')
         if (name === 'dock') return root.querySelector<HTMLElement>('.ms-dock')
+        if (name === 'win') return win.hidden ? null : win
+        if (name === 'win:addressbar') return win.hidden ? null : win.querySelector<HTMLElement>('.ms-addr')
+        if (name === 'win:close') return win.hidden ? null : win.querySelector<HTMLElement>('.ms-dots .r')
+        if (name === 'win:content') return win.hidden ? null : wbody
         const d = /^dock:(.+)$/.exec(name)
         if (d) return items.find((i) => i.dataset.app === d[1]) ?? null
         const m = /^item:(.+)$/.exec(name)

@@ -46,10 +46,8 @@ import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
 import { webSize } from '../../webSize'
-import { isNarrowSafe } from '../../flatStage'
 import { browserLoader, loadRemoteSites } from './siteModules'
 import { isForwarded, markHandled, markLive, takeOver, watchSurface } from '../../liveSurface'
-import { PHONE_HOME, PHONE_STATUS } from '../../phoneFrame'
 
 // ---------- 網頁素材 ----------
 
@@ -234,6 +232,8 @@ export interface BrowserProps {
   contentMaxWidth?: number
   /** 瀏覽器視窗外框的最大寬度(像素);視窗寬度超過時鎖在這個寬度並靠左,窄畫面維持滿寬;沒寫維持原行為。不影響手機外框 */
   maxWidth?: number
+  /** false = 只畫網頁內容區(沒有標題列、紅黃綠、網址列、視窗外框),給外面已經有視窗的地方嵌入用(mac-screen 的桌面視窗);沒寫或 true 維持原本的瀏覽器視窗 */
+  chrome?: boolean
 }
 /** props.maxWidth 要是大於 0 的有限數字 */
 export const validMaxWidth = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
@@ -342,6 +342,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     if (!hasSite(site)) throw new Error(`browser 的 props.site:${SITE_IDS.includes(site) ? `版本「${site}」還沒下載(先呼叫演員的 load)` : `找不到版本「${site}」(有:${SITE_IDS.join('、')})`}`)
     const width = props.width ?? 'desktop'
     if (!isWidth(width)) throw new Error(`browser 的 props.width 要是 phone、tablet 或 desktop`)
+    if (props.chrome !== undefined && typeof props.chrome !== 'boolean') throw new Error('browser 的 props.chrome 要寫 true 或 false')
     if (props.maxWidth !== undefined && !validMaxWidth(props.maxWidth)) throw new Error('browser 的 props.maxWidth 要是大於 0 的數字(像素)')
     return { site, width, scroll: 'top', clicks: [], loads: 0 }
   },
@@ -395,18 +396,17 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     if (kind === 'fill') {
       const plan = fillPlan((step as StepOf<'fill'>).fill)
       // 滑鼠依序移到每個欄位;點一下第一個欄位再開始打字
-      return { moves: plan.map((f) => ({ at: Math.max(150, f.at - 550), target: `sel:${f.sel}` })), clickAt: plan[0].at - 100 }
+      return { moves: plan.map((f) => ({ at: Math.max(150, f.at - 550), target: `sel:${f.sel}`, shape: 'text' as const })), clickAt: plan[0].at - 100 }
     }
-    if (kind === 'go') return { moves: [{ at: 150, target: `sel:a[href="#${(step as StepOf<'go'>).go}"]` }], clickAt: T.clickAt }
+    if (kind === 'go') return { moves: [{ at: 150, target: `sel:a[href="#${(step as StepOf<'go'>).go}"]`, shape: 'pointer' }], clickAt: T.clickAt }
     return null
   },
 
   mount(root, props) {
     root.classList.add('A-browser')
-    root.innerHTML = `<div class="bw-window"><div class="bw-screen">${PHONE_STATUS}<div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="bw-tab"><span class="bw-tab-title"></span></div><div class="bw-url"></div></div><div class="bw-view"><div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div></div>${PHONE_HOME}</div></div>`
+    root.innerHTML = `<div class="bw-window"><div class="bw-screen"><div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="bw-tab"><span class="bw-tab-title"></span></div><div class="bw-url"></div></div><div class="bw-view"><div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div></div></div></div>`
     const $ = <E extends HTMLElement>(s: string): E => root.querySelector<E>(s)!
     const win = $('.bw-window')
-    const screen = $('.bw-screen')
     const tab = $('.bw-tab')
     const tabTitle = $('.bw-tab-title')
     const url = $('.bw-url')
@@ -420,6 +420,8 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const card = board || props.look === 'card'
     if (card) root.classList.add('card')
     if (props.fill) root.classList.add('fill')
+    // chrome: false:只畫網頁內容區(沒有視窗標題列、紅黃綠、網址列,也沒有視窗外框),給外面已經有視窗的地方嵌入用
+    if (props.chrome === false) root.classList.add('no-chrome')
     if (props.maxWidth !== undefined) {
       root.classList.add('has-max-w')
       root.style.setProperty('--bw-max-w', `${props.maxWidth}px`)
@@ -570,11 +572,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       render(frameData, ms) {
         last = () => this.render(frameData, ms)
         fit?.()
-        // card:手機(短邊窄)畫成手機,桌機畫瀏覽器視窗
-        const phone = card && !board && isNarrowSafe(root)
-        root.classList.toggle('as-phone', phone)
-        win.classList.toggle('pf-phone', phone)
-        screen.classList.toggle('pf-screen', phone)
+        // 窄畫面只做響應式排版(網頁依真的寬度排);手機外觀交給 phone-frame 演員包覆,這裡不再自動變手機
         const v = frameData.view
         if (!v || !v.state) return
         let { state } = v
@@ -601,14 +599,13 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // card:網頁的寬高就是這塊畫面在螢幕上的大小(舞台縮放倍率乘回來),版面跟著真的螢幕寬度走
         const canvas = card ? root.closest<HTMLElement>('.live-stage') : null
         const shrink = canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 1
-        // 畫成手機時機身比較窄:網頁至少照 320 寬排版(再窄一般網頁會擠壞),整頁等比縮進螢幕
         // 浮動 AI 外框(ai-float)的基底:桌面寬度不設 1280 上限,跟著畫面寬度
         const fills = !board && state.width === 'desktop' && !!root.closest('.A-ai-float')
-        const across = phone ? Math.max(320, vw * shrink) : fills ? vw * shrink : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
+        const across = fills ? vw * shrink : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
         const lw = card ? across : kit.lerp(from.w, to.w, wp)
-        const lh = card ? (phone ? (vh * across) / (vw || 1) : vh * shrink) : kit.lerp(from.h, to.h, wp)
+        const lh = card ? vh * shrink : kit.lerp(from.h, to.h, wp)
         const m = card ? 0 : kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)
-        const scale = card ? (phone ? vw / lw || 1 : 1 / (shrink || 1)) : vw && vh ? Math.min((vw - m) / lw, (vh - m) / lh) : 1
+        const scale = card ? 1 / (shrink || 1) : vw && vh ? Math.min((vw - m) / lw, (vh - m) / lh) : 1
         scaleNow = scale
         kit.css(frame, {
           width: `${lw.toFixed(1)}px`,

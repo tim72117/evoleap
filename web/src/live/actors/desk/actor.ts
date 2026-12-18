@@ -298,8 +298,8 @@ const actor = defineActor<DeskKind, DeskStep, DeskProps, DeskState, DeskTarget>(
   cursor(kind, s): CursorPlan | null {
     if (kind === 'open') return { moves: [{ at: 100, target: `item:${s.open}` }], clickAt: CLICK }
     if (kind === 'launch') return { moves: [{ at: 100, target: 'launcher' }], clickAt: CLICK }
-    if (kind === 'signin') return { moves: [{ at: 100, target: 'signin' }], clickAt: CLICK }
-    if (kind === 'answer') return { moves: [{ at: 100, target: `option:${s.answer}` }], clickAt: CLICK }
+    if (kind === 'signin') return { moves: [{ at: 100, target: 'signin', shape: 'pointer' }], clickAt: CLICK }
+    if (kind === 'answer') return { moves: [{ at: 100, target: `option:${s.answer}`, shape: 'pointer' }], clickAt: CLICK }
     return null
   },
 

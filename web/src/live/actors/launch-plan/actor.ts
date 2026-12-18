@@ -28,7 +28,7 @@ export default defineActor<Kind, Step, Record<string, unknown>, PlanState, strin
   autoFocus: () => false,
   cursor(kind, step) {
     const target = kind === 'put' ? `put:${step.put}:${step.to}` : kind === 'save' ? `save:${step.save}` : kind
-    return { moves: [{ at: 120, target }], clickAt: 200 }
+    return { moves: [{ at: 120, target, shape: 'pointer' }], clickAt: 200 }
   },
   init: initState,
   apply: applyStep,

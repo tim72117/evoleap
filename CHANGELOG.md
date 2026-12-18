@@ -2,6 +2,31 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.0] - 2026-12-18
+
+launch 0.3「AI 幫你把關」改用 VS Code 浮動演員與 Mac 基底,浮動工具可停靠在基底、虛擬滑鼠有游標型式,瀏覽器不再自動變手機外觀。沒有資料庫結構變更。**不相容變更**:移除 ai-float 的 `avoid`(`props.avoid`、`tools[].avoid`)與瀏覽器演員在窄螢幕自動變手機外觀。
+
+### 不相容變更
+
+- ai-float 移除 `avoid`、`tools[].avoid`(`shrink`):浮動面板只浮在基底上方、不推擠基底;腳本仍寫 `avoid` 會被 `check-script-interface` 報 unknown-prop。正式機的 `l0/0.intro`、`vibe-coding/fc-3.2-ai` 的 `avoid` 已在草稿移除,**部署前要發布那兩份草稿**。
+- browser 演員不再在窄螢幕自動畫成手機(移除 `as-phone`、`pf-phone`);要手機外觀改用新演員 `phone-frame` 包覆。受影響的腳本見 ISS-39(`l0/0.0-tools`、`launch/0.1`、`full-course/27.4-ai` 已發布;`l0/0.2-site`、`claude-code/11-ai`、`launch/2.4`、`launch/2.6`、`software/1.7-ai` 為草稿)。
+
+### 新增
+
+- ai-float:工具可停靠在基底展示區(`tools[].dock`、動作 `toolDock`/`toolFloat`,位置與寬高一起過渡);停靠中的工具列圖示標色且不可點;AI 面板與停靠的工具共存;`asks.*.result` 可寫 `{ "tool": … }`;手機窄版面板約 38% 高、停靠區讓出面板高度。
+- editor:`look: "vscode"` 加 `props.git`——檔案總管、原始檔控制(暫存/變更、提交)、Git 圖表、終端機(`git status` 等);窄版(<400px)縮側欄;commit 後終端機舊輸出變淡。git 邏輯與 fc2-git 共用 `fc2-git/core.ts`。
+- mac-screen:桌面瀏覽器視窗(`browse`、`closeWindow`,內嵌 `browser` 的 `chrome: false`)、手機版視窗層級修正、內部字級上限;browser 新增 `chrome` 欄位。
+- 新演員 `phone-frame`:包覆另一位演員畫成手機外觀。
+- 虛擬滑鼠游標型式(`CursorShape`:箭頭、輸入、手指、抓取),各演員的 `cursor()` 依目標給型式。
+- flat 舞台統一替右側浮動工具列保留空間(`safeArea.reserve.tools`)。
+- 腳本旁白工具:`voice.mjs --draft --batch` 可批次錄製草稿腳本,草稿模式印出 `draft-push` 上傳指令。
+- 首頁卡片下方文字改為描述優先、草稿標籤;launch 0.3 封面;三個新聞示意頁(`news-uber-dr`、`news-uber-hunton`、`news-claude-map`)。
+
+### 變更
+
+- 字幕層級高於演員層(`.vp-caption` z-index 2);mac-screen 演員自成層疊情境。
+- 互動模式的呼吸光圈略過已停靠的工具鈕。
+
 ## [0.98.0] - 2026-12-18
 
 單課頁拿掉上一課、下一課,Claude Code 的課改用一般課程頁,並修正 0.96.0、0.97.0 在 CI 上變紅的端對端測試。沒有資料庫結構變更;沒有對外的公開符號變更(移除的是站內元件與介面文字)。

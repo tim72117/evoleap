@@ -552,7 +552,7 @@ const actor = defineActor<Kind, Step, Props, HelperState, string>({
       draw: typeof step.draw === 'string' ? `tool:${step.draw}` : undefined,
     }
     const target = to[kind]
-    return target ? { moves: [{ at: 150, target }], clickAt: TAP_AT } : null
+    return target ? { moves: [{ at: 150, target, shape: kind === 'press' ? undefined : 'pointer' }], clickAt: TAP_AT } : null
   },
 
   mount(root, props) {

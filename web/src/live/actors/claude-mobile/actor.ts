@@ -145,7 +145,7 @@ const actor = defineActor<MobileKind, MobileStep, MobileProps, MobileState, Mobi
 
   cursor(kind, s) {
     if (kind !== 'allow') return null
-    return { moves: [{ at: TAP.at, target: s.allow === false ? 'deny' : 'allow' }], clickAt: TAP.clickAt }
+    return { moves: [{ at: TAP.at, target: s.allow === false ? 'deny' : 'allow', shape: 'pointer' }], clickAt: TAP.clickAt }
   },
 
   mount(root, props) {

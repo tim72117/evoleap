@@ -9,10 +9,11 @@ import { kit } from '../../kit'
 import claudeDesktop from '../claude-desktop/actor'
 import { SPARK } from '../../aiAsks'
 import { webSize } from '../../webSize'
-import { safeSize } from '../../flatStage'
+import { safeSize, toolsReserved } from '../../flatStage'
+import { dockFontScale, dockProgress, dockRect, lerpRect, type Rect } from './dock'
 import { isForwarded, isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
 import { ensureActors } from '../lazy'
-import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, dockRoom, baseOf, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
+import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, baseOf, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolDocked, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
 import './actor.css'
 
 export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
@@ -48,6 +49,13 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
   apply: applyStep,
   duration: (kind, step, props, prev) => durationOf(kind, step, props, prev),
   autoFocus: () => undefined,
+  // 虛擬滑鼠:浮動按鈕、套用鈕是手指(pointer),輸入框是輸入游標(text),送出鈕是手指
+  cursor(kind) {
+    if (kind === 'aiOpen') return { moves: [{ at: 0, target: 'fab', shape: 'pointer' }], clickAt: 300 }
+    if (kind === 'aiSend') return { moves: [{ at: 0, target: 'prompt', shape: 'text' }, { at: 900, target: 'send', shape: 'pointer' }], clickAt: 1200 }
+    if (kind === 'aiApply') return { moves: [{ at: 0, target: 'apply', shape: 'pointer' }], clickAt: 300 }
+    return null
+  },
 
   mount(root, props) {
     const baseSpec = baseOf(props)
@@ -301,27 +309,38 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     }
 
     /** 工具列不要蓋到基底自己的按鈕(連網頁裡的):垂直置中會蓋到就往上或往下挪 */
+    /** 右側工具列要讓出的寬(版面像素;flat 舞台安全區已經讓過就是 0),停靠的矩形用 */
+    let reservePx = 0
     const avoid = (): void => {
-      // 工具列留在安全區內(flat 舞台:這一格就是安全區,不往外挪;其他舞台這一格左右有留白、又佔了大半個視窗時,才往外挪到視窗右緣),開合面板不移動
-      const box = wrap.getBoundingClientRect()
-      const scale = box.width / (wrap.offsetWidth || 1) || 1
-      const page = document.documentElement.clientWidth
-      const gap = !safeSize(root).flat && box.width > page * 0.6 ? Math.max(0, (page - box.right) / scale) : 0
-      bar.style.right = gap ? `calc(${-gap.toFixed(1)}px + max(0.4em, env(safe-area-inset-right)))` : ''
-      // session 側欄:面板所在區域夠寬才顯示(窄畫面與手機不顯示)
-      wrap.dataset.sessions = String(sessionsOn && wrap.clientWidth >= SESSIONS_MIN_PX)
-      // 浮動面板讓出工具列伸進這一格的寬度
-      const reserve = bar.offsetWidth + 14 - gap
-      root.style.setProperty('--af-reserve', `max(1em, calc(${reserve.toFixed(1)}px + env(safe-area-inset-right)))`)
-      // 基底讓出的寬度只看收合時的工具列:展開(出現文字)是浮在畫面上,不把基底往左擠。展開中就暫時收合量一次(同步量,不會畫出來)
+      // 開合面板不移動工具列。基底讓出的寬度只看收合時的工具列:展開(出現文字)是浮在畫面上,不把基底往左擠。展開中就暫時收合量一次(同步量,不會畫出來)
       let collapsedW = bar.offsetWidth
       if (bar.dataset.expanded === 'true') {
         bar.dataset.expanded = 'false'
         collapsedW = bar.offsetWidth
         bar.dataset.expanded = 'true'
       }
-      const collapsedReserve = collapsedW + 14 - gap
-      root.style.setProperty('--af-reserve-base', `max(1em, calc(${collapsedReserve.toFixed(1)}px + env(safe-area-inset-right)))`)
+      // session 側欄:面板所在區域夠寬才顯示(窄畫面與手機不顯示)
+      wrap.dataset.sessions = String(sessionsOn && wrap.clientWidth >= SESSIONS_MIN_PX)
+      const fs = safeSize(root).flat ? root.closest<HTMLElement>('.fs-root') : null
+      if (fs) {
+        // flat 舞台:工具列佔的寬度回報給舞台(--fs-tools-w),安全區自己讓出右側(腳本 safeArea.reserve.tools 為 "none" 時 --fs-tools 為 0);
+        // 工具列貼在安全區右緣外的保留區,基底與面板拿到的這一格已不含工具列,不再重複讓位
+        fs.style.setProperty('--fs-tools-w', collapsedW ? `${(collapsedW + 14).toFixed(1)}px` : '0px')
+        const reserved = toolsReserved(fs)
+        reservePx = reserved ? 0 : bar.offsetWidth + 14
+        root.style.setProperty('--af-reserve', reserved ? '1em' : `${(bar.offsetWidth + 14).toFixed(1)}px`)
+        root.style.setProperty('--af-reserve-base', reserved ? '0px' : `${(collapsedW + 14).toFixed(1)}px`)
+      } else {
+        // 縮放舞台(明寫 "scaled"、直式錄影):這一格左右有留白、又佔了大半個視窗時,工具列往外挪到視窗右緣
+        const box = wrap.getBoundingClientRect()
+        const scale = box.width / (wrap.offsetWidth || 1) || 1
+        const page = document.documentElement.clientWidth
+        const gap = box.width > page * 0.6 ? Math.max(0, (page - box.right) / scale) : 0
+        bar.style.right = gap ? `calc(${-gap.toFixed(1)}px + max(0.4em, env(safe-area-inset-right)))` : ''
+        reservePx = Math.max(0, collapsedW + 14 - gap)
+        root.style.setProperty('--af-reserve', `max(1em, calc(${(bar.offsetWidth + 14 - gap).toFixed(1)}px + env(safe-area-inset-right)))`)
+        root.style.setProperty('--af-reserve-base', `max(1em, calc(${(collapsedW + 14 - gap).toFixed(1)}px + env(safe-area-inset-right)))`)
+      }
       if (wrap.dataset.panel === 'true') return
       bar.style.marginTop = ''
       const buttons = find('button').filter(visible).map((b) => b.getBoundingClientRect()).filter((r) => r.width)
@@ -340,7 +359,6 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     }
     let busy = false
     /** 建議提問與浮動按鈕的位置都看基底現在的畫面:每次重畫,以及基底自己變了(學員點了網頁、切分頁)都重算 */
-    if (props.avoid === 'shrink' || tools.some((t) => t.avoid === 'shrink')) wrap.dataset.avoid = 'shrink'
     const refresh = (): void => {
       if (!state) return
       kit.setIf(foot, 'html', footHtml(state, busy))
@@ -355,6 +373,12 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
         const isOpen = on && (t.actor ? state.panel === t.pane && panelOn(t) : tool === t.pane)
         if (t.actor && isOpen) panelShown = true
         b.setAttribute('aria-expanded', String(isOpen))
+        // 停靠中:標色、不可點、不可聚焦(放開只由腳本的 toolFloat)
+        const inBase = isOpen && toolDocked(state, t.pane)
+        b.dataset.docked = String(inBase)
+        if (inBase) b.setAttribute('aria-disabled', 'true')
+        else b.removeAttribute('aria-disabled')
+        b.tabIndex = inBase ? -1 : 0
         b.classList.toggle('af-attend', !isOpen && on && !busy && !!t.when && find(t.when).some(visible))
       }
       // session 側欄的列(claude-desktop 每次重畫都換掉):可用鍵盤聚焦,hover 與聚焦樣式在 actor.css
@@ -363,30 +387,52 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
         r.setAttribute('role', 'button')
         if (r.classList.contains('on')) r.setAttribute('aria-current', 'true')
       }
-      toolClose.hidden = !tool && !panelShown
+      // 停靠中的工具常駐:不給關閉鈕,收起只由腳本(toolClose、toolFloat)
+      toolClose.hidden = (!tool && !panelShown) || (!!state.panel && toolDocked(state, state.panel))
       // toolbar: 'used' 的課:打開過 AI 面板、或開著任一獨立工具時才出現浮動工具列(工具開著卻沒有工具列,面板會蓋到右緣、也沒有地方切換)
       // 用 visibility 藏(不用 hidden):工具列藏著時仍佔位,基底讓出的寬度不會在它出現的那一刻突然縮窄
       q('.af-bar').dataset.off = String(props.toolbar === 'used' && !state.open && !state.chat.length && !state.panel && !tool && !panelShown)
       wrap.dataset.panel = String(!!tool || panelShown || wrap.dataset.open === 'true')
       avoid()
-      makeRoom(panelShown)
     }
-    /** avoid: shrink 的面板開著時:量面板佔的位置,基底(.af-base)的內距讓出同樣大小;寬畫面讓右邊,窄畫面(底部抽屜)讓下方 */
-    const makeRoom = (toolShown: boolean): void => {
-      let el: HTMLElement | null = null
-      // 置中的面板不讓位(基底從右邊縮的算法對置中沒有意義)
-      if (props.place === 'center') el = null
-      else if (wrap.dataset.open === 'true') el = props.avoid === 'shrink' ? panel : null
-      else if (toolShown && state?.panel) {
-        const t = tools.find((x) => x.pane === state!.panel)
-        el = t?.avoid === 'shrink' ? toolActors.get(t.pane)?.panel ?? null : null
+    // ---------- 停靠:工具面板從浮動位置飛到基底的展示區(FLIP:量起點與終點,位置與寬高一起過渡,字級跟著放大) ----------
+    const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const dockD = new Map<string, number>()
+    const docking = new Set<string>()
+    /** 展示區:flat 舞台是安全區(.fs-safe,已含 maxWidth、inset、右側工具列預留);否則是基底 host,窄畫面(底部抽屜)是整個基底區 */
+    const dockTarget = (): Rect => {
+      const box = wrap.getBoundingClientRect()
+      const sc = box.width / (wrap.offsetWidth || 1) || 1
+      const local = (r: DOMRect): Rect => ({ x: (r.left - box.left) / sc, y: (r.top - box.top) / sc, w: r.width / sc, h: r.height / sc })
+      const safe = safeSize(root).flat ? root.closest<HTMLElement>('[data-fs-safe]') : null
+      const area = safe ?? (wrap.clientWidth <= 640 ? baseHost.parentElement! : baseHost)
+      const r = dockRect({ x: 0, y: 0, w: wrap.offsetWidth, h: wrap.offsetHeight }, local(area.getBoundingClientRect()), reservePx)
+      // 窄畫面(底部抽屜):AI 面板開著時,停靠區讓出面板的高度,終端機與原始檔控制才看得到(寬畫面面板在側邊,不套用)
+      if (wrap.clientWidth <= 640 && wrap.dataset.open === 'true' && panel.offsetTop > r.y + 48) r.h = Math.min(r.h, panel.offsetTop - r.y)
+      return r
+    }
+    const placeDock = (pane: string, d: number): void => {
+      const rec = toolActors.get(pane)!
+      const el = rec.panel
+      const host = el.querySelector<HTMLElement>('.af-tool-host')!
+      dockD.set(pane, d)
+      el.dataset.docked = String(d > 0)
+      // 先拿掉自己加的位置,量浮動時原本的矩形
+      for (const k of ['left', 'top', 'width', 'height', 'right', 'bottom', 'marginInline'] as const) el.style[k] = ''
+      host.style.fontSize = '16px'
+      if (d <= 0) {
+        docking.delete(pane)
+        return
       }
-      const { r, b } = dockRoom({ width: wrap.clientWidth, height: wrap.clientHeight }, el ? { left: el.offsetLeft, top: el.offsetTop } : null)
-      wrap.style.setProperty('--af-dock-r', `${r}px`)
-      wrap.style.setProperty('--af-dock-b', `${b}px`)
+      docking.add(pane)
+      const from: Rect = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }
+      const to = dockTarget()
+      const r = lerpRect(from, to, d)
+      Object.assign(el.style, { left: `${r.x.toFixed(1)}px`, top: `${r.y.toFixed(1)}px`, width: `${r.w.toFixed(1)}px`, height: `${r.h.toFixed(1)}px`, right: 'auto', bottom: 'auto', marginInline: '0' })
+      host.style.fontSize = `${(16 * dockFontScale(from, to, d)).toFixed(2)}px`
     }
     // 視窗縮放、手機旋轉時面板位置會變:容器尺寸變了就重算(沒有 destroy 掛鉤,元素脫離文件後自己 disconnect)
-    const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => (root.isConnected ? refresh() : sizeWatch?.disconnect())) : null
+    const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => (root.isConnected ? (refresh(), [...docking].forEach((p) => placeDock(p, dockD.get(p) ?? 0))) : sizeWatch?.disconnect())) : null
     sizeWatch?.observe(wrap)
     const observer = new MutationObserver(() => refresh())
     const watched = new WeakSet<Node>()
@@ -455,7 +501,9 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
           rec.panel.style.opacity = vis.toFixed(3)
           rec.panel.style.transform = vis < 1 ? `translateY(${((1 - vis) * 2).toFixed(3)}em)` : 'none'
           rec.panel.inert = !(isOpen && on)
-          rec.inst.render(toolFrameAt(state, t.pane, kind === 'tool' ? ev!.p : null, bf, ms) as unknown as ActorFrame<unknown>, ms)
+          const dockHere = state.from.dock?.id === t.pane ? state.from.dock : null
+          placeDock(t.pane, dockProgress(state.docked.includes(t.pane), dockHere, dockHere && ev && (kind === 'toolDock' || kind === 'toolFloat') ? ev.local : null, reducedMotion()))
+          rec.inst.render(toolFrameAt(state, t.pane, kind === 'tool' || kind === 'aiApply' ? ev!.p : null, bf, ms) as unknown as ActorFrame<unknown>, ms)
         }
         chatHost.classList.toggle('dark', ai.dark ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
         const sending = kind === 'aiSend' && ev!.p < 1 ? sendAt(state, ev!.p) : null
@@ -529,11 +577,13 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
           const steps = [...(inner ? [{ base: inner }] : []), ...(state.open || !inner ? [{ aiClose: true }] : [])]
           return steps as unknown as ScriptStep[]
         }
+        // 停靠中的工具:工具列的圖示不可點,放開只由腳本的 toolFloat
+        if (name.startsWith('af:tool:') && toolDocked(state, name.slice(8))) return null
         const step = ((): Step | null => {
           if (name === 'af:open') return { aiOpen: true }
           const home = { base: { pane: state!.float.home }, auto: true }
-          if (name === 'af:tool-close') return state!.panel ? { toolClose: true } : openTool(state!) ? home : null
-          if (name.startsWith('af:tool:') && Object.hasOwn(state!.tools, name.slice(8))) return state!.panel === name.slice(8) ? { toolClose: true } : { toolOpen: name.slice(8) }
+          if (name === 'af:tool-close') return state!.panel && toolDocked(state!, state!.panel) ? null : state!.panel ? { toolClose: true } : openTool(state!) ? home : null
+          if (name.startsWith('af:tool:') && Object.hasOwn(state!.tools, name.slice(8))) return toolDocked(state!, name.slice(8)) ? null : state!.panel === name.slice(8) ? { toolClose: true } : { toolOpen: name.slice(8) }
           if (name.startsWith('af:tool:')) return openTool(state!) === name.slice(8) ? home : { base: { pane: name.slice(8) }, auto: true }
           if (name === 'af:send') return { aiSend: true, auto: true }
           // 學員選的提示詞直接帶入並送出;送過的只打開面板
@@ -546,7 +596,14 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
           }
           return null
         })()
-        if (!step) return (base.press?.(name)?.map((s) => ({ base: s, auto: true })) ?? null) as ScriptStep[] | null
+        if (!step) {
+          // 獨立工具上的操作(例如 editor 的原始檔控制按鈕):工具自己決定做什麼,轉成它的動作
+          for (const [pane, rec] of toolActors) {
+            const own = rec.inst.press?.(name)
+            if (own) return own.map((s) => ({ tool: { [pane]: s }, auto: true })) as unknown as ScriptStep[]
+          }
+          return (base.press?.(name)?.map((s) => ({ base: s, auto: true })) ?? null) as ScriptStep[] | null
+        }
         // 現在做不了(例如沒有待送出的提示詞、結果套用過了):不動
         return doable(state, step) ? [step as ScriptStep] : null
       },

@@ -140,6 +140,10 @@ A 層 10 份(課號請以 `FLAT-STAGE-SCRIPTS.md` §2 為準):如何獲利 1.12-
 - 舞台自動保留的項目**腳本不用寫**:標題列、PhaseBar(`phases` 有寫才佔)、控制列與字幕、手機底部工具列、`env(safe-area-inset-*)`、左側按鈕列(演員有 `controls` 時)。
 - 只有 `safeArea.maxWidth/inset/reserve` 是腳本層級的覆寫;**不放 per-演員**(不同演員要不同寬度,用演員自己的 `place` 在安全區內分配)。
 
+**已實作:右側浮動工具列的保留(2026-12-18)**——`flatStage.css` 的 `.fs-root` 新增 `--fs-tools-w`(工具列寬,ai-float 量到後寫回,量到前 `:has(.A-ai-float)` 預設 62px)、`--fs-tools-on`(1 或 0)、`--fs-tools`(兩者相乘);`.fs-safe` 的右緣 = `max(--fs-right + --fs-tools, 置中邊界)`。腳本 `safeArea.reserve.tools`:`"auto"`(預設)保留,`"none"` 不保留(`flatVars` 輸出 `--fs-tools-on: 0`;`checkFlatSpec`、`check-script-interface.mjs` 驗證)。工具列(`.fs-root .A-ai-float .af-bar`)貼安全區右緣外的那一條,演員拿到的安全區不含工具列;ai-float 在 flat 下 `--af-reserve` 固定 `1em`、`--af-reserve-base` 為 `0px`,不再重複讓位。`toolsReserved(fsRoot)`(flatStage.ts)讓演員讀這個設定。
+
+**已實作:ai-float 工具停靠(2026-12-18)**——獨立工具的面板可用 `toolDock` 飛到展示區:flat 舞台的展示區就是 `.fs-safe`(含 `safeArea.maxWidth`、`inset`;右側工具列預留 `--fs-tools` 已經從安全區扣掉,不再重複扣;`reserve.tools` 為 `"none"` 時由 ai-float 自己扣工具列的寬)。規則細節見 `actors/ai-float/INTERFACE.md`。
+
 ### 3.4 窄畫面與手機收斂規則(統一門檻)
 
 統一成**兩個**語意,而不是現在的 560/600/640/700/820 混用(§1.5-1):

@@ -389,8 +389,8 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
     if (kind === 'drag' && prev?.temp?.selected) {
       return {
         moves: [
-          { at: 150, target: `file:${baseOf(prev.temp.selected)}` },
-          { at: T.dragGo, target: `file:${(step as StepOf<'drag'>).drag}` },
+          { at: 150, target: `file:${baseOf(prev.temp.selected)}`, shape: 'grab' },
+          { at: T.dragGo, target: `file:${(step as StepOf<'drag'>).drag}`, shape: 'grab' },
         ],
         clickAt: T.dragGo + T.dragMove,
       }

@@ -83,6 +83,8 @@ export type SafeAreaSpec = {
   maxWidth?: number | 'none'
   /** 額外內距,疊加在舞台自動讓開的標題列、進度列、控制列之上 */
   inset?: { top?: number; right?: number; bottom?: number; left?: number }
+  /** 舞台統一替右側浮動工具列(ai-float 的 .af-bar)保留的空間;tools: "auto"(預設)= 有 ai-float 且工具列顯示時,安全區右側讓出工具列的寬;"none" = 不保留(工具列壓在安全區內) */
+  reserve?: { tools?: 'auto' | 'none' }
 }
 
 /** 舞台腳本(JSON) */
@@ -145,9 +147,15 @@ export interface Hotspot<S = ActorStepLoose> {
   glyph?: string
 }
 
-/** 虛擬滑鼠:要移動的時間表(時間相對於動作開始),最後一點到達後點擊 */
+/** 虛擬滑鼠的游標型式:arrow 箭頭(預設)、text 輸入游標(I 字形,輸入框、程式碼區)、pointer 手指(按鈕、連結)、grab 抓取(拖曳) */
+export type CursorShape = 'arrow' | 'text' | 'pointer' | 'grab'
+
+/**
+ * 虛擬滑鼠:要移動的時間表(時間相對於動作開始),最後一點到達後點擊。
+ * 游標型式由演員依目標物件給(`shape`):滑鼠移到那一點之後換成該型式,沒寫就是箭頭。
+ */
 export interface CursorPlan {
-  moves: { at: number; target: string }[]
+  moves: { at: number; target: string; shape?: CursorShape }[]
   clickAt: number
 }
 

@@ -45,7 +45,7 @@ export default defineActor<Kind, Step, Record<string, unknown>, PlanState, strin
   duration: (kind) => DURATION[kind],
   autoFocus: () => false,
   cursor(kind, step) {
-    return { moves: [{ at: 120, target: kind === 'scenario' ? `scenario:${step.scenario}` : kind }], clickAt: 200 }
+    return { moves: [{ at: 120, target: kind === 'scenario' ? `scenario:${step.scenario}` : kind, shape: 'pointer' }], clickAt: 200 }
   },
   init: initState,
   apply: applyStep,

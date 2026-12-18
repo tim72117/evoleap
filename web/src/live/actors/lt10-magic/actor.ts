@@ -417,7 +417,7 @@ const actor = defineActor<MagicKind, MagicStep, MagicProps, MagicState, string>(
       reload: 'reload',
     }
     const target = to[kind]
-    return target ? { moves: [{ at: 150, target }], clickAt: TAP_AT } : null
+    return target ? { moves: [{ at: 150, target, shape: kind === 'press' || kind === 'reload' ? 'pointer' : undefined }], clickAt: TAP_AT } : null
   },
 
   mount(root, props) {

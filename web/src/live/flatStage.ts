@@ -63,9 +63,16 @@ export function checkFlatSpec(script: Pick<StageScript, 'stage' | 'safeArea'>): 
   if (stage !== undefined && stage !== 'flat' && stage !== 'scaled') throw new Error(`stage 只能寫 "flat" 或 "scaled",不是 ${JSON.stringify(stage)}`)
   if (safeArea === undefined) return
   if (stage !== 'flat') throw new Error('safeArea 只有 "stage": "flat" 才用得到')
-  if (!safeArea || typeof safeArea !== 'object' || Array.isArray(safeArea)) throw new Error('safeArea 要寫成物件 { maxWidth?, inset? }')
+  if (!safeArea || typeof safeArea !== 'object' || Array.isArray(safeArea)) throw new Error('safeArea 要寫成物件 { maxWidth?, inset?, reserve? }')
   const a = safeArea as Record<string, unknown>
-  for (const k of Object.keys(a)) if (k !== 'maxWidth' && k !== 'inset') throw new Error(`safeArea 不認得欄位「${k}」(只有 maxWidth、inset)`)
+  for (const k of Object.keys(a)) if (k !== 'maxWidth' && k !== 'inset' && k !== 'reserve') throw new Error(`safeArea 不認得欄位「${k}」(只有 maxWidth、inset、reserve)`)
+  if (a.reserve !== undefined) {
+    if (!a.reserve || typeof a.reserve !== 'object' || Array.isArray(a.reserve)) throw new Error('safeArea.reserve 要寫成 { tools?: "auto" | "none" }')
+    for (const [k, v] of Object.entries(a.reserve as Record<string, unknown>)) {
+      if (k !== 'tools') throw new Error(`safeArea.reserve 不認得「${k}」(只有 tools)`)
+      if (v !== 'auto' && v !== 'none') throw new Error(`safeArea.reserve.tools 只能寫 "auto" 或 "none",不是 ${JSON.stringify(v)}`)
+    }
+  }
   if (a.maxWidth !== undefined && a.maxWidth !== 'none' && !(typeof a.maxWidth === 'number' && a.maxWidth > 0)) throw new Error('safeArea.maxWidth 要是正數(px)或 "none"')
   if (a.inset !== undefined) {
     if (!a.inset || typeof a.inset !== 'object' || Array.isArray(a.inset)) throw new Error('safeArea.inset 要寫成 { top?, right?, bottom?, left? }(px)')
@@ -84,7 +91,14 @@ export function flatVars(spec: SafeAreaSpec | undefined): Record<string, string>
     const v = spec?.inset?.[k]
     if (v !== undefined) vars[`--fs-inset-${k}`] = `${v}px`
   }
+  // 右側浮動工具列的保留:預設 auto(有 ai-float 且工具列顯示就讓出);"none" 不讓出(--fs-tools 變 0)
+  if (spec?.reserve?.tools === 'none') vars['--fs-tools-on'] = '0'
   return vars
+}
+
+/** 這個頁面根節點(.fs-root)有沒有替右側浮動工具列保留空間(腳本 safeArea.reserve.tools 不是 "none") */
+export function toolsReserved(fsRoot: Element): boolean {
+  return getComputedStyle(fsRoot).getPropertyValue('--fs-tools-on').trim() !== '0'
 }
 
 // ---------- 演員讀安全區(取代 window.innerWidth 等) ----------

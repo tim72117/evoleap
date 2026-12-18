@@ -5,7 +5,7 @@ import type { ComponentType, ReactNode } from 'react'
 //   covers/<課程id>.tsx          → 整門課「規劃中」卡片的封面
 // 檔案 default export 一個元件,收 CoverProps,務必把 children 渲染進封面(狀態標籤在裡面)。
 // 沒有檔案的課照舊用自動產生的海報(PosterCover)。範例與寫法見 covers/README.md。
-export type CoverProps = { id: string; title: string; summary?: string; mark?: string; children?: ReactNode }
+export type CoverProps = { id: string; title: string; seoTitle?: string; summary?: string; mark?: string; children?: ReactNode }
 
 const mods = import.meta.glob<{ default: ComponentType<CoverProps> }>('./**/*.tsx', { eager: true })
 

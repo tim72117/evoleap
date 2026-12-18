@@ -443,10 +443,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
   // 需要虛擬滑鼠的動作:回傳移動的時間表(時間相對於這個動作開始)
   cursor(kind, step): CursorPlan | null {
     const click = clickTarget(kind, step)
-    if (click) return { moves: [{ at: CLICK.at, target: click }], clickAt: CLICK.clickAt }
+    if (click) return { moves: [{ at: CLICK.at, target: click, shape: 'pointer' }], clickAt: CLICK.clickAt }
     if (kind !== 'choose') return null
     const plan = choosePlan(step as StepOf<'choose'>)
-    return { moves: plan.moves.map((m) => ({ at: m.at, target: m.target })), clickAt: plan.clickAt }
+    return { moves: plan.moves.map((m) => ({ at: m.at, target: m.target, shape: 'pointer' as const })), clickAt: plan.clickAt }
   },
 
   mount(root, props) {

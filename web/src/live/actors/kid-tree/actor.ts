@@ -391,8 +391,8 @@ const actor = defineActor<Kind, Step, Props, TreeState, Target>({
     if (kind === 'put' && step.put) {
       return {
         moves: [
-          { at: 150, target: `node:${step.put}` },
-          { at: 850, target: prev ? slotOf(prev.kids, step.put, step.parent ?? 'root', step.index ?? 0) : `slot:${step.parent ?? 'root'}:${step.index ?? 0}` },
+          { at: 150, target: `node:${step.put}`, shape: 'grab' },
+          { at: 850, target: prev ? slotOf(prev.kids, step.put, step.parent ?? 'root', step.index ?? 0) : `slot:${step.parent ?? 'root'}:${step.index ?? 0}`, shape: 'grab' },
         ],
         clickAt: TAP_MOVE,
       }
