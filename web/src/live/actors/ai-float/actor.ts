@@ -16,6 +16,9 @@ import { ensureActors } from '../lazy'
 import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, baseOf, durationOf, initState, inlineAsk, KINDS, awayAt, openTool, panelPose, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolDocked, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
 import './actor.css'
 
+/** 手機寬度:視窗不超過這個值(扣左右留白後安全區 ≤ 640px)就不為右側工具列保留位置 */
+const MOBILE_MAX_PX = 664
+
 export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
 
 /** 腳本裡所有 ai-float 用到的基底演員與獨立工具演員 */
@@ -311,6 +314,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     /** 工具列不要蓋到基底自己的按鈕(連網頁裡的):垂直置中會蓋到就往上或往下挪 */
     /** 右側工具列要讓出的寬(版面像素;flat 舞台安全區已經讓過就是 0),停靠的矩形用 */
     let reservePx = 0
+    let wasMobile = false
     const avoid = (): void => {
       // 開合面板不移動工具列。基底讓出的寬度只看收合時的工具列:展開(出現文字)是浮在畫面上,不把基底往左擠。展開中就暫時收合量一次(同步量,不會畫出來)
       let collapsedW = bar.offsetWidth
@@ -324,12 +328,18 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       const fs = safeSize(root).flat ? root.closest<HTMLElement>('.fs-root') : null
       if (fs) {
         // flat 舞台:工具列佔的寬度回報給舞台(--fs-tools-w),安全區自己讓出右側(腳本 safeArea.reserve.tools 為 "none" 時 --fs-tools 為 0);
-        // 工具列貼在安全區右緣外的保留區,基底與面板拿到的這一格已不含工具列,不再重複讓位
-        fs.style.setProperty('--fs-tools-w', collapsedW ? `${(collapsedW + 14).toFixed(1)}px` : '0px')
-        const reserved = toolsReserved(fs)
-        reservePx = reserved ? 0 : bar.offsetWidth + 14
+        // 工具列貼在安全區右緣外的保留區,基底與面板拿到的這一格已不含工具列,不再重複讓位。
+        // 手機(視窗 ≤ 664px,扣掉左右留白後安全區 ≤ 640px)不保留右側的位置:工具列浮在基底上面(基底撐滿),
+        // 面板與浮動工具仍用 --af-reserve 排在工具列左邊
+        // 還沒排好版(寬度 0)就沿用上一次的判斷,不把桌機誤當手機
+        if (fs.clientWidth > 0) wasMobile = fs.clientWidth <= MOBILE_MAX_PX
+        const mobile = wasMobile
+        fs.style.setProperty('--fs-tools-w', collapsedW && !mobile ? `${(collapsedW + 14).toFixed(1)}px` : '0px')
+        const reserved = toolsReserved(fs) && !mobile
+        // 停靠的工具寬度 = 基底的寬度:基底不讓位(安全區已讓過,或手機基底撐滿)時,停靠區也不再扣工具列
+        reservePx = reserved || mobile ? 0 : bar.offsetWidth + 14
         root.style.setProperty('--af-reserve', reserved ? '1em' : `${(bar.offsetWidth + 14).toFixed(1)}px`)
-        root.style.setProperty('--af-reserve-base', reserved ? '0px' : `${(collapsedW + 14).toFixed(1)}px`)
+        root.style.setProperty('--af-reserve-base', reserved || mobile ? '0px' : `${(collapsedW + 14).toFixed(1)}px`)
       } else {
         // 縮放舞台(明寫 "scaled"、直式錄影):這一格左右有留白、又佔了大半個視窗時,工具列往外挪到視窗右緣
         const box = wrap.getBoundingClientRect()
