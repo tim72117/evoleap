@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ACTORS } from '../index'
 import { ensureActors } from '../lazy'
 import { defineActor, type AnyActor } from '../../types'
-import { applyStep, baseFrameAt, baseState, chatAt, closeStep, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
+import { awayAt, panelPose, EXIT_MS, ENTER_MS, TOGGLE_MS, applyStep, baseFrameAt, baseState, chatAt, closeStep, usesChatMode, initState, inlineAsk, sendAt, showsBaseAsk, durationOf, unsent, asking, openTool, toolFrameAt, KINDS, type AiFloatProps, type AiFloatState, type Kind } from './model'
 import actor from './actor'
 import macScreen from '../mac-screen/actor'
 import { askRequest, type AdsState } from '../ads-console/model'
@@ -242,12 +242,74 @@ describe('ai-float 預設基底', () => {
 
 describe('ai-float 窄畫面樣式(CSS 結構)', () => {
   const readCss = async (): Promise<string> => ((await import(/* @vite-ignore */ `${'node:'}fs`)) as { readFileSync(p: URL, enc: string): string }).readFileSync(new URL('./actor.css', import.meta.url), 'utf8')
-  it('手機:AI 面板是矮的底部面板(約 38%),獨立工具面板仍 82%;晶片顯示;標題路徑單行省略', async () => {
+  it('手機:AI 面板近滿高(基底高度減 3.5em,四角圓角、離底 0.5em),獨立工具面板仍 82%;晶片顯示;標題路徑單行省略', async () => {
     const css = await readCss()
-    expect(css).toMatch(/\.A-ai-float \.af-panel \{ height: 38%;/)
+    expect(css).toMatch(/\.A-ai-float \.af-panel \{ bottom: 0\.5em; height: calc\(100% - 3\.5em\);[^}]*border-radius: 1\.6em;/)
     expect(css).toMatch(/\.af-panel, \.A-ai-float \.af-tool-panel \{[^}]*height: 82%/)
+    expect(css).toMatch(/\.af-panel \{ bottom: 0\.5em; height: calc\(100% - 3\.5em\);[^}]*box-shadow/)
+    // Safari 不支援 overflow-clip-margin:不可依賴它(工具列畫在 wrap 右緣外)
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('overflow-clip-margin')
+    expect(css).toMatch(/\.af-wrap \{[^}]*overflow: visible/)
+    expect(css).toMatch(/\.af-base \{[^}]*clip-path: inset\(-4em\)/)
+    expect(css).toMatch(/\.fs-root \.A-ai-float \.af-bar \{ right: calc\(0\.4em - var\(--fs-tools/)
     expect(css).toMatch(/\.ios \.cd-bar \.cd-folder \{ display: inline-flex/)
     expect(css).toMatch(/\.ios \.cd-bar \.cm-model \{ display: inline;/)
     expect(css).toMatch(/\.cd-sessMeta \{[^}]*white-space: nowrap; text-overflow: ellipsis/)
+  })
+})
+
+describe('ai-float 面板開關與手機自動滑出', () => {
+  const st = (open: boolean, cat: 'chat' | 'work' | undefined, prevCat: 'chat' | 'work' | undefined, wasOpen = true): AiFloatState => {
+    const s = initState({})
+    return { ...s, open, from: { ...s.from, open: wasOpen, cat, prevCat } }
+  }
+  it('桌機(narrow=false)開關動畫與以前相同:淡入淡出 + translateY,沒有右滑', () => {
+    expect(panelPose(false, true, ENTER_MS / 2)).toMatchObject({ slide: 0 })
+    const c = panelPose(false, true, ENTER_MS / 2)
+    expect(c.lift).toBeCloseTo((1 - c.shown) * 2)
+    expect(panelPose(false, true, ENTER_MS)).toEqual({ shown: 0, lift: 2, slide: 0 })
+    expect(panelPose(true, false, 0)).toEqual({ shown: 0, lift: 2, slide: 0 })
+    expect(panelPose(true, false, ENTER_MS)).toEqual({ shown: 1, lift: 0, slide: 0 })
+    expect(panelPose(true, true, 50).shown).toBe(1)
+    expect(panelPose(false, true, null).shown).toBe(0)
+  })
+  it('手機(narrow=true)收起:easeIn 往右滑出並淡出,退完才 hidden;打開同桌機', () => {
+    const mid = panelPose(false, true, EXIT_MS / 2, true)
+    expect(mid.slide).toBeGreaterThan(0)
+    expect(mid.slide).toBeLessThan(0.5)
+    expect(mid.shown).toBeCloseTo(1 - mid.slide)
+    expect(panelPose(false, true, EXIT_MS, true)).toEqual({ shown: 0, lift: 0, slide: 1 })
+    expect(panelPose(true, false, 0, true)).toEqual(panelPose(true, false, 0))
+  })
+  it('awayAt:桌機永遠 0;手機依最近一步的種類(聊天在前、工具/基底退右側);同類連續不重複動畫', () => {
+    for (const s of [st(true, 'work', 'chat'), st(true, 'chat', 'work'), st(true, 'work', 'work')]) expect(awayAt(false, s, 100, 1000)).toBe(0)
+    expect(awayAt(true, st(true, 'chat', 'chat'), null, 0)).toBe(0)
+    expect(awayAt(true, st(true, 'work', 'work'), 50, 1000)).toBe(1) // 工具接工具:一直在右邊
+    expect(awayAt(true, st(true, 'chat', 'chat'), 50, 1000)).toBe(0)
+    expect(awayAt(true, st(true, 'work', 'chat'), null, 0)).toBe(1) // 演完/seek 到步驟之後:退開
+    expect(awayAt(true, st(false, 'work', 'chat'), 100, 1000)).toBe(0) // 面板沒開:不算
+    expect(awayAt(true, st(true, 'work', 'chat', false), 100, 1000)).toBe(1) // 這一步才打開的:沒有「之前的位置」可滑,直接是終點
+  })
+  it('awayAt:退開 EXIT_MS easeIn、滑回 ENTER_MS easeOut,起訖在步驟開頭,步驟比動畫短就以步驟長度為準;seek 由 local 決定', () => {
+    const out = st(true, 'work', 'chat')
+    expect(awayAt(true, out, 0, 2000)).toBe(0)
+    expect(awayAt(true, out, EXIT_MS / 2, 2000)).toBeGreaterThan(0)
+    expect(awayAt(true, out, EXIT_MS / 2, 2000)).toBeLessThan(0.5)
+    expect(awayAt(true, out, EXIT_MS, 2000)).toBe(1)
+    expect(awayAt(true, out, 100, 100)).toBe(1) // 步驟只有 100ms:100ms 就退完
+    const back = st(true, 'chat', 'work')
+    expect(awayAt(true, back, 0, 2000)).toBe(1)
+    expect(awayAt(true, back, ENTER_MS / 2, 2000)).toBeLessThan(0.5) // easeOut:前半段已經回來很多
+    expect(awayAt(true, back, ENTER_MS, 2000)).toBe(0)
+  })
+  it('時間表與寬度無關:applyStep 的 cat 只看動作種類,durationOf 不吃 narrow', () => {
+    const s0 = initState({})
+    const a = applyStep(s0, 'aiOpen', { aiOpen: { key: 'k', prompt: 'hi' } })
+    expect(a.from.cat).toBe('chat')
+    const b = applyStep(a, 'ai', { ai: { say: 'x' } })
+    expect([b.from.cat, b.from.prevCat]).toEqual(['chat', 'chat'])
+    expect(durationOf('ai', { ai: { say: 'x' } }, {}, a)).toBe(durationOf('ai', { ai: { say: 'x' } }, {}, a))
+    expect(durationOf('aiClose', { aiClose: true }, {}, undefined)).toBe(TOGGLE_MS)
+    expect(durationOf.length).toBe(4) // (kind, step, props, prev):沒有版面參數
   })
 })

@@ -13,7 +13,7 @@ import { safeSize, toolsReserved } from '../../flatStage'
 import { dockFontScale, dockProgress, dockRect, lerpRect, type Rect } from './dock'
 import { isForwarded, isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
 import { ensureActors } from '../lazy'
-import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, baseOf, durationOf, initState, inlineAsk, KINDS, openTool, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolDocked, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
+import { applyStep, asking, baseDef, baseFrameAt, chatAt, chatKindOf, chatStepMs, closeStep, DEFAULT_BASE, baseOf, durationOf, initState, inlineAsk, KINDS, awayAt, openTool, panelPose, PRESS_MS, sendAt, showsBaseAsk, TOGGLE_MS, toolDef, toolDocked, toolFrameAt, typedPart, typeMs, unsent, usesChatMode, type AiFloatProps, type AiFloatState, type BaseAsk, type Kind, type Step } from './model'
 import './actor.css'
 
 export type { AiFloatProps, Ask, BaseAsk, InlineAsk, Trigger } from './model'
@@ -406,10 +406,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       const local = (r: DOMRect): Rect => ({ x: (r.left - box.left) / sc, y: (r.top - box.top) / sc, w: r.width / sc, h: r.height / sc })
       const safe = safeSize(root).flat ? root.closest<HTMLElement>('[data-fs-safe]') : null
       const area = safe ?? (wrap.clientWidth <= 640 ? baseHost.parentElement! : baseHost)
-      const r = dockRect({ x: 0, y: 0, w: wrap.offsetWidth, h: wrap.offsetHeight }, local(area.getBoundingClientRect()), reservePx)
-      // 窄畫面(底部抽屜):AI 面板開著時,停靠區讓出面板的高度,終端機與原始檔控制才看得到(寬畫面面板在側邊,不套用)
-      if (wrap.clientWidth <= 640 && wrap.dataset.open === 'true' && panel.offsetTop > r.y + 48) r.h = Math.min(r.h, panel.offsetTop - r.y)
-      return r
+      return dockRect({ x: 0, y: 0, w: wrap.offsetWidth, h: wrap.offsetHeight }, local(area.getBoundingClientRect()), reservePx)
     }
     const placeDock = (pane: string, d: number): void => {
       const rec = toolActors.get(pane)!
@@ -480,15 +477,22 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
 
         // AI 面板
         const open = state.open || !!incoming(state)
-        const toggled = ev && state.open !== state.from.open ? kit.ease.inOutCubic(kit.progress(ev.local, 0, 260)) : 1
-        const shown = state.open ? toggled : open ? 1 : 1 - toggled
+        // 面板由提示詞接手(incoming)而不是 state.open 時整個顯示,不演開關。桌機的開關動畫與以前相同(淡入淡出 + translateY);
+        // 手機窄版(容器 ≤ 640px)收起往右滑出,而且 AI 開著時由最近一步的種類自動滑出、滑回(awayAt)。時間表(durationOf)不看寬度
+        const narrow = wrap.clientWidth <= 640
+        const toggling = ev && state.open !== state.from.open ? ev.local : null
+        const pose = !state.open && open ? { shown: 1, lift: 0, slide: 0 } : panelPose(state.open, state.from.open, toggling, narrow)
+        const away = awayAt(narrow, state, ev ? ev.local : null, ev ? ev.dur : 0)
+        const awayTarget = narrow && state.open && state.from.cat === 'work'
+        const slide = pose.slide > 0 ? pose.slide : away
+        const shown = pose.shown * (1 - away)
         wrap.dataset.open = String(open)
         fab.setAttribute('aria-expanded', String(open))
         dot.hidden = !state.ready
         panel.style.visibility = shown > 0 ? 'visible' : 'hidden'
         panel.style.opacity = shown.toFixed(3)
-        panel.style.transform = shown < 1 ? `translateY(${((1 - shown) * 2).toFixed(3)}em)` : 'none'
-        panel.inert = !open
+        panel.style.transform = slide > 0 ? `translateX(${(slide * 110).toFixed(2)}%)` : pose.lift > 0 ? `translateY(${pose.lift.toFixed(3)}em)` : 'none'
+        panel.inert = !open || awayTarget
         // 獨立工具的面板:開關淡入淡出,各工具演員照基底(sync)或自己的步驟演到哪一格
         for (const t of actorTools) {
           const rec = toolActors.get(t.pane)!

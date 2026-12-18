@@ -121,7 +121,7 @@ export interface AiFloatState {
   /** 按收合時基底演到第幾步 */
   closedAt: number | null
   /** 最後一個動作從哪裡開始新增(畫進場動畫用);lead 是送出前輸入框怎麼帶入提示詞 */
-  from: { chat: number; log: number; open: boolean; lead?: Lead; /** 這一步之前開著的獨立工具 */ panel: string | null; /** 這一步是工具自己的動作:哪個工具、從它紀錄的第幾筆開始 */ tool: { id: string; at: number } | null; /** 這一步是停靠或放開:哪個工具、動畫多久、有沒有動畫(面板原本沒開就直接是目標狀態) */ dock?: { id: string; ms: number; animate: boolean } }
+  from: { chat: number; log: number; open: boolean; lead?: Lead; /** 這一步之前開著的獨立工具 */ panel: string | null; /** 這一步是工具自己的動作:哪個工具、從它紀錄的第幾筆開始 */ tool: { id: string; at: number } | null; /** 這一步是停靠或放開:哪個工具、動畫多久、有沒有動畫(面板原本沒開就直接是目標狀態) */ dock?: { id: string; ms: number; animate: boolean }; /** 這一步的種類:chat = AI 自己的聊天動作、work = 基底或工具在演;prevCat 是上一步的(手機版 AI 面板自動滑出滑回用,見 awayAt) */ cat?: 'chat' | 'work'; prevCat?: 'chat' | 'work' }
   /** 最後一個基底動作是學員自己點的(它引出的 base:ask 直接送出) */
   byLearner?: boolean
   /** 學員送出的那一輪:代號,和停在確認卡時還沒演的回覆 */
@@ -148,6 +148,41 @@ export type Kind = (typeof KINDS)[number]
 const GAP = 300
 /** 開關面板 */
 export const TOGGLE_MS = 400
+/** 面板打開的淡入(毫秒):桌機、手機同一套 */
+export const ENTER_MS = 260
+/** 面板收起(aiClose、aiApply、換基底顯示)往右側滑出並淡出的時間(毫秒):桌機、手機同一套,不讀版面 */
+export const EXIT_MS = 280
+
+/**
+ * AI 面板的開關姿態(純函式,seek 到哪一格都由 local 決定,不用 CSS transition)。shown 是不透明度(0 = 已 hidden)。
+ * 桌機(narrow = false):淡入、淡出,同時 translateY 2em(ENTER_MS、inOutCubic)——與改動前完全相同。
+ * 手機窄版(narrow = true):打開同上;收起改為 easeIn 往右滑出(slide 0–1,= 面板寬的 110%)並淡出(EXIT_MS)。
+ * local 是這一步已經過的毫秒;null(或這一步沒有開關)就是目前狀態的終點
+ */
+export function panelPose(open: boolean, wasOpen: boolean, local: number | null, narrow = false): { shown: number; lift: number; slide: number } {
+  if (local === null || open === wasOpen) return { shown: open ? 1 : 0, lift: 0, slide: 0 }
+  if (!open && narrow) {
+    const p = kit.ease.inCubic(kit.clamp(local / EXIT_MS))
+    return { shown: 1 - p, lift: 0, slide: p }
+  }
+  const t = kit.ease.inOutCubic(kit.clamp(local / ENTER_MS))
+  return open ? { shown: t, lift: (1 - t) * 2, slide: 0 } : { shown: 1 - t, lift: t * 2, slide: 0 }
+}
+
+/**
+ * 手機窄版:AI 面板開著時,由「最近一步的種類」決定在前或退到右側(0 = 在前、1 = 完全退開);桌機一律 0。
+ * 規則:最近一步是 AI 的聊天(ai、aiOpen、aiSend、aiChoose、aiLook)→ 在前;是工具或基底在演(tool、toolDock、toolFloat、toolOpen、base…)→ 退開。
+ * 連續同類的步驟之間不重複動畫(只有種類換的那一步演滑出/滑回);動畫在該步的開頭,長度 min(EXIT_MS/ENTER_MS, 步驟長度)。
+ * 不讀版面:narrow 由呼叫端傳入,時間表(durationOf)完全不看它
+ */
+export function awayAt(narrow: boolean, st: AiFloatState, local: number | null, dur: number): number {
+  if (!narrow || !st.open) return 0
+  const away = st.from.cat === 'work'
+  const wasAway = st.from.open && st.from.prevCat === 'work'
+  if (local === null || !st.from.open || away === wasAway) return away ? 1 : 0
+  const t = kit.clamp(local / Math.max(1, Math.min(away ? EXIT_MS : ENTER_MS, dur)))
+  return away ? kit.ease.inCubic(t) : 1 - kit.ease.outCubic(t)
+}
 /** 送出鈕按下的效果 */
 export const PRESS_MS = 350
 /** 送出前停一下:學員點的要看得到帶入了什麼 */
@@ -350,7 +385,16 @@ function switchLook(st: AiFloatState, look: string): AiFloatState {
   return { ...st, look, chat: [], pending: null, ready: null, flow: null, queue: [], from: { ...st.from, chat: 0 } }
 }
 
+const CHAT_KINDS: readonly string[] = ['ai', 'aiOpen', 'aiSend', 'aiChoose', 'aiLook', 'aiClose']
+/** 這一步演的是 AI 的聊天(面板在前),還是基底、工具在演(手機版面板退到右側) */
+export const catOf = (kind: string): 'chat' | 'work' => (CHAT_KINDS.includes(kind) ? 'chat' : 'work')
+
 export function applyStep(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
+  const st = applyCore(prev, kind, raw)
+  return { ...st, from: { ...st.from, cat: catOf(kind), prevCat: prev.from.cat } }
+}
+
+function applyCore(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
   let [st, step] = register(prev, raw, kind)
   // 提示詞指定了外觀:先換過去(帶入、送出同一句時只換一次)
   if ((kind === 'aiOpen' || kind === 'aiSend') && typeof step[kind] === 'string') {

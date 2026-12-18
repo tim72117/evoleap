@@ -2,6 +2,19 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.1] - 2026-12-18
+
+修正 0.99.0 上線後在手機(iOS Safari)發現的 ai-float 問題。沒有資料庫結構變更,沒有移除或改名的公開符號。
+
+### 修正
+
+- 手機 Safari 看不到浮動工具列:工具列畫在 `.af-wrap` 右緣外的保留條,原本靠 `overflow-clip-margin` 露出來,Safari 不支援;`.af-wrap` 改 `overflow: visible`、`.af-base` 改 `clip-path: inset(-4em)`,不再使用 `overflow-clip-margin`。
+- 手機窄版:停靠的 VS Code 不再為了讓出 AI 面板高度而被縮小(0.99.0 的行為),AI 面板改為浮在上層。
+
+### 變更
+
+- 手機窄版(容器 ≤ 640px)AI 面板改為近滿高、四角圓角、離底 0.5em;AI 開著時由最近一步的種類自動往右滑出、滑回(純函式 `awayAt`、`panelPose`,時間表 `durationOf` 與桌機相同,桌機的面板行為不變)。
+
 ## [0.99.0] - 2026-12-18
 
 launch 0.3「AI 幫你把關」改用 VS Code 浮動演員與 Mac 基底,浮動工具可停靠在基底、虛擬滑鼠有游標型式,瀏覽器不再自動變手機外觀。沒有資料庫結構變更。**不相容變更**:移除 ai-float 的 `avoid`(`props.avoid`、`tools[].avoid`)與瀏覽器演員在窄螢幕自動變手機外觀。
