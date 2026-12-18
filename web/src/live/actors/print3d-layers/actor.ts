@@ -265,6 +265,34 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     const countText = q('.pl-count b')
     const tallText = q('.pl-tall b')
     const isTall = kit.tallWatch(root)
+
+    // 乾淨舞台(flat):演員的尺寸是 1920 寬(直式 860 寬)畫布的 px,在安全區裡自己用 CSS 的 scale 縮成設計寬度
+    // (舞台量游標與說明位置認 scale);大小與位置用 CSS 變數 + !important(見 actor.css 的 [data-pl-flat]),舞台寫的行內 place 不理它
+    const fitFlat = (): void => {
+      const safe = root.closest<HTMLElement>('[data-fs-safe]')
+      if (!safe) {
+        if (root.dataset.plFlat) {
+          delete root.dataset.plFlat
+          root.style.scale = ''
+        }
+        return
+      }
+      const { width: w, height: h } = safe.getBoundingClientRect()
+      if (w <= 0 || h <= 0) return
+      const z = Math.min(1, w / (h > w * 1.1 ? 860 : 1920))
+      root.dataset.plFlat = '1'
+      root.style.scale = z.toFixed(4)
+      root.style.setProperty('--pl-w', `${(w / z).toFixed(1)}px`)
+      root.style.setProperty('--pl-h', `${(h / z).toFixed(1)}px`)
+    }
+    requestAnimationFrame(() => {
+      fitFlat()
+      const safe = root.closest('[data-fs-safe]')
+      if (safe && typeof ResizeObserver === 'function') {
+        const fit = new ResizeObserver(() => (root.isConnected ? fitFlat() : fit.disconnect()))
+        fit.observe(safe)
+      }
+    })
     // 舞台的聚光燈用 offsetLeft 量位置,SVG 元素量不到:疊一個看不見的 HTML 框當目標,位置照 viewBox 換算
     const scene = q('.pl-scene')
     const proxy = (name: string) => q<HTMLElement>(`.pl-proxy[data-name="${name}"]`)

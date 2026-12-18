@@ -8,6 +8,8 @@
   color: #14181d;
 }
 .A-print3d-layers.pl-tallscreen { flex-direction: column; }
+/* 乾淨舞台:大小與位置由 actor.ts 的 fitFlat 量好寫成變數 */
+.A-print3d-layers[data-pl-flat] { transform-origin: 0 0; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important; width: var(--pl-w) !important; height: var(--pl-h) !important; }
 .A-print3d-layers *, .A-print3d-layers *::before, .A-print3d-layers *::after { box-sizing: border-box; }
 .A-print3d-layers .pl-proxy { position: absolute; pointer-events: none; }
 .A-print3d-layers .pl-scene { position: relative; overflow: hidden; flex: 1; min-width: 0; min-height: 0; }
