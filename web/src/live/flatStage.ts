@@ -141,3 +141,14 @@ export function watchSafeArea(root: HTMLElement, safe: HTMLElement, onChange?: (
   apply()
   return () => ro.disconnect()
 }
+
+// ---------- 下方浮動工具列(舞台層級) ----------
+
+/**
+ * 播放頁在進度條上方的「下方浮動工具列」([data-fs-dock],一條膠囊):「恢復播放」「繼續」在裡面,演員也可以把自己的按鈕放進來
+ * (例如 print3d-nametag 手機版的「收起/調整」,放在最前面),不必各自畫工具列、各自量播放列的位置。
+ * 沒有按鈕時整條自動隱藏。不在有這條工具列的頁面裡回傳 null。按鈕的樣式由工具列統一(白字、深色底、按鈕之間有分隔線)。
+ */
+export function dockHost(el: Element): HTMLElement | null {
+  return el.closest('.fs-root')?.querySelector<HTMLElement>('[data-fs-dock]') ?? null
+}

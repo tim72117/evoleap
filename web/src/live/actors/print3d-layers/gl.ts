@@ -22,6 +22,10 @@ export type Frame3d = {
   lcd: string
   /** 要標亮的部位;null = 沒有 */
   highlight: Part | null
+  /** 發光部件的泛光強弱(0~1,隨時間來回);不給就是固定的琥珀色 */
+  pulse?: number
+  /** 往外擴的波動進度(0~1 循環);不給就沒有波 */
+  wave?: number
   /** 噴嘴和熱床發燙的程度 0–1 */
   heat: number
   /** 線材從線材捲走到噴頭的進度 0–1 */
@@ -256,6 +260,7 @@ function build() {
   const amber = new THREE.Color('#f5a524')
   const litEdge = stroke('#c2410c')
   const tints = new Map<THREE.Material, THREE.Material>()
+  const glowWhite = new THREE.Color('#fff4d6')
   const tint = (m: THREE.Material) => {
     let t = tints.get(m)
     if (!t) {
@@ -264,6 +269,17 @@ function build() {
       tints.set(m, (t = copy))
     }
     return t
+  }
+  /** 標亮的部件隨 pulse(0~1)泛光:琥珀色來回亮到近白。沒給 pulse 就是固定的琥珀色 */
+  const pulseGlow = (pulse: number | undefined) => {
+    if (!tints.size) return
+    for (const [base, copy] of tints) {
+      const c = (copy as THREE.MeshBasicMaterial).color
+      c.copy((base as THREE.MeshBasicMaterial).color)
+      if (pulse === undefined) c.lerp(amber, 0.65)
+      else c.lerp(amber, 0.5 + 0.4 * pulse).lerp(glowWhite, 0.55 * pulse)
+    }
+    litEdge.color.set('#c2410c').lerp(amber, pulse ?? 0)
   }
   const highlight = (which: Part | null) => {
     for (const [name, root] of Object.entries(parts)) {
@@ -276,6 +292,34 @@ function build() {
         else m.material = !on ? base : Array.isArray(base) ? base.map(tint) : tint(base)
       })
     }
+  }
+
+  // 發光部件往外擴散的波:兩圈錯開的圓環,朝向相機、不被擋住,從部件中心長大並淡出
+  const ripples = [0, 0.5].map(() => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 64), new THREE.MeshBasicMaterial({ color: '#f5a524', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }))
+    m.visible = false
+    m.renderOrder = 10
+    scene.add(m)
+    return m
+  })
+  const rippleBox = new THREE.Box3()
+  const rippleAt = new THREE.Vector3()
+  const rippleSize = new THREE.Vector3()
+  const ripple = (which: Part | null, wave: number | undefined) => {
+    if (!which || wave === undefined) return void ripples.forEach((m) => (m.visible = false))
+    rippleBox.setFromObject(parts[which])
+    if (rippleBox.isEmpty()) return void ripples.forEach((m) => (m.visible = false))
+    rippleBox.getCenter(rippleAt)
+    rippleBox.getSize(rippleSize)
+    const r = Math.max(rippleSize.length() * 0.45, 12)
+    ripples.forEach((m, i) => {
+      const t = (wave + i * 0.5) % 1
+      m.visible = true
+      m.position.copy(rippleAt)
+      m.lookAt(cam.position)
+      m.scale.setScalar(r * (0.6 + 2.2 * t))
+      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - t) * (1 - t)
+    })
   }
 
   const cam = new THREE.PerspectiveCamera()
@@ -314,6 +358,8 @@ function build() {
     drop.scale.z = drip || 1
     drop.position.z = -drip / 2
     highlight(f.highlight)
+    pulseGlow(f.highlight ? f.pulse : undefined)
+    ripple(f.highlight, f.wave)
 
     if (f.lcd !== lcdText) {
       lcdText = f.lcd
@@ -377,6 +423,19 @@ function build() {
     // 索引沿著管子排:只畫前面一段,就是線走到哪裡
     filament.geometry.setDrawRange(0, Math.round(32 * f.feed) * 6 * 6)
 
+    // 各部件在畫布上的範圍(0~1 的比例),給想讓人點部件的演員用(partBox)
+    const view = new THREE.Vector3()
+    for (const [name, root] of Object.entries(parts) as [Part, THREE.Object3D][]) {
+      const box = new THREE.Box3().setFromObject(root)
+      if (box.isEmpty()) continue
+      let [x0, y0, x1, y1] = [1, 1, 0, 0]
+      for (let i = 0; i < 8; i++) {
+        view.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam)
+        const [px, py] = [(view.x + 1) / 2, (1 - view.y) / 2]
+        ;[x0, y0, x1, y1] = [Math.min(x0, px), Math.min(y0, py), Math.max(x1, px), Math.max(y1, py)]
+      }
+      boxes.set(name, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+    }
     renderer.autoClear = true
     renderer.render(scene, cam)
     // 拿起來看的那一層蓋在最上面
@@ -384,6 +443,13 @@ function build() {
     renderer.clearDepth()
     renderer.render(top, cam)
   }
+}
+
+const boxes = new Map<Part, { x: number; y: number; w: number; h: number }>()
+
+/** 上一次畫的畫面裡,這個部件在畫布上的範圍(0~1 的比例,左上為原點);沒畫過回傳 null */
+export function partBox(part: Part): { x: number; y: number; w: number; h: number } | null {
+  return boxes.get(part) ?? null
 }
 
 let shared: { renderer: THREE.WebGLRenderer; draw: ReturnType<typeof build> } | null = null

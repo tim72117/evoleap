@@ -14,7 +14,9 @@
     linear-gradient(90deg, rgba(92, 76, 48, .125) 2px, transparent 2px);
   background-size: 48px 48px;
 }
-.A-print3d-nametag.nt-tallscreen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs" "scene" "panel"; }
+.A-print3d-nametag.nt-tallscreen { background-image: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs" "scene" "panel"; }
+/* 乾淨舞台:大小與位置由 actor.ts 的 fitFlat 量好寫成變數(舞台寫的行內 place 百分比不理它) */
+.A-print3d-nametag[data-nt-flat] { transform-origin: 0 0; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important; width: var(--nt-w) !important; height: var(--nt-h) !important; }
 .A-print3d-nametag *, .A-print3d-nametag *::before, .A-print3d-nametag *::after { box-sizing: border-box; }
 
 .A-print3d-nametag .nt-tabs,
@@ -39,21 +41,28 @@
 }
 .A-print3d-nametag .nt-btn.is-on i { background: rgba(255, 255, 255, .25); }
 .A-print3d-nametag .nt-btn.is-off { opacity: .4; }
+/* 下一步的提示:外圈一圈圈往外擴的波動 */
+.A-print3d-nametag .nt-btn.is-next { animation: nt-wave 1.6s ease-out infinite; }
+@keyframes nt-wave {
+  0% { box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), 0 0 0 0 rgba(18, 133, 123, .55), 0 0 0 0 rgba(18, 133, 123, .35); }
+  100% { box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), 0 0 0 18px rgba(18, 133, 123, 0), 0 0 0 36px rgba(18, 133, 123, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .A-print3d-nametag .nt-btn.is-next { animation: none; box-shadow: 0 0 0 4px rgba(18, 133, 123, .45); } }
 
 .A-print3d-nametag .nt-scene {
   grid-area: scene; position: relative; overflow: hidden; min-width: 0; min-height: 0; border-radius: 36px;
   pointer-events: auto; cursor: grab; touch-action: pan-y;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .2));
+  background: #fff;
   box-shadow: inset 0 0 0 1px rgba(92, 76, 48, .16);
 }
 .A-print3d-nametag .nt-scene:active { cursor: grabbing; }
 .A-print3d-nametag .nt-gl, .A-print3d-nametag .nt-over { position: absolute; inset: 0; width: 100%; height: 100%; }
 .A-print3d-nametag .nt-over { pointer-events: none; overflow: hidden; }
 .A-print3d-nametag .nt-machine,
-.A-print3d-nametag[data-mode="print"] .nt-bench, .A-print3d-nametag[data-mode="pickup"] .nt-bench,
-.A-print3d-nametag[data-mode="print"] .nt-cube, .A-print3d-nametag[data-mode="pickup"] .nt-cube,
-.A-print3d-nametag[data-mode="print"] .nt-views, .A-print3d-nametag[data-mode="pickup"] .nt-views { display: none; }
-.A-print3d-nametag[data-mode="print"] .nt-machine, .A-print3d-nametag[data-mode="pickup"] .nt-machine { display: block; }
+.A-print3d-nametag.nt-machine-on .nt-bench,
+.A-print3d-nametag.nt-machine-on .nt-cube,
+.A-print3d-nametag.nt-machine-on .nt-views { display: none; }
+.A-print3d-nametag.nt-machine-on .nt-machine { display: block; }
 .A-print3d-nametag .nt-over .pd-axis { stroke-width: 5; stroke-linecap: round; }
 .A-print3d-nametag .nt-over .pd-axis-name { font-size: 26px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .A-print3d-nametag .nt-over .pd-handle { fill: #fff; stroke: #1683d8; stroke-width: 2.5; }
@@ -152,6 +161,14 @@
 .A-print3d-nametag .nt-file b { font-size: 26px; overflow-wrap: anywhere; }
 .A-print3d-nametag .nt-file small { font-size: 20px; color: #5b6b68; }
 
+/* 手機(直式):3D 畫面是基底,鋪滿分頁列以下;修改面板是浮在上面的框,下面是浮動工具列(收合、展開它) */
+.A-print3d-nametag.nt-tallscreen { position: relative; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "tabs" "scene"; }
+.A-print3d-nametag.nt-tallscreen .nt-panel {
+  position: absolute; z-index: 3; left: 50%; translate: -50% 0; width: min(calc(100% - 48px), 1000px); bottom: calc(var(--nt-dock-room, 24px) + 14px); max-height: 50%;
+  background: rgba(251, 249, 244, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 2px 1px #fff, 0 0 0 1px rgba(92, 76, 48, .2), 0 24px 50px -14px rgba(40, 32, 16, .45);
+}
+.A-print3d-nametag.nt-tallscreen.nt-panel-closed .nt-panel { display: none; }
 .A-print3d-nametag.nt-tallscreen .nt-tabs { border-radius: 40px; }
 .A-print3d-nametag.nt-tallscreen .nt-tab { flex-direction: column; gap: 2px; min-height: 96px; font-size: 26px; }
 
@@ -168,3 +185,37 @@
 @media (prefers-reduced-motion: reduce) {
   .A-print3d-nametag.nt-pressable .nt-btn { transition: none; }
 }
+
+/* 手機直式:裝料點 3D 列印機上發光的線材捲、開始點印表機的螢幕(不畫「裝料」按鈕);熱點是看不見的:提示由 3D 部件自己泛光波動(print3d-layers/gl.ts 的 pulseGlow),熱點只負責接點擊,位置由 actor.ts 依部件的畫面位置擺 */
+.A-print3d-nametag .nt-spool { position: absolute; z-index: 2; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.A-print3d-nametag .nt-spool[hidden] { display: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-steps [data-t="load"] { display: none; }
+.A-print3d-nametag .nt-folderbtn { position: absolute; z-index: 2; left: 24px; top: 24px; display: grid; place-items: center; width: 96px; height: 96px; padding: 0; border: 0; border-radius: 28px; color: #0b655e; background: rgba(255, 255, 255, .92); box-shadow: 0 6px 16px -6px rgba(76, 62, 36, .4); cursor: pointer; animation: nt-wave 1.6s ease-out infinite; -webkit-tap-highlight-color: transparent; }
+.A-print3d-nametag .nt-folderbtn svg { width: 56px; height: 56px; }
+.A-print3d-nametag .nt-folderbtn[hidden] { display: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-steps [data-t="file"], .A-print3d-nametag.nt-tallscreen.nt-pressable .nt-steps [data-t="start"] { display: none; }
+@media (prefers-reduced-motion: reduce) { .A-print3d-nametag .nt-folderbtn { animation: none; box-shadow: 0 0 0 4px rgba(18, 133, 123, .45); } }
+/* 手機直式:「再印一次」在 3D 畫面右下、浮動面板上方;只在列印分頁印好後出現 */
+.A-print3d-nametag .nt-scene > [data-t="again"] { position: absolute; z-index: 2; right: 24px; bottom: var(--nt-again-bottom, 200px); min-height: 76px; padding: 0 32px; background: rgba(255, 255, 255, .92); box-shadow: 0 6px 16px -6px rgba(76, 62, 36, .4); }
+.A-print3d-nametag .nt-scene > [data-t="again"].is-off, .A-print3d-nametag:not([data-mode="print"]) .nt-scene > [data-t="again"] { display: none; }
+/* 手機直式:「噴頭很燙」不畫提示卡,由旁白提醒(版面讓給步驟與 3D 列印機) */
+.A-print3d-nametag.nt-tallscreen .nt-card.is-warn { display: none; }
+/* 手機直式:進度條只留一條,浮在工具列上方一點點(不在面板裡、沒有字) */
+.A-print3d-nametag .nt-scene > .nt-progress { position: absolute; z-index: 2; left: 48px; right: 48px; bottom: calc(var(--nt-dock-room, 24px) - 8px); padding: 0; pointer-events: none; }
+.A-print3d-nametag .nt-scene > .nt-progress p { display: none; }
+.A-print3d-nametag .nt-scene > .nt-progress div { height: 10px; margin: 0; }
+.A-print3d-nametag:not([data-mode="print"]) .nt-scene > .nt-progress { display: none; }
+/* 手機直式的列印分頁:步驟點畫面上的部件、進度只剩一條、提醒用旁白,面板裡沒有東西就整個收掉 */
+.A-print3d-nametag.nt-tallscreen.nt-pressable[data-mode="print"] .nt-panel { display: none; }
+
+/* 手機直式(可操作):進度標籤收成畫板內上方的下拉。收起時只看到目前這一項(按了展開),展開後五項直排、選了就收起 */
+.A-print3d-nametag .nt-tabs-toggle { display: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs { position: absolute; z-index: 4; top: 24px; left: 50%; translate: -50% 0; display: block; width: 360px; padding: 0; border-radius: 40px; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs-toggle { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 76px; margin: 0; padding: 0 20px; font: inherit; font-size: 28px; font-weight: 600; color: #fff; white-space: nowrap; border: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(18, 133, 123, .92), rgba(12, 106, 99, .9)); box-shadow: 0 6px 16px -6px rgba(15, 118, 110, .5); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.A-print3d-nametag .nt-tabs-toggle i { display: inline-grid; place-items: center; width: 38px; height: 38px; font-style: normal; font-size: 23px; font-weight: 700; border-radius: 50%; background: rgba(255, 255, 255, .25); }
+.A-print3d-nametag .nt-tabs-toggle svg { width: 30px; height: 30px; flex: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs:not(.is-open) .nt-tab { display: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs.is-open .nt-tabs-toggle { display: none; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs.is-open { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px; border-radius: 40px; background: rgba(255, 255, 255, .96); box-shadow: 0 18px 40px -12px rgba(76, 62, 36, .45), inset 0 0 0 1px rgba(92, 76, 48, .16); }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tab { flex-direction: row; min-height: 76px; font-size: 28px; }
+.A-print3d-nametag.nt-tallscreen.nt-pressable .nt-tabs:not(.is-open) { background: none; box-shadow: none; }

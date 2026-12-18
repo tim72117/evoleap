@@ -190,6 +190,11 @@
   background: var(--line);
 }
 
+/* 主題圖示:桌機與平板在右上角(.topPill);手機改放在標題列的返回與課名中間(.headTopic) */
+.head .headTopic {
+  display: none;
+}
+
 .draft {
   flex: none;
   padding: 0 8px;
@@ -1500,8 +1505,28 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 
 /* 手機:「恢復播放」膠囊貼在底部工具列的播放條上面 */
 .page.phoneBare .resumeAt { bottom: calc(var(--tool-h) + 32px); }
+
+/* 下方浮動工具列:位置與外觀同「恢復播放」膠囊(ResumeButton.module.css),裡面的按鈕統一樣式、之間有分隔線 */
+.dock {
+  position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--tool-h, 0px) + 68px + env(safe-area-inset-bottom, 0px)); z-index: 9;
+  display: inline-flex; align-items: stretch; overflow: hidden; border-radius: 999px; background: #1f1e1b;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%), 0 4px 14px rgb(0 0 0 / 28%);
+}
+.dock:empty { display: none; }
+.page.phoneBare .dock { bottom: calc(var(--tool-h) + 32px); }
+.dock > button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 20px; white-space: nowrap;
+  border: 0; background: transparent; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.dock > button + button { border-left: 1px solid rgb(255 255 255 / 22%); }
+.dock > button:hover { background: rgb(255 255 255 / 10%); }
+.dock > button:active { background: rgb(255 255 255 / 18%); }
+.dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dock > button:disabled { opacity: 0.45; cursor: not-allowed; }
+.dock > button svg { flex: none; width: 18px; height: 18px; }
 /* 膠囊浮在字幕的位置:學員自己操作時先收起停住的那句字幕 */
-.page:has(.resumeAt) :global(.vp-caption) { visibility: hidden; }
+.page:has(.resumeAt) :global(.vp-caption),
+.page:has(.dock > [data-resume]) :global(.vp-caption) { visibility: hidden; }
 
 /* 整課都是 live:沒有中央大播放鍵,控制列的播放鈕一直在(手機也是) */
 .page.liveLesson :global(.vp.vp-float .vp-big) { display: none !important; }
@@ -1582,4 +1607,89 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 .flatLayer .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs, .A-ai-float))) .staticRoot :global(.live-stage) {
   background: transparent;
   overflow: visible;
+}
+
+/* 手機直拿:主題圖示從右上角搬到標題列(返回與課名中間),只留圖示、不要自己的膠囊底 */
+@media (max-width: 600px) {
+  .topRight .topPill {
+    display: none;
+  }
+
+  .head .headTopic {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+  }
+
+  .head .headTopic:hover,
+  .head .headTopic:focus-visible {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  .head .headTopic svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* 圖示以外(草稿標籤)不放進標題列 */
+  .head .headTopic > :not(svg) {
+    display: none;
+  }
+}
+
+/* 載入中(腳本與時間軸還沒好):只有手機出現,桌機用中央大播放鍵的載入狀態。三顆呼吸的小圓點,和課程載入畫面同一種 */
+.loadDots {
+  display: none;
+}
+
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .loadDots {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .loadDots i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--accent, #2f7d32);
+    opacity: 0.25;
+    animation: pl-breathe 1.2s ease-in-out infinite;
+  }
+
+  .loadDots i:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+
+  .loadDots i:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+}
+
+@keyframes pl-breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadDots i {
+    animation: none;
+    opacity: 0.6;
+  }
 }

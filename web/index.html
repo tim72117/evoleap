@@ -8,9 +8,19 @@
     <!-- Google AdSense 網站驗證(只是宣告帳號,不會載入廣告程式;廣告由 src/site/AdSlot.tsx 在需要時才載入) -->
     <meta name="google-adsense-account" content="ca-pub-6652512438602470" />
     <title>evoleap：從零開始的 AI 課程地圖</title>
+    <style>
+      /* 程式還沒下載、React 還沒畫出來時(整頁空白)的載入提示:三顆呼吸的小圓點,React 一掛上就被取代;0.3 秒內載好就不會閃一下 */
+      .boot-dots { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; opacity: 0; animation: boot-in 0.2s ease 0.3s forwards; }
+      .boot-dots i { width: 11px; height: 11px; border-radius: 50%; background: #2f7d32; opacity: 0.25; animation: boot-breathe 1.2s ease-in-out infinite; }
+      .boot-dots i:nth-child(2) { animation-delay: 0.16s; }
+      .boot-dots i:nth-child(3) { animation-delay: 0.32s; }
+      @keyframes boot-in { to { opacity: 1; } }
+      @keyframes boot-breathe { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
+      @media (prefers-reduced-motion: reduce) { .boot-dots i { animation: none; opacity: 0.6; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-dots" role="status" aria-label="載入中"><i></i><i></i><i></i></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

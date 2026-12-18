@@ -566,6 +566,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     body.style.overflow = 'hidden'
     const onMove = (e: TouchEvent): void => {
       if (e.touches.length > 1) return
+      // 拉條(range)要靠 touchmove 的預設動作才拖得動(iOS Safari):手指在拉條上就不攔
+      if (e.composedPath().some((el) => el instanceof HTMLInputElement && el.type === 'range')) return
       // 用 composedPath:示範網頁在 Shadow DOM 裡,e.target 只看得到外框,裡面會捲的容器要沿完整路徑找
       for (const el of e.composedPath()) {
         if (el === body) break
@@ -872,6 +874,14 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   return (
     <div ref={pageRef} className={classes} lang="zh-Hant" style={flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : undefined}>
       <div ref={boxRef} className={styles.box} />
+      {/* 腳本與時間軸還沒載好:手機沒有中央大播放鍵(載入中的狀態在上面),這裡放三顆呼吸的小圓點 */}
+      {!timeline.loaded && (
+        <div className={styles.loadDots} role="status" aria-busy="true" aria-label={t.common.loading}>
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
 
       {practiceOn && loaded?.practice && practiceOpen && <ClaudePractice props={loaded.practice.props} onClose={() => setPracticeOpen(false)} />}
 
@@ -885,6 +895,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           <Link to={backTarget.to} className={styles.back} data-page-back>
             {backTarget.label}
           </Link>
+          {/* 手機:主題圖示放在返回與課名中間(桌機與平板仍在右上角) */}
+          {course && !embed && <TopicPill className={styles.headTopic} />}
           <h1>{course?.heading ?? (title || pageTitle)}</h1>
           {!course && <span className={styles.draft}>試做</span>}
         </header>
@@ -892,7 +904,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         {/* 右上角:動手試試、播放速度與字幕鈕(手機) */}
         <div className={styles.topRight} data-page-top>
           {!embed && draftSwitch}
-          {course && !embed && <TopicPill />}
+          {course && !embed && <TopicPill className={styles.topPill} />}
           {practiceOn && loaded?.practice && (
             <button
               type="button"
@@ -939,6 +951,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           </button>
         </div>
       )}
+      {/* 下方浮動工具列(舞台層級):下面的「繼續」「恢復播放」膠囊放在這裡,演員也能放按鈕進來(live/flatStage.ts 的 dockHost);沒有按鈕時隱藏 */}
+      <div className={styles.dock} data-fs-dock />
       {/* 下方膠囊只有一顆:互動點做到了是它的「繼續」;還沒做到、動過手是「恢復播放」;沒動手時「繼續」先不能按 */}
       {docked && (!docked.locked || !canResume) ? (
         <ResumeButton className={styles.resumeAt} label={docked.label} disabled={docked.locked} onClick={() => current && answer(current, { option: docked.option })} />

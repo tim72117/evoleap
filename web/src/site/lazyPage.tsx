@@ -29,10 +29,12 @@ function reloadOnce(): boolean {
 
 function Loading() {
   const t = useT()
+  // 和網頁一打開時 index.html 的圓點同一種(三顆呼吸的小圓點、沒有字),接在它後面不會換樣子
   return (
-    <div className={`${styles.state} ${styles.loading}`} role="status">
-      <span className={styles.spinner} aria-hidden="true" />
-      <p>{t.common.loading}</p>
+    <div className={styles.dots} role="status" aria-label={t.common.loading}>
+      <i />
+      <i />
+      <i />
     </div>
   )
 }

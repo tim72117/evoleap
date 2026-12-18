@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { aim, paint, workPlane } from '../print3d-design/gl'
 import type { View } from '../print3d-design/scene'
-import { drawPrinter } from '../print3d-layers/gl'
+import { drawPrinter, partBox, type Part } from '../print3d-layers/gl'
 import { EXTENT, bounds, camera } from '../print3d-layers/scene'
 import { createPiece, type Look } from './piece'
 import type { Design } from './tag'
@@ -42,6 +42,14 @@ export type PrinterFrame = {
   spin: number
   heat: number
   lcd: string
+  /** 發光(琥珀色)的部件:提示下一步要動哪裡 */
+  highlight?: Part | null
+  /** 畫面下方被浮動面板蓋住的比例(0~1):列印機畫在剩下的上方空間裡,不被蓋住 */
+  reserve?: number
+  /** 發光部件的泛光強弱(0~1,隨時間來回) */
+  pulse?: number
+  /** 往外擴的波動進度(0~1 循環) */
+  wave?: number
 }
 
 let onBed: ReturnType<typeof createPiece> | null = null
@@ -59,11 +67,15 @@ export function drawMachine(target: HTMLCanvasElement, f: PrinterFrame, onRestor
   const cam = camera({ yaw: f.yaw, pitch: f.pitch })
   const ext = bounds(cam, EXTENT)
   const [w, h] = [target.width, target.height]
-  const k = Math.min(w / ext.w, h / ext.h) * 0.98
-  const fit = { k, x: w / 2 - (ext.x + ext.w / 2) * k, y: h / 2 - (ext.y + ext.h / 2) * k }
+  const room = h * (1 - Math.min(0.7, Math.max(0, f.reserve ?? 0)))
+  const k = Math.min(w / ext.w, room / ext.h) * 0.98
+  const fit = { k, x: w / 2 - (ext.x + ext.w / 2) * k, y: room / 2 - (ext.y + ext.h / 2) * k }
   return drawPrinter(
     target,
-    { camera: cam, fit, visible: { x: 0, y: 0, w, h }, shape: 'block', layers: [], contact: 0, opacity: 1, nozzle: f.nozzle, bedY: f.bedY, spin: f.spin, lcd: f.lcd, highlight: null, heat: f.heat, feed: 1, drop: 0, color: 'teal', piece: holder },
+    { camera: cam, fit, visible: { x: 0, y: 0, w, h }, shape: 'block', layers: [], contact: 0, opacity: 1, nozzle: f.nozzle, bedY: f.bedY, spin: f.spin, lcd: f.lcd, highlight: f.highlight ?? null, pulse: f.pulse, wave: f.wave, heat: f.heat, feed: 1, drop: 0, color: 'teal', piece: holder },
     onRestored,
   )
 }
+
+/** 3D 列印機上某個部件在畫布上的範圍(0~1 的比例);還沒畫過回傳 null */
+export { partBox }

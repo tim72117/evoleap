@@ -35,13 +35,18 @@ import { defineActor } from '../../types'
 import { cube, overlay } from '../print3d-design/overlay'
 import { viewFor, type Box } from '../print3d-design/scene'
 import './actor.css'
-import { PLATE, drawBench, drawMachine } from './gl'
+import { partBox, PLATE, drawBench, drawMachine } from './gl'
 import {
   BASE, KINDS, LAYER, LAYERS, MAX_NARROW, MAX_WIDE, MODES, MODE_NAMES, PITCH_LIMIT, RAISE, RANGES, SAFE, SIDES, SIDE_NAMES, TAGS, TAG_NAMES, TEMPS, VIEWS,
   applyStep, checksOf, clip, initState, layerKind, layoutOf, minutesOf, pressSteps,
   type Kind, type Step, type TagProps, type TagState, type ViewName,
 } from './tag'
+import { dockHost } from '../../flatStage'
 import { MAX_NAME, defaultName, fileName, folderFiles, keepFile } from './folder'
+
+/** 乾淨舞台的設計寬度(演員 CSS 的 px 是照這個寬度寫的) */
+const DESIGN_WIDE = 1920
+const DESIGN_TALL = 860
 
 const DURATION: Record<Kind, number> = { mode: 400, name: 500, tag: 600, size: 500, hole: 600, inset: 500, layer: 500, load: 800, file: 600, start: 7000, again: 500, cool: 1500, take: 1000, view: 800, turn: 800, tilt: 800, save: 700, browse: 600, close: 400, naming: 600 }
 
@@ -103,11 +108,13 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       `<div class="nt-row" data-key="${key}"><span>${label}</span><input type="range" class="nt-range" data-key="${key}" min="${RANGES[key].min}" max="${RANGES[key].max}" step="${RANGES[key].step}" aria-label="${label}"${off}><b></b></div>`
     const fileRow = `<${tag} class="nt-file"><i></i><b></b><small></small></${end}>`
     root.innerHTML = `
-      <div class="nt-tabs">${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'nt-tab')).join('')}</div>
+      <div class="nt-tabs">${pressable ? '<button type="button" class="nt-tabs-toggle" aria-haspopup="true" aria-expanded="false"><i></i><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>' : ''}${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'nt-tab')).join('')}</div>
       <div class="nt-scene">
         <canvas class="nt-gl nt-bench" aria-hidden="true"></canvas>
         <canvas class="nt-gl nt-machine" aria-hidden="true"></canvas>
         <svg class="nt-over" aria-hidden="true"></svg>
+        <button type="button" class="nt-folderbtn" aria-label="選檔:打開檔案夾" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button>
+        <button type="button" class="nt-spool" aria-label="裝料:點線材捲" hidden></button>
         <svg class="nt-cube" viewBox="-64 -64 128 128" aria-hidden="true"></svg>
         <div class="nt-views">${(Object.keys(VIEWS) as ViewName[]).map((v) => btn(`view:${v}`, VIEWS[v].label)).join('')}</div>
         <div class="nt-folder" data-name="folder" hidden>
@@ -162,12 +169,134 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
     const scene = q('.nt-scene')
     const bench = q<HTMLCanvasElement>('.nt-bench')
     const machine = q<HTMLCanvasElement>('.nt-machine')
+    // 手機直式:「再印一次」不放在浮動面板裡,放到 3D 畫面的右下(面板上方);寬版回到面板
+    const againBtn = q<HTMLElement>('.nt-panel [data-t="again"]')
+    const againHome = againBtn.parentElement!
+    const againNext = againBtn.nextSibling
+    const barEl = q<HTMLElement>('.nt-progress')
+    const barHome = barEl.parentElement!
+    const barNext = barEl.nextSibling
+    const placeAgain = (tall: boolean): void => {
+      // 進度條也一起:手機直式浮在工具列上方一點點(只剩一條,沒有字)
+      if (tall && barEl.parentElement !== scene) scene.append(barEl)
+      if (!tall && barEl.parentElement !== barHome) barHome.insertBefore(barEl, barNext)
+      if (tall && againBtn.parentElement !== scene) scene.append(againBtn)
+      if (!tall && againBtn.parentElement !== againHome) againHome.insertBefore(againBtn, againNext)
+      if (tall) {
+        const [sr, pr] = [scene.getBoundingClientRect(), q('.nt-panel').getBoundingClientRect()]
+        const shown = !root.classList.contains('nt-panel-closed') && getComputedStyle(q('.nt-panel')).display !== 'none'
+        root.style.setProperty('--nt-again-bottom', shown ? `${(Math.max(0, sr.bottom - pr.top) / (Number(root.dataset.ntZ) || 1) + 20).toFixed(1)}px` : 'calc(var(--nt-dock-room, 24px) + 24px)')
+      }
+    }
+    // 手機直式(可操作時):進度標籤收成畫板上方的下拉,按目前這一項展開、選了就收起;點別處也收起
+    const tabs = q('.nt-tabs')
+    const tabsToggle = pressable ? q<HTMLButtonElement>('.nt-tabs-toggle') : null
+    const closeTabs = (): void => {
+      tabs.classList.remove('is-open')
+      tabsToggle?.setAttribute('aria-expanded', 'false')
+    }
+    tabsToggle?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const open = tabs.classList.toggle('is-open')
+      tabsToggle.setAttribute('aria-expanded', String(open))
+    })
+    tabs.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('.nt-tab')) closeTabs()
+    })
+    document.addEventListener('pointerdown', (e) => {
+      if (!root.isConnected) return
+      if (e.target instanceof Node && !tabs.contains(e.target)) closeTabs()
+    })
+    const folderBtn = q<HTMLButtonElement>('.nt-folderbtn')
+    folderBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      q<HTMLElement>('.nt-panel [data-t="file"]').click()
+    })
+    // 手機直式:裝料點線材捲、開始點印表機螢幕(同一個熱點,依下一步換位置與動作)
+    const spool = q<HTMLButtonElement>('.nt-spool')
+    spool.addEventListener('click', (e) => {
+      e.stopPropagation()
+      q<HTMLElement>(`.nt-panel [data-t="${spool.dataset.step}"]`).click()
+    })
     const over = q<SVGSVGElement>('.nt-over')
     const cubeBox = q<SVGSVGElement>('.nt-cube')
     const nogl = q('.nt-nogl')
     const input = q<HTMLInputElement>('.nt-input')
     const send = q('.nt-send')
     const isTall = kit.tallWatch(root)
+    // 手機(直式)版面:修改面板是浮在 3D 畫面上的框。「收起/調整」鈕放進舞台的下方浮動工具列(flatStage.ts 的 dockHost,
+    // 和「恢復播放」同一條膠囊),按了收合、展開面板(只是看的人的畫面狀態,不進時間軸)
+    const dockBtn = document.createElement('button')
+    dockBtn.type = 'button'
+    dockBtn.setAttribute('aria-expanded', 'true')
+    dockBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2.2" /><circle cx="8" cy="17" r="2.2" /></svg><span>收起</span>'
+    dockBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const closed = root.classList.toggle('nt-panel-closed')
+      dockBtn.setAttribute('aria-expanded', String(!closed))
+      dockBtn.querySelector('span')!.textContent = closed ? '調整' : '收起'
+      redraw()
+    })
+    // 手機直式:列印、取件分頁預設看吊牌(基底),工具列的「列印機」鈕切換成 3D 列印機畫面(只是看的人的畫面狀態,不進時間軸)
+    const machBtn = document.createElement('button')
+    machBtn.type = 'button'
+    machBtn.setAttribute('aria-pressed', 'false')
+    machBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5h14v15M5 9h14M9 20v-5h6v5" /></svg><span>列印機</span>'
+    machBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      machineUser = !root.classList.contains('nt-machine-on')
+      machBtn.setAttribute('aria-pressed', String(machineUser))
+      redraw()
+    })
+    /** 手機直式、可操作時,把鈕放進(或拿出)工具列最前面;並量工具列蓋住演員下緣多少,讓面板浮在它上面 */
+    const syncDock = (): void => {
+      const host = root.isConnected ? dockHost(root) : null
+      const want = !!host && root.classList.contains('nt-tallscreen') && root.classList.contains('nt-pressable')
+      if (want && dockBtn.parentElement !== host) host.prepend(dockBtn)
+      if (!want) dockBtn.remove()
+      if (want && machBtn.parentElement !== host) dockBtn.after(machBtn)
+      if (!want) machBtn.remove()
+      const room = host && want ? Math.max(0, root.getBoundingClientRect().bottom - host.getBoundingClientRect().top) / (Number(root.dataset.ntZ) || 1) + 14 : 0
+      if (root.dataset.dockRoom !== String(Math.round(room))) {
+        root.dataset.dockRoom = String(Math.round(room))
+        root.style.setProperty('--nt-dock-room', room ? `${room.toFixed(1)}px` : '')
+      }
+    }
+
+    // 乾淨舞台(flat)沒有 1920 畫布的縮放:這個演員的尺寸是 1920 寬(直式 860 寬)畫布的 px,
+    // 所以在安全區裡自己用 CSS 的 scale 縮成設計寬度(舞台量指標位置時認這個、不認 transform;不用 CSS zoom:iOS Safari 的 zoom 會讓拉條等輸入元件的觸控位置算錯),橫向 1920、直向(高 > 寬 × 1.1)860;縮放舞台不動
+    const fitFlat = (): void => {
+      const safe = root.closest<HTMLElement>('[data-fs-safe]')
+      if (!safe) {
+        if (root.dataset.ntFlat) {
+          delete root.dataset.ntFlat
+          root.style.scale = ''
+          delete root.dataset.ntZ
+        }
+        return
+      }
+      // 舞台會依腳本的 place 把演員的位置與大小(百分比)寫在行內樣式、而且每次重畫都再寫一次;
+      // 所以這裡不改行內樣式,而是用 CSS 變數 + !important(見 actor.css 的 [data-nt-flat])讓演員鋪滿安全區
+      const { width: w, height: h } = safe.getBoundingClientRect()
+      if (w <= 0 || h <= 0) return
+      const z = Math.min(1, w / (h > w * 1.1 ? DESIGN_TALL : DESIGN_WIDE))
+      root.dataset.ntFlat = '1'
+      root.dataset.ntZ = String(z)
+      root.style.scale = z.toFixed(4)
+      root.style.setProperty('--nt-w', `${(w / z).toFixed(1)}px`)
+      root.style.setProperty('--nt-h', `${(h / z).toFixed(1)}px`)
+      syncDock()
+    }
+    requestAnimationFrame(() => {
+      fitFlat()
+      const safe = root.closest('[data-fs-safe]')
+      if (safe && typeof ResizeObserver === 'function') {
+        const fit = new ResizeObserver(() => (root.isConnected ? fitFlat() : (fit.disconnect(), dockBtn.remove(), machBtn.remove())))
+        fit.observe(safe)
+        const host = dockHost(root)
+        if (host) fit.observe(host)
+      }
+    })
     let latest: TagState | null = null
     /** 列印動畫還沒演完 */
     let busy = false
@@ -177,6 +306,11 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
     let from0: { x: number; y: number; at: typeof offset } | null = null
     let moved = false
     let redraw = () => {}
+    let glowLoop = false
+    let dragging: HTMLInputElement | null = null
+    // 手機直式:3D 列印機任何分頁都能開、能關。null = 照分頁自動(列印分頁還沒印好時開著),按了「列印機」鈕就照使用者的;換分頁回到自動
+    let machineUser: boolean | null = null
+    let machineFor = ''
 
     if (pressable) {
       // 滑桿和打字:把值寫在 data-t 上送出 click,走和按鈕一樣的點擊流程
@@ -217,6 +351,15 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         // Enter 等於按「儲存」(注音選字的 Enter 不算)
         if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) q<HTMLElement>('.nt-saveform .nt-btn').click()
       })
+      // 手指拖著拉條時,畫面重畫不要把拉條的值改回去(每次輸入都會排一段變化動畫,重畫的值是動畫中間值,會和手指打架,手機上看起來就是拖不動)
+      const release = (): void => {
+        dragging = null
+        redraw()
+      }
+      root.addEventListener('pointerdown', (e) => {
+        if (e.target instanceof HTMLInputElement && e.target.type === 'range') dragging = e.target
+      })
+      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => dragging && release())
       root.addEventListener('input', (e) => {
         const range = e.target
         if (range instanceof HTMLInputElement && range.type === 'range') emit(range, `set:${range.dataset.key}=${range.value}`)
@@ -266,7 +409,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       text(`${sel} p`, message)
     }
     const able = (name: string, can: boolean, on = false) => {
-      const el = q(`.nt-panel [data-t="${name}"]`)
+      const el = q(`.nt-panel [data-t="${name}"], .nt-scene > [data-t="${name}"]`)
       el.classList.toggle('is-off', !can && !on)
       el.classList.toggle('is-on', on)
       if (pressable) el.setAttribute('aria-disabled', String(!can))
@@ -278,7 +421,10 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         const raw = frame.view.ev
         const view = tapped(frame.view, !!raw && !!clickTarget(raw.kind, raw.step as Step, frame.view.prev))
         redraw = () => this.render(frame, ms)
-        root.classList.toggle('nt-tallscreen', isTall())
+        // 可操作時桌面版也用同一套手機風格(浮動面板、畫板內下拉標籤、工具列);看影片時才依外框直橫版面
+        root.classList.toggle('nt-tallscreen', pressable || isTall())
+        placeAgain(root.classList.contains('nt-tallscreen'))
+        syncDock()
         const kind = view.ev?.kind as string | undefined
         const from = view.prev
         const st = kind === 'hide' ? view.prev : view.state
@@ -286,7 +432,22 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         const e = kit.ease.inOutCubic(p)
         latest = st
         root.dataset.mode = st.mode
-        const machineMode = st.mode === 'print' || st.mode === 'pickup'
+        if (tabsToggle) {
+          if (tabsToggle.dataset.mode !== st.mode) closeTabs()
+          tabsToggle.dataset.mode = st.mode
+          tabsToggle.querySelector('i')!.textContent = String(MODES.indexOf(st.mode) + 1)
+          tabsToggle.querySelector('span')!.textContent = MODE_NAMES[st.mode]
+        }
+        // 手機直式:列印、取件分頁要按工具列的「列印機」才看 3D 列印機,平常看吊牌
+        if (machineFor !== st.mode) {
+          machineFor = st.mode
+          machineUser = null
+        }
+        const tall = root.classList.contains('nt-tallscreen')
+        const machineMode = tall ? (machineUser ?? (st.mode === 'print' && (!st.printed || (kind === 'start' && p < 1)))) : st.mode === 'print' || st.mode === 'pickup'
+        machBtn.setAttribute('aria-pressed', String(machineMode))
+        root.classList.toggle('nt-machine-on', machineMode)
+        syncDock()
 
         // ---------- 面板 ----------
         for (const m of MODES) q(`[data-t="mode:${m}"]`).classList.toggle('is-on', st.mode === m)
@@ -294,7 +455,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         if (document.activeElement !== input && input.value !== st.name) input.value = st.name
         for (const range of root.querySelectorAll<HTMLInputElement>('.nt-range')) {
           const key = range.dataset.key as keyof typeof RANGES
-          if (range.value !== String(st[key])) range.value = String(st[key])
+          if (range !== dragging && range.value !== String(st[key])) range.value = String(st[key])
           kit.setIf(range.nextElementSibling as HTMLElement, 'text', key === 'layer' ? `${st.layer}` : `${st[key]} mm`)
         }
         for (const s of TAGS) q(`[data-t="tag:${s}"]`).classList.toggle('is-on', st.tag === s)
@@ -339,11 +500,16 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
         const printing = kind === 'start' && p < 1
         busy = printing
         const done = printing ? Math.floor(p * LAYERS) : st.printed ? LAYERS : 0
+        // 下一步:按鈕外圈有波動提示,3D 列印機對應的部件發光(裝料→線材捲、開始→螢幕)
+        const next = printing || st.printed ? null : !st.loaded ? 'load' : !st.filed ? 'file' : 'start'
         able('load', !st.loaded, st.loaded)
         able('file', st.loaded && !st.printed, st.filed)
         able('start', st.filed && !st.printed, st.printed)
+        for (const n of ['load', 'file', 'start']) q(`.nt-panel [data-t="${n}"]`).classList.toggle('is-next', n === next)
+        // 手機直式:選檔是點左上角的檔案夾(不畫「選檔」按鈕)
+        folderBtn.hidden = !(pressable && next === 'file' && st.mode === 'print' && root.classList.contains('nt-tallscreen'))
         able('again', st.printed && !printing)
-        text('.nt-progress p', printing ? `列印中：第 ${done} / ${LAYERS} 層` : st.printed ? `印好了！共 ${LAYERS} 層` : st.filed ? '準備好了，按「開始」' : st.loaded ? '按「選檔」，打開剛剛存的 STL' : '照 1 → 2 → 3 的順序')
+        text('.nt-progress p', printing ? `列印中：第 ${done} / ${LAYERS} 層` : st.printed ? `印好了！共 ${LAYERS} 層` : st.filed ? (root.classList.contains('nt-tallscreen') ? '準備好了，點印表機的螢幕開始' : '準備好了，按「開始」') : st.loaded ? (root.classList.contains('nt-tallscreen') ? '點左上角的檔案夾，打開剛剛存的 STL' : '按「選檔」，打開剛剛存的 STL') : root.classList.contains('nt-tallscreen') ? '點一下發亮的線材捲，把料裝上去' : '照 1 → 2 → 3 的順序')
         q('.nt-progress i').style.width = `${((printing ? p : st.printed ? 1 : 0) * 100).toFixed(1)}%`
         const red = !checks.text.ok || !checks.hole.ok
         text('.nt-remind', st.filed ? `檔案：${st.picked}${red ? '（檢查還有紅色的地方）' : ''}` : red ? '檢查還有紅色的地方，建議先改好再印。' : '')
@@ -391,11 +557,36 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
               spin: printing ? view.ev!.local : 0,
               heat,
               lcd: printing ? `列印中 ${Math.round(p * 100)}%` : `熱床 ${temp}°C`,
+              reserve: root.classList.contains('nt-tallscreen') && !root.classList.contains('nt-panel-closed') && getComputedStyle(q('.nt-panel')).display !== 'none' ? Math.max(0, (scene.getBoundingClientRect().bottom - q('.nt-panel').getBoundingClientRect().top) / (scene.getBoundingClientRect().height || 1)) : 0,
+              wave: (performance.now() / 1600) % 1,
+              pulse: 0.5 + 0.5 * Math.sin((performance.now() / 1400) * Math.PI * 2),
+              highlight: st.mode === 'print' && next ? ({ load: 'spool', file: 'screen', start: 'screen' } as const)[next] : null,
             },
             () => redraw(),
           )
           kit.setIf(over as unknown as HTMLElement, 'html', '')
+          // 有發光的部件時一直重畫(泛光來回);沒有就停
+          if (st.mode === 'print' && next && !glowLoop) {
+            glowLoop = true
+            const tick = (): void => {
+              if (!root.isConnected || root.dataset.mode !== 'print' || !root.classList.contains('nt-machine-on')) return void (glowLoop = false)
+              redraw()
+              requestAnimationFrame(tick)
+            }
+            requestAnimationFrame(tick)
+          }
+          // 手機直式:裝料不用按鈕,點 3D 列印機上發光的線材捲
+          const part = next === 'load' ? 'spool' : next === 'start' ? 'screen' : null
+          const sb = pressable && ok === true && part && st.mode === 'print' && root.classList.contains('nt-tallscreen') ? partBox(part) : null
+          spool.hidden = !sb
+          if (sb) {
+            spool.dataset.step = next!
+            spool.setAttribute('aria-label', next === 'load' ? '裝料:點線材捲' : '開始:點印表機螢幕')
+            const [cx, cy, d] = [sb.x + sb.w / 2, sb.y + sb.h / 2, Math.max(sb.w, sb.h, 0.2) * 1.25]
+            Object.assign(spool.style, { left: `${(cx - d / 2) * 100}%`, top: `${(cy - d / 2) * 100}%`, width: `${d * 100}%`, height: `${((d * cw) / ch) * 100}%` })
+          }
         } else {
+          spool.hidden = true
           const pitch = kit.clamp(rawPitch, PITCH_LIMIT[0], PITCH_LIMIT[1])
           const bounds: Box = { lo: [-l.width / 2, -l.depth / 2, 0], hi: [l.width / 2, l.depth / 2, st.name ? BASE + RAISE : BASE] }
           const cam = viewFor(yaw, pitch, bounds, cw, ch, PLATE)
