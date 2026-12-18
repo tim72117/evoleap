@@ -6,7 +6,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 // 先登入(前五課免登入預覽,其他課要登入;這裡用的 0.1 是免費預覽,登入後一樣看得到)
 test.beforeEach(async ({ page }) => loginAsNewStudent(page))
 
-test('直式:舞台是直式,下面是圖示工具列(播放、倍速;不放上下課)', async ({ page }) => {
+test('直式:舞台是直式,下面是圖示工具列(播放、倍速)', async ({ page }) => {
   await page.goto('/courses/software/1?aspect=portrait')
   await expect(page.locator('.vp.vp-portrait')).toBeVisible()
   await expect(page.locator('.live-stage.portrait')).toBeAttached()
@@ -35,17 +35,17 @@ test('手機直拿不帶參數:自動直式;?aspect=landscape 時維持橫式', 
 
 test.describe('寬視窗', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
-  test('不帶參數:橫式;上一課、下一課在播放器控制列', async ({ page }) => {
+  test('不帶參數:橫式,播放器控制列沒有上一課、下一課', async ({ page }) => {
     await page.goto('/courses/software/1')
     await expect(page.locator('.vp.vp-float')).toBeVisible()
     await expect(page.locator('.vp-portrait')).toHaveCount(0)
-    await expect(page.locator('.vp').getByRole('link', { name: /^下一課/ })).toBeAttached()
+    await expect(page.locator('.vp').getByRole('link', { name: /^下一課|^上一課/ })).toHaveCount(0)
   })
 })
 
-test('手機直拿:一般課程頁的 LivePlayer 也是直式', async ({ page }) => {
+test('手機直拿:Claude Code 的課和其他課同一個課程頁,也是直式', async ({ page }) => {
   await page.goto('/courses/claude-code/1')
-  await expect(page.locator('[data-aspect="portrait"] .vp.vp-portrait')).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.vp.vp-portrait')).toBeVisible({ timeout: 15000 })
 })
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {

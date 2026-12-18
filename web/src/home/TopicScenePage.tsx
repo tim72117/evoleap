@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
-import { lessonUrl } from '../content/catalog'
 import { lessonDocTitle, lessonHeading, lessonKicker, lessonLabelOf } from '../content/lessonDisplay'
 import { useCourseName, useLessonSeoTitle, useLessonTitle, type MapLesson } from '../content/courseMap'
 import { TOPIC_PATHS } from '../content/topics'
@@ -33,15 +32,9 @@ type SceneConfig = {
   sandbox?: (id: string) => string | undefined
 }
 
-type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent' | 'profit' | 'claude-code'
+type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent' | 'profit'
 
 const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
-  // Claude Code 工作術:直接進播放器(以前有標題區的課程頁,已移除)
-  'claude-code': {
-    topic: { path: TOPIC_PATHS.claudeCode },
-    interaction: () => 'static',
-    markDraft: true,
-  },
   // 3D 列印:操作點直接在演員上做(靜態互動)
   print3d: {
     topic: { path: TOPIC_PATHS.print3d },
@@ -79,7 +72,6 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
   },
 }
 
-export const ClaudeCodeLessonPage = ({ id }: { id: string }) => <TopicScenePage course="claude-code" id={id} />
 export const WebLessonPage = ({ id }: { id: string }) => <TopicScenePage course="web" id={id} />
 export const LaunchLessonPage = ({ id }: { id: string }) => <TopicScenePage course="launch" id={id} />
 export const Print3dLessonPage = ({ id }: { id: string }) => <TopicScenePage course="print3d" id={id} />
@@ -102,12 +94,12 @@ function TopicScenePage({ course, id }: { course: SceneCourse; id: string }) {
       login={{ kicker: lessonKicker(courseTitle, lessonLabelOf(course, id)), title: lessonHeading(title, seoTitle), docTitle, back: { to: cfg.topic.path, label: t.home.gate.backToMap }, note: t.courses.lesson.loginNote }}
       blocked={(reason) => <TopicBlocked reason={reason} course={course} topic={cfg.topic} id={id} title={title} />}
     >
-      {(lesson, prev, next) => <Player course={course} cfg={cfg} lesson={lesson} title={title} docTitle={docTitle} prev={prev} next={next} />}
+      {(lesson) => <Player cfg={cfg} lesson={lesson} title={title} docTitle={docTitle} />}
     </LessonGate>
   )
 }
 
-function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: SceneCourse; cfg: SceneConfig; lesson: MapLesson; title: string; docTitle: string; prev?: MapLesson; next?: MapLesson }) {
+function Player({ cfg, lesson, title, docTitle }: { cfg: SceneConfig; lesson: MapLesson; title: string; docTitle: string }) {
   const script = lesson.script!
   const { status, user } = useAuth()
   const memberId = user?.id ?? null
@@ -134,10 +126,6 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
         back: { to: `${cfg.topic.path}#lesson-${lesson.id}`, label: t.courses.lesson.backToCourseMap }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',
-        pager: {
-          prev: prev && { to: lessonUrl(course, prev.id), label: t.courses.lesson.prev(lessonLabelOf(course, prev.id)) },
-          next: next ? { to: lessonUrl(course, next.id), label: t.courses.lesson.next(lessonLabelOf(course, next.id)) } : { to: `${cfg.topic.path}#map`, label: t.courses.lesson.courseMapNext },
-        },
         footer: (
           <>
             {status === 'guest' && (
@@ -146,10 +134,6 @@ function Player({ course, cfg, lesson, title, docTitle, prev, next }: { course: 
                 {t.courses.lesson.resumeAfterSignIn}
               </p>
             )}
-            <nav className={styles.panelFooter} aria-label={t.courses.lesson.pager}>
-              {prev ? <Link to={lessonUrl(course, prev.id)}>{t.courses.lesson.prev(lessonLabelOf(course, prev.id))}</Link> : <span />}
-              {next ? <Link to={lessonUrl(course, next.id)}>{t.courses.lesson.next(lessonLabelOf(course, next.id))}</Link> : <Link to={`${cfg.topic.path}#map`}>{t.courses.lesson.courseMapNext}</Link>}
-            </nav>
           </>
         ),
       }}

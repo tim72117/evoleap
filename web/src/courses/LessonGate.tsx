@@ -10,7 +10,7 @@ import { draftHref, lessonDraft, useScriptDrafts } from './scriptDraft'
 
 // 單課頁共用的把關(軟體課、網頁、上線、兒童、Claude Code 都用這個),全部照課程地圖 API(GET /api/courses/{id}/map):
 // 能上的是 status open 或 draft(草稿只有管理員拿得到)的課(requireScript 時還要有腳本);
-// access free 的不用登入,其他要登入(LoginGate)。通過後把這一課與前後能上的課交給 children;上一課、下一課跳過先不公開(unit.hidden)單元的課(不會從起步直接帶進零基礎),本身就在那個單元的課照原順序。
+// access free 的不用登入,其他要登入(LoginGate)。通過後把這一課交給 children。
 // 地圖讀取中、讀不到、這一課不能上(沒有這一課、還沒開放)由呼叫端用 blocked 決定畫什麼(提示頁或規劃中的章節頁)。
 // 腳本檔本身由伺服器依同樣的規則把關(GET /api/scripts,見 live/scripts.ts)。
 // 管理員:這一課有腳本草稿時右上角可以切換已發布/草稿(DraftSwitch);只有草稿的課直接轉到草稿(?draft=1)。
@@ -28,7 +28,7 @@ type Props = {
   login: { kicker: string; title: string; docTitle: string; back: { to: string; label: string }; note: string }
   /** 讀取中、讀不到、不能上時畫什麼 */
   blocked: (reason: LessonBlock) => ReactNode
-  children: (lesson: MapLesson, prev?: MapLesson, next?: MapLesson) => ReactNode
+  children: (lesson: MapLesson) => ReactNode
 }
 
 export function LessonGate({ course, id, requireScript, login, blocked, children }: Props) {
@@ -51,7 +51,6 @@ export function LessonGate({ course, id, requireScript, login, blocked, children
   if (map.status === 'loading' || auth === 'loading' || toDraft || (!viewing && drafts === null)) return <>{blocked('loading')}</>
   // 讀不到不代表課沒開放(資料庫或網路暫時有問題),不要說成還沒開放
   if (map.status === 'error') return <>{blocked('error')}</>
-  const hiddenIds = new Set(map.map.units.filter((u) => u.hidden).flatMap((u) => u.lessons.map((l) => l.id)))
   const playable = map.map.units
     .flatMap((u) => u.lessons)
     // 只有草稿的課(可能還是規劃中、地圖上沒有腳本):看草稿時當成草稿課
@@ -59,15 +58,12 @@ export function LessonGate({ course, id, requireScript, login, blocked, children
     .filter((l) => (l.status === 'open' || l.status === 'draft') && (!requireScript || l.script))
   const lesson = playable.find((l) => l.id === id)
   if (!lesson) return <>{blocked('closed')}</>
-  // 上一課、下一課:先不公開單元的課不列給公開單元的人;本身就在先不公開的單元則照原順序
-  const neighbors = hiddenIds.has(id) ? playable : playable.filter((l) => l === lesson || !hiddenIds.has(l.id))
-  const index = neighbors.indexOf(lesson)
   // 有遠端 MCP 授權的人:回報停在這一課(工具清單依它而定)
   const content = (
     <>
       <LessonPresence course={course} lesson={id} />
       <DraftSlot.Provider value={admin && (draft || viewing) ? <DraftSwitch viewing={viewing} hasDraft={!!draft} onlyDraft={!!draft?.onlyDraft} /> : null}>
-        {children(lesson, neighbors[index - 1], neighbors[index + 1])}
+        {children(lesson)}
       </DraftSlot.Provider>
     </>
   )

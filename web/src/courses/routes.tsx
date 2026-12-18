@@ -83,7 +83,7 @@ function PlannedUnit({ course, unitId }: { course: Course; unitId: string }) {
  * free 直接給看,其他要登入;讀取中顯示佔位卡、讀不到顯示「無法讀取」;地圖沒有這一課、還沒開放或還沒有腳本顯示規劃中的章節頁。
  * 路由是參數化的(LessonRoute),CLI 新增課、改狀態都不用重新 build;課名也讀 API。文字在渲染時取目前語言(路由表是模組層級建好的)。
  */
-function CourseLessonGate({ course, id }: { course: Course; id: string }) {
+export function CourseLessonGate({ course, id }: { course: Course; id: string }) {
   const t = useT().courses
   const title = useLessonTitle(courseMapId(course))(id)
   const label = lessonLabelOf(course.slug, id)
@@ -97,7 +97,7 @@ function CourseLessonGate({ course, id }: { course: Course; id: string }) {
       login={{ kicker: lessonKicker(courseName, label), title: lessonHeading(title, seoTitle), docTitle: lessonDocTitle(title, courseName, seoTitle), back: { to: coursePath(course), label: t.backToOverview }, note: t.gate.note }}
       blocked={(reason) => (reason === 'closed' ? <PlannedLesson course={course} id={id} /> : <LessonInfoStatus state={reason} />)}
     >
-      {(mapLesson, prev, next) => <InteractiveLessonPage key={mapLesson.id} course={course} lesson={mapLesson} prev={prev} next={next} />}
+      {(mapLesson) => <InteractiveLessonPage key={mapLesson.id} course={course} lesson={mapLesson} />}
     </LessonGate>
   )
 }
@@ -107,8 +107,8 @@ function softwareLessonRoute(course: Course): { path: string; element: JSX.Eleme
   return { path: `${coursePath(course)}/:lesson`, element: <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> }
 }
 
-/** /courses/claude-code 上的舊錨點(#remote、#fork、#scenarios,轉址表的 hash 規則;伺服器轉址後瀏覽器保留錨點)轉到現在的位置 */
-function ClaudeCodeOverview({ course }: { course: Course }) {
+/** 課程總覽頁上的舊錨點(例如 #remote、#fork,轉址表的 hash 規則;伺服器轉址後瀏覽器保留錨點)轉到現在的位置;沒有對到規則就是一般的總覽頁 */
+function OverviewWithAnchors({ course }: { course: Course }) {
   const { pathname, search, hash } = useLocation()
   const to = resolveRedirect(pathname, hash)
   if (to) return <Navigate replace to={{ pathname: to.pathname, search, hash: to.hash }} />
@@ -171,12 +171,12 @@ const pageRoutes: { path: string; element: JSX.Element }[] = [
           path: coursePath(course),
           // 課頁在別處的課(網頁怎麼運作、從做好到上線、Claude Code 工作術)原本是主題頁,訪客打開時照樣記一筆 page:<網址>(後台「從首頁進來的路徑」)
           element: PAGE_VIEW_COURSES.has(course.slug) ? (
-            <PageView>{course.slug === 'claude-code' ? <ClaudeCodeOverview course={course} /> : course.slug === 'kids' ? <KidsOverview course={course} /> : <CourseOverviewPage course={course} />}</PageView>
+            <PageView>{course.slug === 'kids' ? <KidsOverview course={course} /> : <OverviewWithAnchors course={course} />}</PageView>
           ) : course.slug === 'onagent' ? (
             // 合作課程有自己的版面,其他課共用 CourseOverviewPage
             <OnagentOverviewPage course={course} />
           ) : (
-            <CourseOverviewPage course={course} />
+            <OverviewWithAnchors course={course} />
           ),
   },
   ...(course.staged ? [softwareLessonRoute(course)] : []),

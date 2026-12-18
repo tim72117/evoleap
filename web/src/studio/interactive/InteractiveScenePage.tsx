@@ -77,8 +77,6 @@ type Props = {
     /** false 時先不建立播放器(例如登入狀態還沒確認) */
     ready: boolean
     footer: ReactNode
-    /** 上一課、下一課(沒有下一課時 next 是回課程地圖):手機底部工具列用圖示顯示 */
-    pager?: { prev?: { to: string; label: string }; next: { to: string; label: string } }
   }
   /** 研發基地試做頁的返回連結;不寫就回研發基地 */
   back?: { to: string; label: string }
@@ -923,7 +921,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         />
       )}
 
-      {/* 播完時:登入提示浮在播放條上方(上一課、下一課在底部工具列) */}
+      {/* 播完時:登入提示浮在播放條上方 */}
       {(!current || (current.keep && now.ended)) && !now.playing && timeline.loaded && course?.footer && <div className={styles.bareFooter}>{course.footer}</div>}
       {/* 要在面板裡回答的互動點直接浮出題目與選項;推到主畫面的互動,緊湊版面的題目也在這裡 */}
       {current && !onActor && (compact || !pushed) && (
@@ -1021,27 +1019,6 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           toolbar,
         )}
       {!phonePortrait && toolbar && createPortal(<McpStatusButton state={mcp} className="vp-btn" />, toolbar)}
-      {/* 寬視窗:上一課、下一課放在播放器控制列 */}
-      {!phonePortrait &&
-        course?.pager &&
-        toolbar &&
-        createPortal(
-          <>
-            {course.pager.prev && (
-              <Link className="vp-btn" to={course.pager.prev.to} aria-label={course.pager.prev.label} title={course.pager.prev.label}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 5h2.500v14H6zM19 5v14l-9.500-7z" />
-                </svg>
-              </Link>
-            )}
-            <Link className="vp-btn" to={course.pager.next.to} aria-label={course.pager.next.label} title={course.pager.next.label}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15.500 5H18v14h-2.500zM5 5l9.500 7L5 19z" />
-              </svg>
-            </Link>
-          </>,
-          toolbar,
-        )}
     </div>
   )
 }

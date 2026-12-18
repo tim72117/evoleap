@@ -71,14 +71,13 @@ test('新增並開放的課:單課頁 200、進 sitemap、總覽頁點得進去;
 test('沒有手寫內容的課用該課程的通用版型;規劃中的課顯示規劃中章節頁', async ({ page, request }) => {
   test.setTimeout(120_000)
   const n = Date.now() % 100000
-  // Claude Code:沒有手寫情境的課,標題與一句話用資料庫的
+  // Claude Code:沒有手寫情境的課,標題用資料庫的(和其他課同一個課程頁,頁面上不放一句話)
   await admin(request, 'post', 'claude-code/lessons', { id: `8.${n}`, unitId: await unitOf(request, 'claude-code'), title: `新情境 ${n}`, summary: '資料庫寫的一句話' })
   await openWithScript(request, 'claude-code', `8.${n}`, 'claude-code/fork.json')
   const scenario = `/courses/claude-code/8-${n}`
   await served(request, scenario)
   await page.goto(scenario)
   await expect(page.locator('h1')).toHaveText(`新情境 ${n}`)
-  await expect(page.getByText('資料庫寫的一句話')).toBeVisible()
   await expect(page.locator('.vp').first()).toBeVisible()
 
   // 軟體課:規劃中的章節頁,麵包屑是所在階段

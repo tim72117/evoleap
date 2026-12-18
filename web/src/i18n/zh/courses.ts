@@ -25,8 +25,6 @@ export const courses = {
   breadcrumb: '麵包屑',
   courseMap: '課程地圖',
   planned: '規劃中',
-  prevLesson: '上一課',
-  nextLesson: '下一課',
   nextChapter: '下一章',
   /** 同一個主題的下一門課 */
   nextCourse: '下一章',
@@ -154,7 +152,6 @@ export const courses = {
     deliverable: '完成後你會有',
     materials: '需要準備',
     tryYourOwn: '換成你自己的點子',
-    pager: '上一課與下一課',
     finishCourse: '完成這門課',
     backToMap: '回到課程地圖',
 
@@ -163,12 +160,7 @@ export const courses = {
     back: '← 課程',
     /** 浮在左上角、頁面上的「回課程地圖」 */
     backToCourseMap: '← 課程地圖',
-    /** 上一課 / 下一課連結:label 是課的標籤(第 N 課、序章) */
-    prev: (label: string) => `← 上一課：${label}`,
-    next: (label: string) => `下一課：${label} →`,
     nextChapter: (level: string) => `下一章：${level} →`,
-    /** 沒有下一課時連回課程地圖 */
-    courseMapNext: '課程地圖 →',
     /** 登入提示的說明句(「登入」按鈕在它後面) */
     resumeAfterSignIn: '登入後會記住你看到哪裡，下次從這裡接著看。',
     loginNote: '前五課可以直接預覽，之後的課程要登入才能觀看。登入後也會記錄你的播放進度。',

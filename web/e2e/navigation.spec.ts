@@ -21,7 +21,7 @@ async function expectHeadMatches(page: Page, request: APIRequestContext, path: s
   await expect(page.locator('title')).toHaveCount(1)
 }
 
-test('主題課程 → 課程地圖卡片 → 課程總覽 → 單課 → 下一課(前端換頁)', async ({ page, request }, testInfo) => {
+test('主題課程 → 課程地圖卡片 → 課程總覽 → 單課 → 回課程總覽再進另一課(前端換頁)', async ({ page, request }) => {
   const errors = collectErrors(page)
   await loginAsNewStudent(page)
   await page.goto('/topics')
@@ -45,15 +45,10 @@ test('主題課程 → 課程地圖卡片 → 課程總覽 → 單課 → 下一
   await expectHeadMatches(page, request, '/courses/software/2')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('測試單課 software/0.2')
 
-  // 下一課:連結在播放器控制列(手機直拿的底部工具列不放上下課,改從課程總覽進第 3 課)
-  const phone = testInfo.project.name === 'mobile'
-  if (phone) {
-    await expect(page.getByRole('link', { name: /^下一課/ })).toHaveCount(0)
-    await page.getByRole('link', { name: /^← 課程|^課程$/ }).first().click()
-    await page.locator('main ol a[href="/courses/software/3"]').click()
-  } else {
-    await page.getByRole('link', { name: /^下一課/ }).first().dispatchEvent('click')
-  }
+  // 單課頁沒有上一課、下一課:回課程總覽,再進第 3 課
+  await expect(page.getByRole('link', { name: /^下一課|^上一課/ })).toHaveCount(0)
+  await page.getByRole('link', { name: /^← 課程|^課程$/ }).first().click()
+  await page.locator('main ol a[href="/courses/software/3"]').click()
   await expectHeadMatches(page, request, '/courses/software/3')
 
   // 第 2、3 課都是互動版,沒有網站頁首與麵包屑:從左上角「← 課程」回課程總覽,再點頁首左上角的標誌回首頁
@@ -203,16 +198,15 @@ test('Claude Code 工作術:主題課程頁的卡片進入課程總覽(共用的
   await expect(page).toHaveURL(/\/courses\/claude-code\/1$/)
   await expectHeadMatches(page, request, '/courses/claude-code/1')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('測試單課 claude-code/1')
-  // Fork 的示範影片是公開的腳本,未登入也能載入;下一課是第 2 個情境
+  // Fork 的示範影片是公開的腳本,未登入也能載入
   await expect(page.locator('.vp')).toBeVisible()
   await expect(page.getByText('找不到即時教學畫面的腳本')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /下一課：第 2 課/ })).toHaveAttribute('href', '/courses/claude-code/2')
   expect(errors).toEqual([])
 })
 
 // 影片錨點:舊網址 /topics/claude-code#<錨點>(錨點 = 腳本檔名,fork、remote)是一頁列出全部情境、展開那一段。
-// 現在一個情境一頁:舊錨點轉到那個情境的課頁並保留錨點,網址帶 #錨點就定位到影片開頭
-test('Claude Code 工作術:舊的影片錨點轉到情境的課頁,課頁的影片定位在開頭', async ({ page }) => {
+// 現在一個情境一頁(和其他課同一個課程頁):舊錨點轉到那個情境的課頁並保留錨點
+test('Claude Code 工作術:舊的影片錨點轉到情境的課頁', async ({ page }) => {
   const errors = collectErrors(page)
   const anchors = [
     ['fork', '/courses/claude-code/1'],
@@ -223,12 +217,7 @@ test('Claude Code 工作術:舊的影片錨點轉到情境的課頁,課頁的影
     await page.goto('about:blank')
     await page.goto(`/topics/claude-code#${id}`)
     await expect(page).toHaveURL(new RegExp(`${to.replace(/\//g, '\/')}#${id}$`))
-    const player = page.locator(`#${id}`)
-    await expect(player.locator('.vp')).toBeVisible()
-    await expect(player).toBeInViewport()
-    // 定位在影片的開頭(上緣在畫面上方,不是捲過頭只看到下半部)
-    await expect.poll(async () => player.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeGreaterThanOrEqual(0)
-    await expect.poll(async () => player.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(200)
+    await expect(page.locator('.vp')).toBeVisible()
   }
   // 沒有影片的錨點(#scenarios)留在總覽頁
   await page.goto('/topics/claude-code#scenarios')
@@ -285,7 +274,7 @@ test('主題課程頁:不放影片預覽,開始第一課連到序章', async ({ 
   expect(errors).toEqual([])
 })
 
-test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }, testInfo) => {
+test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標示依資料庫,前五課不用登入就能上', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/topics')
   const card = page.locator('article').filter({ has: page.getByRole('heading', { name: '測試主題丁', exact: true }) })
@@ -307,14 +296,11 @@ test('網頁怎麼運作:主題課程頁的卡片連到主題,課程清單的標
   for (const l of lessons) await expectLabel(row(l.title), l)
   expect(lessons[0]).toMatchObject({ id: '0.1', label: '' })
 
-  // 第一課不用登入:直接進到互動舞台,有下一課
+  // 第一課不用登入:直接進到互動舞台
   await row('測試單課 web/0.1').getByRole('link').click()
   await expect(page).toHaveURL(/\/courses\/web\/0-1$/)
   await expect(page.locator('.vp')).toBeVisible()
-  // 手機直拿的底部工具列不放上下課
-  const nextLink = page.getByRole('link', { name: '下一課：第 0.2 課 →' }).first()
-  if (testInfo.project.name === 'mobile') await expect(nextLink).toHaveCount(0)
-  else await expect(nextLink).toHaveAttribute('href', '/courses/web/0-2')
+  await expect(page.getByRole('link', { name: /^下一課/ })).toHaveCount(0)
   await expect(page.locator('main').getByRole('link', { name: '登入或註冊' })).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -506,12 +492,11 @@ test('把演員推到主畫面:直接在 Claude 上選指令與按允許', async
   expect(errors).toEqual([])
 })
 
-test('L0 第 1 課是互動版:用原本的腳本,在 Claude 上回答後接著演,控制列有下一課', async ({ page }) => {
+test('L0 第 1 課是互動版:用原本的腳本,在 Claude 上回答後接著演', async ({ page }) => {
   test.setTimeout(90000)
   const errors = collectErrors(page)
   await loginAsNewStudent(page)
   await page.goto(landscape('/courses/software/1'))
-  await expect(page.getByRole('link', { name: /第 2 課/ }).first()).toHaveAttribute('href', '/courses/software/2')
   const option = page.getByRole('button', { name: '建立一個檔案', exact: true })
   await reachMoment(page, option)
   await option.click()

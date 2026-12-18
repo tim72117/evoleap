@@ -2,6 +2,23 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.98.0] - 2026-12-18
+
+單課頁拿掉上一課、下一課,Claude Code 的課改用一般課程頁,並修正 0.96.0、0.97.0 在 CI 上變紅的端對端測試。沒有資料庫結構變更;沒有對外的公開符號變更(移除的是站內元件與介面文字)。
+
+### 變更
+
+- 所有課程的單課頁不再有上一課、下一課(桌面播放器控制列、手機底部工具列、頁尾連結);`LessonGate` 的 `children` 只收到這一課。
+- Claude Code 的單課改走一般課程頁(`CourseLessonGate`),移除專屬的 `ClaudeCodeLessonPage` 與 `TOPIC_SCENES['claude-code']`;總覽頁的舊錨點轉址(`#remote`、`#fork`)改成所有課共用(`OverviewWithAnchors`)。
+
+### 移除
+
+- 介面文字 `prev`、`next`、`courseMapNext`、`pager`、`prevLesson`、`nextLesson`(中、英)。
+
+### 修正
+
+- 端對端測試:上下課斷言改為不存在;舊影片錨點測試不再找已移除的 `#fork` 區塊;直式測試不再要求 `LivePlayer` 的 `data-aspect`;一般課頁不檢查「資料庫的一句話」。
+
 ## [0.97.0] - 2026-12-18
 
 `evoleap script outline`:唯讀的腳本大綱。沒有資料庫結構變更,沒有移除或改名的公開符號,既有指令行為不變。

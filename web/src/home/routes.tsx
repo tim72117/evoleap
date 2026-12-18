@@ -3,15 +3,15 @@ import { HomePage } from './HomePage'
 import { lazyPage } from '../site/lazyPage'
 import { SHOWCASE_PATH } from './paths'
 import { AiAppsTopicPage, ProfitTopicPage, SoftwareTopicPage } from './TopicPage'
-import { COURSES, coursePath } from '../content/catalog'
+import { COURSES, coursePath, type Course } from '../content/catalog'
 import { LessonRoute } from '../courses/LessonRoute'
+import { CourseLessonGate } from '../courses/routes'
 import { TOPIC_HOME, TOPIC_PATHS } from '../content/topics'
 import { PageView } from '../courses/guestActivity'
 import { CourseGate, TopicGate } from '../site/PublishGate'
 
 // 有播放器的頁面(課程頁、展示頁)用到才下載:舞台引擎與演員(src/live)不放進首頁、課程地圖就要下載的主程式
 const KidsLessonPage = lazyPage(() => import('./KidsLessonPage').then((m) => m.KidsLessonPage))
-const ClaudeCodeLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.ClaudeCodeLessonPage))
 const LaunchLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.LaunchLessonPage))
 const WebLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.WebLessonPage))
 const Print3dLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.Print3dLessonPage))
@@ -20,9 +20,9 @@ const ProfitLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m
 const ShowcasePage = lazyPage(() => import('./ShowcasePage').then((m) => m.ShowcasePage))
 
 /** 一門課的單課路由 /courses/<課程>/:lesson:哪一課照課程地圖(LessonRoute),版型照課程 */
-function lessonRoute(slug: string, render: (id: string) => JSX.Element): { path: string; element: JSX.Element } {
+function lessonRoute(slug: string, render: (id: string, course: Course) => JSX.Element): { path: string; element: JSX.Element } {
   const course = COURSES.find((c) => c.slug === slug)!
-  return { path: `${coursePath(course)}/:lesson`, element: <CourseGate course={slug}><LessonRoute course={course} render={render} /></CourseGate> }
+  return { path: `${coursePath(course)}/:lesson`, element: <CourseGate course={slug}><LessonRoute course={course} render={(id) => render(id, course)} /></CourseGate> }
 }
 
 export const homeRoutes: { path: string; element: JSX.Element }[] = [
@@ -36,7 +36,8 @@ export const homeRoutes: { path: string; element: JSX.Element }[] = [
   lessonRoute('launch', (id) => <LaunchLessonPage id={id} />),
   // 展示頁:首頁拿掉的影片預覽,當獨立的行銷頁(站內沒有連結連過來,只列在 sitemap)
   { path: SHOWCASE_PATH, element: <PageView><ShowcasePage /></PageView> },
-  lessonRoute('claude-code', (id) => <ClaudeCodeLessonPage id={id} />),
+  // 一般的單課頁(和軟體課同一個版型:courses/routes.tsx 的 CourseLessonGate)
+  lessonRoute('claude-code', (id, course) => <CourseLessonGate course={course} id={id} />),
   lessonRoute('web', (id) => <WebLessonPage id={id} />),
   lessonRoute('print3d', (id) => <Print3dLessonPage id={id} />),
   lessonRoute('onagent', (id) => <OnagentLessonPage id={id} />),

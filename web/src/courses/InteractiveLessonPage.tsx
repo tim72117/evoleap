@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
-import { courseMapId, coursePath, lessonUrl, type Course } from '../content/catalog'
+import { courseMapId, coursePath, type Course } from '../content/catalog'
 import type { MapLesson } from '../content/courseMap'
 import { useCourseName } from '../content/courseMap'
-import { lessonDocTitle, lessonHeading, lessonLabelOf } from '../content/lessonDisplay'
-import { useSoftwareMapLink } from '../content/useSoftwareMapLink'
+import { lessonDocTitle, lessonHeading } from '../content/lessonDisplay'
 import { ACTORS } from '../live/actors'
 import { isSelfContained, usesFlatStage } from '../live/flatStage'
 import { loadScript } from '../live/scripts'
@@ -108,12 +107,9 @@ type Props = {
   course: Course
   /** 課程地圖上的這一課(LessonGate 給的):課號、課名、腳本 */
   lesson: MapLesson
-  /** 上一課、下一課(課程地圖上能上的課,已跳過先不公開單元的課) */
-  prev?: MapLesson
-  next?: MapLesson
 }
 
-export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
+export function InteractiveLessonPage({ course, lesson }: Props) {
   const script = lesson.script!
   // 登入狀態確認前先不建立播放器,免得會員的進度被當成訪客略過
   const { status, user } = useAuth()
@@ -122,7 +118,6 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
   const memberId = user?.id ?? null
   const location = useLocation()
   const t = useT()
-  const mapLink = useSoftwareMapLink()
   const c = t.courses.lesson
   const courseName = useCourseName(courseMapId(course))
   const { locale } = useLocale()
@@ -130,8 +125,6 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
   useEffect(() => {
     if (status !== 'loading' && !memberId) clearGuestProgress()
   }, [status, memberId])
-
-  const labelOf = (l: Pick<MapLesson, 'id'>) => lessonLabelOf(course.slug, l.id)
 
   // 還不知道用哪種互動前先不建立播放器(建好再換會整個重來)
   if (selfContained === null) return null
@@ -150,10 +143,6 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
         back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
         progress,
         ready: status !== 'loading',
-        pager: {
-          prev: prev && { to: lessonUrl(course.slug, prev.id), label: c.prev(labelOf(prev)) },
-          next: next ? { to: lessonUrl(course.slug, next.id), label: c.next(labelOf(next)) } : { to: mapLink, label: c.courseMapNext },
-        },
         footer: (
           <>
             {status === 'guest' && (
@@ -163,14 +152,6 @@ export function InteractiveLessonPage({ course, lesson, prev, next }: Props) {
               </p>
             )}
             <LessonAd course={course.slug} lesson={lesson} />
-            <nav className={styles.panelFooter} aria-label={c.pager}>
-              {prev ? <Link to={lessonUrl(course.slug, prev.id)}>{c.prev(labelOf(prev))}</Link> : <span />}
-              {next ? (
-                <Link to={lessonUrl(course.slug, next.id)}>{c.next(labelOf(next))}</Link>
-              ) : (
-                <Link to={mapLink}>{c.courseMapNext}</Link>
-              )}
-            </nav>
           </>
         ),
       }}
