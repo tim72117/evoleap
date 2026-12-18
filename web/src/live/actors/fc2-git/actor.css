@@ -18,6 +18,7 @@
   background: #f7f8fb; border: 1px solid #dde3ea; border-radius: 0.8em;
   box-shadow: 0 1em 2.4em rgba(15, 23, 42, 0.14);
 }
+.A-fc2-git.card .gt-frame { inset: 0 auto 0 50%; width: min(100%, 64em); translate: -50% 0; }
 .A-fc2-git .gt-frame[data-view="areas"] .gt-graph { display: none; }
 .A-fc2-git .gt-frame[data-view="graph"] .gt-areas { display: none; }
 

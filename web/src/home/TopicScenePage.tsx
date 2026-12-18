@@ -33,9 +33,15 @@ type SceneConfig = {
   sandbox?: (id: string) => string | undefined
 }
 
-type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent' | 'profit'
+type SceneCourse = 'web' | 'launch' | 'print3d' | 'onagent' | 'profit' | 'claude-code'
 
 const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
+  // Claude Code 工作術:直接進播放器(以前有標題區的課程頁,已移除)
+  'claude-code': {
+    topic: { path: TOPIC_PATHS.claudeCode },
+    interaction: () => 'static',
+    markDraft: true,
+  },
   // 3D 列印:操作點直接在演員上做(靜態互動)
   print3d: {
     topic: { path: TOPIC_PATHS.print3d },
@@ -73,6 +79,7 @@ const TOPIC_SCENES: Record<SceneCourse, SceneConfig> = {
   },
 }
 
+export const ClaudeCodeLessonPage = ({ id }: { id: string }) => <TopicScenePage course="claude-code" id={id} />
 export const WebLessonPage = ({ id }: { id: string }) => <TopicScenePage course="web" id={id} />
 export const LaunchLessonPage = ({ id }: { id: string }) => <TopicScenePage course="launch" id={id} />
 export const Print3dLessonPage = ({ id }: { id: string }) => <TopicScenePage course="print3d" id={id} />

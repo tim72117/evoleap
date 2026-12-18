@@ -345,16 +345,26 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 			return invalid("%s", err)
 		}
 		// 腳本要已經上傳、而且屬於某一課(evoleap script push -course -lesson),否則課程頁會載不到;可以和別一課共用同一份(例如軟體課 3.3 直接用 launch 1.1 的),
-		// 這時照擁有它的那一課的狀態與權限把關
-		if p.Script != nil && l.Script != "" {
+		// 這時照擁有它的那一課的狀態與權限把關。還沒發布、只有草稿的腳本,課不是 open(草稿或規劃中)時可以先掛上,課程頁用 ?draft=1 預覽;
+		// 課要開放(open)時腳本一定要已經發布
+		if (p.Script != nil || (p.Status != nil && l.Status == LessonOpen)) && l.Script != "" {
 			owned, err := sb.getFiles(tx, fileFilter{Owned: true, Path: l.Script})
 			if err != nil {
 				return err
 			}
 			if len(owned) == 0 {
-				return invalid("找不到腳本 %s,請先用 evoleap script push 上傳", l.Script)
-			}
-			if owned[0].LessonID == "" {
+				drafts, err := sb.getDrafts(tx, []string{l.Script})
+				if err != nil {
+					return err
+				}
+				switch {
+				case len(drafts) > 0 && l.Status == LessonOpen:
+					return invalid("腳本 %s 還只有草稿,課要開放前請先發布腳本(evoleap script publish)", l.Script)
+				case len(drafts) == 0 && p.Script != nil:
+					return invalid("找不到腳本 %s,請先用 evoleap script push 或 draft-push 上傳", l.Script)
+				}
+				// 只是把課改成 open、腳本欄位沒動,而且找不到檔:維持原本行為,不擋
+			} else if p.Script != nil && owned[0].LessonID == "" {
 				return invalid("%s 不屬於任何一課(是課程簡介影片的檔)", l.Script)
 			}
 		}

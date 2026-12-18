@@ -2,6 +2,26 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.96.0] - 2026-12-18
+
+claude-code 的課直接進播放器、開發站預設開草稿、fc2-git 卡片外框。沒有資料庫結構變更。**不相容變更**:移除演員 `fc6-flow`、`loop-cycle`(沒有已發布腳本使用才移除,舊腳本若引用會載入失敗)。
+
+### 新增
+
+- 開發站(`import.meta.env.DEV`):課程有草稿時預設開草稿,`?draft=0` 回到已發布,`?draft=1` 強制看草稿;`draftHref(href, false)` 在開發站寫 `draft=0`,正式建置仍是拿掉參數。
+- `fc2-git` 的 `look: "card"`:外框置中、最寬 64em,寬度模式同瀏覽器卡片。
+- 伺服器:只有草稿的腳本,課不是 open 時可以先掛上(`lesson set -script`),課要開放前仍須發布腳本。
+
+### 變更
+
+- claude-code 的課不再有獨立的封面頁(`ClaudeCodeLessonPage`),和其他課程一樣直接進播放器(`TopicScenePage`,互動點一律 static)。
+- `claude-desktop` 可操作卡片的輸入框滑鼠游標改成文字游標(展示卡不變)。
+- `vibe-coding` 的 `sw12-finder`、`sw12-get`、`sw12-official` 由 html 改成 tsx 元件。
+
+### 移除
+
+- 演員 `fc6-flow`、`loop-cycle`;`ClaudeCodeLessonPage`;`topics.ts` 的 `CLAUDE_CODE_EXTRAS`、`scenarioAnchor`。
+
 ## [0.95.0] - 2026-12-18
 
 乾淨舞台自動判斷、浮動 AI 的 Mac 基底與工具列版面、擬真 Finder、課程載入畫面。沒有資料庫結構變更,沒有移除或改名的公開符號。**行為變更**見下方「變更」前兩項(部署後,沒寫 `stage` 的已發布腳本中約 130 份會自動改走乾淨舞台,明寫 `"stage": "scaled"` 可保持縮放舞台)。

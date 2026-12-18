@@ -124,3 +124,36 @@ func TestBackfillOpenedAtNoGuess(t *testing.T) {
 		}
 	}
 }
+
+// 只有草稿、還沒發布的腳本:課不是 open 時可以先掛上(課程頁用 ?draft=1 預覽);課要開放時腳本一定要已發布
+func TestLessonScriptDraftOnly(t *testing.T) {
+	st := openSeeded(t)
+	ctx := context.Background()
+	draft, open := LessonDraft, LessonOpen
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Status: &draft}); err != nil {
+		t.Fatal(err)
+	}
+	path := "kids/only-draft.json"
+	script := path
+	// 完全不存在:照舊拒絕
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Script: &script}); err == nil {
+		t.Fatal("腳本連草稿都沒有,應該拒絕")
+	}
+	if _, err := st.PutScriptDraft(ctx, "a@b.c", path, "kids", "0.1", []byte(`{"title":"t","cast":{},"steps":[]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Script: &script}); err != nil {
+		t.Fatalf("草稿狀態的課要能掛只有草稿的腳本: %v", err)
+	}
+	// 課要開放,腳本還沒發布:拒絕
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Status: &open}); err == nil {
+		t.Fatal("腳本只有草稿,課不能開放")
+	}
+	// 發布腳本後就可以開放
+	if _, err := st.PublishScriptDrafts(ctx, "a@b.c", []string{path}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Status: &open}); err != nil {
+		t.Fatalf("腳本發布後課可以開放: %v", err)
+	}
+}

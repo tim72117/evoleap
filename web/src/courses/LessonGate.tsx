@@ -35,12 +35,14 @@ export function LessonGate({ course, id, requireScript, login, blocked, children
   const { status: auth, user } = useAuth()
   const map = useCourseMap(course)
   const admin = !!user?.isAdmin
-  const viewing = useSearchParams()[0].get('draft') === '1'
+  const draftParam = useSearchParams()[0].get('draft')
+  const viewing = draftParam === '1'
   const drafts = useScriptDrafts(admin)
   const target = map.status === 'ready' ? map.map.units.flatMap((u) => u.lessons).find((l) => l.id === id) : undefined
   const draft = admin && drafts && target ? lessonDraft(drafts, course, id, target.script) : null
   // 只有草稿、網址沒帶 ?draft=1:讀已發布版本一定失敗,轉到草稿
-  const toDraft = !!draft?.onlyDraft && !viewing
+  // 開發站:有草稿的課預設開草稿(網址沒寫 draft);要看已發布版本用 ?draft=0(DraftSwitch 切回已發布時帶上)
+  const toDraft = !!draft && !viewing && (!!draft.onlyDraft || (import.meta.env.DEV && draftParam === null))
   useEffect(() => {
     if (toDraft) window.location.replace(draftHref(window.location.href, true))
   }, [toDraft])

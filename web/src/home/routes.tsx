@@ -11,8 +11,8 @@ import { CourseGate, TopicGate } from '../site/PublishGate'
 
 // 有播放器的頁面(課程頁、展示頁)用到才下載:舞台引擎與演員(src/live)不放進首頁、課程地圖就要下載的主程式
 const KidsLessonPage = lazyPage(() => import('./KidsLessonPage').then((m) => m.KidsLessonPage))
+const ClaudeCodeLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.ClaudeCodeLessonPage))
 const LaunchLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.LaunchLessonPage))
-const ClaudeCodeLessonPage = lazyPage(() => import('./ClaudeCodeLessonPage').then((m) => m.ClaudeCodeLessonPage))
 const WebLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.WebLessonPage))
 const Print3dLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.Print3dLessonPage))
 const OnagentLessonPage = lazyPage(() => import('./TopicScenePage').then((m) => m.OnagentLessonPage))

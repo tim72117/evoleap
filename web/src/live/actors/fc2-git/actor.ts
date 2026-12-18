@@ -8,6 +8,7 @@
 //   work      一開始工作區裡有變更的檔案 { 檔名: "M"(修改)| "U"(新檔)| "D"(刪除) };預設沒有
 //   ignore    .gitignore 一開始就有的規則,例如 ["node_modules/", ".env", "*.log"];預設沒有
 //             規則寫法:完整檔名、以 / 結尾的資料夾(資料夾裡的檔案都算)、*.副檔名
+//   look      "card":外框的寬度模式和瀏覽器演員(look: card)一樣——視窗置中、最寬 64em(1024px),比這窄就鋪滿;工作區、暫存區、儲存庫(和線圖)都在這個外框裡。沒寫就是填滿演員的範圍(原本的樣子)
 //   view      both(預設,上面三區、下面線圖)| areas(只有三區)| graph(只有線圖)
 //   play      true 時,可以操作的畫面多一排練習面板:git add、commit(檔案用 work 預先放好);工作區的新檔卡片上有「忽略」鈕,點了加進 .gitignore;
 //             練習面板裡被忽略的檔留在工作區原位(虛線、標「忽略」),不放到下面的忽略那一格,git add 不會帶走它
@@ -180,6 +181,7 @@ interface GitProps {
   view?: View
   play?: boolean
   terminal?: boolean
+  look?: 'card'
 }
 interface FileChip {
   name: string
@@ -584,6 +586,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
 
   mount(root, props) {
     root.classList.add('A-fc2-git')
+    root.classList.toggle('card', props.look === 'card')
     // 練習面板:只在可以操作的畫面出現
     const playing = !!props.play && !!root.closest('[data-pressable]')
     root.classList.toggle('is-play', playing)

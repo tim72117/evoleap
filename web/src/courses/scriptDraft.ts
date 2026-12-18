@@ -39,10 +39,12 @@ export function lessonDraft(drafts: ScriptDraft[], course: string, id: string, s
   return own ? { path: own.path, onlyDraft: true } : null
 }
 
-/** 目前網址加上或拿掉 ?draft=1(其他參數與 # 保留) */
+/** 目前網址加上 ?draft=1,或切回已發布(正式建置拿掉參數,開發站寫 ?draft=0)(其他參數與 # 保留) */
 export function draftHref(href: string, draft: boolean): string {
   const url = new URL(href)
   if (draft) url.searchParams.set('draft', '1')
+  // 開發站有草稿預設開草稿,所以切回已發布要明寫 draft=0
+  else if (import.meta.env.DEV) url.searchParams.set('draft', '0')
   else url.searchParams.delete('draft')
   return `${url.pathname}${url.search}${url.hash}`
 }

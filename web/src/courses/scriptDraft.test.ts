@@ -25,6 +25,7 @@ describe('lessonDraft', () => {
 describe('draftHref', () => {
   it('加上、拿掉 ?draft=1,保留其他參數與 #', () => {
     expect(draftHref('http://x/courses/launch/2-1?aspect=portrait#a', true)).toBe('/courses/launch/2-1?aspect=portrait&draft=1#a')
-    expect(draftHref('http://x/courses/launch/2-1?draft=1&aspect=portrait', false)).toBe('/courses/launch/2-1?aspect=portrait')
+    // 測試跑在開發模式:切回已發布寫 draft=0(開發站有草稿預設開草稿);正式建置是拿掉參數
+    expect(draftHref('http://x/courses/launch/2-1?draft=1&aspect=portrait', false)).toBe('/courses/launch/2-1?draft=0&aspect=portrait')
   })
 })

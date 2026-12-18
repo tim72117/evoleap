@@ -181,16 +181,3 @@ export const COURSE_LIST = {
   description: '依主題列出所有 AI 課程：從零基礎做出自己的網站與小工具、看懂網頁怎麼運作、給孩子的網頁程式課，到打造會查資料、跑分析的 AI 互動軟體，也整理 Claude Code 的常見使用情境。可以看到每門課目前開放與規劃中的狀態。',
 }
 
-/** Claude Code 工作術各情境(資料庫的課號)資料庫沒有的欄位:會用到的功能(以官方文件為準,改版時要更新)、示範影片的標題 */
-export const CLAUDE_CODE_EXTRAS: Record<string, { tools: string[]; videoTitle?: string }> = {
-  '1': { tools: ['/fork', '/branch', 'Worktree'], videoTitle: 'Fork：帶著對話另開一條路' },
-  '2': { tools: ['/remote-control'], videoTitle: 'Remote Control：出門了，用手機接著做' },
-  '3': { tools: ['多個 session', 'Worktree'] },
-  '4': { tools: ['/resume', 'claude --continue'] },
-  '5': { tools: ['/compact', '/clear'] },
-  '6': { tools: ['CLAUDE.md', '/init'] },
-  '7': { tools: ['/background', 'claude agents'] },
-}
-
-/** 影片的錨點:腳本檔名去掉資料夾與副檔名(claude-code/remote.json → remote) */
-export const scenarioAnchor = (script: string): string => script.replace(/^.*\//, '').replace(/\.json$/, '')
