@@ -2,6 +2,14 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.2] - 2026-12-18
+
+CLI 可以重設課的開放時間。沒有資料庫結構變更,沒有移除或改名的公開符號。
+
+### 新增
+
+- `evoleap lesson set -course ID -lesson ID -opened-at now|RFC3339`:重設已開放(open)的課的開放時間(首頁「近 7 天開放」排序用它);伺服器 lesson PATCH 新增選用欄位 `openedAt`,課不是 open 或格式錯誤會拒絕。
+
 ## [0.99.1] - 2026-12-18
 
 修正 0.99.0 上線後在手機(iOS Safari)發現的 ai-float 問題。沒有資料庫結構變更,沒有移除或改名的公開符號。

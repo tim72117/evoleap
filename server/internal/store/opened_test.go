@@ -157,3 +157,37 @@ func TestLessonScriptDraftOnly(t *testing.T) {
 		t.Fatalf("腳本發布後課可以開放: %v", err)
 	}
 }
+
+func TestLessonOpenedAtReset(t *testing.T) {
+	st := openSeeded(t)
+	ctx := context.Background()
+	draft, open := LessonDraft, LessonOpen
+	now1 := "now"
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Status: &draft}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{OpenedAt: &now1}); err == nil {
+		t.Fatal("草稿的課不能設開放時間")
+	}
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{Status: &open}); err != nil {
+		t.Fatal(err)
+	}
+	bad := "昨天"
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{OpenedAt: &bad}); err == nil {
+		t.Fatal("格式錯誤要拒絕")
+	}
+	at := "2026-12-01T00:00:00Z"
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{OpenedAt: &at}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateLesson(ctx, "a@b.c", "kids", "0.1", LessonPatch{OpenedAt: &now1}); err != nil {
+		t.Fatal(err)
+	}
+	var l lessonRow
+	if err := st.db.First(&l, "course_id = ? AND id = ?", "kids", "0.1").Error; err != nil {
+		t.Fatal(err)
+	}
+	if l.OpenedAt == nil || l.OpenedAt.Year() < 2026 || l.OpenedAt.Format("2006-01-02") == "2026-12-01" {
+		t.Fatalf("opened_at 應該被重設成現在,實際 %v", l.OpenedAt)
+	}
+}

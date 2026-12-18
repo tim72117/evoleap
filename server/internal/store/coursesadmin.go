@@ -247,6 +247,8 @@ type LessonPatch struct {
 	Script   *string `json:"script,omitempty"`
 	// Unit 把這一課搬到同一門課的另一個單元;位置排在新單元裡課號比它大的第一課前面(沒有就排最後)
 	Unit *string `json:"unit,omitempty"`
+	// OpenedAt 重設「開放時間」("now" 或 RFC3339);首頁近 7 天開放的排序用它。只有 open 的課可以設
+	OpenedAt *string `json:"openedAt,omitempty"`
 }
 
 // lessonIDLess 依課號的數字比大小("2.9" < "2.10"),不是數字的退回字串比較
@@ -378,6 +380,20 @@ func (s *Store) UpdateLesson(ctx context.Context, user, courseID, lessonID strin
 			if err := validateLessonSEOTitle(l.SEOTitle); err != nil {
 				return err
 			}
+		}
+		if p.OpenedAt != nil {
+			if l.Status != LessonOpen {
+				return invalid("只有開放(open)的課可以設開放時間")
+			}
+			t := now()
+			if v := strings.TrimSpace(*p.OpenedAt); v != "now" {
+				parsed, err := time.Parse(time.RFC3339, v)
+				if err != nil {
+					return invalid("openedAt 要是 now 或 RFC3339 時間(例如 2026-12-18T12:00:00Z)")
+				}
+				t = parsed.UTC()
+			}
+			l.OpenedAt = &t
 		}
 		// 第一次變成 open 就記下開放時間;已經有的不改(改回草稿再開也一樣)
 		if l.Status == LessonOpen && l.OpenedAt == nil {

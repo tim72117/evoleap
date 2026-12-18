@@ -115,7 +115,7 @@ var resources = []resource{
 		{verb: "block-order", usage: "evoleap topic block-order -topic ID -section 區塊 [-parent 項目] -ids a,b,c", run: cmdTopicBlockOrder},
 	}},
 	{name: "lesson", commands: []command{
-		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-seo-title 文字] [-summary 文字] [-script 路徑] [-unit 單元]", run: cmdLessonSet},
+		{verb: "set", usage: "evoleap lesson set -course ID -lesson ID [-status open|draft|planned] [-access free|login-free|inherit] [-minutes N] [-title 文字] [-seo-title 文字] [-summary 文字] [-script 路徑] [-unit 單元] [-opened-at now|RFC3339]", run: cmdLessonSet},
 		{verb: "add", usage: "evoleap lesson add -course ID -lesson ID -unit ID -title 文字 [-summary 文字] [-status planned|draft|open] [-access …] [-minutes N]", run: cmdLessonAdd},
 		{verb: "rename", usage: "evoleap lesson rename -course ID -lesson ID -to 新課號", run: cmdLessonRename},
 		{verb: "delete", usage: "evoleap lesson delete -course ID -lesson ID", run: cmdLessonDelete},
@@ -449,6 +449,7 @@ func cmdLessonSet(c *client, args []string) {
 	summary := fs.String("summary", "", "課程地圖上的一句話")
 	script := fs.String("script", "", "課程頁要播的腳本路徑(例如 l0/0.0-tools.json);給空字串拿掉")
 	unit := fs.String("unit", "", "搬到同一門課的這個單元(位置排在單元裡課號比它大的第一課前面)")
+	openedAt := fs.String("opened-at", "", "重設開放時間:now 或 RFC3339(首頁「近 7 天開放」的排序用它;只有 open 的課可以設)")
 	set := parse(fs, args, "course", "lesson")
 	patch := map[string]any{}
 	for name, v := range map[string]any{"unit": *unit, "status": *status, "minutes": *minutes, "title": *title, "summary": *summary, "script": *script} {
@@ -459,6 +460,9 @@ func cmdLessonSet(c *client, args []string) {
 	if set["seo-title"] {
 		patch["seoTitle"] = *seoTitle
 	}
+	if set["opened-at"] {
+		patch["openedAt"] = *openedAt
+	}
 	if set["access"] {
 		patch["access"] = *access
 		if *access == "inherit" {
@@ -466,7 +470,7 @@ func cmdLessonSet(c *client, args []string) {
 		}
 	}
 	if len(patch) == 0 {
-		fatal("沒有要改的欄位(-unit、-status、-access、-minutes、-title、-seo-title、-summary、-script)")
+		fatal("沒有要改的欄位(-unit、-status、-access、-minutes、-title、-seo-title、-summary、-script、-opened-at)")
 	}
 	var out any
 	mustDo(c.do("PATCH", "/api/admin/courses/"+url.PathEscape(*course)+"/lessons/"+url.PathEscape(*lesson), patch, &out))
