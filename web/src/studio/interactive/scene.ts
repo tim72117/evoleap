@@ -4,7 +4,7 @@
 // 學員回答後,把對應的步驟插到互動點後面、重新載入舞台:回答就是時間軸的一部分,
 // 所以畫面仍是時間的純函式(README 第 1 節),拖曳、倒轉、演員狀態都不用另外處理。
 import type { ScriptStep, StageScript } from '../../live/types'
-import { checkDemo, doneSteps, type DemoItem, type DemoPlan } from './demoEngine'
+import { checkDemo, checkScenes, doneSteps, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
 
 /** 「互動」標籤的圖示(游標點擊):課程清單用 */
 export const INTERACTIVE_ICON = 'M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z'
@@ -45,6 +45,8 @@ export type Moment = {
   stage?: { focus: string; choices?: string; zone?: string[]; toggles?: { sel: string; label: string }[]; drag?: boolean; split?: boolean }
   /** 示範時間線:旁白一段接一段,到點觸發演員動作(demoEngine.ts、live/README.md) */
   demo?: DemoItem[]
+  /** 場景:影片分段(章節)與互動區間的共通機制,範圍用 demo 項目 id 指定(demoEngine.ts DemoScene、live/README.md「場景」) */
+  scenes?: DemoScene[]
   /** 互動腳本(live/README.md 第 2A.7 節):學員操作時演員怎麼回應;目前只用在靜態互動 */
   interact?: Interact
 }
@@ -99,7 +101,7 @@ export const answersOnActor = (moment: Moment): boolean => !!moment.stage && !mo
 export type Answer = { option: number } | { text: string } | { skipped: true }
 export type Answers = Record<string, Answer>
 
-type CheckpointFields = { checkpoint?: string; keep?: boolean; hideTitle?: boolean; live?: boolean; body?: string; id?: string; options?: MomentOption[]; free?: Moment['free']; skip?: Moment['skip'] | false; requires?: string; stage?: Moment['stage']; interact?: Interact; demo?: unknown }
+type CheckpointFields = { checkpoint?: string; keep?: boolean; hideTitle?: boolean; live?: boolean; body?: string; id?: string; options?: MomentOption[]; free?: Moment['free']; skip?: Moment['skip'] | false; requires?: string; stage?: Moment['stage']; interact?: Interact; demo?: unknown; scenes?: unknown }
 
 /** 列出腳本裡的互動點;id 或標題重複、沒有選項、requires 不是前面的互動點時丟錯(標題用來對應舞台的 stops) */
 export function momentsOf(script: StageScript): Moment[] {
@@ -113,7 +115,10 @@ export function momentsOf(script: StageScript): Moment[] {
     if (s.interact) checkInteract(s.interact, Object.keys(script.cast ?? {}), `互動點「${s.id}」`)
     if (s.demo !== undefined && !s.live) throw new Error(`互動點「${s.id}」寫了 demo,要同時寫 "live": true`)
     if (s.demo !== undefined && !s.stage?.focus) throw new Error(`互動點「${s.id}」寫了 demo,要寫 stage.focus 指出示範的演員`)
-    moments.push({ demo: s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`), interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, keep: (s.live && s.demo !== undefined) || undefined, hideTitle: s.hideTitle || undefined, requires: s.requires, stage: s.stage })
+    if (s.scenes !== undefined && s.demo === undefined) throw new Error(`互動點「${s.id}」寫了 scenes,要同時寫 demo`)
+    const demo = s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`)
+    const scenes = s.scenes === undefined || !demo ? undefined : checkScenes(s.scenes, demo, `互動點「${s.id}」`)
+    moments.push({ demo, scenes, interact: s.interact, id: s.id, title: s.checkpoint, body: s.body ?? '', options: s.options, free: s.free, skip: s.skip || undefined, noSkip: s.skip === false || undefined, live: s.live || undefined, keep: (s.live && s.demo !== undefined) || undefined, hideTitle: s.hideTitle || undefined, requires: s.requires, stage: s.stage })
   }
   return moments
 }

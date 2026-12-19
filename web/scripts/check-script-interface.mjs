@@ -130,6 +130,10 @@ for (const f of files) {
     const known = cand.filter((i) => withKind(i).length)
     if (stageKind && !(stageKind === 'show' || stageKind === 'hide')) {
       const allowed = new Set([...COMMON, ...STAGE_FIELDS[stageKind], stageKind])
+      if (stageKind === 'checkpoint' && Array.isArray(st.scenes)) {
+        for (const sc of st.scenes) if (sc && sc.initial === undefined) add('警告', 'scene-no-initial', `${where}.scenes[${sc.id}]`, '場景沒有寫 initial(開場);每個場景都該定義開場(`[]` 表示確認不用額外動作)')
+        for (const sc of st.scenes) if (sc && sc.interact === true && sc.trigger === undefined) add('警告', 'scene-no-trigger', `${where}.scenes[${sc.id}]`, '互動場景沒有寫 trigger(觸發互動的按鈕);沒寫時任何互動按鈕都會讓旁白接著播(`[]` 表示沒有按鈕會觸發)')
+      }
       if (stageKind === 'checkpoint') (st.options || []).forEach((o, j) => (o.steps || []).forEach((x, k) => checkStep(x, `${where}.options[${j}].steps[${k}]`)))
       return
     }
@@ -161,8 +165,12 @@ for (const f of files) {
   const nested = (o, p, depth) => {
     if (!o || typeof o !== 'object' || depth > 6) return
     if (Array.isArray(o)) return o.forEach((x, i) => nested(x, `${p}[${i}]`, depth + 1))
+    if (!Array.isArray(o) && Array.isArray(o.scenes) && o.scenes.every((x) => x && typeof x === 'object' && 'from' in x && 'to' in x)) {
+      for (const sc of o.scenes) if (sc.initial === undefined) add('警告', 'scene-no-initial', `${p}.scenes[${sc.id}]`, '場景沒有寫 initial(開場);每個場景都該定義開場(`[]` 表示確認不用額外動作)')
+      for (const sc of o.scenes) if (sc.interact === true && sc.trigger === undefined) add('警告', 'scene-no-trigger', `${p}.scenes[${sc.id}]`, '互動場景沒有寫 trigger(觸發互動的按鈕);沒寫時任何互動按鈕都會讓旁白接著播(`[]` 表示沒有按鈕會觸發)')
+    }
     for (const [k, v] of Object.entries(o)) {
-      if (k === 'do' && Array.isArray(v)) v.forEach((x, i) => checkStep(x, `${p}.do[${i}]`))
+      if ((k === 'do' || k === 'initial') && Array.isArray(v)) v.forEach((x, i) => checkStep(x, `${p}.${k}[${i}]`))
       else if (k !== 'cast' && k !== 'steps' && k !== 'props') nested(v, `${p}.${k}`, depth + 1)
     }
   }

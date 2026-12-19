@@ -24,7 +24,8 @@ export const player: Messages['player'] = {
   chapterName: (label) => CHAPTERS[label] ?? label,
 
   scene: {
-    resume: 'Resume',
+    resume: 'Leave interaction',
+    next: 'Next section',
     start: 'Play',
     playingMark: 'Playing',
     playingHere: (label: string) => `${label} (now playing, tap to resume)`,

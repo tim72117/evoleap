@@ -39,6 +39,7 @@
 // 區塊(parts):shapes、sizes、hollow、scale、history、files、views、size、tabs
 import { toStl, type ShapeParams } from '../../../shapes/mesh'
 import { kit } from '../../kit'
+import { dockHost } from '../../flatStage'
 import { defineActor } from '../../types'
 import './actor.css'
 import { fileTools, safeName } from './files'
@@ -92,7 +93,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     root.classList.add('A-print3d-design')
     // 靜態互動(外層標 data-pressable):可以點的畫成按鈕;影片裡是一般元素
     const pressable = !!root.closest('[data-pressable]')
-    if (pressable) root.classList.add('pd-pressable')
+    if (pressable) root.classList.add('pd-pressable', 'pd-float')
     const tag = pressable ? 'button type="button"' : 'div'
     const end = pressable ? 'button' : 'div'
     const btn = (name: string, label: string, cls = '') => `<${tag} class="pd-btn ${cls}" data-t="${name}">${label}</${end}>`
@@ -109,7 +110,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     root.innerHTML = `
       <div class="pd-shapes">${first.shapes.map((k) => btn(`shape:${k}`, `<canvas width="112" height="112" data-icon="${k}" aria-hidden="true"></canvas><span>${SHAPE_NAMES[k]}</span>`, 'pd-shape')).join('')}</div>
       <div class="pd-bar">
-        ${first.print ? `<div class="pd-group pd-modes">${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'pd-tab')).join('')}</div>` : ''}
+        ${first.print ? `<div class="pd-group pd-modes">${pressable ? '<button type="button" class="pd-modes-toggle" aria-haspopup="true" aria-expanded="false"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>' : ''}${MODES.map((m, i) => btn(`mode:${m}`, `<i>${i + 1}</i>${MODE_NAMES[m]}`, 'pd-tab')).join('')}</div>` : ''}
         <div class="pd-group pd-files">${file('stl', '匯出 STL')}</div>
         <div class="pd-group pd-views">${viewPick}${tool('wire', '線框')}</div>
       </div>
@@ -167,6 +168,75 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     /** 列印動畫還沒演完 */
     let busy = false
     const isTall = kit.tallWatch(root)
+
+    // 可操作時(手機與桌面同一套,同 print3d-nametag/layers):直式版面、白底、面板浮起、進度分頁收成下拉、「收起/調整」放進舞台下方工具列
+    const modes = root.querySelector<HTMLElement>('.pd-modes')
+    const modesToggle = pressable ? root.querySelector<HTMLButtonElement>('.pd-modes-toggle') : null
+    const closeModes = (): void => {
+      modes?.classList.remove('is-open')
+      modesToggle?.setAttribute('aria-expanded', 'false')
+    }
+    modesToggle?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const open = modes!.classList.toggle('is-open')
+      modesToggle.setAttribute('aria-expanded', String(open))
+    })
+    document.addEventListener('pointerdown', (e) => {
+      if (root.isConnected && modes && e.target instanceof Node && !modes.contains(e.target)) closeModes()
+    })
+    const dockBtn = document.createElement('button')
+    dockBtn.type = 'button'
+    dockBtn.setAttribute('aria-expanded', 'true')
+    dockBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2.2" /><circle cx="8" cy="17" r="2.2" /></svg><span>收起</span>'
+    dockBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const closed = root.classList.toggle('pd-panel-closed')
+      dockBtn.setAttribute('aria-expanded', String(!closed))
+      dockBtn.querySelector('span')!.textContent = closed ? '調整' : '收起'
+      requestAnimationFrame(() => redraw())
+    })
+    const syncDock = (): void => {
+      const host = pressable && root.isConnected ? dockHost(root) : null
+      if (host && dockBtn.parentElement !== host) host.prepend(dockBtn)
+      if (!host) dockBtn.remove()
+      const z = Number(root.dataset.pdZ) || 1
+      const room = host ? Math.max(0, root.getBoundingClientRect().bottom - host.getBoundingClientRect().top) / z + 14 : 0
+      if (root.dataset.dockRoom !== String(Math.round(room))) {
+        root.dataset.dockRoom = String(Math.round(room))
+        root.style.setProperty('--pd-dock-room', room ? `${room.toFixed(1)}px` : '')
+      }
+    }
+    if (pressable && typeof ResizeObserver === 'function') {
+      // 面板內容變多變少時,工作區跟著變,3D 要重畫
+      const sro = new ResizeObserver(() => (root.isConnected ? requestAnimationFrame(() => redraw()) : sro.disconnect()))
+      sro.observe(scene)
+    }
+
+    // 乾淨舞台(flat):演員尺寸是 1920 寬(直式 860 寬)畫布的 px,在安全區裡用 CSS scale 縮成設計寬度(舞台量游標位置認 scale);
+    // 大小與位置用 CSS 變數 + !important(見 actor.css 的 [data-pd-flat]),舞台寫的行內 place 不理它
+    const fitFlat = (): void => {
+      const safe = root.closest<HTMLElement>('[data-fs-safe]')
+      if (!safe) return
+      const { width: w, height: h } = safe.getBoundingClientRect()
+      if (w <= 0 || h <= 0) return
+      const z = Math.min(1, w / (h > w * 1.1 ? 860 : 1920))
+      root.dataset.pdFlat = '1'
+      root.dataset.pdZ = String(z)
+      root.style.scale = z.toFixed(4)
+      root.style.setProperty('--pd-w', `${(w / z).toFixed(1)}px`)
+      root.style.setProperty('--pd-h', `${(h / z).toFixed(1)}px`)
+      syncDock()
+    }
+    requestAnimationFrame(() => {
+      fitFlat()
+      const safe = root.closest('[data-fs-safe]')
+      if (safe && typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => (root.isConnected ? fitFlat() : (ro.disconnect(), dockBtn.remove())))
+        ro.observe(safe)
+        const host = dockHost(root)
+        if (host) ro.observe(host)
+      }
+    })
     /** 檔名(不含 .stl);列印分頁的檔案夾和匯出共用 */
     const baseName = (p: ShapeParams) => `${first.print === 'coaster' ? `杯墊-${Math.round(p.sides)}邊` : `3D作品-${SHAPE_NAMES[p.kind]}`}-${sizeOf(boxOf(p)).map(mm).join('x')}mm`
     let latest: DesignState | null = null
@@ -260,7 +330,7 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         const view = frame.view
         if (!view) return
         redraw = () => this.render(frame, ms)
-        root.classList.toggle('pd-tallscreen', isTall())
+        root.classList.toggle('pd-tallscreen', pressable || isTall())
         const kind = view.ev?.kind as string | undefined
         const from = view.prev
         const to = kind === 'hide' ? view.prev : view.state
@@ -302,6 +372,13 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
         // 列印分頁:設計、列印、取件
         const mode = to.print ? to.mode : 'make'
         root.dataset.mode = mode
+        if (modesToggle) {
+          const label = MODE_NAMES[(to.print ? to.mode : 'make') as keyof typeof MODE_NAMES]
+          if (modesToggle.dataset.label !== label) closeModes()
+          modesToggle.dataset.label = label
+          modesToggle.querySelector('span')!.textContent = label
+        }
+        syncDock()
         for (const m of MODES) root.querySelector(`[data-t="mode:${m}"]`)?.classList.toggle('is-on', mode === m)
         if (to.print) {
           const checks = checksOf(p)

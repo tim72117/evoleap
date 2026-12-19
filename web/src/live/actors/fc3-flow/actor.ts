@@ -63,9 +63,13 @@ interface FlowNode {
   y: number
   text?: string
   tone?: Tone
+  /** look: "soft" 時節點圖示的底色:blue、green、amber、violet、rose、slate */
+  tint?: string
 }
 interface FlowProps {
   title?: string
+  /** soft:精緻版面(大卡片、彩色圖示底、柔和連線與標籤);沒寫是原本的樣式 */
+  look?: 'soft'
   nodes?: Record<string, FlowNode>
   links?: [string, string][]
   log?: string
@@ -236,6 +240,7 @@ const actor = defineActor<FlowKind, FlowStep, FlowProps, FlowState, FlowTarget>(
 
   mount(root, props) {
     root.classList.add('A-fc3-flow')
+    if (props.look === 'soft') root.dataset.look = 'soft'
     root.innerHTML =
       `<div class="fl-board${props.log ? ' has-log' : ''}">` +
       (props.title ? `<div class="fl-title">${kit.esc(props.title)}</div>` : '') +
@@ -251,7 +256,7 @@ const actor = defineActor<FlowKind, FlowStep, FlowProps, FlowState, FlowTarget>(
     const rows = props.log ? $<HTMLElement>('.fl-rows') : null
 
     const nodeHtml = (id: string, n: FlowNode): string =>
-      `<div class="fl-node" data-id="${kit.esc(id)}" data-tone="${n.tone ?? 'none'}"><div class="fl-ring"></div>` +
+      `<div class="fl-node" data-id="${kit.esc(id)}" data-tone="${n.tone ?? 'none'}"${n.tint ? ` data-tint="${kit.esc(n.tint)}"` : ''}><div class="fl-ring"></div>` +
       `<div class="fl-ic">${n.icon ? `<svg viewBox="0 0 48 48">${ICONS[n.icon]}</svg>` : ''}</div>` +
       `<div class="fl-lb">${kit.esc(n.label)}</div>${n.sub ? `<div class="fl-sub">${kit.esc(n.sub)}</div>` : ''}` +
       `<div class="fl-st">${n.text ? kit.esc(n.text) : ''}</div></div>`

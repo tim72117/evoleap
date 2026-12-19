@@ -3,6 +3,7 @@
 //
 //   markLive(元素)            標成可直接操作的畫面(data-live):手勢層讓開,點擊和捲動直接到畫面上
 //   takeOver(元素): boolean    元件自己知道這一下會改畫面時,改之前呼叫:請播放器暫停、把畫面交給學員。
+//                             takeOver(元素, { view: true }):只是換觀看的項目(開選單),不暫停、不接手,播放照常
 //                             回傳 false 表示這個播放器沒有接自由操作(畫面照舊由時間軸畫,元件不要改)
 //   watchSurface(元素, 內容)   像一般網頁、元件自己不知道哪個操作有作用的畫面:使用者捲動、輸入,
 //                             或點了之後內容真的變了,才自動接手
@@ -17,9 +18,16 @@ export function markLive(surface: HTMLElement): void {
 
 export const isHeld = (surface: HTMLElement): boolean => surface.dataset.held !== undefined
 
-export function takeOver(surface: HTMLElement): boolean {
-  if (!isHeld(surface)) surface.dispatchEvent(new CustomEvent(TAKE, { bubbles: true, composed: true }))
-  return isHeld(surface)
+/** TAKE 事件的內容:view = 只是換觀看的項目(開選單、開關面板),不暫停、不接手;播放器收到後把 ok 設成 true 表示有接 */
+export interface TakeDetail {
+  view: boolean
+  ok: boolean
+}
+
+export function takeOver(surface: HTMLElement, opts?: { view?: boolean }): boolean {
+  const detail: TakeDetail = { view: !!opts?.view, ok: false }
+  if (!isHeld(surface)) surface.dispatchEvent(new CustomEvent<TakeDetail>(TAKE, { bubbles: true, composed: true, detail }))
+  return isHeld(surface) || detail.ok
 }
 
 /** 手勢層轉發給畫面的點擊(不是瀏覽器原生的,但一樣是使用者點的) */

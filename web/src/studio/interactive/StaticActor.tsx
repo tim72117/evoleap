@@ -3,6 +3,7 @@ import { createAttend } from './attend'
 import { createCursor, operates } from './cursor'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
+import { ADVANCE_EVENT, allowPress, overlayStillValid, scriptHereMarks, type PressClass } from './pressClass'
 import { usesFlatStage } from '../../live/flatStage'
 import { placeOf } from '../../live/place'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
@@ -14,9 +15,9 @@ import { useT } from '../../i18n/I18nProvider'
 import { useCourseSandbox } from '../../gitPractice/courseSandbox'
 import { GuideLayer } from '../../gitPractice/GuideLayer'
 import { canPerform, isViewStep } from '../../gitPractice/courseGuide'
-import { actionsOf, locate, placesOf, screenAfter, screenOf, startOf, type DemoPlan, type DemoTail, type DemoView } from './demoEngine'
+import { actionsOf, locate, placesOf, screenAfter, sceneScreen, screenOf, startOf, type DemoPlan, type DemoTail, type DemoView } from './demoEngine'
 import type { Shell } from '../../live/shell'
-import { TAKE } from '../../live/liveSurface'
+import { TAKE, type TakeDetail } from '../../live/liveSurface'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動時的靜態演員:影片停在互動點,換成另一個舞台(主舞台先藏起來,不是壓暗),只有這位演員,停在同一個狀態。
@@ -217,6 +218,14 @@ type Props = {
   /** true:自動示範先等著(開場旁白還在講) */
   /** 互動模式:學員照主幹一路做到底,影片只念到目前這一步(示範有寫 cue 的互動點) */
   handsFree?: boolean
+  /** 浮動 AI 的課按「互動」(影片暫停)時:下一步的互動點也畫呼吸波紋(不走 cue 的 handsFree 流程) */
+  attendPaused?: boolean
+  /** 互動中(影片照播旁白與進度條):示範腳本不再重畫,畫面停在按下去的那一刻 */
+  frozen?: boolean
+  /** 互動中拉進度時,畫面要停在哪個時間(該互動點初始的狀態) */
+  snap?: (ms: number) => number
+  /** 目前互動區間裡觸發互動的按鈕選擇器:提示圈優先圈它(場景的 trigger) */
+  attendOnly?: readonly string[]
   holdAuto?: boolean
   /** 併進主時間軸的示範(moment.demo):at 是它在時間軸上的開始;畫面照播放器目前的位置算(demoEngine.ts) */
   demo?: { plan: DemoPlan; at: number; tail?: DemoTail; shell: () => Shell | undefined } | null
@@ -228,6 +237,10 @@ type Props = {
   onPress?: () => void
   /** 學員動手操作了演員(畫面可能和播放進度不同步):播放頁據此顯示「恢復播放」 */
   onTouch?: () => void
+  /** 播放模式(學員選了自動播放):只有觀看類操作可按,觸發腳本類一律不能 */
+  autoMode?: boolean
+  /** 套用觀看/觸發分類的課(有 AI 浮動面板的互動模式課);其他課維持「隨時可點」 */
+  gated?: boolean
   /** 互動腳本只有一個「繼續」選項時,交給播放頁畫在下方膠囊(和「恢復播放」同一個位置);沒給就照舊放在上方提示裡 */
   onDock?: (dock: Dock | null) => void
   headRef: RefObject<HTMLHeadingElement | null>
@@ -250,7 +263,7 @@ const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'f
 
 export type Dock = { moment: string; option: number; label: string; locked: boolean }
 
-export function StaticActor({ handsFree = false, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
+export function StaticActor({ handsFree = false, attendPaused = false, frozen = false, snap, attendOnly, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, autoMode = false, gated = false, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
   const L = useT().player.scene
   /** 乾淨無縮放的舞台(腳本 "stage": "flat",live/flatStage.ts):這一層就是安全區(和影片舞台同一個矩形),大小、位置都由頁面決定,這裡不再依影片舞台換算 */
   const flat = usesFlatStage(script)
@@ -289,8 +302,67 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     if (!keepRef.current.keepAlive || !d || !s) return false
     return keepRef.current.parked || !!keepRef.current.gone?.() || s.time >= d.at + d.plan.total || (d.at > 5000 && s.time < d.at - 50)
   }
+  const attendOnlyRef = useRef(attendOnly)
+  attendOnlyRef.current = attendOnly
+  const snapRef = useRef(snap)
+  snapRef.current = snap
+  const frozenRef = useRef(frozen)
+  const gatedRef = useRef(gated)
+  gatedRef.current = gated
+  const autoModeRef = useRef(autoMode)
+  autoModeRef.current = autoMode
+  /** 學員在播放中做的觀看類操作(顯示/隱藏、分頁):每次畫面重畫都疊回去,腳本裡切換畫面的事件就蓋不掉學員的選擇 */
+  const viewSteps = useRef<ScriptStep[]>([])
+  /** 學員目前在用的觀看切換元素(綠點標在它上面)的目標名稱;null = 沒有觀看覆蓋 */
+  const viewMark = useRef<string[]>([])
+  const viewT = useRef(0)
+  /** 學員做觀看覆蓋當時的腳本畫面 key:腳本走到新的一步(key 變了)覆蓋就失效,腳本的設定生效 */
+  const viewKey = useRef<string | null>(null)
+  /** 綠點:標在「腳本現在開著、學員沒開」的觀看切換元素上(data-script-here,樣式在 InteractiveScenePage.module.css 統一畫) */
+  const syncViewMark = (): void => {
+    const root = rootRef.current
+    if (!root) return
+    const marks = viewMark.current
+    for (const el of root.querySelectorAll('[data-script-here]')) if (!marks.includes(el.getAttribute('data-t') ?? '')) el.removeAttribute('data-script-here')
+    for (const m of marks) for (const el of root.querySelectorAll(`[data-t="${CSS.escape(m)}"]`)) if (!el.hasAttribute('data-script-here')) el.setAttribute('data-script-here', '')
+  }
+  /** 現在不能按的觸發類(advance)元素標 data-press-locked(播放模式一律;互動模式則腳本在跑時),樣式統一畫成停用 */
+  const syncLocked = (playing: boolean): void => {
+    const root = rootRef.current
+    const st = stageRef.current
+    if (!root || !st) return
+    if (!gatedRef.current) {
+      for (const el of root.querySelectorAll<HTMLElement>('[data-press-locked]')) el.removeAttribute('data-press-locked')
+      return
+    }
+    for (const el of root.querySelectorAll<HTMLElement>('[data-t]')) {
+      const name = el.dataset.t!
+      const w = name.split(':')[0]
+      const cls: PressClass = w === 'tab' || w === 'stage' ? 'view' : st.pressClass(actor, name)
+      const ok = allowPress(cls, { playing, frozen: frozenRef.current, mode: autoModeRef.current ? 'auto' : undefined })
+      const locked = el.hasAttribute('data-press-locked')
+      if (ok && locked) el.removeAttribute('data-press-locked')
+      else if (!ok && !locked) el.setAttribute('data-press-locked', '')
+    }
+  }
+  /** 宣告為 view 的切換元素現在是不是開著/選取(看 aria-expanded / aria-selected / aria-pressed) */
+  const viewStates = (): Record<string, boolean> => {
+    const out: Record<string, boolean> = {}
+    for (const el of rootRef.current?.querySelectorAll<HTMLElement>('[data-t]') ?? []) {
+      const name = el.dataset.t!
+      const on = el.getAttribute('aria-expanded') ?? el.getAttribute('aria-selected') ?? el.getAttribute('aria-pressed')
+      if (on === null || stageRef.current?.pressClass(actor, name) !== 'view') continue
+      out[name] = on === 'true'
+    }
+    return out
+  }
+  const frozenTime = useRef(0)
+  const wasFrozen = useRef(false)
+  frozenRef.current = frozen
   const handsFreeRef = useRef(handsFree)
   handsFreeRef.current = handsFree && !review
+  const attendPausedRef = useRef(attendPaused)
+  attendPausedRef.current = attendPaused
   /** 互動模式中:目前在第幾項開始的那一段、影片時間走到哪(跳掉了代表學員拖了時間軸) */
   const freeRef = useRef<{ from: number; time: number } | null>(null)
   /** 互動模式的快進:示範照順序演、跳過沒有畫面變化的旁白和停頓;to 是要停下來交給學員的那一項(-1 = 演到示範結束) */
@@ -349,6 +421,22 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     }
     // 互動點的進度由腳本的觸發點推動:其他操作只放行換分頁、視角,免得改掉狀態讓後面的回應演不出來
     if (interact && !VIEW_ONLY.includes(name.split(':')[0])) return
+    // 操作分類(pressClass.ts):觸發腳本的操作在腳本跑的時候不能做;觀看類的操作播放中也能做,不暫停、不進互動
+    const what0 = name.split(':')[0]
+    const pcls: PressClass = what0 === 'tab' || what0 === 'stage' ? 'view' : stage.pressClass(actor, name)
+    const live = demoRef.current?.shell()
+    if (gatedRef.current && !allowPress(pcls, { playing: !!live?.playing, frozen: frozenRef.current, mode: autoModeRef.current ? 'auto' : undefined })) return
+    if (pcls === 'view' && live && moment.demo && !guided && what0 !== 'tab' && what0 !== 'stage') {
+      const own = stage.press(actor, name)
+      if (!own) return
+      if (!viewSteps.current.length) viewKey.current = null
+      viewSteps.current.push(...(own as ScriptStep[]))
+      selfStop.current()
+      const run = { stage, ...stage.react(own as never, { fromFrame: true }) }
+      selfStop.current = play([run], () => measureRef.current())
+      return
+    }
+    if (pcls === 'advance') rootRef.current?.dispatchEvent(new CustomEvent(ADVANCE_EVENT, { bubbles: true }))
     touched.current = true
     onPress?.()
     onTouch?.()
@@ -370,7 +458,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         selfStop.current = play([run], () => measureRef.current())
         return
       }
-      if (!freeRef.current) shell.pause()
+      if (!freeRef.current && !frozenRef.current) shell.pause()
       handsOn.current = shell.time
       runSelf(own)
       return
@@ -508,7 +596,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
     if (!moment.demo || guided) return
     let raf = 0
     let prev = performance.now()
-    let drawn: { stage: Stage; key: string; id: number; duration: number; t: number } | null = null
+    let drawn: { stage: Stage; key: string; vn: number; id: number; duration: number; t: number } | null = null
     let broken = ''
     // ── 互動模式:學員點到、做到哪一步,時間軸跟到哪(live/README.md)──
     /** 網頁步驟圖(shadow root 裡帶 data-step、有 data-go 按鈕的元素) */
@@ -579,7 +667,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       raf = requestAnimationFrame(frame)
       if (now - attendAt > 120) {
         attendAt = now
-        attend?.update(!!rootRef.current?.hasAttribute('data-hands'))
+        attend?.update(!!rootRef.current?.hasAttribute('data-hands') || attendPausedRef.current, attendOnlyRef.current)
       }
       const dt = Math.min(250, now - prev)
       prev = now
@@ -597,7 +685,7 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       const time = shell.time
       if (now - pointerAt > 60) {
         pointerAt = now
-        pointer?.update(shell.playing && !freeRef.current && !ffRef.current ? plan : null, time - d.at)
+        pointer?.update(shell.playing && !freeRef.current && !ffRef.current && !frozenRef.current ? plan : null, time - d.at)
       }
       // ── 互動模式 ──(live/README.md「兩種模式」)
       const cues = plan.items.flatMap((x, i) => (x.cue ? [{ i, cue: x.cue }] : []))
@@ -711,20 +799,34 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
         if (Math.abs(shell.time - (d.at + ff.vt)) > 200) shell.seek(d.at + ff.vt)
         ff.time = shell.time
       }
-      if (handsOn.current !== null && (shell.playing || time !== handsOn.current)) {
+      if (handsOn.current !== null && !frozenRef.current && (shell.playing || time !== handsOn.current)) {
         handsOn.current = null
         selfStop.current()
         drawn = null
       }
+      // 觀看覆蓋(學員在播放中切的 view)只在腳本跑的時候有效:暫停、拖進度、進入互動就清掉,綠點跟著消失
+      if (viewSteps.current.length && ((frozenRef.current && !wasFrozen.current) || Math.abs(time - viewT.current) > 1500)) {
+        viewSteps.current = []
+        viewMark.current = []
+      }
+      viewT.current = time
+      syncViewMark()
+      syncLocked(shell.playing)
       // 學員自己動手中:畫面是他的,示範不蓋掉
       if (handsOn.current !== null) return
+      // 互動中示範腳本不跑;只有拉了進度(時間跳了)才畫一次那個位置
+      // 剛進入互動(凍結的第一格)也畫一次:停在互動區間開頭的狀態,第一個互動按鈕的提示馬上就有
+      const jumpedT = Math.abs(time - frozenTime.current) > 500 || (frozenRef.current && !wasFrozen.current)
+      wasFrozen.current = frozenRef.current
+      frozenTime.current = time
+      if (frozenRef.current && !jumpedT) return
       let view = viewRef.current
-      if (view && (shell.playing || time !== view.anchor)) viewRef.current = view = null
+      if (view && !frozenRef.current && (shell.playing || time !== view.anchor)) viewRef.current = view = null
       if (view) view.offsetMs += dt * shell.rate
-      const clock = ff ? ff.vt : time - d.at
+      const clock = ff ? ff.vt : (frozenRef.current && snapRef.current ? snapRef.current(time) : time) - d.at
       const main = plan.segment[locate(plan, clock).index]
       setShownDemo(`${view?.segment ?? main}|${view ? main : ''}`)
-      let screen = screenOf(plan, clock, view)
+      let screen = view ? screenOf(plan, clock, view) : sceneScreen(plan, clock)
       const after = view ? null : screenAfter(plan, clock, d.tail)
       try {
         // 示範走完後時間軸上這位演員還有動作(測驗的回應等):接著演;接不上就停在示範做完的樣子
@@ -740,10 +842,27 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
             }
           } else screen = after
         }
-        const fresh = drawn?.stage !== stage || drawn.key !== screen.key
+        if (viewSteps.current.length) {
+          if (viewKey.current === null) viewKey.current = screen.key
+          else if (!overlayStillValid(viewKey.current, screen.key)) {
+            viewSteps.current = []
+            viewMark.current = []
+            viewKey.current = null
+          }
+        }
+        const viewN = viewSteps.current.length
+        const fresh = drawn?.stage !== stage || drawn.key !== screen.key || drawn.vn !== viewN
         if (fresh) {
           stage.unreact()
-          drawn = { stage, key: screen.key, ...stage.react(screen.steps as never), t: -1 }
+          drawn = { stage, key: screen.key, vn: viewN, ...stage.react(screen.steps as never), t: -1 }
+          // 學員的觀看選擇疊回去:腳本裡切換畫面的事件在它前面,蓋不掉
+          if (viewN) {
+            stage.reactAt(drawn.id, drawn.duration)
+            const scriptState = viewStates()
+            const v = stage.react(viewSteps.current as never, { fromFrame: true })
+            stage.reactAt(v.id, v.duration)
+            viewMark.current = scriptHereMarks(scriptState, viewStates())
+          } else viewMark.current = []
         }
         const shown = drawn!
         const t = Math.min(screen.from, shown.duration)
@@ -837,9 +956,15 @@ export function StaticActor({ handsFree = false, script, answers, moment, intera
       const el = (e.target as Element).closest?.<HTMLElement>('[data-live]')
       const s = takeRef.current.shell()
       if (!el || !s) return
+      // 觀看類(只換觀看的項目):不暫停、不接手,播放照常
+      const d = (e as CustomEvent<TakeDetail>).detail
+      if (d?.view) {
+        d.ok = true
+        return
+      }
       // 先標 data-held 再暫停,暫停時的重畫才不會蓋掉學員的畫面
       el.dataset.held = ''
-      if (s.playing && !freeRef.current) s.pause()
+      if (s.playing && !freeRef.current && !frozenRef.current) s.pause()
       cancelAnimationFrame(raf)
       held.add(el)
       heldAt = s.time

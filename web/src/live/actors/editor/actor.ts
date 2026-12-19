@@ -217,6 +217,8 @@ const extOf = (f: string) => (/\.(\w+)$/.exec(f)?.[1] ?? '').toLowerCase()
 const VIEW_ICON: Record<GitView, string> = { files: 'M8 3h7l4 4v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3v4h4M4 7v13a1 1 0 0 0 1 1h10', scm: 'M6 3v12.5M6 18m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M18 5.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M18 8c0 5-6 4-11.2 8', graph: 'M6 4v16M6 12c0 6 12 0 12 6M6 4h.01M6 20h.01M18 18h.01' }
 
 const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, EditorTarget>({
+  // 操作分類:切換原始檔控制的檢視(ed:view:*)是觀看類,不影響腳本;其他(git 操作)是觸發類
+  pressClass: (name) => (name.startsWith('ed:view:') ? 'view' : 'advance'),
   name: 'editor',
   kinds: KINDS,
   parts: { bar: '.ed-bar', files: '.ed-side', tabs: '.ed-tab', lineNumbers: '.ed-num' },

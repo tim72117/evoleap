@@ -161,6 +161,32 @@ describe('ai-float 的狀態', () => {
     expect(() => initState({ base: p.base, tools, asks: { x: { prompt: 'p', result: [{ tool: { pad: { write: 1 }, other: { write: 1 } } }] } } })).toThrow('工具代號')
   })
 
+  it('autoApply:沒有套用鈕(ready 不設)、可以重複問、每次 aiApply 都重演工具', () => {
+    const tools = [{ pane: 'pad', label: '記事', actor: 'test-pad' }]
+    const p: AiFloatProps = { base: props.base, tools, asks: { a: { prompt: 'A', reply: [{ say: '好' }], autoApply: true, result: [{ tool: { pad: { write: 1 } } }] }, b: { prompt: 'B', autoApply: true, result: [{ tool: { pad: { write: 10 } } }] } } }
+    let st = run(initState(p), [{ aiSend: 'a', auto: true }])
+    expect(st.ready).toBeNull()
+    expect(unsent(st)).toEqual(['a', 'b'])
+    st = run(st, [{ aiApply: 'a' }, { aiSend: 'b', auto: true }, { aiApply: 'b' }, { aiSend: 'a', auto: true }, { aiApply: 'a' }])
+    expect([st.tools.pad.log.map((e) => e.state), st.applied, st.panel, st.open]).toEqual([[{ n: 1 }, { n: 11 }, { n: 12 }], ['a', 'b'], 'pad', false])
+    expect(() => initState({ base: props.base, asks: { x: { prompt: 'p', autoApply: true } } })).toThrow('autoApply')
+  })
+
+  it('asksOn:跟著段落換可以列出的提示詞,不動其他狀態;null 回到原本的規則', () => {
+    const p: AiFloatProps = { base: props.base, asks: { a: { prompt: 'A' }, b: { prompt: 'B' }, c: { prompt: 'C' } } }
+    const st0 = run(initState(p), [{ aiOpen: true }])
+    expect(unsent(st0)).toEqual(['a', 'b', 'c'])
+    const st = run(st0, [{ asksOn: ['b'] }])
+    expect(unsent(st)).toEqual(['b'])
+    expect({ ...st, offer: null }).toEqual(st0)
+    expect(durationOf('asksOn', { asksOn: ['b'] }, p, st0)).toBe(1)
+    expect(unsent(run(st, [{ asksOn: [] }]))).toEqual([])
+    expect(unsent(run(st, [{ asksOn: null }]))).toEqual(['a', 'b', 'c'])
+    // 送過的照樣不列
+    expect(unsent(run(st, [{ aiSend: 'b' }]))).toEqual([])
+    expect(() => run(st, [{ asksOn: ['nope'] }])).toThrow('asksOn')
+  })
+
   it('虛擬滑鼠:按鈕是 pointer、輸入框是 text', () => {
     const c = (k: string) => actor.cursor!(k as never, {} as never, undefined)
     expect(c('aiOpen')?.moves[0]).toMatchObject({ target: 'fab', shape: 'pointer' })

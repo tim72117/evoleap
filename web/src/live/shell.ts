@@ -216,10 +216,10 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
           </div>
           <div class="vp-row">
             <button class="vp-btn vp-play" type="button" aria-label="${L.play}">${ICON.play}</button>
-            <button class="vp-btn vp-vol" type="button" aria-label="${L.mute}" hidden>${ICON.vol}</button>
             <span class="vp-time"><span class="vp-cur">0:00</span> / <span class="vp-dur">0:00</span></span>
             <span class="vp-chapter"></span>
             <span class="vp-grow"></span>
+            <button class="vp-btn vp-vol" type="button" aria-label="${L.mute}" hidden>${ICON.vol}</button>
             <button class="vp-btn vp-cc" type="button" aria-label="${L.captions}" aria-pressed="true" hidden>${ICON.cc}</button>
             <div class="vp-ratebox">
               <button class="vp-btn vp-rate" type="button" aria-label="${L.speed}" aria-haspopup="menu">1×</button>

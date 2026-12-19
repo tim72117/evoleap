@@ -27,7 +27,8 @@ export const player = {
 
   // ---------- 互動版上課頁(studio/interactive/InteractiveScenePage.tsx 等) ----------
   scene: {
-    resume: '恢復播放',
+    resume: '離開互動',
+    next: '下一段',
     start: '開始播放',
     playingMark: '播放中',
     playingHere: (label: string) => `${label}(正在播放,點回來繼續)`,

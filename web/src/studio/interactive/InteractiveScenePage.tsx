@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aspect } from '../../live/types'
@@ -18,8 +18,11 @@ import { PhaseBar, phaseAt } from './PhaseBar'
 import { enterPhase, instances, jumpPhase, newPhaseKeep, phasesAt, recordPhase, type PhaseKeep } from './phaseKeep'
 import { StaticActor, type Dock } from './StaticActor'
 import { useFreePress } from './freePress'
+import { ADVANCE_EVENT } from './pressClass'
+import { activeArea, areasFromPlans, DEFAULT_TUNING, isTrigger } from './playMode'
+import { usePlayMode } from './usePlayMode'
 import { ResumeButton } from '../../courses/ResumeButton'
-import type { DemoPlan, DemoTail } from './demoEngine'
+import { chaptersOfPlan, type DemoPlan, type DemoTail } from './demoEngine'
 import type { ScriptStep } from '../../live/types'
 import { checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
 import { captionAt, captionChars, splitTimedCaption } from './captionSplit'
@@ -33,6 +36,7 @@ import { useMcpLink } from '../../courses/useMcpLink'
 import { McpStatusButton } from './McpStatusButton'
 import { TopicPill } from '../../courses/TopicPill'
 import { DraftSlot } from '../../courses/draftSlot'
+import { SceneBoard } from './SceneBoard'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動教學場景:整個視窗都是舞台,播放條是浮動的膠囊。
@@ -220,6 +224,27 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   /** 每個互動點那一步的尾端(載入時就要用,不等 state) */
   const endRef = useRef<Record<string, number>>({})
   const ctrl = useRef<Controller | null>(null)
+  /** 最高層規則:互動中(phase interacting)所有互動(演員、點擊、自由操作…)都不能暫停旁白。
+   演員/自由操作/AI 面板拿到的播放器一律走這一層:互動中 pause() 無效;狀態機自己的暫停(段尾、播放鍵、離開互動)用原本的 ctrl,不經過這裡 */
+  const phaseRef = useRef<string>('auto')
+  const guarded = useRef<{ base: object; proxy: Controller['shell'] } | null>(null)
+  const actorShell = useCallback((): Controller['shell'] | undefined => {
+    const base = ctrl.current?.shell
+    if (!base) return undefined
+    if (guarded.current?.base !== base) {
+      guarded.current = {
+        base,
+        proxy: new Proxy(base, {
+          get: (target, prop, recv) => (prop === 'pause' ? () => { if (phaseRef.current !== 'interacting') target.pause() } : Reflect.get(target, prop, recv)),
+        }),
+      }
+    }
+    return guarded.current.proxy
+  }, [])
+  /** 互動中:旁白與進度條照跑,但舞台不依時間軸重畫(腳本不執行) */
+  const frozenRef = useRef(false)
+  const durationRef = useRef(0)
+  const stageRenderRef = useRef<((ms: number) => void) | null>(null)
   /** autoStart:已經試著自動播放、還不確定有沒有被瀏覽器擋下(這段期間的第一次點擊用來開始播) */
   const awaitingGesture = useRef(false)
   // 正式課程頁:訪客打開這一課與播放的時間要記下來(研發頁的試做、首頁的展示不記)
@@ -252,7 +277,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const open = !!(e as CustomEvent<boolean>).detail
       setGitAi((g) => ({ ...g, open }))
       // 開啟 AI 時先暫停播放,免得邊看邊被腳本推進(關閉不自動繼續,由學員按播放)
-      if (open && ctrl.current?.shell.playing) ctrl.current.shell.pause()
+      if (open && ctrl.current?.shell.playing) actorShell()?.pause()
     }
     window.addEventListener('course-ai-state', state)
     return () => {
@@ -412,7 +437,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       })
       // 演員在舞台載入時才下載:載好後才能照示範清單套一遍,動作或順序寫錯在這裡就報出來
       for (const m of list) if (m.demo && interaction !== 'static') throw new Error(`互動點「${m.id}」:demo 只能用在 static 模式的課頁(演員要是當一般網頁操作的演員)`)
-      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`, m.keep)
+      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`, m.keep, m.scenes)
       const momentAt: Record<string, number> = {}
       for (const m of list) {
         const stop = stage.stops.find((s) => s.title === m.title)
@@ -421,13 +446,18 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const speech = Object.entries(timed.plans).map(([id, plan]) => demoSpeech(plan, momentAt[id], voice?.durations))
       const spoken = [...stage.narrations, ...speech.flatMap((s) => s.narrations)].sort((a, b) => a.at - b.at)
       const demoCaptions = speech.flatMap((s) => s.captions)
+      stageRenderRef.current = stage.renderAt
+      durationRef.current = stage.duration
       shell.update({
         duration: stage.duration,
-        renderAt: stage.renderAt,
+        renderAt: (ms: number) => {
+          // 互動中(frozen)舞台不跟時間軸走;進入互動時由狀態機的 snapStage 畫一次
+          if (!frozenRef.current) stage.renderAt(ms)
+        },
         // 帶著做的互動點:清單的每個大段也是一個章節
         chapters: [
           ...stage.chapters,
-          ...list.filter((m) => m.keep && timed.plans[m.id]).flatMap((m) => timed.plans[m.id].items.flatMap((item, i) => (item.segment ? [{ at: momentAt[m.id] + timed.plans[m.id].starts[i], label: item.segment }] : []))),
+          ...list.filter((m) => m.keep && timed.plans[m.id]).flatMap((m) => chaptersOfPlan(timed.plans[m.id], momentAt[m.id])),
         ],
         // 回答過或略過的互動點不再停下來
         stops: stage.stops.filter((s) => !list.some((m) => m.title === s.title && next[m.id])).map((s) => ({ ...s, live: list.find((m) => m.title === s.title)?.live })),
@@ -661,7 +691,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   /** 播完:播放鈕換成重播 */
   const replay = !!now.ended && !now.playing
   const demoPlan = current && timeline.demos?.[current.id]
-  const demo = demoPlan ? { plan: demoPlan, at: timeline.momentAt[current.id], tail: timeline.tails?.[current.id], shell: () => ctrl.current?.shell } : null
+  const demo = demoPlan ? { plan: demoPlan, at: timeline.momentAt[current.id], tail: timeline.tails?.[current.id], shell: actorShell } : null
   // 示範之後的測驗:靜態演員要從示範做完的樣子開始
   const actorScript = useMemo(() => (loaded && current && !current.demo ? withDemosDone(loaded, moments, timeline.demos, current.id) : loaded), [loaded, current, moments, timeline.demos])
   // 自動示範要等開場旁白:倒回開頭(又變成要等)或放行時重新掛一次演員,示範從頭演;學員自己操作過就不再重掛
@@ -671,6 +701,91 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const canHandsFree = !!current?.demo?.some((x) => x.cue) && !embed
   // 互動模式不出旁白聲音和字幕,時間軸照走
   const silent = handsFree && canHandsFree
+  // 有浮動 AI(ai-float)的課:學員隨時可開 AI 自己操作,也給「自動播放／互動」切換(互動 = 暫停影片自己操作)
+  const hasAi = !!loaded && Object.values(loaded.cast).some((c) => c.actor === 'ai-float') && !embed
+  const showMode = canHandsFree || hasAi
+  // 播放膠囊(播放鍵所在的容器)在載入失敗時也要有:跟正常狀態同一個元件、同一個位置,只是沒有模式切換
+  const showCapsule = showMode || (!!error && !embed)
+  const [modeHost, setModeHost] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!showCapsule || phonePortrait || !box) {
+      setModeHost(null)
+      return
+    }
+    let host: HTMLElement | null = null
+    let playEl: Element | null = null
+    let playHome: HTMLElement | null = null
+    const attach = () => {
+      const play = box.querySelector('.vp-row .vp-play')
+      if (!play || host?.isConnected) return
+      // 播放鍵搬進膠囊:膠囊 = 播放/暫停 + 自動播放/互動(shell 的事件綁在按鈕本身,搬動不影響)
+      host = document.createElement('span')
+      host.className = styles.modeHost
+      play.before(host)
+      host.append(play)
+      setModeHost(host)
+      playEl = play
+      playHome = host.parentElement
+    }
+    attach()
+    const mo = new MutationObserver(attach)
+    mo.observe(box, { childList: true, subtree: true })
+    return () => {
+      mo.disconnect()
+      if (host && playEl && playHome?.isConnected) playHome.insertBefore(playEl, host)
+      host?.remove()
+      setModeHost(null)
+    }
+  }, [showCapsule, phonePortrait, styles.modeHost])
+  // 互動模式/播放:全部由純函式狀態機(playMode.ts)決定,這裡只送事件、讀狀態
+  const areas = useMemo(() => areasFromPlans(timeline.demos, timeline.momentAt), [timeline.demos, timeline.momentAt])
+  const areasRef = useRef(areas)
+  areasRef.current = areas
+  const { state: pm, send: sendPlay, stateRef: pmRef } = usePlayMode({
+    enabled: !!showMode && !canHandsFree,
+    loaded: !!timeline.loaded,
+    areas,
+    now: { t: now.t, playing: now.playing, ended: !!now.ended },
+    shell: () => ctrl.current?.shell,
+    snapStage: (ms) => stageRenderRef.current?.(ms),
+  })
+  const interactOn = pm.phase === 'interacting'
+  /** 這一段已播到尾巴(停在區間結尾):沒有東西可播,互動控制器的播放鍵隱藏 */
+  const atAreaEnd = interactOn && pm.stopAt !== null && pm.t >= pm.stopAt - DEFAULT_TUNING.stop
+  /** 段尾:播放鍵換成「重播場景」(回到這個場景開頭重播);影片真的播完(不在場景裡)時是一般重播 */
+  const showReplay = atAreaEnd || (!!now.ended && !now.playing)
+  const inHands = canHandsFree ? handsFree : interactOn
+  const toHands = () => (canHandsFree ? setHandsFree(true) : sendPlay({ type: 'pressInteractMode' }))
+  const stopInteract = () => sendPlay({ type: 'pressContinue' })
+  // 凍結 = 互動中:舞台不跑腳本;離開時舞台接回目前時間
+  useEffect(() => {
+    const frozen = interactOn && !canHandsFree
+    const was = frozenRef.current
+    frozenRef.current = frozen
+    if (was && !frozen) stageRenderRef.current?.(ctrl.current?.shell.time ?? 0)
+  }, [interactOn, canHandsFree])
+  // 進入互動(停在互動點)後,學員點了舞台上的互動按鈕(不是播放器控制):旁白與進度條接著播
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const s = pmRef.current
+      if (s.phase !== 'interacting' || s.playing || !(e.target instanceof Element)) return
+      const el = e.target
+      if (el.closest('[class*="modeHost"], .vp-bottom, [class*="controlPanel"], .vp-hit') || !el.closest('.vp-stage, .vp-ui, [class*="staticOn"], [class*="stand"]')) return
+      // 場景寫了 trigger:只有點到它指定的按鈕才讓旁白接著播,其他互動按鈕照常做自己的事、不影響音訊
+      if (!isTrigger(e.composedPath() as Element[], activeArea(areasRef.current, s)?.trigger)) return
+      window.setTimeout(() => sendPlay({ type: 'operate' }), 80)
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [pmRef, sendPlay])
+  const modeSwitch = (
+    <span className={styles.modes} role="group" aria-label="播放方式">
+      <button type="button" aria-pressed={canHandsFree ? handsFree : pm.mode === 'interact'} onClick={toHands}>
+        互動模式
+      </button>
+    </span>
+  )
   // 播放器重建(切換直橫、換語言)後是新的一支,pushHost 跟著換:要再設一次,不然字幕和聲音會回來
   useEffect(() => ctrl.current?.shell.setSilent(silent), [silent, pushHost])
   /** 互動點的「繼續」選項:和「恢復播放」共用下方膠囊 */
@@ -688,7 +803,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
   /** 這個互動點是 git 練習面板:接上後端的練習場 */
   const linked = !embed && (focused?.actor === 'fc2-git' || focused?.actor === 'devtools') && focused.props?.play ? sandbox : undefined
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={() => ctrl.current?.shell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={actorShell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} autoMode={hasAi && !canHandsFree && pm.mode === 'auto'} gated={hasAi && !canHandsFree} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} attendPaused={hasAi && !canHandsFree && inHands} frozen={hasAi && !canHandsFree && interactOn} snap={(ms) => pmRef.current.snapAt ?? ms} attendOnly={activeArea(areas, pm)?.trigger} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   // 段落進度(phases)的課:各段的畫面、學員做過的操作和播放位置分開保留(phaseKeep.ts),切段不重置
   const keptRef = useRef<{ of: unknown; keep: PhaseKeep<Moment> }>({ of: null, keep: newPhaseKeep<Moment>() })
@@ -708,7 +823,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const keptStage = keeps && loaded && instances(keptRef.current.keep).map(({ key, moment: m, review }) => {
     const parked = m.id !== current?.id || key !== keptRef.current.keep.active || restore !== undefined
     // 回報給播放頁的(繼續選項、動手、沙盒、提示)只有畫面上那一個給
-    return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={() => ctrl.current?.shell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
+    return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={actorShell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
   })
   /** 點段落 */
   const pickPhase = (at: number) => {
@@ -731,11 +846,83 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     setTouchedAt(to.touched ? keptRef.current.keep.slots.get(i)?.moment.id : undefined)
   }
 
-  const [shellOf] = useState(() => () => ctrl.current?.shell)
+  const shellOf = actorShell
   const draftSwitch = useContext(DraftSlot)
   const freeHeld = useFreePress(pushHost, shellOf, interaction === 'static' && !current && !!timeline.loaded)
   const docked = dock && current && staticActor && dock.moment === current.id ? dock : undefined
   const canResume = !now.playing && !now.ended && (freeHeld || (!!current && touchedAt === current.id))
+  // 下方「停止互動」:選擇題略過(skip)或單純接著播(play);桌機有播放膠囊時,膠囊往上移當作這顆鈕
+  // 整個播放器只有這一個狀態來源:freePress、靜態演員、提示都讀 data-phase,不從播放/時間猜
+  phaseRef.current = canHandsFree ? 'auto' : pm.phase
+  useEffect(() => {
+    const vp = pageRef.current?.querySelector('.vp')
+    vp?.setAttribute('data-phase', canHandsFree ? 'auto' : pm.phase)
+    if (hasAi && !canHandsFree) vp?.setAttribute('data-mode', pm.mode)
+    else vp?.removeAttribute('data-mode')
+    return () => {
+      vp?.removeAttribute('data-phase')
+      vp?.removeAttribute('data-mode')
+    }
+  }, [pm.phase, pm.mode, hasAi, canHandsFree, timeline.loaded])
+  // 互動模式:進度條上標出腳本寫的互動區間
+  const modeOn = showMode && !canHandsFree && pm.mode === 'interact'
+  useEffect(() => {
+    const track = pageRef.current?.querySelector<HTMLElement>('.vp-track')
+    if (!track) return
+    track.querySelectorAll('[data-area]').forEach((n) => n.remove())
+    const dur = durationRef.current
+    if (!modeOn || !dur || !timeline.loaded) return
+    for (const a of areas) {
+      const el = document.createElement('i')
+        el.dataset.area = ''
+        el.style.cssText = `position:absolute;top:-2px;bottom:-2px;left:${(a.from / dur) * 100}%;width:${((a.to - a.from) / dur) * 100}%;background:rgb(217 119 87 / 70%);border-radius:3px;box-shadow:inset 3px 0 0 rgb(255 255 255 / 95%),inset -3px 0 0 rgb(255 255 255 / 95%);pointer-events:none;z-index:1`
+      track.appendChild(el)
+    }
+    return () => track.querySelectorAll('[data-area]').forEach((n) => n.remove())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeOn, timeline.loaded, areas])
+  // 開 AI 面板/動手操作使影片停下(接手)也算進入互動
+  // 進入互動由明確事件觸發:學員做了觸發類(advance)操作(view 類永遠不送);是否進入由狀態機決定(只有互動模式、且在互動區間裡)
+  useEffect(() => {
+    const page = pageRef.current
+    if (!page || canHandsFree) return
+    const on = (): void => sendPlay({ type: 'takeover' })
+    page.addEventListener(ADVANCE_EVENT, on)
+    return () => page.removeEventListener(ADVANCE_EVENT, on)
+  }, [canHandsFree, sendPlay, timeline.loaded])
+  const resumeKind: 'skip' | 'play' | null = interactOn && !canHandsFree && !now.ended ? 'play' : docked && (!docked.locked || !canResume) ? null : (!loaded || isAllCard(loaded)) && current && !onActor && !current.noSkip && !now.playing && timeline.loaded ? 'skip' : null
+  // 互動控制器有位置放:桌機是升起的播放膠囊(modeHost),手機直拿是底下工具列;兩邊判斷相同
+  const mergedStop = showMode && (phonePortrait || !!modeHost) && resumeKind !== null
+  useEffect(() => {
+    if (!modeHost) return
+    modeHost.toggleAttribute('data-raised', mergedStop)
+    modeHost.toggleAttribute('data-auto', canHandsFree ? !handsFree : pm.mode === 'auto')
+  }, [modeHost, mergedStop, canHandsFree, handsFree, pm.mode])
+  /** 互動控制器(播放/暫停、下一段、離開互動):桌機升起成膠囊(portal 進 modeHost),手機直拿放進底下工具列同一排——內容與邏輯只此一份 */
+  const interactControls = (
+    <span className={styles.stopBtn} role="group">
+      {resumeKind === 'play' && (
+        <button type="button" className={styles.stopPlay} data-playing={now.playing || showReplay || undefined} tabIndex={mergedStop ? 0 : -1} aria-label={showReplay ? t.player.replay : now.playing ? t.player.pause : t.player.play} title={showReplay ? t.player.replay : now.playing ? t.player.pause : t.player.play} onClick={() => (atAreaEnd ? sendPlay({ type: 'replayArea' }) : showReplay ? ctrl.current?.shell.play() : sendPlay({ type: 'pressPlayPause' }))}>
+          {showReplay ? (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" /></svg>
+          ) : now.playing ? (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M7 5.4v13.2a.8.8 0 0 0 1.2.7l10.4-6.6a.8.8 0 0 0 0-1.4L8.2 4.7A.8.8 0 0 0 7 5.4Z" /></svg>
+          )}
+        </button>
+      )}
+      <button type="button" className={styles.stopMain} tabIndex={mergedStop ? 0 : -1} aria-label={resumeKind === 'play' ? L.next : L.resume} title={resumeKind === 'play' ? L.next : L.resume} data-icon={resumeKind === 'play' || undefined} onClick={() => (resumeKind === 'skip' ? current && answer(current, { skipped: true }) : stopInteract())}>
+        {resumeKind === 'play' ? L.next : L.resume}
+      </button>
+      {/* 互動控制器上的播放模式鍵:切回自動播放(離開互動、模式記成 auto) */}
+      {resumeKind === 'play' && pm.mode === 'interact' && (
+        <button type="button" className={styles.stopModeBtn} tabIndex={mergedStop ? 0 : -1} onClick={() => sendPlay({ type: 'pressInteractMode' })}>
+          {L.resume}
+        </button>
+      )}
+    </span>
+  )
   // 靜態演員上場時,影片舞台的同一位演員從 DOM 拿掉:畫面上只有一份(播放器重建或重載舞台後照樣有效)
   const standIns = staticActor && current ? (current.interact?.cast ?? [(current.stage?.focus ?? '').split(':')[0]]).join(' ') : ''
   useLayoutEffect(() => {
@@ -816,6 +1003,13 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     setNow({ t: ms, playing: c.shell.playing })
   }
 
+  // 管理用場景控制條:草稿預覽(?draft=1)預設顯示,或 ?scenes=1 手動開;學員的正式頁不出現
+  const boardOn = !embed && (params.get('scenes') === '1' || params.get('draft') === '1')
+  const [boardH, setBoardH] = useState(0)
+  const boardOwners = useMemo(() => Object.fromEntries(moments.map((m) => [m.id, m.stage?.focus?.split(':')[0]])), [moments])
+  const boardKinds = useMemo(() => Object.fromEntries(Object.entries(loaded?.cast ?? {}).map(([k, c]) => [k, c.actor])), [loaded])
+  const trackEl = useCallback(() => pageRef.current?.querySelector<HTMLElement>('.vp-track') ?? null, [])
+
   if (embed) {
     return (
       <div ref={pageRef} data-expanded={expanded || undefined} className={[styles.embed, interaction === 'stage' && styles.pushable, current && styles.atMoment, staticActor && styles.staticOn, aspect === 'portrait' && styles.embedPortrait].filter(Boolean).join(' ')} lang="zh-Hant">
@@ -864,6 +1058,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     staticActor && styles.staticOn,
     interaction === 'stage' && styles.pushable,
     phases.length > 0 && styles.phased,
+    // 互動模式:上下方列平時收起,滑鼠移過去才顯示
+    showMode && inHands && styles.freeMode,
     // 乾淨無縮放的舞台:安全區與版面變數見 live/flatStage.css
     flat && styles.flat,
     flat && 'fs-root',
@@ -872,7 +1068,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     .join(' ')
 
   return (
-    <div ref={pageRef} className={classes} lang="zh-Hant" style={flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : undefined}>
+    <div ref={pageRef} className={classes} lang="zh-Hant" style={{ ...(flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : {}), ...(boardOn && boardH ? ({ '--vp-inset-bottom': `${boardH}px` } as CSSProperties) : {}) }}>
       <div ref={boxRef} className={styles.box} />
       {/* 腳本與時間軸還沒載好:手機沒有中央大播放鍵(載入中的狀態在上面),這裡放三顆呼吸的小圓點 */}
       {!timeline.loaded && (
@@ -941,32 +1137,28 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           <MomentForm key={current.id} moment={current} headRef={momentHeadRef} hideSkip={liveLesson} onAnswer={(a) => answer(current, a)} />
         </div>
       )}
-      {canHandsFree && (
-        <div className={styles.modes} role="group" aria-label="播放方式">
-          <button type="button" aria-pressed={!handsFree} onClick={() => setHandsFree(false)}>
-            自動播放
-          </button>
-          <button type="button" aria-pressed={handsFree} onClick={() => setHandsFree(true)}>
-            互動
-          </button>
-        </div>
-      )}
+      {/* 自動播放/互動:和播放鍵併成同一個膠囊。手機直拿放在底部列播放鍵旁,其餘塞進播放器控制列的播放鍵後面 */}
+      {showMode && !phonePortrait && modeHost && createPortal(modeSwitch, modeHost)}
       {/* 下方浮動工具列(舞台層級):下面的「繼續」「恢復播放」膠囊放在這裡,演員也能放按鈕進來(live/flatStage.ts 的 dockHost);沒有按鈕時隱藏 */}
       <div className={styles.dock} data-fs-dock />
-      {/* 下方膠囊只有一顆:互動點做到了是它的「繼續」;還沒做到、動過手是「恢復播放」;沒動手時「繼續」先不能按 */}
+      {/* 下方膠囊只有一顆:互動點做到了是它的「繼續」;還沒做到、動過手是「停止互動」;沒動手時「繼續」先不能按。
+          桌機有播放膠囊(showMode)時,「停止互動」就是播放膠囊本身往上移到這個位置(見 modeHost 的 data-raised) */}
       {docked && (!docked.locked || !canResume) ? (
         <ResumeButton className={styles.resumeAt} label={docked.label} disabled={docked.locked} onClick={() => current && answer(current, { option: docked.option })} />
-      ) : liveLesson && current && !onActor && !current.noSkip && !now.playing && timeline.loaded ? (
-        // 選擇題:不想答就按「恢復播放」,接著演答案
-        <ResumeButton className={styles.resumeAt} onClick={() => answer(current, { skipped: true })} />
-      ) : canResume && !silent ? (
-        <ResumeButton className={styles.resumeAt} onClick={() => ctrl.current?.shell.play()} />
+      ) : resumeKind === 'skip' && !mergedStop ? (
+        // 選擇題:不想答就按「停止互動」,接著演答案
+        <ResumeButton className={styles.resumeAt} onClick={() => current && answer(current, { skipped: true })} />
+      ) : resumeKind === 'play' && !mergedStop ? (
+        <ResumeButton className={styles.resumeAt} onClick={stopInteract} />
       ) : (
         // 沒有中央大播放鍵:還沒開始播(例如瀏覽器擋自動播放)時,下方膠囊就是開始鈕
         liveLesson && !now.playing && !now.ended && now.t < 500 && !!timeline.loaded && <ResumeButton start className={styles.resumeAt} onClick={() => ctrl.current?.shell.play()} />
       )}
+      {showMode && !phonePortrait && modeHost && createPortal(interactControls, modeHost)}
       {phonePortrait && (
-        <div className={styles.bareBar}>
+        <div className={styles.bareBar} data-interact={mergedStop || undefined}>
+          {mergedStop && interactControls}
+          {!mergedStop && (
           <button
             type="button"
             className={styles.barePlay}
@@ -983,6 +1175,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
               <path d={replay ? 'M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z' : now.playing ? 'M7 5h3.5v14H7zM13.500 5H17v14h-3.500z' : 'M8 5v14l11-7z'} />
             </svg>
           </button>
+          )}
+          {showMode && !mergedStop && modeSwitch}
           <span className={styles.barSpace} />
           <RateMenu box={boxRef} shell={() => ctrl.current?.shell} className={styles.barRate} menuClassName={styles.barRateMenu} />
           <CaptionToggle box={boxRef} className={styles.barCc} />
@@ -1033,6 +1227,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           toolbar,
         )}
       {!phonePortrait && toolbar && createPortal(<McpStatusButton state={mcp} className="vp-btn" />, toolbar)}
+      {boardOn && !phonePortrait && <SceneBoard plans={timeline.demos} momentAt={timeline.momentAt} durations={voiceData?.durations} owners={boardOwners} kinds={boardKinds} duration={durationRef.current} time={now.t} onSeek={seekTo} track={trackEl} onHeight={setBoardH} />}
     </div>
   )
 }

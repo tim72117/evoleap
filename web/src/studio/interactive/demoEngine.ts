@@ -4,6 +4,19 @@
 import type { ScriptStep } from '../../live/types'
 import type { GuidePanel, GuideTask } from '../../gitPractice/courseGuide'
 export type DemoAction = ScriptStep & { at?: number }
+/**
+ * 場景(scene):示範時間線上的一段區間,從 from 項目開頭到 to 項目結尾(含)。
+ * interact: true 的場景是互動模式的互動區間(播到開頭停下進入互動,互動中旁白播到結尾停);沒寫就只是分段,不會停。
+ * initial:場景開場——進入場景(播放走進、拖進度落入、進入互動)那一刻舞台上該有的狀態(動作清單,at 不用寫),蓋在時間軸算出來的狀態上,
+ * 之後才接場景內項目的動作(含 at 0);每個場景都該寫(不管有沒有互動),不要假設前面場景留下什麼。沒寫會警告、退回時間軸的狀態;
+ * 寫 `[]` 表示「明確確認開場不用額外動作」,不警告。
+ * trigger:互動區間裡「第一個觸發互動的按鈕」(CSS 選擇器,或選擇器清單,任一個被點到就算):互動中只有點到它才會讓旁白、進度條接著播,
+ * 點其他互動按鈕照常做它自己的事,但不影響音訊與旁白;進入互動時的提示圈也優先圈它。寫 `[]` 表示「這個場景沒有按鈕會觸發旁白」(只能靠播放鍵/下一段鍵);
+ * interact: true 的場景沒寫 trigger 會警告,行為退回「任何互動按鈕都會讓旁白接著播」(相容舊課)。
+ */
+export type DemoScene = { id: string; title?: string; from: string; to: string; interact?: boolean; initial?: DemoAction | DemoAction[]; trigger?: string | string[] }
+/** 展開後的場景:時間軸上的起訖(相對示範開頭的毫秒)與起始動作 */
+export type PlanScene = { id: string; title?: string; from: number; to: number; interact: boolean; initial: ScriptStep[]; /** 腳本有寫 initial(含 `[]`);沒寫為 false */ declared: boolean; /** 觸發互動的按鈕選擇器;沒寫為 undefined(任何互動按鈕都算),`[]` = 沒有按鈕會觸發 */ trigger?: string[] }
 export type DemoItem = {
   /** 固定的代號(學員看到哪裡靠它記) */
   id: string
@@ -81,6 +94,117 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
   return demo as DemoItem[]
 }
 
+const SCENE_FIELDS = ['id', 'title', 'from', 'to', 'interact', 'initial', 'trigger']
+
+/** 檢查場景寫法:欄位、id 不重複、from/to 指到存在的展示項目、from 不在 to 後面、場景之間不重疊;不對就丟錯 */
+export function checkScenes(scenes: unknown, demo: DemoItem[], where: string): DemoScene[] {
+  if (!Array.isArray(scenes) || !scenes.length) throw new Error(`${where}:scenes 要是至少一項的清單`)
+  const index = new Map(demo.map((x, i) => [x.id, i]))
+  const ids = new Set<string>()
+  const spans: { id: string; from: number; to: number }[] = []
+  scenes.forEach((raw, i) => {
+    const sc = raw as DemoScene
+    const name = isText(sc?.id) ? `場景「${sc.id}」` : `第 ${i + 1} 個場景`
+    const fail = (why: string): never => {
+      throw new Error(`${where}:scenes ${name}${why}`)
+    }
+    if (!sc || typeof sc !== 'object' || Array.isArray(sc)) fail('要是物件')
+    const unknown = Object.keys(sc).filter((k) => !SCENE_FIELDS.includes(k))
+    if (unknown.length) fail(`有不認得的欄位 ${unknown.join('、')}`)
+    if (!isText(sc.id)) fail('要寫 id')
+    if (ids.has(sc.id)) fail('的 id 重複')
+    ids.add(sc.id)
+    if (sc.title !== undefined && !isText(sc.title)) fail('的 title 要是一句話')
+    for (const key of ['from', 'to'] as const) {
+      if (!isText(sc[key])) fail(`要寫 ${key}(展示項目的 id)`)
+      if (!index.has(sc[key])) fail(`的 ${key}「${sc[key]}」不是這個互動點 demo 裡的項目`)
+    }
+    const from = index.get(sc.from)!
+    const to = index.get(sc.to)!
+    if (from > to) fail(`的 from「${sc.from}」在 to「${sc.to}」後面`)
+    if (sc.interact !== undefined && typeof sc.interact !== 'boolean') fail('的 interact 要是 true 或 false')
+    if (sc.initial !== undefined) {
+      if (sc.initial === null || typeof sc.initial !== 'object') fail('的 initial 要是動作(或動作清單)')
+      for (const a of [sc.initial].flat() as DemoAction[]) if (!a || typeof a !== 'object' || Array.isArray(a)) fail('的 initial 要是動作(或動作清單)')
+    }
+    if (sc.trigger !== undefined) {
+      const list = Array.isArray(sc.trigger) ? sc.trigger : [sc.trigger]
+      if (!list.every((x) => isText(x))) fail('的 trigger 要是 CSS 選擇器(或選擇器清單),不能是空字串')
+      for (const sel of list) {
+        try {
+          if (typeof document !== 'undefined') document.createDocumentFragment().querySelector(sel)
+        } catch {
+          fail(`的 trigger「${sel}」不是合法的 CSS 選擇器`)
+        }
+      }
+    }
+    const clash = spans.find((x) => from <= x.to && x.from <= to)
+    if (clash) fail(`和場景「${clash.id}」的範圍重疊`)
+    spans.push({ id: sc.id, from, to })
+  })
+  const missing = (scenes as DemoScene[]).filter((s) => s.initial === undefined).map((s) => s.id)
+  if (missing.length) console.warn(`${where}:scenes 場景 ${missing.map((m) => `「${m}」`).join('、')} 沒有寫 initial(場景開場);每個場景都該定義開場,不寫就用時間軸的狀態`)
+  return scenes as DemoScene[]
+}
+
+/** 把場景換算成時間軸上的區間(依時間排序);場景已通過 checkScenes */
+export function planScenes(plan: DemoPlan, scenes: readonly DemoScene[]): PlanScene[] {
+  const at = (id: string): number => plan.items.findIndex((x) => x.id === id)
+  return scenes
+    .map((sc) => {
+      const to = at(sc.to)
+      return {
+        id: sc.id,
+        ...(sc.title !== undefined ? { title: sc.title } : {}),
+        from: plan.starts[at(sc.from)],
+        to: plan.starts[to] + plan.lengths[to],
+        interact: sc.interact === true,
+        declared: sc.initial !== undefined,
+        ...(sc.trigger !== undefined ? { trigger: [sc.trigger].flat() } : {}),
+        initial: [sc.initial ?? []].flat().map((a) => {
+          const { at: _at, ...step } = a as DemoAction
+          return step as ScriptStep
+        }),
+      }
+    })
+    .sort((a, b) => a.from - b.from)
+}
+
+/**
+ * 主幹畫面:和 screenOf 一樣由時間 ms 算出,差別是落在場景裡時,場景開頭的狀態是「時間軸狀態 + 場景 initial」(initial 蓋在上面),
+ * 場景內的動作再從那裡接著做;所以播放走進場景、拖進度落進場景、進入互動凍結在場景開頭,畫面一致。場景沒寫 initial 就和 screenOf 相同。
+ */
+export function sceneScreen(plan: DemoPlan, ms: number): { key: string; steps: ScriptStep[]; from: number } {
+  const base = screenOf(plan, ms)
+  const scene = (plan.scenes ?? []).find((x) => x.initial.length && ms >= x.from && ms < x.to)
+  if (!scene) return base
+  const first = plan.starts.findIndex((st, i) => st + plan.lengths[i] > scene.from)
+  const { index, offsetMs } = locate(plan, ms)
+  // 場景中間又重設了(segment 的 reset):重設優先,不套 initial
+  if (plan.resetAt[index] > first) return base
+  const instant = (list: ScriptStep[]) => list.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
+  const pre = []
+  for (let i = plan.resetAt[first]; i < first; i++) for (const a of actionsOf(plan.items[i])) pre.push(a.step)
+  const now = plan.starts[index] + offsetMs
+  const during: { start: number; step: ScriptStep }[] = []
+  for (let i = first; i <= index; i++) for (const a of actionsOf(plan.items[i])) if (plan.starts[i] + a.at <= now) during.push({ start: plan.starts[i] + a.at, step: a.step })
+  const head = [...instant(pre), ...instant(scene.initial)]
+  const last = during.at(-1)
+  if (!last) return { key: `scene:${scene.id}:0`, steps: head, from: head.length }
+  const group = during.findIndex((a) => a.start === last.start)
+  return {
+    key: `scene:${scene.id}:${during.length}`,
+    steps: [...head, ...instant(during.slice(0, group).map((a) => a.step)), ...during.slice(group).map((a) => a.step)],
+    from: head.length + group + (now - last.start),
+  }
+}
+
+/** 播放條的章節:有場景以場景(有 title 的)為準,沒有場景退回 segment;at 是示範開頭加上起點(毫秒) */
+export function chaptersOfPlan(plan: DemoPlan, at: number): { at: number; label: string }[] {
+  if (plan.scenes?.length) return plan.scenes.flatMap((sc) => (sc.title ? [{ at: at + sc.from, label: sc.title }] : []))
+  return plan.items.flatMap((item, i) => (item.segment ? [{ at: at + plan.starts[i], label: item.segment }] : []))
+}
+
 /** 照播放時的狀態把每一段從它的起點走一遍(重設的地方重新 init);動作不會、順序不對時丟錯,訊息指出項目 id */
 export function simulateDemo<S>(items: DemoItem[], init: () => S, apply: (state: S, step: ScriptStep) => S, where: string): void {
   let state = init()
@@ -107,6 +231,8 @@ export type DemoPlan = {
   sections: number[][]
   /** 每一項的畫面要從哪一項開始算(最近一個重設的地方) */
   resetAt: number[]
+  /** 場景(腳本的 scenes 換算過的);沒寫場景是 undefined */
+  scenes?: PlanScene[]
 }
 
 /** sayMs:一句旁白多長(語音長度;沒語音依字數)。項目長度取 ms、旁白、最晚的 do.at 裡最長的 */

@@ -3,6 +3,7 @@
 import './cursor.css'
 import { targetOf, type Kind, type Step } from '../../live/actors/ads-console/model'
 import { actionsOf, type DemoPlan } from './demoEngine'
+import { shouldSkipPointer } from './pressClass'
 
 /** 提前多久開始移動游標(毫秒) */
 const LEAD = 900
@@ -11,13 +12,13 @@ const SETTLE = 450
 /** 點完之後游標還留多久 */
 const LINGER = 1600
 
-type Where = { sel: string; nth?: number }
+type Where = { sel: string; nth?: number; wantOpen?: boolean }
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
 /** 這個示範動作是點哪裡;不是點擊的(打字、捲動、AI 回話)回傳 null */
 export function clickTarget(step: unknown): Where | null {
   const s = step as { click?: unknown; base?: Record<string, unknown>; ai?: Record<string, unknown>; aiOpen?: unknown; aiClose?: unknown; aiSend?: unknown; aiApply?: unknown }
-  if (s.aiOpen) return { sel: '[data-t="af:open"]' }
+  if (s.aiOpen) return { sel: '[data-t="af:open"]', wantOpen: true }
   if (s.aiClose) return { sel: '[data-t="af:close"]' }
   if (s.aiSend !== undefined || str(s.ai?.user)) return { sel: '.cd-input' }
   if (str(s.aiApply)) return { sel: '[data-t^="af:apply:"]' }
@@ -96,7 +97,7 @@ export function clicksOf(plan: DemoPlan): { key: string; at: number; where: Wher
     }
     let at = a.at
     if (sends && !open && where) {
-      out.push({ key: `${a.key}:open`, at, where: { sel: '[data-t="af:open"]' } })
+      out.push({ key: `${a.key}:open`, at, where: { sel: '[data-t="af:open"]', wantOpen: true } })
       at += SETTLE + 150
     }
     if (step.aiOpen || sends || step.ai || step.aiChoose !== undefined) {
@@ -144,7 +145,12 @@ export function createCursor(root: HTMLElement, scopes: () => ParentNode[]): { u
       // 按下之前每次都重新對位:畫面可能還在捲、面板還在滑進來
       if (aim && (aimed !== aim.key || aim === next)) {
         const target = find(aim.where)
-        if (target) {
+        // 腳本要打開的 view 學員已經先開了:游標跳過,不演也不把它點關
+        const on = target ? (target.getAttribute('aria-expanded') ?? target.getAttribute('aria-selected') ?? target.getAttribute('aria-pressed')) : null
+        if (target && shouldSkipPointer(aim.where.wantOpen, on === null ? null : on === 'true')) {
+          if (aim === due) pressed = due.key
+          aimed = aim.key
+        } else if (target) {
           if (!el) {
             el = document.createElement('div')
             el.className = 'demo-cursor'

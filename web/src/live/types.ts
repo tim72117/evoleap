@@ -217,6 +217,11 @@ export interface Actor<K extends string = string, S extends object = object, P e
    * 照常播放,這一下的結果直接疊在畫面上。沒寫就是 true。每個動作各自決定,播放器不猜。
    */
   interrupts?(step: S): boolean
+  /**
+   * 學員按的這個目標(press 的 name)屬於哪一類(README「操作分類」):'view' = 切換觀看的項目(顯示/隱藏、分頁),播放中也能做、
+   * 不暫停、不影響腳本;'advance' = 觸發腳本進行(送出、套用、確認),腳本在跑的時候不能做。沒寫、或沒涵蓋到的目標一律 advance。
+   */
+  pressClass?(name: string): 'view' | 'advance'
   /** 這個動作要多久(毫秒) */
   duration(kind: K, step: S, props: P, prev: St | undefined): number
   /** camera 為 auto 時建議看哪裡;false = 全景,undefined = 沿用上一個鏡頭 */

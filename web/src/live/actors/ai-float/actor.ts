@@ -2,7 +2,7 @@
 // 全部靠腳本的 props 設定,不綁課程;用法與介面見 README「浮動 AI(ai-float)」。
 //
 // 動作:base(基底的一個動作)、ai(對話多一則)、aiOpen(打開;帶代號就填入提示詞)、aiClose、aiSend(送出並回覆)、aiChoose(按確認卡)、aiApply(結果送回基底)、
-//       tool(獨立工具演員的一個動作)、toolOpen、toolClose(打開、收起獨立工具的面板)。
+//       tool(獨立工具演員的一個動作)、toolOpen、toolClose(打開、收起獨立工具的面板)、asksOn(換現在可以列出的建議提問,跟著課程段落)。
 // 目標:window、fab、panel、prompt、send、apply、base:<基底的目標>、tool:<工具代號>、tool:<工具代號>:<工具演員的目標>、其他是 AI 對話裡 claude-desktop 的目標。
 import { defineActor, type ActorFrame, type ActorInstance, type AnyActor, type ScriptStep } from '../../types'
 import { kit } from '../../kit'
@@ -48,6 +48,13 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     const inner = step.base as Step
     return Object.values(baseInterrupts).every((ask) => ask(inner) !== false)
   },
+  // 操作分類(README「操作分類」):開關面板、收合、工具切換是觀看類;送出、提示詞、選項、套用是觸發腳本類(預設)。
+  // 基底演員自己的按鈕(分頁等)問基底怎麼宣告
+  pressClass(name) {
+    if (name === 'af:open' || name === 'af:close' || name === 'af:tool-close' || name.startsWith('af:tool:')) return 'view'
+    if (name.startsWith('af:')) return 'advance'
+    return Object.values(basePressClass).some((ask) => ask(name) === 'view') ? 'view' : 'advance'
+  },
   init: initState,
   apply: applyStep,
   duration: (kind, step, props, prev) => durationOf(kind, step, props, prev),
@@ -64,6 +71,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     const baseSpec = baseOf(props)
     const def = baseDef(baseSpec.actor)
     if (def.interrupts) baseInterrupts[def.name] = def.interrupts.bind(def) as (s: Step) => boolean
+    if (def.pressClass) basePressClass[def.name] = def.pressClass.bind(def)
     const asks = props.asks ?? {}
     const { button, looks, ...ai } = props.ai ?? {}
     // AI 介面一律是 claude-desktop。ai.looks 是具名的外觀({ 名稱: 覆蓋 ai 的 props }),腳本用 aiLook 動作切換(沒寫 looks 就沒有這個功能);
@@ -104,7 +112,8 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     const chatHost = q('.af-chat-host')
     // 照固定舞台尺寸設計的基底(不是一般網頁排版的演員):照 1920×1080 掛上,整個縮放進來
     const look = baseSpec.props?.look
-    const fixed = !def.page && look !== 'card' && look !== 'board'
+    // VS Code 風格的編輯器當基底:和浮動工具裡的一樣,用實際大小畫成圓角浮動視窗(不縮放 1920×1080,字才讀得到)
+    const fixed = !def.page && look !== 'card' && look !== 'board' && !(baseSpec.actor === 'editor' && look === 'vscode')
     if (fixed) baseHost.classList.add('af-fixed')
     // 浮動工具的分頁交給基底畫成浮動面板(env-tabs 的 float)
     const base = def.mount(baseHost, { ...baseSpec.props, ...(paneTools.length ? { float: paneTools.map((t) => t.pane) } : {}) }) as ActorInstance<unknown>
@@ -153,7 +162,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       markLive(dock)
       input.addEventListener('click', (e) => {
         markHandled(e)
-        if (!choices().length || !takeOver(dock)) return
+        if (!choices().length || !takeOver(dock, { view: true })) return
         menu = !menu
         refresh()
       })
@@ -299,9 +308,9 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
     /** 現在可以交代的事(AI 正在忙、等按確認卡、已經帶入提示詞時沒有) */
     const choices = (): string[] => (!state || busy || asking(state) || state.pending || incoming(state) ? [] : unsent(state).filter(applies))
     /** 輪到用 AI 了(腳本寫了 when 的提示詞現在適用):浮動按鈕呼吸,點開直接列出這一句 */
-    const due = (): boolean => choices().some((id) => !!asks[id].when)
+    const due = (): boolean => choices().some((id) => !!asks[id].when) || (!!state?.offer && choices().length > 0)
     fab.addEventListener('click', () => {
-      if (due() && takeOver(dock)) menu = true
+      if (due() && takeOver(dock, { view: true })) menu = true
     })
     const footHtml = (st: AiFloatState, busy: boolean): string => {
       if (busy || asking(st) || st.pending || incoming(st)) return ''
@@ -374,6 +383,10 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       kit.setIf(foot, 'html', footHtml(state, busy))
       if (!typed.textContent) kit.setIf(placeholder, 'text', choices().length ? '點這裡挑要交代的事' : emptyText)
       fab.classList.toggle('af-attend', !(state.open || incoming(state)) && due())
+      // 輸入框現在有東西可挑 = 要點選的地方:滑鼠游標顯示點選(手形),不是文字輸入的樣子
+      input.style.cursor = choices().length ? 'pointer' : ''
+      // 面板開著、提問還沒展開:輸入框就是下一個要點的地方
+      input?.classList.toggle('af-attend-input', state.open && !menu && !busy && !incoming(state) && due())
       const tool = openTool(state)
       let panelShown = false
       for (const t of tools) {
@@ -585,7 +598,8 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
         if (!state) return null
         const from = incoming(state)
         if (from && name === 'af:send') return [{ aiSend: inlineAsk(from, asks), auto: true }] as unknown as ScriptStep[]
-        if (name === 'af:close') {
+        // AI 面板開著時再按一次「交給 AI」就收合(和 ✕ 同一條路)
+        if (name === 'af:close' || (name === 'af:open' && state.open)) {
           // 基底還在問的話一起收掉(套用過的基底自己會收)
           const inner = asked && closeStep(asked, def.kinds)
           const steps = [...(inner ? [{ base: inner }] : []), ...(state.open || !inner ? [{ aiClose: true }] : [])]
@@ -601,7 +615,7 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
           if (name.startsWith('af:tool:')) return openTool(state!) === name.slice(8) ? home : { base: { pane: name.slice(8) }, auto: true }
           if (name === 'af:send') return { aiSend: true, auto: true }
           // 學員選的提示詞直接帶入並送出;送過的只打開面板
-          if (name.startsWith('af:ask:')) return state!.sent.includes(name.slice(7)) ? { aiOpen: true } : { aiSend: name.slice(7), auto: true }
+          if (name.startsWith('af:ask:')) return state!.sent.includes(name.slice(7)) && !asks[name.slice(7)]?.autoApply ? { aiOpen: true } : { aiSend: name.slice(7), auto: true }
           if (name.startsWith('af:choose:')) return { aiChoose: Number(name.slice(10)), auto: true }
           if (name.startsWith('af:apply:')) {
             const id = name.slice(9)
@@ -619,7 +633,11 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
           return (base.press?.(name)?.map((s) => ({ base: s, auto: true })) ?? null) as ScriptStep[] | null
         }
         // 現在做不了(例如沒有待送出的提示詞、結果套用過了):不動
-        return doable(state, step) ? [step as ScriptStep] : null
+        if (!doable(state, step)) return null
+        // autoApply 的提示詞:回覆演完接著把結果演出來(回覆裡有確認卡的照舊等學員按)
+        const auto = 'aiSend' in step && typeof step.aiSend === 'string' ? step.aiSend : null
+        if (auto && asks[auto]?.autoApply && !(asks[auto].reply ?? []).some((r) => 'ask' in r)) return [step, { aiApply: auto, auto: true }] as unknown as ScriptStep[]
+        return [step as ScriptStep]
       },
       target(name) {
         if (name === 'window') return root
@@ -643,5 +661,6 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
 
 /** 掛載過的基底演員的 interrupts(這個演員的 interrupts 拿不到 props) */
 const baseInterrupts: Record<string, (s: Step) => boolean> = {}
+const basePressClass: Record<string, (name: string) => 'view' | 'advance'> = {}
 
 export default actor

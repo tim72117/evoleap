@@ -15,7 +15,7 @@ import (
 
 // outlineMeta 是步驟裡「不算動作」的欄位:單獨列出或不列。
 // options、skip、interact 另外用「含 N 步」顯示(見 nestedSummary)。
-var outlineMeta = map[string]bool{"narration": true, "id": true, "ms": true, "on": true, "demo": true, "options": true, "skip": true, "interact": true}
+var outlineMeta = map[string]bool{"narration": true, "id": true, "ms": true, "on": true, "demo": true, "scenes": true, "options": true, "skip": true, "interact": true}
 
 type outlineLine struct {
 	Index     string        `json:"index"`

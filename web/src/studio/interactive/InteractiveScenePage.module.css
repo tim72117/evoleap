@@ -190,10 +190,7 @@
   background: var(--line);
 }
 
-/* 主題圖示:桌機與平板在右上角(.topPill);手機改放在標題列的返回與課名中間(.headTopic) */
-.head .headTopic {
-  display: none;
-}
+/* 主題圖示:各種寬度都放在標題列的返回與課名中間(.headTopic),右上角的 .topPill 不再顯示 */
 
 .draft {
   flex: none;
@@ -1106,6 +1103,14 @@
   pointer-events: auto;
 }
 
+/* 主題圖示跟返回鈕一樣播放中不淡出,同一種深色半透明底 */
+.controlPanel[data-hidden] > .head > .headTopic {
+  opacity: 1;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+  pointer-events: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .controlPanel > * {
     transition: none;
@@ -1546,16 +1551,31 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
 }
 .guided .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-workspace.is-play, .A-env-tabs, .A-ai-float))) .staticHint { background: transparent; }
 
-/* 自動播放/互動:控制列上方靠右的小切換 */
-.modes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(11px + env(safe-area-inset-bottom)); white-space: nowrap; z-index: 40; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 94%); box-shadow: 0 2px 10px rgb(30 30 20 / 18%); }
-.modes button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: #5c6057; font: 700 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; }
+/* 自動播放/互動:併進控制列,貼在播放鍵右邊,和播放鍵視覺上是同一組 */
+.modeHost { display: inline-flex; align-items: center; flex: none; gap: 0; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 92%); box-shadow: 0 0 0 1px rgb(30 30 20 / 12%); }
+.modeHost :global(.vp-play) { display: block !important; width: 30px; height: 30px; padding: 6px; border-radius: 999px; color: #1f1e1b; text-shadow: none; filter: none !important; }
+.modeHost :global(.vp-play):hover, .modeHost :global(.vp-play):focus-visible { background: rgb(0 0 0 / 8%); }
+.modes { display: inline-flex; flex: none; gap: 2px; white-space: nowrap; }
+.modes button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: #5c6057; font: 700 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; text-shadow: none; }
+.modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .modes button[aria-pressed="true"] { background: #151713; color: #fff; }
-/* 手機直拿:底部列有播放、倍速、字幕、音量,切換鈕不置中,靠播放鍵右邊,免得蓋住倍速鈕 */
-.phoneBare .modes { left: 64px; transform: none; }
-/* 寬畫面的控制列中間是進度條:改放在它上方靠右 */
-@media (min-width: 700px) {
-  .modes { left: auto; right: 16px; transform: none; bottom: 64px; }
+.modeShort { display: none; }
+/* 播放圖示和「自動播放」融合成一顆:兩段貼在一起,選到自動播放時整顆一起變深色(圖示反白) */
+.modeHost { gap: 4px; }
+
+
+
+.modeHost .modes button:last-child { border-radius: 999px; margin-left: 2px; }
+@media (max-width: 520px) {
+  .modeFull { display: none; }
+  .modeShort { display: inline; }
+  .modes button { padding: 0 10px; }
 }
+/* 手機直拿:底部列的播放鍵和模式切換併成同一顆膠囊 */
+.bareBar .barePlay:has(+ .modes) { width: 42px; height: 36px; margin-right: -10px; border-radius: 999px 0 0 999px; background: rgb(0 0 0 / 8%); }
+.bareBar .modes { padding: 3px 3px 3px 0; border-radius: 0 999px 999px 0; background: rgb(0 0 0 / 8%); }
+.bareBar .modes button { color: #5c6057; }
+.bareBar .modes button[aria-pressed="true"] { background: #151713; color: #fff; }
 
 /* 有段落進度(PhaseBar)的課:舞台整個讓到那一排下面 */
 .phased .box,
@@ -1609,35 +1629,33 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   overflow: visible;
 }
 
-/* 手機直拿:主題圖示從右上角搬到標題列(返回與課名中間),只留圖示、不要自己的膠囊底 */
-@media (max-width: 600px) {
-  .topRight .topPill {
-    display: none;
-  }
+/* 主題圖示放在標題列(返回與課名中間),只留圖示、不要自己的膠囊底;右上角的 .topPill 不再顯示 */
+.topRight .topPill {
+  display: none;
+}
 
-  .head .headTopic {
-    display: inline-flex;
-    width: 34px;
-    height: 34px;
-    background: none;
-    box-shadow: none;
-    color: #fff;
-  }
+.head .headTopic {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+}
 
-  .head .headTopic:hover,
-  .head .headTopic:focus-visible {
-    background: rgb(255 255 255 / 14%);
-  }
+.head .headTopic:hover,
+.head .headTopic:focus-visible {
+  background: rgb(255 255 255 / 14%);
+}
 
-  .head .headTopic svg {
-    width: 26px;
-    height: 26px;
-  }
+.head .headTopic svg {
+  width: 26px;
+  height: 26px;
+}
 
-  /* 圖示以外(草稿標籤)不放進標題列 */
-  .head .headTopic > :not(svg) {
-    display: none;
-  }
+/* 圖示以外(草稿標籤)不放進標題列 */
+.head .headTopic > :not(svg) {
+  display: none;
 }
 
 /* 載入中(腳本與時間軸還沒好):只有手機出現,桌機用中央大播放鍵的載入狀態。三顆呼吸的小圓點,和課程載入畫面同一種 */
@@ -1693,3 +1711,184 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
     opacity: 0.6;
   }
 }
+
+/* 桌機:全螢幕(放大)、速度、字幕鍵離開置中的控制列,靠到頁面最右邊(由右至左:全螢幕、速度、字幕)(控制列有 transform,所以用相對它的位置換算成視窗右緣) */
+@media (min-width: 700px) {
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom :is(.vp-fs, .vp-ratebox, .vp-cc, .vp-vol)) {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  /* 進度條離開同一排,往上靠、接近滿版 */
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-bar) {
+    position: absolute;
+    left: calc((100% - 100vw) / 2 + 24px);
+    width: calc(100vw - 48px);
+    bottom: calc(100% + 26px);
+    margin: 0;
+  }
+  /* 時間放到左下,對齊進度條左緣 */
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-time) {
+    position: absolute;
+    left: calc((100% - 100vw) / 2 + 24px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-fs) { right: calc((100% - 100vw) / 2 + 14px); }
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-ratebox) { right: calc((100% - 100vw) / 2 + 58px); }
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-cc) { right: calc((100% - 100vw) / 2 + 106px); }
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-vol) { right: calc((100% - 100vw) / 2 + 154px); }
+}
+
+/* 桌機:播放膠囊(播放鍵 + 自動播放/互動)置中 */
+@media (min-width: 700px) {
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom) .modeHost {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* 桌機:控制列整組離視窗下緣多留一點,進度條上移後不貼底 */
+@media (min-width: 700px) {
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom) {
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 互動模式(按了「互動」,或 AI 面板打開的瞬間):上方標題列、下方控制列平時收起,滑鼠移到它們的位置才顯示。
+   收起不做淡出(不然進入互動的那一瞬間會閃一下),顯示才淡入。下方是逐項收起:往上移的「停止互動」膠囊要一直看得到 */
+.freeMode .controlPanel > .head,
+.freeMode :global(.vp.vp-float .vp-bottom) > :global(.vp-row) > :not(.modeHost[data-raised]),
+.freeMode :global(.vp.vp-float .vp-bottom) > :global(.vp-bar),
+.freeMode :global(.vp.vp-float .vp-bottom) .modeHost:not([data-raised]),
+.page:has(:global(.af-fab[aria-expanded='true'])) .controlPanel > .head,
+.page:has(:global(.af-fab[aria-expanded='true'])) :global(.vp.vp-float .vp-bottom) > :global(.vp-row) > :not(.modeHost[data-raised]),
+.page:has(:global(.af-fab[aria-expanded='true'])) :global(.vp.vp-float .vp-bottom) > :global(.vp-bar) {
+  opacity: 0;
+  transition: none;
+}
+
+.freeMode .controlPanel > .head:hover,
+.freeMode .controlPanel > .head:has(:focus-visible),
+.page:has(:global(.af-fab[aria-expanded='true'])) .controlPanel > .head:hover,
+.page:has(:global(.af-fab[aria-expanded='true'])) .controlPanel > .head:has(:focus-visible),
+.freeMode :global(.vp.vp-float .vp-bottom):hover > :global(.vp-row) > :not(.modeHost[data-raised]),
+.freeMode :global(.vp.vp-float .vp-bottom):hover > :global(.vp-bar),
+.freeMode :global(.vp.vp-float .vp-bottom):hover .modeHost:not([data-raised]),
+.page:has(:global(.af-fab[aria-expanded='true'])) :global(.vp.vp-float .vp-bottom):hover > :global(.vp-row) > :not(.modeHost[data-raised]),
+.page:has(:global(.af-fab[aria-expanded='true'])) :global(.vp.vp-float .vp-bottom):hover > :global(.vp-bar) {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+/* 播放膠囊兼「停止互動」:互動中(data-raised)往上移到原本「停止互動」膠囊的位置,內容換成「停止互動」;按了再移回播放膠囊的位置 */
+.modeHost { transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.stopBtn { display: none; align-items: center; gap: 6px; min-height: 38px; padding: 0 20px; border: 0; border-radius: 999px; background: #1f1e1b; color: #fff; font: 600 15px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; white-space: nowrap; text-shadow: none; }
+.stopBtn:hover { background: #34322d; }
+.stopBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.modeHost[data-raised] { background: transparent; box-shadow: none; }
+.modeHost[data-raised] :global(.vp-play), .modeHost[data-raised] .modes { display: none !important; }
+.modeHost[data-raised] .stopBtn { display: inline-flex; box-shadow: 0 0 0 1px rgb(255 255 255 / 18%), 0 4px 14px rgb(0 0 0 / 28%); }
+@media (min-width: 700px) {
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom) .modeHost[data-raised] { transform: translate(-50%, calc(-50% - 100px)); }
+}
+
+/* 互動控制器(升起的膠囊)不加呼吸燈,只留固定陰影 */
+.modeHost[data-raised] .stopBtn { box-shadow: 0 4px 14px rgb(0 0 0 / 28%); }
+
+/* 播放/暫停圖示就是切換的左半邊,「互動」是右半邊;黑色在左右之間切換(自動時黑在左、互動時黑在右) */
+.modeHost[data-auto] :global(.vp-play) { background: #151713; color: #fff; }
+.modeHost[data-auto] :global(.vp-play):hover { background: #151713; }
+.modeHost :global(.vp-play) { width: 38px; height: 30px; padding: 6px 10px; }
+
+/* 「停止互動」膠囊升起時,播放器閒置自動隱藏控制列也不能把它藏掉(其餘控制項仍由上面的規則收起) */
+.page:has(.modeHost[data-raised]) :global(.vp-ui) { opacity: 1; }
+.page:has(.modeHost[data-raised]) .modeHost[data-raised] { pointer-events: auto; }
+
+/* 升起的膠囊:左邊是暫停/繼續旁白的圖示,右邊是「停止互動」 */
+.stopBtn { gap: 0; padding: 0; overflow: hidden; background: #1f1e1b; }
+.stopBtn:hover { background: #1f1e1b; }
+.stopIcon, .stopMain { display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: #fff; font: 600 15px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; min-height: 38px; text-shadow: none; }
+.stopIcon { width: 42px; border-right: 1px solid rgb(255 255 255 / 18%); }
+.stopMain { padding: 0 20px 0 16px; white-space: nowrap; }
+.stopIcon:hover, .stopMain:hover { background: #34322d; }
+.stopIcon:focus-visible, .stopMain:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* 升起膠囊的配色:「停止互動」白底;左邊圖示播放中黑底、暫停白底 */
+.stopBtn { background: #fff; }
+.stopBtn:hover { background: #fff; }
+.stopMain { color: #1f1e1b; }
+.stopMain:hover { background: #f1efe9; }
+.stopIcon { color: #1f1e1b; background: #fff; border-right: 1px solid rgb(30 30 20 / 14%); }
+.stopIcon:hover { background: #f1efe9; }
+.stopIcon[data-playing] { background: #1f1e1b; color: #fff; border-right-color: transparent; }
+.stopIcon[data-playing]:hover { background: #34322d; }
+.modeHost[data-raised] .stopBtn { box-shadow: 0 0 0 1px rgb(30 30 20 / 14%), 0 4px 14px rgb(0 0 0 / 28%); }
+
+/* 暫時:互動中也一直顯示進度條(確認用);要再藏起來把這段換回 display: none */
+.freeMode :global(.vp.vp-float .vp-bottom) > :global(.vp-bar) { opacity: 1 !important; display: flex !important; }
+
+.stopIcon { width: auto; padding: 0 16px; }
+
+.stopMain { padding: 0 22px; }
+
+/* 升起的膠囊左半:旁白/進度條的播放-暫停(文字)。播放中黑底白字,暫停白底深字;右半「離開互動」白底 */
+.stopPlay { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px 0 20px; border: 0; background: #fff; color: #1f1e1b; font: 600 15px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; white-space: nowrap; text-shadow: none; }
+/* 暫停中(沒在播)是黑底,播放中是白底 */
+.stopPlay { background: #151713; color: #fff; }
+.stopPlay:hover { background: #34322d; }
+.stopPlay[data-playing] { background: #fff; color: #1f1e1b; }
+.stopPlay[data-playing]:hover { background: #f1efe9; }
+.stopPlay:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.stopModeBtn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 20px 0 16px; border: 0; border-left: 1px solid rgb(30 30 20 / 14%); background: #fff; color: #1f1e1b; font: 600 15px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; white-space: nowrap; text-shadow: none; }
+.stopModeBtn:hover { background: #f1efe9; }
+.stopModeBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.stopMain[data-icon] { padding: 0 18px; }
+.stopMain[data-icon] { border-left: 1px solid rgb(30 30 20 / 14%); }
+.stopModeBtn { padding: 0 16px; }
+.stopPlay { padding: 0 16px; }
+
+/* 觀看覆蓋的綠色提示:腳本現在是開/選取、但學員這邊沒開的 view 切換元素(演員宣告 pressClass 為 view 的目標,統一由 StaticActor 比對後標 data-script-here)。
+   和 attend 提示圈(attend.css)同一種波動:一圈框加上向外擴散的兩層波,只是顏色換成綠色;減少動態時改固定光圈 */
+:global([data-script-here]) { position: relative; }
+:global([data-script-here])::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 3px solid rgb(34 177 76 / 55%);
+  animation: scriptHereWave 1.6s ease-out infinite;
+}
+@keyframes scriptHereWave {
+  0% { box-shadow: 0 0 0 0 rgb(34 177 76 / 55%), 0 0 0 0 rgb(34 177 76 / 35%); }
+  100% { box-shadow: 0 0 0 18px rgb(34 177 76 / 0%), 0 0 0 36px rgb(34 177 76 / 0%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global([data-script-here])::after { animation: none; box-shadow: 0 0 0 4px rgb(34 177 76 / 90%); }
+}
+
+/* 現在不能按的觸發類(advance)元素:播放模式一律、互動模式腳本在跑時(StaticActor.syncLocked 標 data-press-locked)。看得見但明顯是停用 */
+:global([data-press-locked]) { cursor: not-allowed !important; opacity: 0.45; filter: saturate(0.5); }
+
+/* 手機直拿:互動控制器(同一組 stopBtn:播放/下一段/播放模式)直接放進底下工具列同一排,不浮在舞台上。
+   邏輯與桌機膠囊共用同一份 JSX(interactControls);這裡只排版:收窄間距,讓倍速/字幕/靜音不被擠出去 */
+.bareBar[data-interact] { gap: 4px; padding-left: 8px; padding-right: 8px; }
+.bareBar[data-interact] .stopBtn { display: inline-flex; flex: none; min-height: 38px; background: rgb(0 0 0 / 8%); box-shadow: none; }
+.bareBar[data-interact] .stopBtn:hover { background: rgb(0 0 0 / 8%); }
+.bareBar[data-interact] .stopBtn button { min-height: 36px; background: transparent; color: #1f1e1b; }
+.bareBar[data-interact] .stopBtn .stopPlay:not([data-playing]) { background: #151713; color: #fff; }
+.bareBar[data-interact] .stopPlay, .bareBar[data-interact] .stopMain[data-icon] { padding: 0 12px; }
+.bareBar[data-interact] .stopModeBtn { padding: 0 12px; font-size: 13px; border-left-color: rgb(30 30 20 / 14%); }
+.bareBar[data-interact] .barIcon, .bareBar[data-interact] .barCc { width: 36px; }
+@media (max-width: 340px) {
+  .bareBar[data-interact] .barIcon:last-child { display: none; }
+}
+
+/* 互動狀態(data-phase=interacting)不顯示進度條:舞台凍結在這個場景,時間軸不是學員要操作的東西 */
+:global(.vp[data-phase="interacting"] .vp-bar), :global(.vp.vp-float[data-phase="interacting"] .vp-bottom > .vp-bar) { display: none !important; }
+/* 上面 freeMode 有 !important 的 .vp-bar 規則,同權重不夠,要用更具體的選擇器 */
+.freeMode :global(.vp.vp-float[data-phase="interacting"] .vp-bottom > .vp-bar) { display: none !important; }

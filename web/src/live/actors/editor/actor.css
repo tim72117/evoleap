@@ -258,3 +258,4 @@
 .A-editor.ed-vscode[data-narrow="true"] .ed-tab { flex: none; padding: 0 0.7em; font-size: 0.78em; white-space: nowrap; }
 .A-editor.ed-vscode[data-narrow="true"] .ed-lines { font-size: 0.72em; }
 .A-editor.ed-vscode[data-narrow="true"] .ed-num { width: 2.2em; padding-right: 0.5em; }
+.A-editor.ed-vscode .ed-tab { white-space: nowrap; min-width: 0; text-overflow: ellipsis; overflow: hidden; }

@@ -1,0 +1,26 @@
+/* 演員 skill-agent:AI 繞著技能文件、切開收取。選擇器都以 .A-skill-agent 開頭;動畫由 actor.ts 依時間設定,這裡不用 animation/transition。 */
+.A-skill-agent { position: relative; width: 100%; height: 100%; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #2b2a27; container-type: size; }
+.A-skill-agent .sa-board {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(233, 162, 59, 0.1), transparent 60%),
+    radial-gradient(80% 70% at 0% 100%, rgba(79, 154, 160, 0.1), transparent 60%),
+    #f6f0e4;
+  border-radius: 28px; box-shadow: 0 24px 60px -12px rgba(60, 40, 10, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+/* 照 viewBox(1000×600)比例置中的框:兩層 SVG 和中間的 3D 角色畫布都對齊它 */
+.A-skill-agent .sa-fit { position: relative; width: min(100cqw, 100cqh * 5 / 3); aspect-ratio: 5 / 3; }
+/* 寬螢幕(容器比 16:9 更寬)時內容略縮,四周留點空氣 */
+@container (min-aspect-ratio: 16 / 9) { .A-skill-agent .sa-fit { width: min(100cqw, 100cqh * 5 / 3) * 0.86; } }
+.A-skill-agent svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.A-skill-agent .sa-top { pointer-events: none; }
+.A-skill-agent .sa-buddy { position: absolute; visibility: hidden; pointer-events: none; }
+.A-skill-agent .sa-p3 { position: absolute; visibility: hidden; pointer-events: none; transform-origin: 50% 50%; }
+.A-skill-agent text { text-anchor: middle; }
+.A-skill-agent .sa-lb { font-size: 22px; font-weight: 700; fill: #4a4338; }
+.A-skill-agent .sa-tk-h { text-anchor: start; font-size: 18px; font-weight: 700; fill: #e4694f; }
+.A-skill-agent .sa-tk { text-anchor: start; font-size: 22px; font-weight: 700; fill: #2b2a27; }
+.A-skill-agent .sa-doc.is-pick .sa-card { stroke-width: 5; }
+
+.A-skill-agent .sa-tag { font-size: 22px; font-weight: 800; fill: #fff; stroke: #2b3a67; stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+.A-skill-agent .sa-lb { fill: #2b3a67; }

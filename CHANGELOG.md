@@ -2,6 +2,32 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.7] - 2026-12-19
+
+互動課(24-know 等)的播放邏輯重構:互動模式狀態機、場景(`scenes`)、觀看/觸發操作分類。沒有資料庫結構變更;沒有移除或改名的既有公開符號(新增與擴充都向下相容)。
+
+### 新增
+
+- 播放狀態機 `studio/interactive/playMode.ts`(純函式 `reduce`)與 `usePlayMode.ts`:模式(自動播放/互動模式)與階段(`auto`/`waiting`/`interacting`)分開,互動模式是最高層;進入互動時語音不停、播到場景結尾才暫停;`data-phase`、`data-mode` 是各子系統唯一的狀態來源。通用測試 `playMode.test.ts`。
+- 場景(腳本欄位 `scenes`,寫在有 `demo` 的互動點上):`id/title/from/to/interact/initial/trigger`;`initial` 是開場狀態,`trigger` 是第一個讓旁白接著播的按鈕;沒寫的檢查工具(`check-script-interface.mjs`)給警告。管理用場景控制條 `SceneBoard`(`?scenes=1` 或 `?draft=1`,可收合、可縮成小圖示,狀態記在 localStorage)。
+- 觀看類/觸發類操作分類:演員宣告 `pressClass(name)`(`'view'|'advance'`),沒宣告一律 advance;觀看類播放中可做、不暫停、不進互動,學員的覆蓋只在同一個腳本畫面期間有效;觸發類播放中無效,播放模式一律不能按(顯示成停用 `data-press-locked`)。純函式 `pressClass.ts`。腳本該開、學員沒開的切換元素出現綠色呼吸燈(`data-script-here`)。
+- `liveSurface.takeOver(元素, { view: true })`:只換觀看項目,不暫停、不接手。
+- 互動控制器:播放/暫停(段尾與播完換重播,重播場景回到場景開頭)、下一段(直接播放)、離開互動;桌機是升起的膠囊,手機放進底下播放工具列,同一份元件。互動中不顯示進度條。
+- 新演員 `skill-agent`、`stage-flow`。
+
+### 變更
+
+- 互動中所有互動(演員、自由操作、AI 面板)都不能暫停旁白(頁面統一包一層播放器)。
+- 舞台游標遇到腳本要開、而學員已經開著的切換元素時跳過。
+- AI 浮動輸入框有東西可挑時游標是手形,提示圈圈整個輸入框。
+- 音量鈕移到右側;`scene.resume` 字串改為「離開互動」,新增 `scene.next`「下一段」。
+- 一般 live 課(沒有 AI 浮動面板)維持「隨時可點」,不套用觀看/觸發分類。
+
+### 已知限制
+
+- 編輯器一般檔案分頁走示範時間線的 `tab:`,不經過 `pressClass`,綠點與覆蓋規則對它尚未生效。
+- 互動中示範用的「跳到段落、快進」幾處暫停,仍與時間線凍結邏輯綁在一起。
+
 ## [0.99.6] - 2026-12-18
 
 `print3d-layers`(print3d 1-1)可操作時套用 1-2 的風格。沒有資料庫結構變更,沒有移除或改名的公開符號。

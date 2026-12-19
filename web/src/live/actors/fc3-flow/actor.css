@@ -115,3 +115,42 @@
 .A-fc3-flow .fl-row[data-tone="warn"] { border-left-color: #d97706; }
 .A-fc3-flow .fl-row[data-tone="key"] { border-left-color: #7c3aed; }
 .A-fc3-flow .fl-row[data-tone="data"] { border-left-color: #0d9488; }
+
+/* ===== look: soft(精緻版面;腳本 props.look 寫 "soft" 才用,其餘流程圖不變) ===== */
+.A-fc3-flow[data-look="soft"] .fl-board {
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(99, 102, 241, 0.09), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgba(13, 148, 136, 0.09), transparent 55%),
+    radial-gradient(circle at 1px 1px, rgba(31, 42, 55, 0.07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+    linear-gradient(180deg, #fdfcfa, #f4f2ec);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 2px rgba(15, 23, 42, 0.05);
+}
+.A-fc3-flow[data-look="soft"] .fl-title { display: flex; align-items: center; gap: 12px; left: 34px; top: 26px; padding: 8px 20px 8px 16px; font-size: 0.9em; color: #1e293b; background: rgba(255, 255, 255, 0.85); border-radius: 999px; box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.25), inset 0 0 0 1px rgba(15, 23, 42, 0.06); }
+.A-fc3-flow[data-look="soft"] .fl-title::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #0d9488); }
+.A-fc3-flow[data-look="soft"] .fl-wires line { stroke: #b6c2d3; stroke-width: 5; stroke-dasharray: 2 12; }
+.A-fc3-flow[data-look="soft"] .fl-wires line.dash { stroke-dasharray: 10 10; }
+.A-fc3-flow[data-look="soft"] .fl-wires line.flow { stroke-width: 9; stroke-dasharray: none; filter: drop-shadow(0 0 8px currentColor); opacity: 0.9; }
+.A-fc3-flow[data-look="soft"] .fl-node {
+  width: 11.2em; min-height: 7.4em; padding: 0.9em 0.7em 0.75em; gap: 0.3em;
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border: 0; border-radius: 26px;
+  box-shadow: 0 1px 0 #fff inset, 0 0 0 1.5px rgba(148, 163, 184, 0.35), 0 18px 30px -14px rgba(15, 23, 42, 0.28);
+}
+.A-fc3-flow[data-look="soft"] .fl-ic { display: grid; place-items: center; width: 3.1em; height: 3.1em; padding: 0.55em; color: #fff; border-radius: 50%; background: linear-gradient(145deg, #64748b, #334155); box-shadow: 0 8px 14px -6px rgba(51, 65, 85, 0.55); }
+.A-fc3-flow[data-look="soft"] .fl-ic svg { stroke-width: 2.8; }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint="blue"] .fl-ic { background: linear-gradient(145deg, #60a5fa, #2563eb); box-shadow: 0 8px 14px -6px rgba(37, 99, 235, 0.6); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint="green"] .fl-ic { background: linear-gradient(145deg, #34d399, #059669); box-shadow: 0 8px 14px -6px rgba(5, 150, 105, 0.6); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint="amber"] .fl-ic { background: linear-gradient(145deg, #fbbf24, #d97706); box-shadow: 0 8px 14px -6px rgba(217, 119, 6, 0.6); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint="violet"] .fl-ic { background: linear-gradient(145deg, #a78bfa, #6d28d9); box-shadow: 0 8px 14px -6px rgba(109, 40, 217, 0.6); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint="rose"] .fl-ic { background: linear-gradient(145deg, #fb7185, #e11d48); box-shadow: 0 8px 14px -6px rgba(225, 29, 72, 0.6); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tint] .fl-lb { color: #0f172a; }
+.A-fc3-flow[data-look="soft"] .fl-lb { font-size: 1.05em; }
+.A-fc3-flow[data-look="soft"] .fl-sub { font-size: 0.74em; }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tone="ok"], .A-fc3-flow[data-look="soft"] .fl-node[data-tone="key"], .A-fc3-flow[data-look="soft"] .fl-node[data-tone="data"], .A-fc3-flow[data-look="soft"] .fl-node[data-tone="req"], .A-fc3-flow[data-look="soft"] .fl-node[data-tone="warn"], .A-fc3-flow[data-look="soft"] .fl-node[data-tone="bad"] { border: 0; }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tone="ok"] { background: linear-gradient(180deg, #f6fffa, #ecfdf3); box-shadow: 0 1px 0 #fff inset, 0 0 0 2.5px #34d399, 0 18px 30px -14px rgba(5, 150, 105, 0.45); }
+.A-fc3-flow[data-look="soft"] .fl-node[data-tone="key"] { background: linear-gradient(180deg, #fbf9ff, #f3efff); box-shadow: 0 1px 0 #fff inset, 0 0 0 2.5px #a78bfa, 0 18px 30px -14px rgba(109, 40, 217, 0.4); }
+.A-fc3-flow[data-look="soft"] .fl-tag, .A-fc3-flow[data-look="soft"] .fl-packet { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 0.74em; letter-spacing: 0.02em; padding: 8px 18px; box-shadow: 0 8px 18px -8px rgba(15, 23, 42, 0.35); }
+.A-fc3-flow[data-look="soft"] .fl-tag { background: rgba(255, 255, 255, 0.96); border: 0; box-shadow: 0 8px 18px -8px rgba(15, 23, 42, 0.35), inset 0 0 0 1.5px currentColor; }
+.A-fc3-flow[data-look="soft"] .fl-ring { border-radius: 34px; }
+.A-fc3-flow[data-look="soft"] .fl-node .fl-ic { color: #fff; }

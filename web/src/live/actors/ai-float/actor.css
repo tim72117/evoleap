@@ -21,6 +21,7 @@
 .A-ai-float .af-base-host.A-env-tabs .et-frame[data-float] { max-width: none; padding-right: var(--af-reserve-base, var(--af-reserve, 4em)); }
 .A-ai-float .af-base-host.A-env-tabs .et-frame[data-float] .et-host.A-browser.card:not(.board) { padding-left: 0; padding-right: 0; }
 .A-ai-float .af-base-host.A-ads-console:has(> .ad-chrome) { padding-left: 0.5em; padding-right: max(0.5em, var(--af-reserve-base, var(--af-reserve, 4em))); }
+.A-ai-float .af-base-host.A-editor.ed-vscode { box-sizing: border-box; padding: 0.5em max(0.5em, var(--af-reserve-base, var(--af-reserve, 4em))) 0.5em 0.5em; font-size: 18px; }
 .A-ai-float .af-base-host.af-fixed { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; font-size: 18px; }
 
 .A-ai-float button { font: inherit; cursor: pointer; text-decoration: none; }

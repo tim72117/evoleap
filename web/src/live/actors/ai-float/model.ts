@@ -26,6 +26,11 @@ export interface Ask {
   resultCue?: string
   /** 帶入或送出這句時先換成 ai.looks 的這個外觀(對話從空白開始);沒寫就沿用目前的 */
   look?: string
+  /**
+   * true:回覆演完直接把 result 演出來(不顯示套用鈕)。學員點這句時接著自動 aiApply;腳本要自己寫 { "aiApply": "<代號>" }。
+   * 可以重複問(問過仍列在建議提問,每次送出都重演 result)
+   */
+  autoApply?: boolean
 }
 /** 腳本步驟裡直接帶內容的提示詞(基底用 base:ask 事件問的就是這種):key 是它的代號 */
 export type InlineAsk = Ask & { key: string }
@@ -69,7 +74,8 @@ export const showsBaseAsk = (st: AiFloatState, d: BaseAsk): boolean => {
 }
 
 /** 還沒問過的提示詞代號(基底用 base:ask 問過的同一個 id 也算;臨時帶內容的不列) */
-export const unsent = (st: AiFloatState): string[] => Object.keys(st.asks).filter((id) => !id.includes('@') && !st.sent.some((k) => k === id || k.startsWith(`${id}@`)))
+export const unsent = (st: AiFloatState): string[] =>
+  Object.keys(st.asks).filter((id) => !id.includes('@') && (!st.offer || st.offer.includes(id)) && (st.asks[id].autoApply || !st.sent.some((k) => k === id || k.startsWith(`${id}@`))))
 
 /**
  * 工具列上的浮動面板工具,兩種:
@@ -137,11 +143,13 @@ export interface AiFloatState {
   /** 目前的 AI 介面外觀名稱(null = ai 本身的設定);可用的名稱(ai.looks 的鍵) */
   look: string | null
   looks: string[]
+  /** 腳本用 asksOn 指定的「現在可以列出的建議提問」(null = 沒指定,全部照原本的規則) */
+  offer: string[] | null
 }
 /** type:腳本播放,逐字打;auto:學員點的,整段直接帶入、自己送出;ready:輸入框裡已經有了 */
 export type Lead = 'type' | 'auto' | 'ready'
 
-export const KINDS = ['base', 'ai', 'aiOpen', 'aiClose', 'aiSend', 'aiApply', 'aiChoose', 'aiLook', 'tool', 'toolOpen', 'toolClose', 'toolDock', 'toolFloat'] as const
+export const KINDS = ['base', 'ai', 'aiOpen', 'aiClose', 'aiSend', 'aiApply', 'aiChoose', 'aiLook', 'tool', 'toolOpen', 'toolClose', 'toolDock', 'toolFloat', 'asksOn'] as const
 export type Kind = (typeof KINDS)[number]
 
 /** 一則回覆和下一則之間的停頓 */
@@ -221,6 +229,7 @@ export function initState(props: AiFloatProps): AiFloatState {
     if (!a.prompt) fail(`asks.${id} 缺 prompt`)
     for (const r of a.reply ?? []) if (!REPLY_KINDS.includes(chatKindOf(r) ?? '')) fail(`asks.${id}.reply 只能是 ${REPLY_KINDS.join('、')}`)
     if (a.look !== undefined && !Object.hasOwn(props.ai?.looks ?? {}, a.look)) fail(`asks.${id}.look「${a.look}」不在 ai.looks 裡`)
+    if (a.autoApply && !a.result?.length) fail(`asks.${id}.autoApply 要有 result`)
   }
   for (const t of props.triggers ?? []) {
     if (!t.on && !t.target) fail('triggers 每一筆要寫 on 或 target')
@@ -281,6 +290,7 @@ export function initState(props: AiFloatProps): AiFloatState {
 
     look: null,
     looks: Object.keys(props.ai?.looks ?? {}),
+    offer: null,
   }
 }
 
@@ -390,6 +400,12 @@ const CHAT_KINDS: readonly string[] = ['ai', 'aiOpen', 'aiSend', 'aiChoose', 'ai
 export const catOf = (kind: string): 'chat' | 'work' => (CHAT_KINDS.includes(kind) ? 'chat' : 'work')
 
 export function applyStep(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
+  // { "asksOn": [代號…] | null }:換「現在可以列出的建議提問」(跟著課程段落);不動畫面,其他狀態原封不動
+  if (kind === 'asksOn') {
+    const v = raw.asksOn
+    if (v !== null && !(Array.isArray(v) && v.every((id) => typeof id === 'string' && Object.hasOwn(prev.asks, id)))) fail(`asksOn 要寫 asks 裡有的代號清單,或 null(有:${Object.keys(prev.asks).join('、')})`)
+    return { ...prev, offer: v as string[] | null }
+  }
   const st = applyCore(prev, kind, raw)
   return { ...st, from: { ...st.from, cat: catOf(kind), prevCat: prev.from.cat } }
 }
@@ -406,6 +422,8 @@ function applyCore(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
   if ((kind === 'ai' || kind === 'aiOpen' || kind === 'aiSend' || kind === 'aiChoose') && st.panel && !toolDocked(st, st.panel)) st = { ...st, panel: null }
   const next: AiFloatState = { ...st, from: { chat: st.chat.length, log: st.base.log.length, open: st.open, panel: st.panel, tool: null } }
   switch (kind) {
+    case 'asksOn':
+      return st
     case 'base': {
       const added = runBase(st, [step.base as Step])
       const after = syncTools({ ...next, byLearner: !!step.auto, base: { ...st.base, log: [...st.base.log, ...added] } }, added, st.base.log.length)
@@ -471,7 +489,7 @@ function applyCore(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
         pending: null,
         chat: [...before, { user: ask.prompt } as ClaudeStep, ...reply],
         sent: [...st.sent, id],
-        ready: ask.result?.length && !st.applied.includes(id) ? id : st.ready,
+        ready: ask.result?.length && !ask.autoApply && !st.applied.includes(id) ? id : st.ready,
         flow: step.auto ? id : null,
         queue,
       }
@@ -493,9 +511,9 @@ function applyCore(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
       const result = st.asks[id].result
       if (!result?.length) fail(`aiApply:ask「${id}」沒有 result`)
       if (!st.sent.includes(id)) fail(`aiApply:ask「${id}」還沒送出,沒有結果可以套用`)
-      if (st.applied.includes(id)) fail(`aiApply:ask「${id}」的結果已經套用過`)
+      if (st.applied.includes(id) && !st.asks[id].autoApply) fail(`aiApply:ask「${id}」的結果已經套用過`)
       // 結果裡基底的動作接在基底的紀錄後面;工具的動作(tool)演在那個工具上,套用完那個工具的面板打開
-      let out: AiFloatState = { ...next, open: false, ready: st.ready === id ? null : st.ready, applied: [...st.applied, id] }
+      let out: AiFloatState = { ...next, open: false, ready: st.ready === id ? null : st.ready, applied: st.applied.includes(id) ? st.applied : [...st.applied, id] }
       const added: Entry[] = []
       let shown: { id: string; at: number } | null = null
       for (const r of result!) {
@@ -518,6 +536,7 @@ function applyCore(prev: AiFloatState, kind: Kind, raw: Step): AiFloatState {
 export function durationOf(kind: Kind, step: Step, props: AiFloatProps, prev: AiFloatState | undefined): number {
   const st = prev ?? initState(props)
   if (kind === 'aiClose' || kind === 'toolOpen' || kind === 'toolClose') return TOGGLE_MS
+  if (kind === 'asksOn') return 1
   if (kind === 'ai') return chatStepMs(step.ai as ClaudeStep)
   const after = applyStep(st, kind, step)
   if (kind === 'tool') return Math.max(1, after.tools[after.panel!].log.at(-1)!.dur)

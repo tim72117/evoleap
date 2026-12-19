@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Stage } from '../../live/stage'
 import type { Shell } from '../../live/shell'
-import { isForwarded, isHandled, markForwarded, TAKE } from '../../live/liveSurface'
+import { ADVANCE_EVENT, allowPress, classifyPress } from './pressClass'
+import { isForwarded, isHandled, markForwarded, TAKE, type TakeDetail } from '../../live/liveSurface'
 
 // 自由操作(live/README.md「自由操作」):影片舞台上的互動畫面隨時可以點,播放中也一樣。
 // 操作真的會讓畫面產生變化時才暫停影片(按下去、點沒作用的地方不打斷),讓演員從畫面目前的狀態演學員的操作;按播放(或「恢復播放」、拖時間軸)回到講解的畫面。
@@ -20,6 +21,8 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
   const allLive = root.dataset.allLive !== undefined
   if (allLive) player.dataset.allLive = ''
   let raf = 0
+  /** 互動模式中旁白照播(舞台不跑腳本):學員的操作不因為播放或時間走動而收回 */
+  const keeping = (): boolean => player.dataset.phase === 'interacting'
   /** 開始自己操作時影片停在哪裡;null 表示畫面就是腳本的畫面 */
   let heldAt: number | null = null
   const release = () => {
@@ -60,17 +63,19 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     const under = document.elementsFromPoint(e.clientX, e.clientY).find((x) => root.contains(x))
     return under?.closest<HTMLElement>('[data-stage-tab]') ?? null
   }
+  /** 互動中(舞台已凍結)旁白照常播:操作不暫停語音 */
+  const narrating = (): boolean => player.dataset.phase === 'interacting'
   /** 停下影片改看另一個畫面;按播放或換位置就回到腳本的畫面 */
   const switchTab = (id: string) => {
     const s = shell()
     if (!s) return
-    if (s.playing) s.pause()
+    if (s.playing && !narrating()) s.pause()
     cancelAnimationFrame(raf)
     stage.peek(id)
     heldAt = s.time
     onHeld(true)
     const watch = () => {
-      if (s.playing || s.time !== heldAt) return release()
+      if (!keeping() && (s.playing || s.time !== heldAt)) return release()
       raf = requestAnimationFrame(watch)
     }
     raf = requestAnimationFrame(watch)
@@ -81,18 +86,24 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     if (!s) return
     // 先標 data-held 再暫停:暫停會馬上重畫一次,不先標的話畫面(例如學員剛捲的位置)會被時間軸蓋掉
     el.dataset.held = ''
-    if (s.playing) s.pause()
+    if (s.playing && !narrating()) s.pause()
     if (heldAt !== null) return
     heldAt = s.time
     onHeld(true)
     const watch = () => {
-      if (s.playing || s.time !== heldAt) return release()
+      if (!keeping() && (s.playing || s.time !== heldAt)) return release()
       raf = requestAnimationFrame(watch)
     }
     raf = requestAnimationFrame(watch)
   }
   const onTake = (e: Event) => {
     const el = (e.target as Element).closest?.<HTMLElement>('[data-live]')
+    // 觀看類(只換觀看的項目):不暫停、不接手,播放照常
+    const d = (e as CustomEvent<TakeDetail>).detail
+    if (d?.view) {
+      if (el && root.contains(el)) d.ok = true
+      return
+    }
     if (el && root.contains(el)) hold(el)
   }
   /** 舞台外圍(畫布與左右留白) */
@@ -136,8 +147,12 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     if (!el || !s || !actor || !steps?.length) return page ? undefined : forward(e)
     e.stopPropagation()
     e.preventDefault()
-    // 單純點選觀看(演員說不用停,例如切分頁、選取):影片照常播放,這一下的結果疊在畫面上
-    if (!stage.interrupts(actor, steps.map((x) => ({ ...x, on: actor })))) {
+    // 操作分類(pressClass.ts):觸發腳本的操作在腳本跑的時候無效;觀看類的操作不暫停、不接手
+    const pcls = classifyPress(stage.pressClass ? (n: string) => stage.pressClass(actor, n) : undefined, el.dataset.t!)
+    // 只有互動模式的課(有 AI 浮動面板,頁面標了 data-mode)才套用觀看/觸發分類;舊的 live 課維持「隨時可點」
+    if (player.dataset.mode !== undefined && !allowPress(pcls, { playing: s.playing, phase: player.dataset.phase, mode: player.dataset.mode })) return
+    // 單純點選觀看(演員說不用停,例如切分頁、選取、觀看類):影片照常播放,這一下的結果疊在畫面上
+    if (pcls === 'view' || !stage.interrupts(actor, steps.map((x) => ({ ...x, on: actor })))) {
       const quick = stage.react(steps.map((x) => ({ ...x, on: actor })), { fromFrame: true })
       const began = performance.now()
       const tickQuick = (now: number) => {
@@ -148,7 +163,9 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
       requestAnimationFrame(tickQuick)
       return
     }
-    if (s.playing) s.pause()
+    // 學員做了觸發腳本的操作(且被允許):明確事件,播放頁據此決定進不進互動(只有互動模式才會進)
+    player.dispatchEvent(new CustomEvent(ADVANCE_EVENT, { bubbles: true }))
+    if (s.playing && !narrating()) s.pause()
     cancelAnimationFrame(raf)
     // 第一下接在畫面目前的狀態上,之後接在上一下的結果上
     const run = stage.react(steps.map((x) => ({ ...x, on: actor })), { fromFrame: true })
@@ -156,14 +173,14 @@ export function attachFreePress(stage: Stage, root: HTMLElement, shell: () => Sh
     onHeld(true)
     const began = performance.now()
     const tick = (now: number) => {
-      if (s.playing || s.time !== heldAt) return release()
+      if (!keeping() && (s.playing || s.time !== heldAt)) return release()
       const ms = Math.min(run.duration, now - began)
       stage.reactAt(run.id, ms)
       // 演完後繼續看著:一播放或換位置就還原
       raf = requestAnimationFrame(ms < run.duration ? tick : watch)
     }
     const watch = () => {
-      if (s.playing || s.time !== heldAt) return release()
+      if (!keeping() && (s.playing || s.time !== heldAt)) return release()
       raf = requestAnimationFrame(watch)
     }
     raf = requestAnimationFrame(tick)

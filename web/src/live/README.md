@@ -487,6 +487,17 @@ export default {
 
 互動點的名稱不含 `:`；`名稱:work`、`名稱:ask` 是 AI 進行中與等確認，最後一段用 `end`。
 
+### 2A.9 操作分類:觀看類 view / 觸發類 advance
+
+播放中學員在演員上的操作分兩類,由**演員宣告** `pressClass?(name): 'view' | 'advance'`(`name` 就是 `press` 的目標,例如 `af:open`、`ed:view:graph`):
+
+- `view` 切換觀看的項目(顯示/隱藏演員、演員內分頁):播放中可做,**不暫停、不進互動、不改播放狀態**;腳本其他動作照常繼續。學員切過之後,腳本裡切換畫面的事件蓋不掉他的選擇;暫停、拖進度、進入互動就收回(回到腳本的畫面)。綠點只標「腳本現在是開/選取、學員這邊沒開」的 view 切換元素(`data-script-here`,提醒腳本在這裡你沒看;學員自己開的、兩邊一致的不標),播放頁統一畫成綠色呼吸燈(約 1.8s 光暈脈動,與 attend 的橘色區分;`prefers-reduced-motion` 時改固定光圈;`InteractiveScenePage.module.css`),演員不用自己畫。切換元素要用 `aria-expanded`/`aria-selected`/`aria-pressed` 表示開關狀態才會被比對;比對是純函式 `scriptHereMarks`。
+- `advance` 觸發腳本進行(送出提示詞、套用、確認):腳本在跑(播放中且舞台沒凍結)時**點了無效**;暫停或互動中才可做。
+
+**互動模式是最高層**:`mode !== 'interact'` 時任何事件(takeover、拉進度、tick 走到區間)都不會進入互動;進不進入只看位置與事件、不看播放中或暫停。學員做了 advance 操作(且被允許)才送 takeover 事件,view 類永遠不送;互動控制器(升起膠囊)只在 phase 為 interacting 時出現。
+
+**沒宣告、或宣告沒涵蓋到的目標一律 `advance`。** 判斷是純函式(`studio/interactive/pressClass.ts`:`classifyPress`、`allowPress`)。目前宣告的:ai-float(開關/收合/工具切換=view,其餘 af:* =advance)、editor(`ed:view:*`=view)。
+
 ## 3. 繪製層 Layer（規劃，尚未實作）
 
 > 第 3–5 節是之後把場景畫法與外觀分開的規劃；目前的畫面都由舞台與演員（2A）畫出，腳本格式以 2A.2 為準。
@@ -942,9 +953,48 @@ packs/<name>/
 - `then-now`「以前」第一階段(手寫程式)的 `do` 可以寫 `cps`(打字速度,每秒幾字,預設 92)與 `pause`(段落打完停幾毫秒,預設 600),長度照這兩個值算。
 - 寫錯(欄位、動作或順序不對)在載入時報錯,指出項目的 id。
 
-**帶著做的互動點**(有 `demo` 的 `live` 互動點一律如此,不用寫 `"keep"`,腳本寫了也沒有作用;目前是 launch 0.3 與 software 2.4 的 git 課等,`gitPractice/GuideLayer.tsx`):整段都在同一個演員上上課(env-tabs、ai-float、then-now 例外:畫面只看播放位置,往回拖、重播、跳章節會跟著回去,走一般示範時間線;判斷在 `StaticActor.tsx` 的 `guided`),畫面上不另外放說明卡片,要看的字放在旁白或演員上(例如 fc2-git 的「AI 助手」分頁)。`do` 的動作接在目前狀態上(學員做過、做不到的就跳過,不重置),接著後端練習場時送到後端;`term`、`pane`、`chat` 跟著播放位置走(往回拖會重演)。播到結尾也留在演員上;互動點後面還有步驟(測驗、總結卡)時,示範走完也不回影片舞台:停頓卡(「換你試試」)、總結、播完都留在示範做完的演員畫面上;後面的測驗換成它自己的靜態演員(env-tabs 會從示範做完的樣子開始),時間軸上同一位演員後續的動作接著在畫面上演。清單項目另外可以寫 `mark`(框起演員的目標)、`try`(`{ "task": "…", "until": "ignored-one" | "ignored-all" | "committed" }`:段尾暫停,做到了自動接著播,或按播放繼續;`task` 不顯示在畫面上,要做什麼寫在旁白)。舊的 `panel` 欄位載得進來但不顯示。每個 `segment` 也是播放條的一個章節。
+**帶著做的互動點**(有 `demo` 的 `live` 互動點一律如此,不用寫 `"keep"`,腳本寫了也沒有作用;目前是 launch 0.3 與 software 2.4 的 git 課等,`gitPractice/GuideLayer.tsx`):整段都在同一個演員上上課(env-tabs、ai-float、then-now 例外:畫面只看播放位置,往回拖、重播、跳章節會跟著回去,走一般示範時間線;判斷在 `StaticActor.tsx` 的 `guided`),畫面上不另外放說明卡片,要看的字放在旁白或演員上(例如 fc2-git 的「AI 助手」分頁)。`do` 的動作接在目前狀態上(學員做過、做不到的就跳過,不重置),接著後端練習場時送到後端;`term`、`pane`、`chat` 跟著播放位置走(往回拖會重演)。播到結尾也留在演員上;互動點後面還有步驟(測驗、總結卡)時,示範走完也不回影片舞台:停頓卡(「換你試試」)、總結、播完都留在示範做完的演員畫面上;後面的測驗換成它自己的靜態演員(env-tabs 會從示範做完的樣子開始),時間軸上同一位演員後續的動作接著在畫面上演。清單項目另外可以寫 `mark`(框起演員的目標)、`try`(`{ "task": "…", "until": "ignored-one" | "ignored-all" | "committed" }`:段尾暫停,做到了自動接著播,或按播放繼續;`task` 不顯示在畫面上,要做什麼寫在旁白)。舊的 `panel` 欄位載得進來但不顯示。每個 `segment` 也是播放條的一個章節。互動展示區間、章節與各段的起始舞台,都用互動點的 `scenes`(場景)寫,見下面「場景(scene)」小節;舊的展示項目 `interact: start|end` 標記已移除(不相容保留,載入會報「不認得的欄位」,課程已遷移到場景)。
+
+播放狀態機(`studio/interactive/playMode.ts`,純函式 `reduce(state, event, ctx)`,測試 `playMode.test.ts`):模式 `mode`(自動播放/互動模式,學員選的,記在 localStorage `evoleap:play-mode`,預設互動)與階段 `phase`(`auto` 照腳本播、`waiting` 等下一個區間開頭、`interacting` 在區間裡:舞台凍結在區間開頭,**進入時語音不停**、旁白播到區間結尾才暫停,互動中不顯示進度條;互動模式是最高層,`mode` 不是 `interact` 時任何事件都不會進入互動,互動中所有互動(演員、自由操作、AI 面板)都不能暫停旁白)分開;播放/暫停只控制旁白,不改模式也不離開互動。互動控制器(桌機升起的膠囊、手機放進底下播放工具列,同一份元件)是「播放/暫停(段尾與播完換重播;重播場景回到場景開頭重播)｜下一段(直接播放並進入相接的下一場景)｜離開互動(切回自動播放)」。其他子系統只讀播放器上的 `data-phase`。容差(進入、停止、判定拉進度)在 `DEFAULT_TUNING`,可由 ctx 覆蓋;區間只來自腳本的場景(`scenes` 裡 `interact: true`)或 `segment`,沒有針對個別課的特例。
+
+#### 場景(scene)
+
+**場景是影片分段與互動的共通機制;`segment` 是相容用的舊章節欄位**(沒寫 `scenes` 的課行為不變)。寫在有 `demo` 的互動點上(和 `demo` 同一層),範圍用 demo 項目 id 指定,是最小版的「場景腳本 v2」(第 4 節 `scenes`)。
+
+```json
+"demo": [ { "id": "k1", … }, { "id": "k2", … }, { "id": "k3", … } ],
+"scenes": [
+  { "id": "intro", "title": "技能是什麼", "from": "k1", "to": "k1", "initial": [ { "aiClose": true }, { "asksOn": [] } ] },
+  { "id": "list", "title": "列出技能", "from": "k2", "to": "k3", "interact": true,
+    "initial": [ { "aiOpen": false } ] }
+]
+```
+
+| 欄位 | 說明 |
+|---|---|
+| `id` | 場景代號(同一個互動點內不重複) |
+| `title` | 章節名稱;寫了才會出現在播放條與章節提示 |
+| `from` / `to` | demo 項目 id;範圍是 `from` 項目開頭到 `to` 項目結尾(含),`from` 不能在 `to` 後面 |
+| `interact` | `true`:互動模式的互動區間(播到開頭停下進入互動,互動中旁白播到結尾停);沒寫或 `false`:只是分段,永遠不停 |
+| `initial` | **場景開場**(每個場景都該寫,不管有沒有互動):進入場景那一刻舞台該有的狀態,動作(或動作清單,格式同 demo 的 `do`,`at` 不用寫);蓋在時間軸算出來的狀態上。不寫會警告並退回時間軸的狀態;寫 `[]` 表示「確認開場不用額外動作」,不警告 |
+| `trigger` | **觸發互動的按鈕**(`interact: true` 的場景該寫):CSS 選擇器,或選擇器清單(任一個被點到就算)。進入互動時語音本來就不停(旁白一路播到場景結尾),`trigger` 只在學員先暫停、或旁白已播完時才有作用:點到它才會讓旁白接著播;點其他互動按鈕照常做它自己的事(開 AI、選提示詞、改檔案…),不影響音訊與旁白。進入互動時的提示圈也優先圈它(它還沒出現,例如 AI 面板沒打開,就先圈一般的互動目標,一步步引到它)。寫 `[]` 表示「這個場景沒有按鈕會觸發旁白」(只能靠膠囊的播放鍵與下一段鍵)。沒寫:相容舊課,任何互動按鈕都會讓旁白接著播,載入時 `check-script-interface` 報「警告/scene-no-trigger」 |
+
+規則:
+- 場景之間不能重疊,範圍不能指到不存在的項目(載入與 `check-script-interface` 都會報錯)。
+- 章節:有 `scenes` 時播放條章節與章節提示以場景(有 `title` 的)為準;沒有 `scenes` 退回 `segment`。
+- 區間:有 `scenes` 時只有 `interact: true` 的場景是互動區間;沒寫 `scenes` 退回用 `segment` 當區間。
+- 開場(`initial`)是場景本身的屬性,**每個場景都要定義**:載入時 `console.warn`、`check-script-interface` 報「警告/scene-no-initial」(不是錯誤,舊課相容);管理控制條(`?scenes=1` 或草稿預覽)沒寫開場的場景標橘色 ○,寫了的標 ◆。
+- 怎麼寫開場:寫出「這個場景需要的狀態」(開哪個檔、AI 視窗開或關、提示詞選單、工具視窗),**不要假設前面的場景留下什麼**。目前語意是「蓋在時間軸狀態上」(不重設演員),所以要把會被前面場景影響的項目明寫(例如 `aiClose`、`toolClose`、`asksOn`)。
+- 觸發按鈕(`trigger`):點擊路徑(含 shadow root 裡的元素,用 `event.composedPath()`)上任一元素符合選擇器就算;選擇器要的是穩定的屬性,浮動 AI 常用 `.af-fab`(「交給 AI」鈕)、`.af-chip`(建議提示詞)、`[data-t="af:ask:<id>"]`(特定一個提示詞)。選擇器不合法、非字串、空字串,載入時報錯。實作:`playMode.ts` 的 `activeArea`、`isTrigger`,提示圈在 `attend.ts` 的 `update(on, only)`。
+- 先後:開場先套,場景內項目的動作(含 `at: 0`)接在後面;兩邊寫了同一件事無妨(後面的覆蓋前面的)。
+- 起始舞台:`initial` 在三種情況一致套用:播放走進場景、拖進度落在場景中間(先套 `initial`,再接場景內已做的動作)、進入互動時凍結在場景開頭。場景中間遇到 `segment` 的 `reset` 時以重設為準。
+- 和 `segment` 的差別:`segment` 同時管章節、`reset`(演員狀態預設重新開始)與舊的互動區間;場景只管分段、起始配置與互動,`reset` 仍寫在 `segment` 項目上。
+- 實作:`demoEngine.ts`(`checkScenes`、`planScenes`、`sceneScreen`、`chaptersOfPlan`)、`playMode.ts`(`areasFromPlan`);測試 `demoScene.test.ts`、`playMode.test.ts`。
+- 尚未做:上一個/下一個場景跳轉按鈕。
 
 兒童版:腳本(主腳本或子腳本)頂層寫 `"promptOnce": true`,互動時題目只念第一次,點完回到同一題不重念(`kids/KidsPlayer.tsx`)。
+
+**管理用場景控制條**(唯讀,不影響播放):課程頁下方像剪輯軟體的多軌時間軸,橫向對齊播放條,軌道是場景、章節、項目、音訊(旁白區塊;語音檔實際長度,沒有語音檔用虛線標「估算」)、各演員動作(動作所屬演員取步驟的 `on`,沒寫就是互動點的示範演員 `stage.focus`,都沒有放「舞台」);點時間軸或場景色塊就跳轉,每軌左上角的標籤可個別收合。出現條件:網址有 `?scenes=1`,或草稿預覽(`?draft=1`)時預設顯示;學員的正式頁不出現,手機寬度隱藏。程式在 `studio/interactive/SceneBoard.tsx`,資料轉換是純函式 `boardData.ts`(取自互動點的示範時間表,不另算時間)。
 
 ## 浮動 AI(`ai-float`)
 
@@ -987,7 +1037,7 @@ packs/<name>/
 |---|---|
 | `base` | `{ actor, props }`:任何演員。一般網頁排版(`page`)或 `look: card`/`board` 的直接填滿;其他照 1920×1080 掛上再整個縮放 |
 | `ai` | 選用:`button`(浮動按鈕的字),其他同 claude-desktop 的 props(`title`、`folder`、`branch`、`mode`、`model`、`dark`;固定 `look: card`,不支援 `try`),面板裡就是 claude-desktop 本身(聊天模式見 `ai.looks`),預設收掉側欄(要顯示用 `sessions`);待送出的提示詞放在它的輸入框,用它的送出鈕 |
-| `asks` | 代號 → `{ prompt, label?, reply?, result?, resultLabel? }`。`reply` 是 claude-desktop 的 thinking、say、tool、edit、todos、ask(要寫 `select`)、choose、mode;`result` 是基底演員的動作 |
+| `asks` | 代號 → `{ prompt, label?, reply?, result?, resultLabel?, autoApply? }`。`autoApply: true`:回覆演完直接演 `result`(沒有套用鈕;學員點選時自動接 `aiApply`,腳本自己寫 `{ "aiApply": "代號" }`),問過仍列、可重複問。`reply` 是 claude-desktop 的 thinking、say、tool、edit、todos、ask(要寫 `select`)、choose、mode;`result` 是基底演員的動作 |
 | `triggers` | 選用:`{ on \| target, ask? }`。`on` 是 CSS 選擇器(網頁裡的元素也比得到),`target` 是基底演員的目標名稱;沒寫 `ask` 只打開面板 |
 | `tools` | 選用:浮動面板工具(基底分頁或獨立工具演員),見下面「工具列」 |
 | `toolbar` | 選用:`"used"` 讓浮動工具列等 AI 面板打開過(`aiOpen`、有對話)才出現;沒寫一直都在 |
@@ -1006,6 +1056,7 @@ packs/<name>/
 | `{ "ai": { … } }` | 對話直接多一則(claude-desktop 的步驟) | |
 | `{ "tool": { "<工具代號>": { … } } }` | 獨立工具(`tools[].actor`)自己的動作,例如 `{ "tool": { "code": { "write": true } } }`;面板自動打開 | |
 | `{ "toolOpen": "代號" }`、`{ "toolClose": true }` | 打開、收起獨立工具的面板 | `af:tool:代號`、`af:tool-close` |
+| `{ "asksOn": ["代號", …] \| null }` | 換「現在可以列出的建議提問」(跟著課程段落;不在清單的不列,`[]` 全不列,`null` 回到原本的規則)。不動畫面、1ms;拖時間軸照樣對。沒寫的腳本不變 | |
 | `{ "toolDock": "代號", "ms": 700 }`、`{ "toolFloat": "代號" }` | 獨立工具的面板用動畫(位置、寬高一起過渡,字級跟著放大)飛到基底的展示區(flat 舞台是 `.fs-safe`,已含右側工具列預留;非 flat 是基底範圍扣掉工具列)、再飛回浮動;停靠中基底不位移不縮放,只是被蓋住;`ms` 預設 700 | 停靠中工具列圖示標色、不可點;放開只由腳本 |
 
 **基底主動提問(`base:ask`)**:基底演員的根元素發 `CustomEvent('base:ask', { bubbles: true, detail })` 時,面板自動打開並帶入提示詞(`ads-console` 就是這樣);`detail` 是 `{ id, seq, title?, prompt, reply, applyLabel, apply, close? }`,收起時是 `null`。學員按送出走 `{ "aiSend": { "key": "id@seq", "prompt": …, "reply": […], "result": [apply] } }`,套用就是在基底上演 `apply`;按收合時演 `close`(沒給就找基底名稱結尾是 `AskClose` 的動作)。腳本的 `asks` 有同一個 `id` 時,用它寫的欄位蓋過事件的內容。

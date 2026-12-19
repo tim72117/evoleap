@@ -2,7 +2,7 @@
 // 所以播放條、拖曳、章節、播放暫停、速度、靜音、字幕、AI 頭像、進度紀錄全是播放器的同一個位置,沒有第二套時鐘。
 import { ACTORS } from '../../live/actors'
 import type { ScriptStep, StageCaption, StageNarration, StageScript } from '../../live/types'
-import { actionsOf, planDemo, simulateDemo, type DemoItem, type DemoPlan } from './demoEngine'
+import { actionsOf, planDemo, planScenes, simulateDemo, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
 
 /** 沒有語音時,字幕停多久(毫秒) */
 export const captionMs = (text: string): number => 800 + text.length * 190
@@ -11,9 +11,13 @@ export const captionMs = (text: string): number => 800 + text.length * 190
  * 把每個有 demo 的互動點那一步換成「長度 = 整條示範」(它自己的 narration 拿掉:開場白寫在 demo 第一項),
  * 下一步緊接在示範之後。腳本檔不變,只在載入舞台前換。
  */
-export function withDemoTimeline(script: StageScript, demos: { id: string; demo?: DemoItem[] }[], durations: Record<string, number> | undefined): { script: StageScript; plans: Record<string, DemoPlan> } {
+export function withDemoTimeline(script: StageScript, demos: { id: string; demo?: DemoItem[]; scenes?: DemoScene[] }[], durations: Record<string, number> | undefined): { script: StageScript; plans: Record<string, DemoPlan> } {
   const plans: Record<string, DemoPlan> = {}
-  for (const m of demos) if (m.demo) plans[m.id] = planDemo(m.demo, (line) => durations?.[line] ?? captionMs(line))
+  for (const m of demos) {
+    if (!m.demo) continue
+    plans[m.id] = planDemo(m.demo, (line) => durations?.[line] ?? captionMs(line))
+    if (m.scenes?.length) plans[m.id].scenes = planScenes(plans[m.id], m.scenes)
+  }
   if (!Object.keys(plans).length) return { script, plans }
   const steps = script.steps.map((raw) => {
     const id = (raw as { id?: string }).id
@@ -39,10 +43,14 @@ export function demoSpeech(plan: DemoPlan, at: number, durations: Record<string,
 }
 
 /** 照清單順序把動作套到演員的狀態上,演員不會的、狀態對不上的在載入時就報出來(指出項目 id) */
-export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string, keep = false): void {
+export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string, keep = false, scenes: DemoScene[] = []): void {
   const cast = script.cast?.[actor]
   const def = cast && ACTORS[cast.actor]
   if (!def?.init || !def.apply) throw new Error(`${where}:demo 的演員「${actor}」不能示範(要有狀態)`)
+  for (const sc of scenes) for (const a of [sc.initial ?? []].flat()) {
+    const { at: _at, ...step } = a as Record<string, unknown>
+    if (!def.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 initial ${JSON.stringify(step)}:「${actor}」沒有這個動作`)
+  }
   // keep:動作接在學員做過的狀態上,做不到就跳過,這裡只檢查演員會不會這個動作
   simulateDemo<unknown>(
     demo,
@@ -61,7 +69,7 @@ export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: s
  * 時間與 withDemoTimeline 完全一致:互動點那一步長度 0,後面每一項依 planDemo 的起點與長度排好,旁白在項目開頭。
  * 示範的動作寫給 stage.focus 的演員(owner);項目的 reset 在這裡不處理(狀態一路累積)。
  */
-export function flattenDemos(script: StageScript, demos: { id: string; demo?: DemoItem[]; stage?: { focus?: string } }[], durations: Record<string, number> | undefined): StageScript {
+export function flattenDemos(script: StageScript, demos: { id: string; demo?: DemoItem[]; scenes?: DemoScene[]; stage?: { focus?: string } }[], durations: Record<string, number> | undefined): StageScript {
   const { script: timed, plans } = withDemoTimeline(script, demos, durations)
   if (!Object.keys(plans).length) return script
   const steps = timed.steps.flatMap((raw): ScriptStep[] => {
