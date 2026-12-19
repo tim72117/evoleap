@@ -82,3 +82,47 @@ func TestNewLocalDB(t *testing.T) {
 		}
 	}
 }
+
+// 開放時間以匯出為準(正式機的值蓋過本機);匯出沒有的才沿用本機原本的值
+func TestReplaceCatalogOpenedAt(t *testing.T) {
+	st, err := Connect(filepath.Join(t.TempDir(), "o.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+	mk := func(opened1 string) Catalog {
+		return Catalog{Courses: []courseSeedRow{{ID: "c", Title: "課", Access: "free", Units: []unitSeed{{ID: "u", Title: "單元", Lessons: []lessonSeed{
+			{ID: "1", Key: "lsaaaaaaaaaa", Title: "一", Status: LessonOpen, OpenedAt: opened1},
+			{ID: "2", Key: "lsbbbbbbbbbb", Title: "二", Status: LessonOpen},
+		}}}}}}
+	}
+	openedOf := func(id string) string {
+		t.Helper()
+		var r lessonRow
+		if err := st.db.Where("course_id = ? AND id = ?", "c", id).First(&r).Error; err != nil {
+			t.Fatal(err)
+		}
+		if r.OpenedAt == nil {
+			return ""
+		}
+		return r.OpenedAt.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	// 本機原本:1 是 2026-01-01,2 是 2026-02-02
+	if err := st.ReplaceCatalog(ctx, mk("2026-01-01T00:00:00Z"), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.db.Model(&lessonRow{}).Where("course_id = ? AND id = ?", "c", "2").Update("opened_at", "2026-02-02T00:00:00Z").Error; err != nil {
+		t.Fatal(err)
+	}
+	// 正式機:1 改成 2026-03-03,2 沒有紀錄
+	if err := st.ReplaceCatalog(ctx, mk("2026-03-03T00:00:00Z"), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := openedOf("1"); got != "2026-03-03T00:00:00Z" {
+		t.Fatalf("匯出有值要以匯出為準: %s", got)
+	}
+	if got := openedOf("2"); got != "2026-02-02T00:00:00Z" {
+		t.Fatalf("匯出沒有才沿用本機: %s", got)
+	}
+}

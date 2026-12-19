@@ -210,6 +210,14 @@ export function reduce(state: PlayState, event: PlayEvent, ctx: PlayCtx): Step {
   }
 }
 
+/**
+ * 凍結中(互動)舞台要不要重畫成區間開場:停的區間(snapAt)換了就要(按「下一段」直接接到相連的下一個區間,凍結沒中斷、時間也沒跳)。
+ * snapNow = 目前停在哪個區間開頭(學員接手或沒在互動是 null);drawn = 上一次畫舞台時停的區間。
+ */
+export function snapMoved(frozen: boolean, wasFrozen: boolean, snapNow: number | null, drawn: number | null): boolean {
+  return frozen && wasFrozen && snapNow !== null && snapNow !== drawn
+}
+
 // ---------- 腳本 → 區間 ----------
 
 export type PlanLike = { scenes?: readonly { from: number; to: number; interact: boolean; trigger?: readonly string[] }[]; starts: readonly number[]; lengths: readonly number[]; segment: readonly string[]; total: number }

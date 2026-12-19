@@ -62,7 +62,7 @@ export interface EnvTabsState {
 }
 
 const CLAUDE_KINDS = claudeDesktop.kinds as readonly ClaudeKind[]
-const WEB_KINDS = browser.kinds as readonly BrowserKind[]
+const WEB_KINDS = browser.kinds.filter((k) => (k as string) !== 'in') as readonly BrowserKind[] // in 是 browser 多區域模式的動作(regions.ts),分頁裡不用
 const TERM_KINDS = terminal.kinds as readonly TermKind[]
 const CHAT_KINDS = chat.kinds as readonly ChatKind[]
 const KINDS: readonly Kind[] = [...CLAUDE_KINDS, ...WEB_KINDS, ...TERM_KINDS, ...CHAT_KINDS, 'pane']

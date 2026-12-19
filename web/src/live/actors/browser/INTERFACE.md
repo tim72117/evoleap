@@ -10,6 +10,8 @@
 
 統計日 2026-12-17,本機資料庫 389 份腳本(含草稿),`stats.json`:
 
+> 2026-12-19 另做過一次較寬的清查(只算有沒有出現,不分動作):已發布腳本有 55 份在 cast 或任何 props 位置(含 ai-float 的 `base`、phone-frame 的 `props.actor`、env-tabs 分頁)出現 `browser`,草稿 18 份;別名 `env-tabs` 已發布 110、`devtools` 3、`ads-console` 1。下面的數字是 2026-12-17 依動作統計,兩者口徑不同,不能直接相減。
+
 - 獨立當演員:31 份腳本(排除 tech-news 27 份),cast 47 項,步驟 379。
 - 動作次數:click 200、site 72、fill 46、scroll 35、width 12、go 10、reload 4。用到的腳本份數(自行統計,去重):click 19、site 19、scroll 13、fill 10、reload 4、width 3、go 3。
 - props 次數:`site` 47、`url` 43、`width` 33、`look` 1(`card`,1 份腳本)。cast 另有 `place`(47)、`hidden`(45)。
@@ -30,6 +32,41 @@
 | `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(同 ai-float 底下瀏覽器的 `max-width:none` 規則,改成共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
 
 README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的腳本只有 1 份寫 `look`,其餘為舊式視窗,見第 8 節。
+
+## 3A. region:一個名稱、切換區域(2026-12-19)
+
+腳本的瀏覽器類畫面統一寫演員名稱 `browser`,用 `props.region` 選要開哪個區域;載入腳本時(`loadScript`,`browserRegions.ts`)改寫成實際演員,
+舞台、互動點、錄製看到的都是下表右欄的實際演員,所以 DOM 類別 `A-<演員名>`、各演員的動作與目標、既有 CSS/e2e 都不變。
+
+| `region` | 實際演員 | 用途 | 其餘 props |
+|---|---|---|---|
+| (不寫) / `page` | `browser` | 單純的網頁視窗(桌機畫瀏覽器視窗、手機畫手機) | 本檔第 3 節 |
+| `tabs` | `env-tabs` | 分頁環境:每個分頁是網頁 / 終端機 / 對話 / 手機聊天(網頁分頁用的就是本演員的網頁視窗) | `env-tabs/INTERFACE.md` |
+| `devtools` | `devtools` | 被檢視的網頁加開發者工具面板(Elements / Console / Network) | `devtools/actor.ts` 的 props |
+| `console` | `ads-console` | Google Ads 後台頁,外面包一層瀏覽器視窗(沿用本演員的外框樣式) | `ads-console/model.ts` 的 props |
+
+- 寫法:`{ "actor": "browser", "props": { "region": "tabs", "tabs": [ … ] } }`;`region` 拿掉後,其餘 props 原封交給實際演員。
+- 內嵌的演員設定也一樣:ai-float 的 `base` / `tools[]`、phone-frame 包覆的演員,裡面的 `browser + region` 都會改寫。
+- `region` 只能選一個(不認得的值或陣列載入時報錯;檢查工具報 `bad-browser-region`)。一個畫面要同時有分頁和開發者工具,目前請用 `tabs` 分頁裡放 `devtools` 之外的內容、或另開一位演員。
+- 舊名稱 `env-tabs`、`devtools`、`ads-console` 仍可直接寫(別名),行為與畫面不變;新腳本請寫 `browser + region`。
+- 下游程式若直接讀原始腳本(不經 `loadScript`,例如 `server/cmd/evoleap/scriptoutline.go`),看到的演員名稱是 `browser`,不是實際演員。
+
+## 3B. regions:同一畫面同時開多個區域(2026-12-19,第二階段,實驗)
+
+`region`(單數)是「載入時換成別的演員」,一次只能一個;`regions`(複數)是 browser 本身由區域組成,**同時**開幾個,並排(窄的時候上下排)。
+沒寫 `regions` 的 browser 完全照舊;`region` 的改寫、舊名稱別名都不變(`regions.ts` 只在有 `props.regions` 時才動作)。
+
+```json
+{ "actor": "browser", "props": { "regions": { "page": { "site": "shop", "url": "shop.example" }, "devtools": { "tab": "network", "open": true } }, "weights": { "page": 3, "devtools": 2 } } }
+```
+
+- `regions`:物件 `{ 區域: 該區域演員的 props }`,或陣列 `["page","devtools"]`(都用預設 props)。區域名稱同第 3A 節:`page`(browser)、`tabs`(env-tabs)、`devtools`、`console`(ads-console);devtools 預設 `look: "panel"`(只畫面板,網頁由 `page` 區域畫)。
+- `layout`:`auto`(預設,容器寬 ≤ 760px 上下排)、`row`、`column`;`weights`:`{ 區域: 大小比重 }`(預設 page 3、其他 2)。
+- 有 `regions` 時,網頁的 props(site、width…)要寫進 `regions.page`;最上層只認 `regions`、`layout`、`weights`。
+- 動作:**沒有 `in` 的動作(site、click、fill…)一律是 page 區域的**(所以沒有 page 區域時所有動作都要寫 `in`);動別的區域:`{ "in": "devtools", "do": { "tab": "network" } }`(`do` 是該區域演員的動作;`ms`、`narration` 等共通欄位寫外層)。
+- 目標:page 區域原樣(`sel:…`、`window`);其他區域寫 `<區域>/<目標>`,例如 `devtools/panel`、`devtools/tab:network`。
+- 整合:動作時間、滑鼠(cursor)、鏡頭建議(autoFocus/cues)、互動點(hotspots)、interrupts、pressClass、press 全部轉給該區域的演員;狀態是各區域狀態的合集。
+- 限制:`tabs`、`console` 本身是整個畫面(含自己的視窗外框),和 `page` 並排會有兩層視窗,目前建議只把 `page` + `devtools` 並用;其餘組合可用但版面沒調過。DOM 的根類別是 `A-browser-regions`(不是 `A-browser`),各區域格子裡才是各演員自己的 `A-<演員名>`。
 
 ## 4. 動作(kinds / steps)
 
@@ -127,6 +164,8 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 
 ## 9. 異動紀錄
 
+- 2026-12-19:新增 `props.regions` 多區域模式(第 3B 節,`regions.ts`):同一畫面同時開 page + devtools 等區域,動作用 `in`/`do` 指向區域,目標用 `<區域>/<目標>`;舊寫法與 `region` 不受影響。
+- 2026-12-19:新增 `props.region`(`page`/`tabs`/`devtools`/`console`):一個演員名稱切換區域,載入腳本時改寫成 `browser`/`env-tabs`/`devtools`/`ads-console`(第 3A 節);沒寫 region 的腳本完全不受影響。
 - 2026-12-17:首次撰寫本規範(依程式現況,未改程式)。
 - 2026-12-17:向下相容:`look: "card"` 畫成手機還是瀏覽器視窗,在 flat 舞台(腳本 `"stage": "flat"`)裡看安全區寬度(< 640px 是手機),不讀視窗大小;不在 flat 舞台裡仍是視窗短邊 < 600px。
 
@@ -136,7 +175,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 {
   "actor": "browser",
   "status": "stable",
-  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental", "chrome": "experimental" },
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental", "chrome": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {
@@ -146,9 +185,10 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
     "go": { "status": "stable", "fields": [] },
     "click": { "status": "stable", "fields": [] },
     "fill": { "status": "stable", "fields": [] },
-    "reload": { "status": "stable", "fields": [] }
+    "reload": { "status": "stable", "fields": [] },
+    "in": { "status": "experimental", "fields": ["do"] }
   },
-  "targets": ["window", "tab", "addressbar", "content", "viewport", "section:*", "sel:*"],
+  "targets": ["window", "tab", "addressbar", "content", "viewport", "section:*", "sel:*", "devtools/*", "tabs/*", "console/*"],
   "targetsOpen": false
 }
 ```

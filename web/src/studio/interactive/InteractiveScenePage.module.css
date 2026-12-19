@@ -384,7 +384,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 60px 24px 24px; /* 上方讓出標題列 */
+  padding: max(60px, var(--head-bottom, 0px)) 24px 24px; /* 上方讓出標題列(--head-bottom 是量到的下緣) */
   pointer-events: none;
 }
 
@@ -1628,38 +1628,46 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   overflow: visible;
 }
 
-/* 主題圖示:桌機與平板在右上角(.topPill);手機直拿才改放在標題列的返回與課名中間(.headTopic),避免標題列的圖示蓋住舞台左上角的操作 */
+/* 主題圖示:各種寬度都放在標題列的返回與課名中間(.headTopic),只留圖示、不要自己的膠囊底.
+   桌機與平板的圖示 26px(標題列高度和沒有圖示時一樣);就算標題列變高,舞台上緣也會讓到它下面(InteractiveScenePage.tsx 量出 --head-bottom);
+   手機直拿的標題列自己一排,圖示用 34px */
 .head .headTopic {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+}
+
+.head .headTopic:hover,
+.head .headTopic:focus-visible {
+  background: rgb(255 255 255 / 14%);
+}
+
+.head .headTopic svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 圖示以外(草稿標籤)不放進標題列 */
+.head .headTopic > :not(svg) {
   display: none;
 }
 
 @media (max-width: 600px) {
-  .topRight .topPill {
-    display: none;
-  }
-
   .head .headTopic {
-    display: inline-flex;
     width: 34px;
     height: 34px;
-    background: none;
-    box-shadow: none;
-    color: #fff;
-  }
-
-  .head .headTopic:hover,
-  .head .headTopic:focus-visible {
-    background: rgb(255 255 255 / 14%);
   }
 
   .head .headTopic svg {
     width: 26px;
     height: 26px;
-  }
-
-  /* 圖示以外(草稿標籤)不放進標題列 */
-  .head .headTopic > :not(svg) {
-    display: none;
   }
 }
 

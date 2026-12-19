@@ -43,7 +43,8 @@ import { createElement, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { kit } from '../../kit'
-import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan } from '../../types'
+import { defineActor, type ActorEvent, type AnyActor, type CommonStepFields, type CursorPlan } from '../../types'
+import { composeRegions } from './regions'
 import './actor.css'
 import { webSize } from '../../webSize'
 import { browserLoader, loadRemoteSites } from './siteModules'
@@ -727,7 +728,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
   },
 })
 
-export default actor
+export default composeRegions(actor as unknown as AnyActor) as unknown as typeof actor
 
 // 開發時引擎的程式一改就整頁重新載入:舞台、外殼、演員是掛上去就一直在跑的物件,不是 React 元件,
 // 交給 LivePlayer 熱更新的話它的 effect 不會重跑,畫面仍是舊程式建出來的舊物件,看起來像沒有熱重載。

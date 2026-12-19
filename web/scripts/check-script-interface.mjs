@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { resolveBrowserScript } from './lib/browserRegions.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ACTORS_DIR = path.resolve(HERE, '../src/live/actors')
@@ -71,6 +72,8 @@ for (const f of files) {
   let s
   try { s = JSON.parse(fs.readFileSync(f, 'utf8')) } catch { viol.push({ sev: '違規', rule: 'bad-json', file: rel, where: '', msg: '不是合法 JSON' }); continue }
   if (!s || typeof s.cast !== 'object' || !Array.isArray(s.steps)) continue
+  // browser + region 先改寫成實際演員(規則見 src/live/browserRegions.ts),之後照實際演員的規範檢查;region 寫錯算違規
+  try { s = resolveBrowserScript(s) } catch (e) { viol.push({ sev: '違規', rule: 'bad-browser-region', file: rel, where: 'cast', msg: e.message }); continue }
   const cast = s.cast
   const add = (sev, rule, where, msg, actor) => {
     const sp = actor && specs[actor]

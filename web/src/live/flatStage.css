@@ -17,7 +17,7 @@
   /* 控制列膠囊與字幕(字幕在膠囊上方 66px) */
   --fs-chrome-bottom: max(var(--vp-inset-bottom, 0px), 104px);
   --fs-pad: 12px;
-  --fs-top: calc(max(var(--fs-chrome-top), var(--phase-bottom, 0px)) + 4px + var(--fs-inset-top));
+  --fs-top: calc(max(var(--fs-chrome-top), var(--phase-bottom, 0px), var(--head-bottom, 0px)) + 4px + var(--fs-inset-top));
   --fs-bottom: calc(var(--fs-chrome-bottom) + var(--fs-inset-bottom));
   --fs-left: calc(max(var(--fs-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
   --fs-right: calc(max(var(--fs-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));

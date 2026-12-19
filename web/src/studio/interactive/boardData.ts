@@ -11,7 +11,7 @@ export type BoardAudio = { item: string; from: number; to: number; text: string;
 /** 演員一軌:動作所屬演員(steps 的 on;沒寫就是互動點的示範演員 stage.focus;都沒有放「舞台」) */
 export type BoardActorTrack = { key: string; label: string; actions: BoardAction[] }
 export type BoardChapter = { name: string; from: number; to: number }
-export type Board = { momentId: string; base: number; total: number; scenes: BoardScene[]; items: BoardItem[]; audio: BoardAudio[]; chapters: BoardChapter[]; actors: BoardActorTrack[]; fromScenes: boolean }
+export type Board = { momentId: string; /** 有示範內容的互動點(依時間軸起點排序,第一個就是 momentId) */ moments: string[]; base: number; total: number; scenes: BoardScene[]; items: BoardItem[]; audio: BoardAudio[]; chapters: BoardChapter[]; actors: BoardActorTrack[]; fromScenes: boolean }
 export type BoardOpts = {
   /** 旁白文字 → 語音長度(voice 檔的 durations) */
   durations?: Record<string, number>
@@ -30,12 +30,8 @@ export function describeAction(a: DemoAction): { label: string; detail: string }
   return { label, detail: JSON.stringify(Object.fromEntries(keys.map((k) => [k, (a as Record<string, unknown>)[k]]))) }
 }
 
-/** 取第一個有示範項目的互動點;沒有就回 undefined */
-export function buildBoard(plans: Record<string, DemoPlan> | undefined, momentAt: Record<string, number>, opts: BoardOpts = {}): Board | undefined {
-  const id = Object.keys(plans ?? {}).find((k) => plans![k].items.length > 0 && momentAt[k] !== undefined)
-  if (!id || !plans) return undefined
-  const plan = plans[id]
-  const base = momentAt[id]
+/** 一個互動點的軌道內容(時間已加上互動點的起點) */
+function momentBoard(id: string, plan: DemoPlan, base: number, opts: BoardOpts): Omit<Board, 'momentId' | 'moments' | 'total'> {
   const items: BoardItem[] = plan.items.map((it, i) => ({
     id: it.id,
     from: base + plan.starts[i],
@@ -81,7 +77,56 @@ export function buildBoard(plans: Record<string, DemoPlan> | undefined, momentAt
       else scenes.push({ id: seg, from: items[i].from, to: items[i].to, interact: false, hasInitial: false, legacy: true })
     })
   }
-  return { momentId: id, base, total: plan.total, scenes, items, audio, chapters, actors: [...tracks.values()], fromScenes }
+  return { base, scenes, items, audio, chapters, actors: [...tracks.values()], fromScenes }
+}
+
+/**
+ * 取所有有示範項目的互動點(依在時間軸上的起點排序),全部畫在同一條時間軸上;沒有就回 undefined。
+ * 只有一個互動點時和以前完全一樣;多個時 momentId 是第一個,moments 是全部。
+ * 項目、場景 id 在不同互動點重複時,後面的加上互動點 id 當前綴(「互動點:id」),避免 React key 與選取衝突。
+ */
+export function buildBoard(plans: Record<string, DemoPlan> | undefined, momentAt: Record<string, number>, opts: BoardOpts = {}): Board | undefined {
+  if (!plans) return undefined
+  const ids = Object.keys(plans)
+    .filter((k) => plans[k].items.length > 0 && momentAt[k] !== undefined)
+    .sort((a, b) => momentAt[a] - momentAt[b])
+  if (!ids.length) return undefined
+  const parts = ids.map((id) => ({ id, ...momentBoard(id, plans[id], momentAt[id], opts) }))
+  if (parts.length === 1) {
+    const [p] = parts
+    return { momentId: p.id, moments: [p.id], base: p.base, total: plans[p.id].total, scenes: p.scenes, items: p.items, audio: p.audio, chapters: p.chapters, actors: p.actors, fromScenes: p.fromScenes }
+  }
+  const seenItems = new Set<string>()
+  const seenScenes = new Set<string>()
+  const scenes: BoardScene[] = []
+  const items: BoardItem[] = []
+  const audio: BoardAudio[] = []
+  const chapters: BoardChapter[] = []
+  const actors = new Map<string, BoardActorTrack>()
+  for (const p of parts) {
+    const itemId = (id: string): string => (seenItems.has(id) ? `${p.id}:${id}` : id)
+    const renamed = new Map(p.items.map((it) => [it.id, itemId(it.id)]))
+    for (const it of p.items) {
+      const id = renamed.get(it.id)!
+      seenItems.add(id)
+      items.push({ ...it, id })
+    }
+    for (const a of p.audio) audio.push({ ...a, item: renamed.get(a.item) ?? a.item })
+    for (const sc of p.scenes) {
+      const id = seenScenes.has(sc.id) ? `${p.id}:${sc.id}` : sc.id
+      seenScenes.add(id)
+      scenes.push({ ...sc, id })
+    }
+    chapters.push(...p.chapters)
+    for (const tr of p.actors) {
+      const have = actors.get(tr.key)
+      const acts = tr.actions.map((a) => ({ ...a, item: renamed.get(a.item) ?? a.item }))
+      if (have) have.actions.push(...acts)
+      else actors.set(tr.key, { ...tr, actions: acts })
+    }
+  }
+  const total = Math.max(...parts.map((p) => p.base + plans[p.id].total))
+  return { momentId: parts[0].id, moments: parts.map((p) => p.id), base: parts[0].base, total, scenes, items, audio, chapters, actors: [...actors.values()], fromScenes: parts.some((p) => p.fromScenes) }
 }
 
 /** 時間尺刻度:依總長挑 5/10/15/30/60 秒 */

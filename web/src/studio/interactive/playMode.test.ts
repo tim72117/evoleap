@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tickGate, activeArea, areaAt, areasFromPlan, areasFromPlans, initialState, isFrozen, isTrigger, MODE_KEY, nextArea, readSavedMode, reduce, writeSavedMode, type Area, type PlayCtx, type PlayEffect, type PlayEvent, type PlayState } from './playMode'
+import { tickGate, snapMoved, activeArea, areaAt, areasFromPlan, areasFromPlans, initialState, isFrozen, isTrigger, MODE_KEY, nextArea, readSavedMode, reduce, writeSavedMode, type Area, type PlayCtx, type PlayEffect, type PlayEvent, type PlayState } from './playMode'
 
 // 通用性測試:用假的區間,不引用任何一支課的腳本。
 const AREAS: Area[] = [
@@ -464,5 +464,21 @@ describe('重播場景', () => {
   it('不在互動中:不處理', () => {
     const w = run([{ type: 'load', mode: 'interact' }, tick(2_000)]).s
     expect(run([{ type: 'replayArea' }], w).fx).toEqual([])
+  })
+})
+
+describe('snapMoved:相連區間凍結不中斷時要重畫舞台', () => {
+  it('停的區間換了才重畫;第一格凍結、接手(null)、同一個區間都不算', () => {
+    expect(snapMoved(true, true, 30_000, 10_000)).toBe(true)
+    expect(snapMoved(true, true, 10_000, 10_000)).toBe(false)
+    expect(snapMoved(true, true, null, 10_000)).toBe(false)
+    expect(snapMoved(true, false, 30_000, null)).toBe(false)
+    expect(snapMoved(false, true, 30_000, 10_000)).toBe(false)
+  })
+  it('下一段接到相接的區間:snapAt 換成下一個區間開頭並要求畫一次舞台', () => {
+    const { s, fx } = run([...walk(0, 29_900), { type: 'pressContinue' }])
+    expect(s.phase).toBe('interacting')
+    expect(s.snapAt).toBe(30_000)
+    expect(fx).toContainEqual({ type: 'snapStage', t: 30_000 })
   })
 })

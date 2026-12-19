@@ -1,0 +1,19 @@
+/* ipad:iPad 外框(鋁金屬機身、黑色螢幕邊、前鏡頭、窄狀態列、Home 指示條),內容區放被包覆的演員。尺寸全用 em,字級由機身寬度決定 */
+.A-ipad { position: relative; width: 100%; height: 100%; container-type: size; display: flex; align-items: center; justify-content: center; }
+.A-ipad .ip-body {
+  --w: min(100cqw, 100cqh * 4 / 3);
+  position: relative; flex: none; width: var(--w); aspect-ratio: 4 / 3; max-height: 100cqh;
+  font-size: calc(var(--w) / 60); padding: 0.9em; border-radius: 2.2em;
+  background: linear-gradient(145deg, #d9dbe0 0%, #9ea1a8 22%, #6f727a 50%, #a9acb3 78%, #e1e3e8 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0.5em 1em rgba(30, 32, 40, 0.16), 0 2em 3.6em -0.8em rgba(30, 32, 40, 0.36);
+}
+.A-ipad[data-orientation='portrait'] .ip-body { --w: min(100cqw, 100cqh * 3 / 4); aspect-ratio: 3 / 4; }
+.A-ipad .ip-screen { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; border: 0.55em solid #0b0b0c; border-radius: 1.45em; background: #fbfaf8; }
+.A-ipad .ip-cam { position: absolute; z-index: 2; top: 0.28em; left: 50%; width: 0.42em; height: 0.42em; margin-left: -0.21em; border-radius: 50%; background: #1a1b20; box-shadow: inset 0 0 0 0.09em #2c2e37; }
+.A-ipad .ip-status { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0.4em 1.3em 0.2em; background: #fbfaf8; color: #1f1e1b; }
+.A-ipad .ip-status b { font-size: 0.8em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.A-ipad .ip-sys { display: flex; gap: 0.35em; align-items: center; }
+.A-ipad .ip-sys svg { height: 0.62em; fill: currentColor; }
+.A-ipad .ip-content { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.A-ipad .ip-content > * { position: absolute; inset: 0; }
+.A-ipad .ip-home { display: block; flex: none; align-self: center; width: 16%; height: 0.24em; margin: 0.3em 0 0.4em; border-radius: 1em; background: #1f1e1b; }

@@ -2,6 +2,34 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.10] - 2026-12-20
+
+互動課播放修正、`browser` 演員支援多區域、新增 `ipad`/`device` 演員、`db pull` 同步開放時間。沒有資料庫結構變更;唯一移除的是未被任何腳本使用的演員 `stage-flow`。
+
+### 新增
+
+- `browser` 演員 `props.region`(page/tabs/devtools/console,腳本載入時改寫成既有演員)與 `props.regions`(同畫面同時開多個區域,例如網頁加開發者工具;動作用 `in` 指定區域)。沒寫的腳本行為不變。`web/src/live/browserRegions.ts`、`web/src/live/actors/browser/regions.ts`,介面檢查同步支援。
+- 新演員 `ipad`(平板外框)、`device`(依寬度切 mac/ipad/iphone 外框),共用 `web/src/live/wrapActor.ts`。
+- 場景板(`SceneBoard`)合併同一堂課所有互動點。
+- `skill-agent/INTERFACE.md`。
+
+### 變更
+
+- 播放:相連互動場景按「下一段」時,舞台改成新場景的開場畫面(原本停在上一段)。
+- 主題圖示在所有寬度都放標題列;舞台上緣讓到標題列下緣(`--head-bottom`),標題列元件不再與舞台重疊;移除多掛的右上角主題膠囊。
+- `24-know` 封面標籤改為「Agent Skill」。
+- `db pull`:一併同步課程開放時間(`openedAt`),以正式機的值為準。
+- AI 浮動輸入框:有待送出提示時的引導提示。
+- `live/README.md`:更新舊「帶著做」與新互動模式的說明;補 `browser` 用量統計。
+
+### 修正
+
+- `device` 量不到寬度時不再退回視窗寬度,離開頁面時清除 ResizeObserver;`wrapInterrupts` 在 `inner` 非物件時不再丟 TypeError。
+
+### 移除
+
+- 演員 `stage-flow`(v0.99.7 新增,沒有任何已發布或草稿腳本使用)。
+
 ## [0.99.9] - 2026-12-19
 
 新增課程封面:claude-code/24-know「什麼是技能(Skill)」。

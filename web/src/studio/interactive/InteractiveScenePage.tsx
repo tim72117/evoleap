@@ -803,7 +803,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
   /** 這個互動點是 git 練習面板:接上後端的練習場 */
   const linked = !embed && (focused?.actor === 'fc2-git' || focused?.actor === 'devtools') && focused.props?.play ? sandbox : undefined
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={actorShell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} autoMode={hasAi && !canHandsFree && pm.mode === 'auto'} gated={hasAi && !canHandsFree} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} attendPaused={hasAi && !canHandsFree && inHands} frozen={hasAi && !canHandsFree && interactOn} snap={(ms) => pmRef.current.snapAt ?? ms} attendOnly={activeArea(areas, pm)?.trigger} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={actorShell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} autoMode={hasAi && !canHandsFree && pm.mode === 'auto'} gated={hasAi && !canHandsFree} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} attendPaused={hasAi && !canHandsFree && inHands} frozen={hasAi && !canHandsFree && interactOn} snap={(ms) => pmRef.current.snapAt ?? ms} snapKey={pm.snapAt} attendOnly={activeArea(areas, pm)?.trigger} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   // 段落進度(phases)的課:各段的畫面、學員做過的操作和播放位置分開保留(phaseKeep.ts),切段不重置
   const keptRef = useRef<{ of: unknown; keep: PhaseKeep<Moment> }>({ of: null, keep: newPhaseKeep<Moment>() })
@@ -825,6 +825,29 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     // 回報給播放頁的(繼續選項、動手、沙盒、提示)只有畫面上那一個給
     return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={actorShell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
   })
+  // 標題列(含主題圖示)的下緣:桌機與平板的舞台上緣讓到它下面(--head-bottom,flatStage.css 與 .staticLayer 讀),
+  // 不管圖示或標題列多高都不會蓋住舞台頂端的操作。手機直拿(≤600px)標題列自己一排,維持原本的位置
+  useLayoutEffect(() => {
+    const root = pageRef.current
+    if (!root) return
+    const header = root.querySelector<HTMLElement>('header[data-page-top]')
+    if (!header) return
+    const phone = window.matchMedia('(max-width: 600px)')
+    const place = (): void => {
+      const gap = header.getBoundingClientRect().bottom - root.getBoundingClientRect().top
+      root.style.setProperty('--head-bottom', phone.matches || gap <= 0 ? '0px' : `${Math.ceil(gap) + 8}px`)
+    }
+    const observer = new ResizeObserver(place)
+    observer.observe(root)
+    observer.observe(header)
+    phone.addEventListener('change', place)
+    place()
+    return () => {
+      observer.disconnect()
+      phone.removeEventListener('change', place)
+      root.style.removeProperty('--head-bottom')
+    }
+  }, [loaded])
   /** 點段落 */
   const pickPhase = (at: number) => {
     const c = ctrl.current
@@ -1091,16 +1114,15 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           <Link to={backTarget.to} className={styles.back} data-page-back>
             {backTarget.label}
           </Link>
-          {/* 手機:主題圖示放在返回與課名中間(桌機與平板仍在右上角) */}
+          {/* 主題圖示:各種寬度都放在返回與課名中間 */}
           {course && !embed && <TopicPill className={styles.headTopic} />}
           <h1>{course?.heading ?? (title || pageTitle)}</h1>
           {!course && <span className={styles.draft}>試做</span>}
         </header>
 
-        {/* 右上角:動手試試、播放速度與字幕鈕(手機) */}
+        {/* 右上角:草稿切換、動手試試、播放速度與字幕鈕 */}
         <div className={styles.topRight} data-page-top>
           {!embed && draftSwitch}
-          {course && !embed && <TopicPill className={styles.topPill} />}
           {practiceOn && loaded?.practice && (
             <button
               type="button"

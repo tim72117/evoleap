@@ -4,6 +4,8 @@
 
 ## 1. 用途
 
+> 新腳本請寫 `{ "actor": "browser", "props": { "region": "tabs", … } }`(載入時改寫成本演員,見 `../browser/INTERFACE.md` 第 3A 節);直接寫 `env-tabs` 仍然可用(別名)。
+
 通用的「分頁容器」:上方一排分頁,每個分頁畫一個子畫面(AI 對話 claude-desktop、網頁 browser、終端機 fc1-terminal、手機聊天 chat),當一般網頁排版(`page`、`bare`、`selfPress`,`actor.ts:91-93`),可選配「主幹」(`stages`)與學員按了才演的示範(`runs`)。
 env-tabs 自己只做:分頁清單與切換(`pane`)、把每一步轉給對應分頁的子演員、主幹同步、按鈕事件;**畫什麼全由分頁裡的子演員與腳本內容決定**。
 

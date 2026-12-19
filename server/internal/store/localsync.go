@@ -140,7 +140,7 @@ const staleBaseHash = "stale"
 
 // ReplaceCatalog 把課程資料整份換成給定的內容,只給本機用(evoleap db pull),全部在一個交易裡,失敗就完全不動。
 // 換掉的是主題、課程、單元、課、腳本檔(含未歸屬的)、腳本草稿與譯文;使用者、登入、進度、兒童帳號、CLI token、
-// 修改紀錄、譯文修改歷史與語言設定都不動。課的開放時間匯出裡沒有,沿用本機同一個 lesson key 原本的值。
+// 修改紀錄、譯文修改歷史與語言設定都不動。課的開放時間以匯出(正式機)為準;匯出沒有的(舊版正式機、沒有紀錄)才沿用本機同一個 lesson key 原本的值。
 func (s *Store) ReplaceCatalog(ctx context.Context, cat Catalog, files []ScriptExportFile, drafts []ImportDraft) error {
 	_, err := s.ReplaceCatalogReport(ctx, cat, files, drafts)
 	return err
@@ -176,7 +176,7 @@ func (s *Store) ReplaceCatalogReport(ctx context.Context, cat Catalog, files []S
 			if l.Key == "" {
 				continue
 			}
-			if err := tx.Model(&lessonRow{}).Where("lesson_key = ? AND status = ?", l.Key, LessonOpen).Update("opened_at", l.OpenedAt).Error; err != nil {
+			if err := tx.Model(&lessonRow{}).Where("lesson_key = ? AND status = ? AND opened_at IS NULL", l.Key, LessonOpen).Update("opened_at", l.OpenedAt).Error; err != nil {
 				return err
 			}
 		}

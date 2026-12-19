@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -84,7 +85,7 @@ func (s *Store) ExportCatalog(ctx context.Context) (Catalog, error) {
 				unit := unitSeed{ID: u.ID, Title: u.Title, Subtitle: u.Subtitle, Label: u.Label, Hidden: u.Hidden, Lessons: []lessonSeed{}}
 				for _, l := range lessons {
 					if l.CourseID == c.ID && l.UnitID == u.ID {
-						unit.Lessons = append(unit.Lessons, lessonSeed{ID: l.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: l.Key})
+						unit.Lessons = append(unit.Lessons, lessonSeed{ID: l.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: l.Key, OpenedAt: openedAtString(l)})
 					}
 				}
 				row.Units = append(row.Units, unit)
@@ -238,4 +239,12 @@ func catalogWriter(cat Catalog, files []ScriptExportFile) (func(tx *gorm.DB) err
 		}
 		return syncI18n(tx)
 	}, report, nil
+}
+
+// openedAtString 是匯出用的開放時間(RFC3339);沒有紀錄或不是 open 就是空字串。
+func openedAtString(l lessonRow) string {
+	if l.Status != LessonOpen || l.OpenedAt == nil {
+		return ""
+	}
+	return l.OpenedAt.UTC().Format(time.RFC3339)
 }

@@ -10,6 +10,7 @@ const TARGETS = [
   '.hot:not([data-attend])',
   '.af-tool.af-attend', // 浮動工具列:輪到用 AI / 終端機
   '.cd-composer:has(.cd-input.af-attend-input)', // AI 面板的輸入框:挑要交代的事(圈整個輸入框,不是只圈那一行字,文字和邊框才有留白)
+  '.cd-send[data-t="af:send"].on', // AI 面板:提示詞已經帶入、等學員按送出(送出鈕)
   '.af-chip', // AI 面板的建議提示詞
   '.card.ask.pending [data-opt="1"]', // AI 的確認卡:選項是「拒絕、允許一次、一律允許」,圈允許一次
   '.et-item', // 終端機:清單裡的指令

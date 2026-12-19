@@ -40,6 +40,7 @@ func cmdDBPull(c *client, args []string) {
 
 	var cat store.Catalog
 	mustDo(c.do("GET", "/api/admin/catalog-export", nil, &cat))
+	fillOpenedAt(c, &cat)
 	var res struct {
 		Files []store.ScriptExportFile `json:"files"`
 	}
@@ -99,4 +100,38 @@ func fetchDrafts(c *client) []store.ImportDraft {
 		out = append(out, store.ImportDraft{Path: d.Path, CourseID: d.CourseID, LessonID: d.LessonID, Content: string(body), UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt, Stale: d.Stale})
 	}
 	return out
+}
+
+// fillOpenedAt:舊版正式機的 catalog-export 不帶課的開放時間,從公開的課程地圖(GET /api/courses/{id}/map,每一課有 openedAt)補上;
+// 匯出已經有的不蓋。讀不到的課略過(本機沿用自己原本的值)。
+func fillOpenedAt(c *client, cat *store.Catalog) {
+	for i := range cat.Courses {
+		var m struct {
+			Units []struct {
+				Lessons []struct {
+					ID       string `json:"id"`
+					OpenedAt string `json:"openedAt"`
+				} `json:"lessons"`
+			} `json:"units"`
+		}
+		if err := c.do("GET", "/api/courses/"+url.PathEscape(cat.Courses[i].ID)+"/map", nil, &m); err != nil {
+			continue
+		}
+		opened := map[string]string{}
+		for _, u := range m.Units {
+			for _, l := range u.Lessons {
+				if l.OpenedAt != "" {
+					opened[l.ID] = l.OpenedAt
+				}
+			}
+		}
+		for ui := range cat.Courses[i].Units {
+			ls := cat.Courses[i].Units[ui].Lessons
+			for li := range ls {
+				if ls[li].OpenedAt == "" {
+					ls[li].OpenedAt = opened[ls[li].ID]
+				}
+			}
+		}
+	}
 }

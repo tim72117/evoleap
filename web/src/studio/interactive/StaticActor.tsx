@@ -3,6 +3,7 @@ import { createAttend } from './attend'
 import { createCursor, operates } from './cursor'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
+import { snapMoved } from './playMode'
 import { ADVANCE_EVENT, allowPress, overlayStillValid, scriptHereMarks, type PressClass } from './pressClass'
 import { usesFlatStage } from '../../live/flatStage'
 import { placeOf } from '../../live/place'
@@ -224,6 +225,8 @@ type Props = {
   frozen?: boolean
   /** 互動中拉進度時,畫面要停在哪個時間(該互動點初始的狀態) */
   snap?: (ms: number) => number
+  /** 互動中目前停在哪個區間的開頭(狀態機的 snapAt);換成另一個區間(相連的下一段)就要把舞台重畫成那個區間的開場 */
+  snapKey?: number | null
   /** 目前互動區間裡觸發互動的按鈕選擇器:提示圈優先圈它(場景的 trigger) */
   attendOnly?: readonly string[]
   holdAuto?: boolean
@@ -263,7 +266,7 @@ const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'f
 
 export type Dock = { moment: string; option: number; label: string; locked: boolean }
 
-export function StaticActor({ handsFree = false, attendPaused = false, frozen = false, snap, attendOnly, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, autoMode = false, gated = false, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
+export function StaticActor({ handsFree = false, attendPaused = false, frozen = false, snap, snapKey = null, attendOnly, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, autoMode = false, gated = false, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
   const L = useT().player.scene
   /** 乾淨無縮放的舞台(腳本 "stage": "flat",live/flatStage.ts):這一層就是安全區(和影片舞台同一個矩形),大小、位置都由頁面決定,這裡不再依影片舞台換算 */
   const flat = usesFlatStage(script)
@@ -306,6 +309,10 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   attendOnlyRef.current = attendOnly
   const snapRef = useRef(snap)
   snapRef.current = snap
+  const snapKeyRef = useRef(snapKey)
+  snapKeyRef.current = snapKey
+  /** 上一次畫舞台時停的區間(snapAt);null = 不是停在區間開頭(學員接手或沒在互動) */
+  const drawnSnapKey = useRef<number | null>(null)
   const frozenRef = useRef(frozen)
   const gatedRef = useRef(gated)
   gatedRef.current = gated
@@ -816,7 +823,11 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       if (handsOn.current !== null) return
       // 互動中示範腳本不跑;只有拉了進度(時間跳了)才畫一次那個位置
       // 剛進入互動(凍結的第一格)也畫一次:停在互動區間開頭的狀態,第一個互動按鈕的提示馬上就有
-      const jumpedT = Math.abs(time - frozenTime.current) > 500 || (frozenRef.current && !wasFrozen.current)
+      // 相連的互動場景(按「下一段」直接接到下一個區間):凍結沒有中斷,但停的區間換了,舞台要重畫成新區間的開場
+      const snapNow = frozenRef.current ? snapKeyRef.current : null
+      const moved = snapMoved(frozenRef.current, wasFrozen.current, snapNow, drawnSnapKey.current)
+      drawnSnapKey.current = snapNow
+      const jumpedT = Math.abs(time - frozenTime.current) > 500 || (frozenRef.current && !wasFrozen.current) || moved
       wasFrozen.current = frozenRef.current
       frozenTime.current = time
       if (frozenRef.current && !jumpedT) return

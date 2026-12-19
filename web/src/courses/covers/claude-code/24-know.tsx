@@ -96,7 +96,7 @@ export default function Cover(p: CoverProps) {
   return (
     <PosterCover
       {...p}
-      kicker=""
+      kicker="Agent Skill"
       head="你的AI同一套做法每次都要重講嗎？"
       highlight="重講"
       words={[]}

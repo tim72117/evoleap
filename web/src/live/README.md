@@ -200,6 +200,8 @@ export default defineActor({
 | `mac-screen` | app、clock、browse、closeWindow（有狀態；browse 在桌面上開 Chrome 風格的瀏覽器視窗，內容是 browser 演員的網頁素材，closeWindow 關掉；擬真的 macOS 桌面：選單列（蘋果、App 名稱、選單、狀態圖示、時間）、原創桌布、Dock（執行中小點）、桌面圖示；全用 CSS 與內嵌 SVG 畫，沒有 Apple 的圖樣；字級跟著容器大小，容器 ≤ 640px 時簡化；`page: true`；`ai-float` 沒指定基底時的預設基底；props：`appName`、`time`、`wallpaper`（dawn／meadow／dusk／ocean／sand）、`dock`、`desktop`；規範見 `actors/mac-screen/INTERFACE.md`） | window、menubar、dock、dock:代號、item:名稱 |
 | `browser` | site、width、scroll、go、click、fill、reload（有狀態；網頁放在 Shadow DOM，寬度條件由腳本指定的寬度判斷，素材在 `content/live/<課程>/site/<版本>/`（`index.html`＋`styles.css`＋選用 `script.js`，或改成 `index.tsx` 元件；同一版本兩種並存時用 `index.tsx`，元件不能用 state、effect），版本名稱不能重複；`props.look`：`card`（手機畫成手機、桌機畫成瀏覽器視窗，網頁照畫面寬度排版，可直接操作）、`board`（不畫瀏覽器框的畫板）；網頁在演員的 `load` 時才下載，`props.site` 要寫，不經舞台直接呼叫 `init` 的地方要先呼叫 `load`；fill 逐字填表單欄位，填完觸發 input／change；表單送出不會離開頁面） | window、tab、addressbar、content、viewport、section:id、sel:css選擇器 |
 | `phone-frame` | inner（有狀態；手機外觀的外框,包覆另一位演員:props.actor 指定被包覆的演員、props.props 是它的 props;動作 { "inner": 被包覆演員的動作 } 轉給它,目標與虛擬滑鼠、press 也轉發;鈦色機身、動態島、9:41 狀態列、Home 指示條,詳見 `actors/phone-frame/INTERFACE.md`） |
+| `ipad` | inner（有狀態；iPad 外觀的外框,包覆另一位演員,寫法同 phone-frame:props.actor/props.props、動作 { "inner": … };另有 orientation(portrait/landscape,預設 landscape)、homeBar(預設 true);目標 frame、screen 與被包覆演員的目標,詳見 `actors/ipad/INTERFACE.md`） |
+| `device` | inner（有狀態；薄外層,依容器寬度在 Mac／iPad／iPhone 外框間切換並包覆一位演員:props.actor/props.props、device(auto 預設｜mac｜ipad｜iphone)、breakpoints({iphone:600, ipad:1024},≤ 為該裝置)、orientation/homeBar(給 ipad);iPhone 用 phone-frame、iPad 用 ipad、Mac 為內建的最小螢幕外框;換裝置時重新掛上並用最後畫面重畫,捲動位置不保證保留,詳見 `actors/device/INTERFACE.md`） |
 | `claude-mobile` | user、thinking、say、tool、ask（跳出需要允許的操作）、allow（手指點「允許」或「拒絕」；有狀態；仿 Claude 手機版，遠端控制中的 session，props：title、device、dark、labels、cps） | window、header、device、ask、allow、deny、composer、latest、user、say、tool |
 | `chat` | receive（帶 from）、reply（有狀態；通用手機聊天畫面，情境開場用） | window、msg:N、msg:last |
 | `person` | say（帶 mood：calm、tired、worried、happy、busy；SVG 插畫半身像＋對話泡泡，props.look：boss、staff、teacher（課程老師 Lena）、customer；情境開場用） | window、face、bubble |
@@ -300,6 +302,13 @@ export default defineActor({
 - **字幕**：旁白由 `kit.splitCaption` 切成單行、每條不超過約 24 個字，按字數分配時間，寫旁白不用自己斷句。
 - **旁白長度**：一段旁白到下一段旁白（或練習點）之前的時間不夠時，帶旁白的 `card`／`callout`／`show` 會自己延長，其他情況則補在最後一步之後。
 - **鏡頭**：`focus` 指定目標與倍率，`false` 拉回全景；頂層 `"camera": "auto"` 時，沒寫的步驟由演員建議：`cues(kind, step)` 回傳多個時間點的提示點，沒有 `cues` 就用 `autoFocus` 的單一目標（等同 `at: 0` 的一個提示點）。每次切換以 0.9 秒的平滑緩動過渡，**演員的動作會等鏡頭到位才開始**（換鏡頭的演員動作前面自動留 0.9 秒，舞台自己的動作如章節卡、出場不等）；目標下緣最多到畫面 68% 高，避開字幕與控制列。
+
+### 2A.3a 瀏覽器類畫面:一個名稱 `browser`,用 `region` 切換區域
+
+腳本寫 `{ "actor": "browser", "props": { "region": "tabs" | "devtools" | "console" | "page", … } }`,載入時(`scripts.ts` 的 `loadScript`,規則在 `browserRegions.ts`)改寫成實際演員 `env-tabs` / `devtools` / `ads-console` / `browser`,其餘 props 原封不動;ai-float 的 `base`、`tools`、phone-frame 內嵌的演員設定也會改寫。舊名稱仍可直接寫(別名)。細節見 `actors/browser/INTERFACE.md` 第 3A 節。
+
+**多區域(`regions`,第二階段,實驗)**:`region` 一次只能一個;`props.regions` 讓 browser 本身同時開好幾個區域(page 網頁視窗 + devtools 面板並排),
+動作用 `{ "in": "<區域>", "do": {…} }`,目標寫 `<區域>/<目標>`,沒有 `in` 的動作一律是 page 的。沒寫 `regions` 的 browser 完全照舊。規格見 `actors/browser/INTERFACE.md` 第 3B 節,實作 `actors/browser/regions.ts`。
 
 ### 2A.3 新增演員的步驟
 
@@ -478,7 +487,7 @@ export default {
 
 | 要什麼 | 怎麼設定 |
 |---|---|
-| 出現「自動撥放／互動」切換 | 示範（`demo`）裡至少一項寫 `cue` |
+| 出現「自動撥放／互動」切換 | 示範（`demo`）裡至少一項寫 `cue`(舊的帶著做模式);或 cast 有 `ai-float` 且示範不寫 `cue`(新互動模式,切換在控制列,見「播放狀態機」) |
 | 互動點 | 在「輪到學員動手」那一項寫 `"cue": "名稱"`。切到互動時：這一步示範已經動手就播完到下一個互動點，還沒動手就原地交給學員 |
 | 互動點的呼吸波紋 | 示範網頁的元素寫 `data-attend`，或 `data-attend="CSS 選擇器"`（元素符合時才亮）；`.hot` 不用另寫。演員自己的目標列在 `studio/interactive/attend.ts` |
 | 自動撥放的游標與點擊 | `click`、`aiOpen`、`aiSend` 等動作自動指到目標；推不出來的在動作上寫 `"point": "CSS 選擇器"`，不要游標寫 `"point": false` |
@@ -953,7 +962,7 @@ packs/<name>/
 - `then-now`「以前」第一階段(手寫程式)的 `do` 可以寫 `cps`(打字速度,每秒幾字,預設 92)與 `pause`(段落打完停幾毫秒,預設 600),長度照這兩個值算。
 - 寫錯(欄位、動作或順序不對)在載入時報錯,指出項目的 id。
 
-**帶著做的互動點**(有 `demo` 的 `live` 互動點一律如此,不用寫 `"keep"`,腳本寫了也沒有作用;目前是 launch 0.3 與 software 2.4 的 git 課等,`gitPractice/GuideLayer.tsx`):整段都在同一個演員上上課(env-tabs、ai-float、then-now 例外:畫面只看播放位置,往回拖、重播、跳章節會跟著回去,走一般示範時間線;判斷在 `StaticActor.tsx` 的 `guided`),畫面上不另外放說明卡片,要看的字放在旁白或演員上(例如 fc2-git 的「AI 助手」分頁)。`do` 的動作接在目前狀態上(學員做過、做不到的就跳過,不重置),接著後端練習場時送到後端;`term`、`pane`、`chat` 跟著播放位置走(往回拖會重演)。播到結尾也留在演員上;互動點後面還有步驟(測驗、總結卡)時,示範走完也不回影片舞台:停頓卡(「換你試試」)、總結、播完都留在示範做完的演員畫面上;後面的測驗換成它自己的靜態演員(env-tabs 會從示範做完的樣子開始),時間軸上同一位演員後續的動作接著在畫面上演。清單項目另外可以寫 `mark`(框起演員的目標)、`try`(`{ "task": "…", "until": "ignored-one" | "ignored-all" | "committed" }`:段尾暫停,做到了自動接著播,或按播放繼續;`task` 不顯示在畫面上,要做什麼寫在旁白)。舊的 `panel` 欄位載得進來但不顯示。每個 `segment` 也是播放條的一個章節。互動展示區間、章節與各段的起始舞台,都用互動點的 `scenes`(場景)寫,見下面「場景(scene)」小節;舊的展示項目 `interact: start|end` 標記已移除(不相容保留,載入會報「不認得的欄位」,課程已遷移到場景)。
+**帶著做的互動點**(有 `demo` 的 `live` 互動點的示範時間線都是這樣,不用寫 `"keep"`,腳本寫了也沒有作用;示範項目寫了 `cue` 的是舊的「帶著做」模式(見「兩種模式」),沒寫 `cue`、cast 有 `ai-float` 的是新互動模式(見下面「播放狀態機」與「場景(scene)」)。2026-12-19 統計,已發布腳本裡仍寫 `cue` 的有 vibe-coding/4.2、launch/1.2、launch/2.3、l0/0.intro、full-course/27.4-ai;`gitPractice/GuideLayer.tsx`):整段都在同一個演員上上課(env-tabs、ai-float、then-now 例外:畫面只看播放位置,往回拖、重播、跳章節會跟著回去,走一般示範時間線;判斷在 `StaticActor.tsx` 的 `guided`),畫面上不另外放說明卡片,要看的字放在旁白或演員上(例如 fc2-git 的「AI 助手」分頁)。`do` 的動作接在目前狀態上(學員做過、做不到的就跳過,不重置),接著後端練習場時送到後端;`term`、`pane`、`chat` 跟著播放位置走(往回拖會重演)。播到結尾也留在演員上;互動點後面還有步驟(測驗、總結卡)時,示範走完也不回影片舞台:停頓卡(「換你試試」)、總結、播完都留在示範做完的演員畫面上;後面的測驗換成它自己的靜態演員(env-tabs 會從示範做完的樣子開始),時間軸上同一位演員後續的動作接著在畫面上演。清單項目另外可以寫 `mark`(框起演員的目標)、`try`(`{ "task": "…", "until": "ignored-one" | "ignored-all" | "committed" }`:段尾暫停,做到了自動接著播,或按播放繼續;`task` 不顯示在畫面上,要做什麼寫在旁白)。舊的 `panel` 欄位載得進來但不顯示。每個 `segment` 也是播放條的一個章節。互動展示區間、章節與各段的起始舞台,都用互動點的 `scenes`(場景)寫,見下面「場景(scene)」小節;舊的展示項目 `interact: start|end` 標記已移除(不相容保留,載入會報「不認得的欄位」,課程已遷移到場景)。
 
 播放狀態機(`studio/interactive/playMode.ts`,純函式 `reduce(state, event, ctx)`,測試 `playMode.test.ts`):模式 `mode`(自動播放/互動模式,學員選的,記在 localStorage `evoleap:play-mode`,預設互動)與階段 `phase`(`auto` 照腳本播、`waiting` 等下一個區間開頭、`interacting` 在區間裡:舞台凍結在區間開頭,**進入時語音不停**、旁白播到區間結尾才暫停,互動中不顯示進度條;互動模式是最高層,`mode` 不是 `interact` 時任何事件都不會進入互動,互動中所有互動(演員、自由操作、AI 面板)都不能暫停旁白)分開;播放/暫停只控制旁白,不改模式也不離開互動。互動控制器(桌機升起的膠囊、手機放進底下播放工具列,同一份元件)是「播放/暫停(段尾與播完換重播;重播場景回到場景開頭重播)｜下一段(直接播放並進入相接的下一場景)｜離開互動(切回自動播放)」。其他子系統只讀播放器上的 `data-phase`。容差(進入、停止、判定拉進度)在 `DEFAULT_TUNING`,可由 ctx 覆蓋;區間只來自腳本的場景(`scenes` 裡 `interact: true`)或 `segment`,沒有針對個別課的特例。
 
@@ -1100,7 +1109,9 @@ packs/<name>/
 
 ## 兩種模式(有主幹的互動點)
 
-- **自動播放**(原本的):示範照時間軸演;學員動手就暫停、畫面交給他,按「恢復播放」回到原本的播放進度。沒寫 `cue` 的課只有這一種。
+> 以下是舊的「帶著做」模式(示範項目寫 `cue` 才會走)。沒寫 `cue`、cast 有 `ai-float` 的課走新互動模式:狀態機、場景與操作分類見「播放狀態機」「場景(scene)」與 2A.9。
+
+- **自動播放**(原本的):示範照時間軸演;學員動手就暫停、畫面交給他,按「恢復播放」回到原本的播放進度。沒寫 `cue` 也沒有 `ai-float` 的課只有這一種。
 - 互動模式裡沒有要學員做的一段(安裝、登入、旁白示範),在該項寫 `cue` 加 `"watch": true`:走到那個代號後照腳本播,播到下一個沒有 `watch` 的代號才交給學員。`ai-float` 的 `props.toolbar: "used"` 讓浮動工具列等 AI 面板打開過才出現。
 - **互動**:示範項目寫了 `"cue": "代號"` 的互動點,控制列上方出現「自動播放/互動」切換。切過去時直接快進到下一個要學員動手的地方(前面的步驟都是做完的樣子,時間軸跟著跳),一路做到底,旁白聲音和字幕都不出現,動畫、AI 回覆、終端機結果、架構狀態照順序演;主幹走到一個代號,時間軸就跳到那一項停著。快進只跳掉旁白和純停頓,不把畫面直接跳成完成的樣子。代號是 `stages` 的 key,AI 做到一半的是 `key:work`、`key:ask`。最後一段寫 `"cue": "end"`:沒有要學員做的事,示範快進演完,接著往下。
 - 學員點步驟圖(往前或往回)、點到示範也點的元素、或做完讓網頁換步驟的操作,時間軸跟到那一步(示範裡做到同樣位置的那個 `click`/`signal`;步驟圖認 `data-step`+`data-go`)。

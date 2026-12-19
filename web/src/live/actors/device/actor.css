@@ -1,0 +1,16 @@
+/* device:薄外層。iphone、ipad 的外框由 phone-frame、ipad 演員畫;這裡只有 Mac 螢幕外框(鋁金屬上蓋、極窄邊框、瀏海、底座)。尺寸全用 em */
+.A-device { position: relative; width: 100%; height: 100%; container-type: size; }
+.A-device .dv-host { position: absolute; inset: 0; }
+.A-device[data-device='mac'] .dv-host { display: flex; align-items: center; justify-content: center; }
+.A-device .dv-mac { --w: min(100cqw, 100cqh * 1.44); position: relative; flex: none; width: var(--w); font-size: calc(var(--w) / 70); }
+.A-device .dv-lid {
+  position: relative; padding: 0.7em 0.7em 0.9em; border-radius: 1.4em 1.4em 0.5em 0.5em;
+  background: linear-gradient(160deg, #dcdee3 0%, #a4a7ae 40%, #7b7e86 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.A-device .dv-screen { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 0.45em solid #0b0b0c; border-radius: 0.9em; background: #fbfaf8; }
+.A-device .dv-notch { position: absolute; z-index: 2; top: 0; left: 50%; width: 9%; height: 2.1%; min-height: 0.7em; margin-left: -4.5%; border-radius: 0 0 0.6em 0.6em; background: #0b0b0c; }
+.A-device .dv-content { position: absolute; inset: 0; overflow: hidden; }
+.A-device .dv-content > * { position: absolute; inset: 0; }
+.A-device .dv-base { height: 1.1em; margin: 0 -3.5%; border-radius: 0 0 1.6em 1.6em; background: linear-gradient(#c9ccd2, #8d9097); box-shadow: 0 0.8em 1.6em -0.4em rgba(30, 32, 40, 0.4); display: flex; justify-content: center; }
+.A-device .dv-base i { width: 14%; height: 0.4em; border-radius: 0 0 0.6em 0.6em; background: #6e7178; }

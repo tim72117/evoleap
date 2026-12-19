@@ -88,6 +88,21 @@ type lessonSeed struct {
 	Minutes int      `json:"minutes,omitempty"`
 	// Key 是這一課的唯一識別(匯出時帶著,匯入時沿用;沒有的匯入後產生)
 	Key string `json:"key,omitempty"`
+	// OpenedAt 是第一次開放的時間(RFC3339):匯出帶著,evoleap db pull 匯入時以它為準;一般種子不寫
+	OpenedAt string `json:"openedAt,omitempty"`
+}
+
+// parseOpenedAt 讀種子裡的開放時間;只有已開放(open)的課才有,格式不對當作沒有。
+func parseOpenedAt(v, status string) *time.Time {
+	if v == "" || status != LessonOpen {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return nil
+	}
+	t = t.UTC()
+	return &t
 }
 
 // validateLessonSEOTitle:長度限制和課程的 seoTitle 一樣;種子(unitRows)與 CLI(UpdateLesson)共用。
@@ -130,7 +145,7 @@ func unitRows(courseID string, units []unitSeed) ([]unitRow, []lessonRow, error)
 			if err := validateLessonSEOTitle(l.SEOTitle); err != nil {
 				return nil, nil, fmt.Errorf("課程 %s 的 %s:%w", courseID, l.ID, err)
 			}
-			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: keyOr(l.Key)})
+			ls = append(ls, lessonRow{CourseID: courseID, ID: l.ID, UnitID: u.ID, Title: l.Title, SEOTitle: l.SEOTitle, Summary: l.Summary, Position: len(ls), Access: l.Access, Status: l.Status, Script: l.Script, Minutes: l.Minutes, Key: keyOr(l.Key), OpenedAt: parseOpenedAt(l.OpenedAt, l.Status)})
 		}
 	}
 	return us, ls, nil

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { castActorNames, ensureActors } from '../live/actors/lazy'
+import { resolveBrowserScript } from '../live/browserRegions'
 import { usesFlatStage } from '../live/flatStage'
 import type { StageScript } from '../live/stage'
 import styles from './StageBadges.module.css'
@@ -46,7 +47,7 @@ function classify(path: string, draft: boolean): Promise<Kind | null> {
       try {
         const res = await fetch(`/api/scripts/${path}${draft ? '?draft=1' : ''}`)
         if (!res.ok) return null
-        const s = (await res.json()) as StageScript
+        const s = resolveBrowserScript((await res.json()) as StageScript)
         await ensureActors(castActorNames(s), s)
         return { flat: usesFlatStage(s), ai: aiKind(s) }
       } catch {

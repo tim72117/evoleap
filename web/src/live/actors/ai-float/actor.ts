@@ -382,7 +382,8 @@ const actor = defineActor<Kind, Step, AiFloatProps, AiFloatState, string>({
       if (!state) return
       kit.setIf(foot, 'html', footHtml(state, busy))
       if (!typed.textContent) kit.setIf(placeholder, 'text', choices().length ? '點這裡挑要交代的事' : emptyText)
-      fab.classList.toggle('af-attend', !(state.open || incoming(state)) && due())
+      // 輪到用 AI,或腳本已經帶入提示詞、等學員打開面板按送出:浮動按鈕呼吸
+      fab.classList.toggle('af-attend', !(state.open || incoming(state)) && (due() || (!!state.pending && !busy)))
       // 輸入框現在有東西可挑 = 要點選的地方:滑鼠游標顯示點選(手形),不是文字輸入的樣子
       input.style.cursor = choices().length ? 'pointer' : ''
       // 面板開著、提問還沒展開:輸入框就是下一個要點的地方

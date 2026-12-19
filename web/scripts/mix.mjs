@@ -110,9 +110,10 @@ async function startVite() {
 async function layoutOf(page, { script, voice }) {
   return page.evaluate(
     async ({ script, voice }) => {
-      const [{ createStage }, { withTeacher }, { expandAnswers }] = await Promise.all([
+      const [{ createStage }, { withTeacher }, { resolveBrowserScript }, { expandAnswers }] = await Promise.all([
         import('/src/live/stage.ts'),
         import('/src/live/teacher.ts'),
+        import('/src/live/browserRegions.ts'),
         import('/src/studio/interactive/scene.ts'),
       ])
       await document.fonts.ready
@@ -123,7 +124,7 @@ async function layoutOf(page, { script, voice }) {
       const durations = {}
       for (const [text, clip] of Object.entries(voice.clips)) durations[text] = clip.ms
       // 和播放器一樣展開開頭的老師介紹(scripts.ts 的 loadScript),以及沒回答的互動點(互動課程頁預設演 skip 的示範,scene.ts 的 expandAnswers)
-      await stage.load(expandAnswers(withTeacher(script), {}), { voice: durations })
+      await stage.load(expandAnswers(resolveBrowserScript(withTeacher(script)), {}), { voice: durations })
       const out = {
         duration: stage.duration,
         narrations: stage.narrations.map((n) => ({ at: n.at, text: n.text })),

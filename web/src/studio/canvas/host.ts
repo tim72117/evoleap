@@ -11,6 +11,7 @@
 import '../../site/global.css'
 import { ACTORS } from '../../live/actors'
 import { castActorNames, ensureActors, LAZY_ACTOR_NAMES } from '../../live/actors/lazy'
+import { resolveBrowserScript } from '../../live/browserRegions'
 import { placeOf, stageSize } from '../../live/place'
 import { createStage, type Stage } from '../../live/stage'
 import { withTeacher } from '../../live/teacher'
@@ -89,7 +90,7 @@ async function load({ script, voice: given, name, aspect: a = 'landscape' }: Loa
     data = structuredClone(script)
     scriptPath = name ?? '(inline)'
   }
-  data = withTeacher(data)
+  data = resolveBrowserScript(withTeacher(data))
   await ensureActors(castActorNames(data)) // 延遲載入的演員要先登記進 ACTORS,舞台才找得到
   const { w, h } = stageSize(aspect)
   // 舊舞台沒有銷毀的方法(stage.ts 不改):把它的 DOM 拿掉,演員的 ResizeObserver 看到 root 不在文件裡就會自己斷線;再放掉引用讓它被回收
