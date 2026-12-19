@@ -2,6 +2,14 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.99.9] - 2026-12-19
+
+新增課程封面:claude-code/24-know「什麼是技能(Skill)」。
+
+### 新增
+
+- `web/src/courses/covers/claude-code/24-know.tsx`(+ `.module.css`):skill-agent 吉祥物頭頂插入技能卡片(繪圖、行銷、剪輯、財經、待辦),標題「你的AI同一套做法每次都要重講嗎？」。純 SVG/CSS,遵守 `prefers-reduced-motion`。
+
 ## [0.99.8] - 2026-12-19
 
 修正 0.99.7 e2e 失敗:主題圖示搬進標題列後,桌機也蓋住舞台左上角(例如瀏覽器演員的「手機」鈕)。

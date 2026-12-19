@@ -1,0 +1,98 @@
+/* 封面 claude-code/24-know「什麼是技能(Skill)」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  top: 1.5cqw;
+  left: 18cqw;
+  width: 64cqw;
+  height: auto;
+  --ink: #2b3a67;
+  overflow: visible;
+}
+
+/* 吉祥物(對應 skill-agent 演員的配色) */
+.ball {
+  fill: #f4f8ff;
+  stroke: var(--ink);
+  stroke-width: 1.300;
+}
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.600;
+  stroke-linecap: round;
+}
+.slot { fill: #2f66c8; stroke: var(--ink); stroke-width: 0.900; }
+.limb { fill: none; stroke: #bcd3ee; stroke-width: 3; stroke-linecap: round; }
+.foot { fill: #aac6e6; stroke: var(--ink); stroke-width: 1; }
+.stem { fill: none; stroke: #9db9de; stroke-width: 1.200; stroke-linecap: round; }
+.star {
+  fill: #a9dcff;
+  stroke: var(--ink);
+  stroke-width: 0.800;
+  stroke-linejoin: round;
+}
+.eye { fill: #2f66c8; }
+.eyeShine { fill: #fff; }
+.cheek { fill: #78aaf2; opacity: 0.55; }
+.smile {
+  fill: none;
+  stroke: #2f66c8;
+  stroke-width: 1.200;
+  stroke-linecap: round;
+}
+.buddyWrap { filter: drop-shadow(0 0 5px rgb(120 170 255 / 45%)); }
+
+/* 技能卡片 */
+.cardShade { fill: rgb(0 0 0 / 28%); }
+.card {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.cardLight {
+  fill: none;
+  stroke: rgb(255 255 255 / 55%);
+  stroke-width: 0.900;
+  stroke-linecap: round;
+}
+.name {
+  fill: #fff;
+  font-size: 4.300px;
+  font-weight: 800;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  paint-order: stroke;
+  stroke: var(--ink);
+  stroke-width: 1.100px;
+  stroke-linejoin: round;
+}
+.stroke {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.300;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fillW { fill: #fff; stroke: #fff; stroke-width: 0.600; stroke-linejoin: round; }
+.dotW { fill: #fff; }
+
+.trail {
+  fill: none;
+  stroke: rgb(255 255 255 / 55%);
+  stroke-width: 0.900;
+  stroke-dasharray: 2 2;
+  stroke-linecap: round;
+}
+.spark { fill: #ffd36b; transform-box: fill-box; transform-origin: center; }
+
+/* 動態:克制——大腦輕浮、卡片各自慢漂、閃光眨眼;減少動態時全部靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .buddy { animation: buddyFloat 4.5s ease-in-out infinite; }
+  .bob { animation: cardBob 4s ease-in-out infinite; }
+  .insert { animation: cardInsert 3.6s ease-in-out infinite; }
+  .spark { animation: sparkle 2.6s ease-in-out infinite; }
+  .buddy, .bob, .insert { transform-box: fill-box; }
+}
+@keyframes buddyFloat { 50% { transform: translateY(-1.2px); } }
+@keyframes cardBob { 50% { transform: translateY(-1.5px); } }
+@keyframes cardInsert { 0%, 100% { transform: translateY(-1px); } 50% { transform: translateY(2.2px); } }
+@keyframes sparkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
