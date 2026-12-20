@@ -152,6 +152,7 @@ export function ClaudePractice({ props, onClose }: Props) {
       cancelled = true
       cancelAnimationFrame(rafRef.current)
       ro.disconnect()
+      stage.destroy()
       canvas.remove()
       stageRef.current = null
     }

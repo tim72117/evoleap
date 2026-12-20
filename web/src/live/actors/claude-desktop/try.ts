@@ -245,13 +245,21 @@ export function attachTry({ window: win, trial, props, duration, clickAt, draw }
     const state = run.answers.some((a) => a.i === 0) ? 'stop' : asked ? 'ask' : 'work'
     if (run.told === state) return
     run.told = state
-    win.dispatchEvent(new CustomEvent('ai:state', { bubbles: true, composed: true, detail: state }))
+    told = state
+    // 只叫舞台(或外面的容器)現在來問 signals():訊號本身由狀態推導,不帶在事件裡
+    win.dispatchEvent(new CustomEvent('actor:signal', { bubbles: true, composed: true }))
   }
+  /** 學員送出的任務現在到哪裡(tell 最近告訴的;學員不在操作就是 null):對外的訊號 'ai:state' */
+  let told: string | null = null
   const frame = (): void => {
     if (!session) return
     // 按了播放或換位置:data-held 拿掉,畫面交回腳本
     if (win.dataset.held === undefined) {
       session = null
+      if (told !== null) {
+        told = null
+        win.dispatchEvent(new CustomEvent('actor:signal', { bubbles: true, composed: true }))
+      }
       return
     }
     const v = performance.now() + offset
@@ -339,6 +347,8 @@ export function attachTry({ window: win, trial, props, duration, clickAt, draw }
   })
 
   return {
+    /** 對外的訊號('ai:state':work 在做、ask 停在確認卡、stop 被拒絕;學員不在操作是 null) */
+    told: (): string | null => told,
     held: (): boolean => win.dataset.held !== undefined,
     /** 外面(例如另一個分頁的按鈕)幫學員把第 i 個任務的那句話放進輸入框(送出由學員按);
      * send = true 直接送出,用「詢問權限」模式跑,學員在確認卡上回答 */

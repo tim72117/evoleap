@@ -201,14 +201,19 @@ describe('spotlightLayer', () => {
     expect(el.hidden).toBe(false)
     const fog = el.children[0].style
     expect(fog.background).toBe('rgb(0 0 0 / 35%)')
-    // 穿透區 = 目標加 pad 6:橫向 94..146、縱向 44..76;往外羽化 28
-    expect(fog.maskImage).toBe('linear-gradient(to right, #000 66.0px, transparent 94.0px, transparent 146.0px, #000 174.0px), linear-gradient(to bottom, #000 16.0px, transparent 44.0px, transparent 76.0px, #000 104.0px)')
+    // 穿透區 = 目標加 pad 6:橫向 94..146、縱向 44..76;往外用 smoothstep 多段停點羽化 28(起點全灰、穿透處全透明)
+    const mask = fog.maskImage as string
+    expect(mask).toContain('rgb(0 0 0 / 100.0%) 66.0px')
+    expect(mask).toContain('rgb(0 0 0 / 0.0%) 94.0px')
+    expect(mask).toContain('rgb(0 0 0 / 0.0%) 146.0px')
+    expect(mask).toContain('rgb(0 0 0 / 100.0%) 174.0px')
+    expect(mask).toContain('rgb(0 0 0 / 0.0%) 44.0px')
     expect(fog.boxShadow).toBeUndefined()
     // bounds:座標改成相對於遮罩範圍
     layer.show({ x: 100, y: 50, w: 40, h: 20 }, { x: 10, y: 10, w: 300, h: 200, radius: 12 })
     expect(el.style.left).toBe('10px')
     expect(el.style.borderRadius).toBe('12px')
-    expect(fog.maskImage).toContain('transparent 84.0px')
+    expect(fog.maskImage).toContain('rgb(0 0 0 / 0.0%) 84.0px')
     layer.show(null)
     expect(el.hidden).toBe(true)
   })

@@ -47,12 +47,12 @@
 .A-env-tabs .et-cmd.on .et-go { visibility: visible; }
 .A-env-tabs .et-menu { position: absolute; left: 0.5em; right: 0.5em; bottom: calc(100% + 0.3em); z-index: 5; padding: 0.4em; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / 30%); }
 .A-env-tabs .et-item { display: block; width: 100%; text-align: left; white-space: pre-wrap; word-break: break-all; border: 0; border-radius: 10px; padding: 0.6em; background: #f5f4ee; color: #151713; font-family: ui-monospace, Menlo, monospace; font-size: 0.8em; }
-/* float:頁籤收起,指定的分頁浮在第一頁上面(位置與外框 ai-float 的面板相同) */
+/* float:頁籤收起,指定的分頁浮在第一頁上面 */
 .A-env-tabs[data-floating] { position: relative; }
 .A-env-tabs .et-frame[data-float] > .et-views { display: none; }
-.A-env-tabs .et-frame[data-float] .et-panel[data-float] { position: absolute; z-index: 3; top: 1em; right: var(--af-reserve, 1em); bottom: 1em; width: min(30em, 50%); }
+.A-env-tabs .et-frame[data-float] .et-panel[data-float] { position: absolute; z-index: 3; top: 1em; right: var(--fs-gap-panel, 1em); bottom: 1em; width: min(30em, 50%); }
 @container (max-width: 640px) {
-  .A-env-tabs .et-frame[data-float] .et-panel[data-float] { top: auto; left: 0; right: var(--af-reserve, 1em); bottom: 0; width: auto; height: 82%; }
+  .A-env-tabs .et-frame[data-float] .et-panel[data-float] { top: auto; left: 0; right: var(--fs-gap-panel, 1em); bottom: 0; width: auto; height: 82%; }
 }
 .A-env-tabs .et-go.press { animation: et-press 0.32s ease-out; }
 @keyframes et-press { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(155 208 107 / 70%); } 40% { transform: scale(0.82); } 100% { transform: scale(1); box-shadow: 0 0 0 0.9em rgb(155 208 107 / 0%); } }

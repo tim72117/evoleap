@@ -1,6 +1,7 @@
 // 互動點的旁白示範(腳本的 "demo",格式見 live/README.md):一條扁平的項目清單。
 // 載入時併進主時間軸(demoTimeline.ts),播放、暫停、拖曳、速度都是播放器的;這裡是純函式,不認得演員、畫面與瀏覽器:
 // 清單的檢查,以及「示範裡的第幾毫秒,演員該做過哪些動作」。
+import { mergeSpec, type LayoutSpec } from '../../live/stageLayout'
 import type { ScriptStep } from '../../live/types'
 import type { GuidePanel, GuideTask } from '../../gitPractice/courseGuide'
 export type DemoAction = ScriptStep & { at?: number }
@@ -55,6 +56,31 @@ export const actionsOf = (item: DemoItem): { at: number; step: ScriptStep; point
       return { at, step: step as ScriptStep, ...(point !== undefined ? { point } : {}) }
     })
     .sort((a, b) => a.at - b.at)
+
+/**
+ * 「送出」類動作(AI 浮動面板的 aiSend / aiChoose):演出的頭一格就是「正在送」(輸入框被腳本佔著、送出鈕收起),學員按不了。
+ * 互動凍結在區間開場時(settle),落在這一刻開始的送出類動作還沒開始:停在送出之前的穩定畫面,學員自己點選、送出。
+ */
+export const isSendStep = (step: ScriptStep): boolean => !!step && typeof step === 'object' && ('aiSend' in step || 'aiChoose' in step)
+
+/**
+ * 凍結在區間開場時,這一刻開始的「場景擺設」類動作(演員自己的 base、開關 AI 面板、換可挑的提示詞)直接演完:
+ * 停在第 0 格會是演到一半的畫面(例如基底的成效報表還在載入、面板還沒滑出來),提示和按鈕就不成立。
+ * 其他動作(工具、AI 回覆、套用…)維持第 0 格,留給學員自己做。
+ */
+const isStageSetStep = (step: ScriptStep): boolean => !!step && typeof step === 'object' && ('base' in step || 'aiOpen' in step || 'aiClose' in step || 'asksOn' in step)
+
+/** 同一刻開始的動作一起演:front 是前面已經做完的(各 1ms),group 是這一刻才開始的;settle 時這一刻的送出不算、擺設類直接演完 */
+function layout(done: { start: number; step: ScriptStep }[], now: number, settle: boolean): { front: ScriptStep[]; group: ScriptStep[]; lead: number } {
+  const last = done.at(-1)!
+  const gi = done.findIndex((a) => a.start === last.start)
+  const front = done.slice(0, gi).map((a) => a.step)
+  const group = done.slice(gi).map((a) => a.step)
+  if (settle && last.start === now) {
+    return { front: [...front, ...group.filter(isStageSetStep)], group: group.filter((x) => !isStageSetStep(x)), lead: 0 }
+  }
+  return { front, group, lead: now - last.start }
+}
 
 /** 檢查寫法;不對就丟錯,訊息指出是哪一項(id) */
 export function checkDemo(demo: unknown, where: string): DemoItem[] {
@@ -174,8 +200,8 @@ export function planScenes(plan: DemoPlan, scenes: readonly DemoScene[]): PlanSc
  * 主幹畫面:和 screenOf 一樣由時間 ms 算出,差別是落在場景裡時,場景開頭的狀態是「時間軸狀態 + 場景 initial」(initial 蓋在上面),
  * 場景內的動作再從那裡接著做;所以播放走進場景、拖進度落進場景、進入互動凍結在場景開頭,畫面一致。場景沒寫 initial 就和 screenOf 相同。
  */
-export function sceneScreen(plan: DemoPlan, ms: number): { key: string; steps: ScriptStep[]; from: number } {
-  const base = screenOf(plan, ms)
+export function sceneScreen(plan: DemoPlan, ms: number, settle = false): { key: string; steps: ScriptStep[]; from: number } {
+  const base = screenOf(plan, ms, null, settle)
   const scene = (plan.scenes ?? []).find((x) => x.initial.length && ms >= x.from && ms < x.to)
   if (!scene) return base
   const first = plan.starts.findIndex((st, i) => st + plan.lengths[i] > scene.from)
@@ -187,15 +213,14 @@ export function sceneScreen(plan: DemoPlan, ms: number): { key: string; steps: S
   for (let i = plan.resetAt[first]; i < first; i++) for (const a of actionsOf(plan.items[i])) pre.push(a.step)
   const now = plan.starts[index] + offsetMs
   const during: { start: number; step: ScriptStep }[] = []
-  for (let i = first; i <= index; i++) for (const a of actionsOf(plan.items[i])) if (plan.starts[i] + a.at <= now) during.push({ start: plan.starts[i] + a.at, step: a.step })
-  const head = [...instant(pre), ...instant(scene.initial)]
-  const last = during.at(-1)
-  if (!last) return { key: `scene:${scene.id}:0`, steps: head, from: head.length }
-  const group = during.findIndex((a) => a.start === last.start)
+  for (let i = first; i <= index; i++) for (const a of actionsOf(plan.items[i])) if (plan.starts[i] + a.at <= now && !(settle && plan.starts[i] + a.at === now && isSendStep(a.step))) during.push({ start: plan.starts[i] + a.at, step: a.step })
+  const head = [...stageCarry(plan, plan.resetAt[first]), ...instant(pre), ...instant(scene.initial)]
+  if (!during.length) return { key: `scene:${scene.id}:0`, steps: head, from: head.length }
+  const { front, group, lead } = layout(during, now, settle)
   return {
-    key: `scene:${scene.id}:${during.length}`,
-    steps: [...head, ...instant(during.slice(0, group).map((a) => a.step)), ...during.slice(group).map((a) => a.step)],
-    from: head.length + group + (now - last.start),
+    key: `scene:${scene.id}:${during.length}${settle ? ':s' : ''}`,
+    steps: [...head, ...instant(front), ...group],
+    from: head.length + front.length + lead,
   }
 }
 
@@ -306,10 +331,31 @@ export function screenAfter(plan: DemoPlan, ms: number, tail: DemoTail = []): { 
 export type DemoView = { segment: string; section?: number; offsetMs: number }
 
 /**
+ * 舞台層級的狀態(layout 的 rail 與 inset、spotlight)不是演員的狀態:演員在大段重設(reset)時從頭來,舞台的版位與聚光不跟著重設,
+ * 和影片時間軸一樣一路保留到下一個 layout / spotlight 步驟。回傳 upto 項之前(不含)最後的 layout 與非空 spotlight,瞬間套用(ms: 1)。
+ */
+export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
+  let lay: LayoutSpec | undefined
+  let spot: string | null | undefined
+  for (const item of plan.items.slice(0, Math.max(0, upto))) {
+    for (const a of actionsOf(item)) {
+      const st = a.step as Record<string, unknown>
+      if (st && typeof st === 'object' && 'layout' in st) lay = mergeSpec(lay, st.layout as LayoutSpec)
+      if (st && typeof st === 'object' && 'spotlight' in st) spot = st.spotlight as string | null
+    }
+  }
+  const out: ScriptStep[] = []
+  // 重設後瞬間套用:過渡時間 0(layout.ms),不再演一次縮放動畫
+  if (lay !== undefined) out.push({ layout: { ...lay, ms: 0 }, ms: 1 } as unknown as ScriptStep)
+  if (spot) out.push({ spotlight: spot, ms: 1 } as unknown as ScriptStep)
+  return out
+}
+
+/**
  * 這一刻的畫面:演員從初始狀態依序做 steps,畫在第 from 毫秒。前面做完的動作各 1ms,所以 from = 做完幾個 + 目前這個演到第幾毫秒。
  * key 一樣代表 steps 一樣(只有時間往前走)。完全由 plan、示範裡的時間 ms 與檢視位置算出,和之前畫過什麼無關
  */
-export function screenOf(plan: DemoPlan, ms: number, view?: DemoView | null): { key: string; steps: ScriptStep[]; from: number } {
+export function screenOf(plan: DemoPlan, ms: number, view?: DemoView | null, settle = false): { key: string; steps: ScriptStep[]; from: number } {
   const instant = (list: ScriptStep[]) => list.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
   const stepsIn = (from: number, to: number) => plan.items.slice(from, to).flatMap((item) => actionsOf(item).map((a) => a.step))
   if (view) {
@@ -324,22 +370,23 @@ export function screenOf(plan: DemoPlan, ms: number, view?: DemoView | null): { 
       delete copy.ms
       return copy as ScriptStep
     })
-    return { key: `view:${segment}:${section ?? ''}`, steps: [...instant(base), ...shown], from: base.length + offsetMs }
+    const carry = stageCarry(plan, plan.resetAt[segmentStart])
+    return { key: `view:${segment}:${section ?? ''}${carry.length ? ':c' : ''}`, steps: [...carry, ...instant(base), ...shown], from: carry.length + base.length + offsetMs }
   }
   const { index, offsetMs } = locate(plan, ms)
   const reset = plan.resetAt[index]
   const now = plan.starts[index] + offsetMs
   const done: { start: number; step: ScriptStep }[] = []
   for (let i = reset; i <= index; i++) {
-    for (const a of actionsOf(plan.items[i])) if (plan.starts[i] + a.at <= now) done.push({ start: plan.starts[i] + a.at, step: a.step })
+    for (const a of actionsOf(plan.items[i])) if (plan.starts[i] + a.at <= now && !(settle && plan.starts[i] + a.at === now && isSendStep(a.step))) done.push({ start: plan.starts[i] + a.at, step: a.step })
   }
-  const last = done.at(-1)
-  if (!last) return { key: `main:${reset}:0`, steps: [], from: 0 }
+  const carry = stageCarry(plan, reset)
+  if (!done.length) return { key: `main:${reset}:0${carry.length ? ':c' : ''}`, steps: carry, from: carry.length }
   // 同一刻開始的動作一起演
-  const group = done.findIndex((a) => a.start === last.start)
+  const { front, group, lead } = layout(done, now, settle)
   return {
-    key: `main:${reset}:${done.length}`,
-    steps: [...instant(done.slice(0, group).map((a) => a.step)), ...done.slice(group).map((a) => a.step)],
-    from: group + (now - last.start),
+    key: `main:${reset}:${done.length}${settle ? ':s' : ''}${carry.length ? ':c' : ''}`,
+    steps: [...carry, ...instant(front), ...group],
+    from: carry.length + front.length + lead,
   }
 }

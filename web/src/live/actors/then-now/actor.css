@@ -126,7 +126,7 @@
 [data-pressable] .A-then-now .tn-frame[data-task="write"] .tn-body { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 [data-pressable] .A-then-now .tn-frame[data-task="write"] .tn-work,
 [data-pressable] .A-then-now .tn-frame[data-task="write"] .tn-view { min-height: 0; overflow: hidden; }
-/* 瀏覽器視窗的陰影要看得到(和 ai-float 底下的瀏覽器一致),預覽外層不切 */
+/* 瀏覽器視窗的陰影要看得到(和舞台上的 browser 一致),預覽外層不切 */
 [data-pressable] .A-then-now .tn-frame[data-task="write"] .tn-view { overflow: visible; }
 /* 上下排:預覽照內容高度(最多一半多一點),工作區拿剩下的 */
 @container tn (max-aspect-ratio: 11/10) or (max-width: 640px) {
@@ -270,15 +270,8 @@
 .A-then-now .tn-frame[data-task="write"] .tn-note,
 .A-then-now .tn-frame[data-task="write"] .tn-cdo { display: none; }
 
-/* 放在 ai-float 裡當基底:「現在」的 AI 對話由浮動面板(ai-float / claude-desktop)負責,這裡只留預覽與進度;
-   面板浮在預覽上面(ai-float 的共用規則),預覽不讓位 */
-.A-ai-float .A-then-now .tn-frame[data-task="write"][data-mode="now"] .tn-work { display: none; }
-.A-ai-float .A-then-now .tn-frame[data-task="write"][data-mode="now"] .tn-body { grid-template-columns: minmax(0, 1fr); }
-/* 工具列貼右緣,基底別被它蓋住 */
-.A-ai-float .af-wrap:has(.af-bar:not([hidden])) .A-then-now .tn-frame { margin-right: var(--af-reserve-base, var(--af-reserve, 0px)); }
-
-/* 以前的編輯器改由浮動工具(ai-float 的 VS Code)畫:手寫程式那一段不留左邊的工作區,預覽撐滿;
-   面板是浮在預覽上面的(走 ai-float 的浮動機制,預覽不讓位)。互動模式(data-pressable)留著按鈕那一格 */
+/* 以前的編輯器改由舞台上獨立的 editor 演員(VS Code)畫:手寫程式那一段不留左邊的工作區,預覽撐滿;
+   面板是浮在預覽上面的(舞台的 panel 版位,預覽不讓位)。互動模式(data-pressable)留著按鈕那一格 */
 .A-then-now .tn-frame[data-solo="1"] .tn-body { grid-template-columns: minmax(0, 1fr); }
 .A-then-now .tn-frame[data-solo="1"] .tn-work { display: none; }
 [data-pressable] .A-then-now .tn-frame[data-solo="1"] .tn-work { display: flex; min-height: 0; background: transparent; border: 0; overflow: visible; }

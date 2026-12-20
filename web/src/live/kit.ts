@@ -395,20 +395,28 @@ function spotlightLayer(host: HTMLElement, { dim = 0.35, pad = 6, feather = 28, 
   const layer = document.createElement('div')
   layer.dataset.spotlight = ''
   layer.hidden = true
-  css(layer, { position: 'absolute', inset: '0', overflow: 'hidden', pointerEvents: 'none', zIndex: String(z) })
+  css(layer, { position: 'absolute', left: '0px', top: '0px', width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none', zIndex: String(z) })
   const fog = document.createElement('div')
   css(fog, { position: 'absolute', inset: '0', pointerEvents: 'none', background: `rgb(0 0 0 / ${Math.round(dim * 100)}%)` })
   layer.appendChild(fog)
   host.appendChild(layer)
   /** 一個方向:x0..x1 全透明,往外 feather 內漸層到不透明 */
-  const ramp = (dir: string, a: number, b: number): string => `linear-gradient(${dir}, #000 ${(a - feather).toFixed(1)}px, transparent ${a.toFixed(1)}px, transparent ${b.toFixed(1)}px, #000 ${(b + feather).toFixed(1)}px)`
+  // 漸層用 smoothstep 的多段停點(不是一條線性斜線):起訖兩端緩進緩出,看不出『一條線』或『陰影邊』
+  const SMOOTH = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map((t) => [t, t * t * (3 - 2 * t)] as const)
+  const ramp = (dir: string, a: number, b: number): string => {
+    // 外側(不透明)→ a 處全透明:位置 a-feather..a;洞內全透明 a..b;b..b+feather 再回到不透明
+    const rise = SMOOTH.map(([t, v]) => `rgb(0 0 0 / ${((1 - v) * 100).toFixed(1)}%) ${(a - feather + t * feather).toFixed(1)}px`).join(', ')
+    const fall = SMOOTH.map(([t, v]) => `rgb(0 0 0 / ${(v * 100).toFixed(1)}%) ${(b + t * feather).toFixed(1)}px`).join(', ')
+    return `linear-gradient(${dir}, ${rise}, ${fall})`
+  }
   return {
     el: layer,
     show(rect, bounds) {
       layer.hidden = !rect
       if (!rect) return
       const o = bounds ?? { x: 0, y: 0, w: 0, h: 0 }
-      css(layer, bounds ? { inset: 'auto', left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`, borderRadius: `${bounds.radius ?? 0}px` } : { inset: '0', left: '', top: '', width: '', height: '', borderRadius: '' })
+      // 不用 inset 簡寫:setIf 會快取寫過的值,簡寫之後再單獨寫 left/top 會把它洗掉,層就變成 0×0 看不到
+      css(layer, bounds ? { left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`, borderRadius: `${bounds.radius ?? 0}px` } : { left: '0px', top: '0px', width: '100%', height: '100%', borderRadius: '' })
       const x0 = rect.x - o.x - pad
       const y0 = rect.y - o.y - pad
       const mask = `${ramp('to right', x0, x0 + rect.w + pad * 2)}, ${ramp('to bottom', y0, y0 + rect.h + pad * 2)}`

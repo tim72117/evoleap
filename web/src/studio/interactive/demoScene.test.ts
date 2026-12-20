@@ -132,3 +132,36 @@ describe('每個場景都該定義開場(initial)', () => {
     expect(keys(sceneScreen(p, 2700).steps)).toEqual(['p1', 'init1', 'p2', 'p3', 'p3b'])
   })
 })
+
+describe('凍結在區間開場(settle):送出類動作還沒開始', () => {
+  const send = [
+    { id: 's1', segment: 'one', ms: 1000, do: { x1: true } },
+    { id: 's2', ms: 1000, do: [{ aiOpen: true } as never, { aiSend: 'q', at: 0 } as never, { x3: true, at: 500 } as never] },
+  ] as unknown as DemoItem[]
+  const mk = (initial?: DemoScene['initial']) => {
+    const plan = planDemo(send, () => 0)
+    plan.scenes = planScenes(plan, checkScenes([{ id: 'a', from: 's2', to: 's2', interact: true, ...(initial ? { initial } : {}) }], send, 't'))
+    return plan
+  }
+  it('一般播放(settle=false)落在區間開頭:送出照演,和以前一樣', () => {
+    expect(keys(sceneScreen(mk([st('init')]), 1000).steps)).toEqual(['x1', 'init', 'aiOpen', 'aiSend'])
+    expect(keys(screenOf(mk(), 1000).steps)).toEqual(['x1', 'aiOpen', 'aiSend'])
+  })
+  it('凍結在區間開頭(settle):這一刻開始的 aiSend 不算,其他動作照舊', () => {
+    expect(keys(sceneScreen(mk([st('init')]), 1000, true).steps)).toEqual(['x1', 'init', 'aiOpen'])
+    expect(keys(sceneScreen(mk(), 1000, true).steps)).toEqual(['x1', 'aiOpen'])
+  })
+  it('凍結在區間開頭:擺設類動作(aiOpen/base…)直接演完,其他動作(tool…)留在第 0 格', () => {
+    const items2 = [{ id: 'a1', segment: 'one', ms: 1000, do: [{ aiOpen: true } as never, { base: { go: 1 } } as never, { tool: { t: 1 } } as never] }] as unknown as DemoItem[]
+    const plan = planDemo(items2, () => 0)
+    const r = sceneScreen(plan, 0, true)
+    expect(keys(r.steps)).toEqual(['aiOpen', 'base', 'tool'])
+    expect((r.steps[0] as { ms?: number }).ms).toBe(1)
+    expect((r.steps[1] as { ms?: number }).ms).toBe(1)
+    expect((r.steps[2] as { ms?: number }).ms).toBeUndefined()
+    expect(r.from).toBe(2)
+  })
+  it('區間中間(不是剛好開頭)的 aiSend 不受影響', () => {
+    expect(keys(sceneScreen(mk([st('init')]), 1200, true).steps)).toEqual(['x1', 'init', 'aiOpen', 'aiSend'])
+  })
+})

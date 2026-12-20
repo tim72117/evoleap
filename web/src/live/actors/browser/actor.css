@@ -37,15 +37,13 @@
 .A-browser.card { padding: 0 0.75em 1em; }
 .A-browser.card .bw-window { max-width: 64em; margin: 0 auto; border-radius: 1.1em; box-shadow: 0 0 0 1px rgba(60, 50, 35, 0.06), 0 0.4em 0.8em rgba(40, 32, 20, 0.1), 0 1.4em 2.8em -0.6em rgba(40, 32, 20, 0.28); }
 .A-browser.card .bw-bar { padding: 0.65em 0.9em; }
-/* props.fill:視窗填滿容器(ai-float 底下的瀏覽器用同樣的規則,見 ai-float/actor.css) */
+/* props.fill:視窗填滿容器 */
 .A-browser.card.fill:not(.board) .bw-window { max-width: none; }
 .A-browser.card .bw-tab { display: none; }
 .A-browser.card .bw-view { background: #fff; }
 .A-browser.card .bw-frame { box-shadow: none; pointer-events: auto; cursor: pointer; font-size: 16px; } /* 網頁會繼承外框的字級:固定成瀏覽器預設 */
-/* props.maxWidth:視窗外框限寬並靠左(窄畫面 max-width 不生效,維持滿寬);手機外框不受影響;優先於 fill 與 ai-float 基底的 max-width:none */
-.A-browser.card.has-max-w:not(.board) .bw-window,
-.A-ai-float .af-base-host .A-browser.card.has-max-w:not(.board) .bw-window,
-.A-ai-float .af-base-host.A-browser.card.has-max-w:not(.board) .bw-window { max-width: var(--bw-max-w); margin-left: 0; margin-right: auto; }
+/* props.maxWidth:視窗外框限寬並靠左(窄畫面 max-width 不生效,維持滿寬);手機外框不受影響;優先於 fill 的 max-width:none */
+.A-browser.card.has-max-w:not(.board) .bw-window { max-width: var(--bw-max-w); margin-left: 0; margin-right: auto; }
 
 /* 頁面宣告了框外內容(data-bw-outside):上、下各讓出一列,瀏覽器(或手機)用剩下的高度 */
 .A-browser .bw-outside { min-width: 0; pointer-events: auto; }
@@ -72,8 +70,7 @@
 .A-browser.card.no-chrome { padding: 0; }
 .A-browser.no-chrome .bw-window,
 .A-browser.card.no-chrome .bw-window,
-.A-browser.card.no-chrome:not(.board) .bw-window,
-.A-ai-float .af-base-host .A-browser.card.no-chrome:not(.board) .bw-window { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.A-browser.card.no-chrome:not(.board) .bw-window { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 .A-browser.no-chrome .bw-view { background: #fff; }
 .A-browser.no-chrome .bw-frame { box-shadow: none; }
 

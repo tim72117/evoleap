@@ -25,7 +25,10 @@ export function BoxSizePage() {
       () => stage.renderAt(stage.duration),
       (e) => setError(String(e)),
     )
-    return () => cancelAnimationFrame(frame.current)
+    return () => {
+      cancelAnimationFrame(frame.current)
+      stage.destroy()
+    }
   }, [round])
 
   const press = (target: EventTarget) => {

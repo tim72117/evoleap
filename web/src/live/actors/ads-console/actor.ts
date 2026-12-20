@@ -6,7 +6,8 @@
 //   url    有寫就在後台外面包一層瀏覽器視窗(沿用 browser 演員的外框),網址列顯示它
 //   agent  true:後台由 AI 透過 API 寫入的演法。不顯示「請 AI…」、逐欄建立的按鈕
 //          走到下一件要本人做的事時發 bw:cue(pay、enable、finish、review、enableC、end),互動模式的時間軸跟著走
-//   rounds 放在 ai-float 裡時,討論要照順序的提示詞(全文)。.ad-app 的 data-round 是對話裡已經送出幾句,asks.when 用它只列當下那一句
+//   rounds:討論要照順序的提示詞(全文)。.ad-app 的 data-round 是對話裡已經送出幾句,asks.when 用它只列當下那一句
+//   chat  :(有 rounds 才用)要讀哪一位 ai-assistant 的對話,寫它在 cast 的代號;沒寫就讀舞台上第一位
 //
 // 動作(依序操作;欄位只能在它那一步操作,對不上狀態時載入就報錯):
 //   { "adsNew": true }                     按「新廣告活動」
@@ -28,8 +29,8 @@
 //   { "adsUpdate": { "pause": "A", "addAd": "新標題" } }   在報表一次調整;新加的廣告是暫停的
 //   { "adsEnable": true }                  本人啟用(暫停的活動要先 adsPay;報表上啟用新加的廣告)
 //
-// 接 AI 介面的方式(唯一的介面):問的項目一改變,根元素發 CustomEvent 'base:ask'(會往上冒泡),
-//   detail 是 AskRequest(model.ts:id、seq、title、prompt、reply、applyLabel、apply)或 null(收起)。
+// 接 AI 介面的方式(唯一的介面):問的項目一改變,對外訊號 'base:ask'(signals():ActorInstance 的訊號,由狀態推導;舞台依 cast.<AI 演員>.listens: "<這位的代號>" 轉給 AI 演員的 hear),
+//   值是 AskRequest(model.ts:id、seq、title、prompt、reply、applyLabel、apply)或 null(收起);變了同時發 DOM 事件 'actor:signal' 叫舞台現在來問。
 //   根元素的 data-ask 同時是目前的項目代號。套用:在這位演員身上演 detail.apply;收起:演 { "adsAskClose": true }。
 // 目標:window、nav、top、main、preview、summary、report,以及可以點的東西 ads:new、ads:goal:<id>、ads:type:<id>、ads:budget:<數>、ads:days:<數>、
 //   ads:bid:<id>、ads:conv:<id>、ads:geo:<名>、ads:age:<段>、ads:interest:<名>、ads:kw:<詞>、ads:head:<A|B>:<標題>、ads:desc:<A|B>:<0|1>、
@@ -232,15 +233,17 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
     const main = q('.ad-main')
     const app = q('.ad-app')
-    // 對話送出到第幾句:讀外框(ai-float)聊天畫面上的學員訊息,畫面本來就只由時間決定
-    const float = rounds.length ? root.closest('.A-ai-float') : null
+    // 對話送出到第幾句:讀指定 AI 助手(props.chat 的演員代號;沒寫就用舞台上第一位 ai-assistant)聊天畫面的學員訊息,畫面本來就只由時間決定
+    const stageEl = rounds.length ? root.closest('.live-stage') : null
+    const chatCode = typeof props.chat === 'string' ? props.chat : ''
+    const chatOf = (): Element | null => (chatCode ? stageEl?.querySelector(`.slot[data-cast="${CSS.escape(chatCode)}"]`) : stageEl?.querySelector('.A-ai-assistant')) ?? null
     const squash = (s: string): string => s.replace(/\s+/g, '')
     const count = (): void => {
-      const said = [...(float?.querySelectorAll('.af-chat-host .cd-log .user') ?? [])].map((n) => squash(n.textContent ?? ''))
+      const said = [...(chatOf()?.querySelectorAll('.af-chat-host .cd-log .user') ?? [])].map((n) => squash(n.textContent ?? ''))
       const n = String(rounds.filter((p) => said.some((s) => s.includes(squash(p)))).length)
       if (app.dataset.round !== n) app.dataset.round = n
     }
-    if (float) new MutationObserver(count).observe(float, { subtree: true, childList: true, characterData: true })
+    if (stageEl) new MutationObserver(count).observe(stageEl, { subtree: true, childList: true, characterData: true })
     const byName = (name: string): HTMLElement | null => [...root.querySelectorAll<HTMLElement>('[data-t]')].find((el) => el.dataset.t === name) ?? null
     let latest: AdsState | null = null
     let shownSeq = -1
@@ -248,6 +251,8 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
     let shownAsk = ''
     let shownCue: string | null = null
 
+    /** 現在要問的項目(對外的訊號 base:ask);和畫面一樣由狀態推導,動作還在演(滑鼠還沒點到)時維持上一個 */
+    let asked: ReturnType<typeof askRequest> | null = null
     /** 要問的項目換了才發事件(重畫、拖時間軸回到同一次詢問不重發) */
     const announce = (st: AdsState): void => {
       const key = st.ask ? `${st.ask}:${st.askSeq}` : ''
@@ -255,7 +260,8 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
       shownAsk = key
       if (st.ask) root.dataset.ask = st.ask
       else delete root.dataset.ask
-      root.dispatchEvent(new CustomEvent('base:ask', { bubbles: true, detail: st.ask ? askRequest(st, st.ask) : null }))
+      asked = st.ask ? askRequest(st, st.ask) : null
+      root.dispatchEvent(new CustomEvent('actor:signal', { bubbles: true, composed: true }))
     }
 
     /** 換頁回到頂端;做了新動作就捲到看得到操作的地方(只在動作換了的時候,學員自己捲的不蓋掉) */
@@ -306,6 +312,7 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
         }
       },
       press: (name) => (latest ? pressSteps(latest, name) : null),
+      signals: () => ({ 'base:ask': asked }),
       target(name) {
         if (name === 'window') return root
         if (name === 'main') return main

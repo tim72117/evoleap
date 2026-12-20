@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
 import { TableRedirect } from '../../site/TableRedirect'
 import { ActorsPage } from '../actors/ActorsPage'
-import { AiFloatDemoPage } from '../actors/AiFloatDemoPage'
 import { InteractiveScenePage } from '../interactive/InteractiveScenePage'
 import { AiTipsPage } from './AiTipsPage'
 import { KidsXrayLivePage } from '../kids/KidsXrayLivePage'
@@ -28,7 +27,6 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/studio/actor-interaction/scene', element: <InteractiveScenePage key="bakery" script="demo/interactive-bakery.json" pageTitle="互動教學場景" back={{ to: '/studio/actor-interaction/showcase', label: '← 演員互動' }} /> },
   { path: '/studio/actor-interaction/static', element: <InteractiveScenePage key="actor-static" script="demo/interactive-l0-claude.json" pageTitle="互動場景：靜態演員" interaction="static" back={{ to: '/studio/actor-interaction/showcase', label: '← 演員互動' }} /> },
   { path: '/studio/actor-interaction/push', element: <InteractiveScenePage key="actor-push" script="demo/interactive-l0-claude.json" pageTitle="互動場景：把演員推到主畫面" interaction="stage" back={{ to: '/studio/actor-interaction/showcase', label: '← 演員互動' }} /> },
-  { path: '/studio/actor-interaction/ai-float', element: <AiFloatDemoPage /> },
   { path: '/studio/ai-tips', element: <AiTipsPage /> },
   // 網頁運作知識的試做:單元 5 的 5.1 開發者工具(序章、1.1–3.4 已是課程,在 /courses/web,在 /courses/web),腳本在 資料庫的 web/
   ...(['5.1'] as const).map((id) => ({

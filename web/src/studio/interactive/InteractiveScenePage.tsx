@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aspect } from '../../live/types'
+import { isAiActor } from '../../live/aiActors'
 import { narrationClips } from '../../live/mixPlan'
 import { loadMix, loadScript, loadVoice, type ScriptMix, type ScriptVoice } from '../../live/scripts'
 import { ScriptError } from '../../live/ScriptError'
@@ -37,6 +38,8 @@ import { McpStatusButton } from './McpStatusButton'
 import { TopicPill } from '../../courses/TopicPill'
 import { DraftSlot } from '../../courses/draftSlot'
 import { SceneBoard } from './SceneBoard'
+import { ttsEnabled, uncoveredLines } from '../../live/ttsFallback'
+import { createTtsNarrator, type TtsNarrator } from '../../live/ttsNarrator'
 import styles from './InteractiveScenePage.module.css'
 
 // 互動教學場景:整個視窗都是舞台,播放條是浮動的膠囊。
@@ -141,8 +144,18 @@ function useFlatPeek(path: string, on: boolean): boolean | null {
   return !on ? false : seen?.path === path ? seen.flat : null
 }
 
+/** 播放器殼(真的 .vp)的元素:演員(例如教學課的假播放器 player)的 DOM 也在播放區裡,有一樣的 .vp-track/.vp-play,所以要略過 .A-player 裡面的 */
+function realQuery<T extends Element = Element>(root: ParentNode | null | undefined, selector: string): T | null {
+  if (!root) return null
+  for (const el of root.querySelectorAll<T>(selector)) if (!el.closest('.A-player')) return el
+  return null
+}
+
 export function InteractiveScenePage({ script: scriptPath, pageTitle, interaction, prepare, course, back, embed, track, shrinkSlot, autoStart, sandbox, fillWidth }: Props) {
   const [params] = useSearchParams()
+  // 管理模式(?draft=1 或 ?scenes=1)沒有語音的旁白改用瀏覽器內建朗讀;學員頁永遠不啟用
+  const ttsOn = ttsEnabled({ embed: !!embed, search: params, supported: typeof window !== 'undefined' && 'speechSynthesis' in window })
+  const [ttsSpeaking, setTtsSpeaking] = useState(false)
   const t = useT()
   // 只有正式課程頁(有 course)才套「返回首頁原位置」,研發基地的試做頁照自己的返回
   const ownBack = course?.back ?? back ?? { to: '/studio', label: '← 研發基地' }
@@ -323,6 +336,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     const stage = createStage(stageEl, { aspect })
     const tools = document.createElement('span')
     tools.className = 'vp-tools'
+    let tts: TtsNarrator | null = null
     const el = page as HTMLElement & { webkitRequestFullscreen?: () => void }
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null
@@ -414,7 +428,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     let staged = false
     let stopWatch = (): void => {}
     if (flat) {
-      const safe = box.querySelector<HTMLElement>('.vp-stage')
+      const safe = realQuery<HTMLElement>(box, '.vp-stage')
       if (safe) {
         safe.classList.add('fs-safe')
         safe.dataset.fsSafe = ''
@@ -437,7 +451,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       })
       // 演員在舞台載入時才下載:載好後才能照示範清單套一遍,動作或順序寫錯在這裡就報出來
       for (const m of list) if (m.demo && interaction !== 'static') throw new Error(`互動點「${m.id}」:demo 只能用在 static 模式的課頁(演員要是當一般網頁操作的演員)`)
-      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`, m.keep, m.scenes)
+      for (const m of list) if (m.demo) checkDemoActions(m.demo, script, (m.stage?.focus ?? '').split(':')[0], `互動點「${m.id}」`, m.keep, m.scenes, m.stage?.with)
       const momentAt: Record<string, number> = {}
       for (const m of list) {
         const stop = stage.stops.find((s) => s.title === m.title)
@@ -448,6 +462,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const demoCaptions = speech.flatMap((s) => s.captions)
       stageRenderRef.current = stage.renderAt
       durationRef.current = stage.duration
+      const clips = narrationClips(spoken, voice, mix)
       shell.update({
         duration: stage.duration,
         renderAt: (ms: number) => {
@@ -471,8 +486,9 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           return captionAt(splitTimedCaption(c.text, c.to - c.from, captionChars()), ms - c.from)
         },
         // 有語音的旁白才播(合成過章節音軌的用章節音軌);學員選其他選項時新寫的旁白還沒有語音,只顯示字幕,回到主線的旁白接著用原本的語音
-        clips: narrationClips(spoken, voice, mix),
+        clips,
       })
+      tts?.setLines(uncoveredLines(spoken, clips, stage.duration))
       // 互動段的尾端 = 下一個有旁白(或下一個互動點)的步驟開始:互動點的旁白會一直講到那裡,中間沒旁白的步驟(收起演員等)不算新的一段
       const momentEnd: Record<string, number> = {}
       for (const id of Object.keys(momentAt)) {
@@ -500,6 +516,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       return momentAt
     }
     ctrl.current = { shell, sync }
+    if (ttsOn) tts = createTtsNarrator(() => shell, setTtsSpeaking)
 
     // 語音是選用的:讀不到就只顯示字幕
     Promise.all([flat ? takePeek(scriptPath) : loadScript(scriptPath), loadVoice(scriptPath).catch(() => null), loadMix(scriptPath).catch(() => null)])
@@ -546,6 +563,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     }, 200)
     return () => {
       cancelled = true
+      tts?.destroy()
+      setTtsSpeaking(false)
       stopWatch()
       carry.current = shell.time
       window.clearInterval(timer)
@@ -557,15 +576,15 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       setPushHost(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale, flat])
+  }, [scriptPath, interaction, prepare, pageTitle, progress, ready, aspect, guest, locale, flat, ttsOn])
 
   // fillWidth:直式舞台的寬度跟著播放區的長寬比(1920 高固定,寬最多加到 1500),兩側不留空白
   useEffect(() => {
     const page = pageRef.current
     if (!fillWidth || !page) return
     const apply = (): void => {
-      const vp = page.querySelector<HTMLElement>('.vp')
-      const area = vp?.querySelector<HTMLElement>('.vp-stage')
+      const vp = realQuery<HTMLElement>(page, '.vp')
+      const area = realQuery<HTMLElement>(vp, '.vp-stage')
       if (!vp || !area?.clientHeight || !vp.classList.contains('vp-portrait')) return
       const w = Math.min(1500, Math.max(1080, Math.round((1920 * area.clientWidth) / area.clientHeight)))
       if (vp.style.getPropertyValue('--vp-w') !== `${w}px`) vp.style.setProperty('--vp-w', `${w}px`)
@@ -701,8 +720,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const canHandsFree = !!current?.demo?.some((x) => x.cue) && !embed
   // 互動模式不出旁白聲音和字幕,時間軸照走
   const silent = handsFree && canHandsFree
-  // 有浮動 AI(ai-float)的課:學員隨時可開 AI 自己操作,也給「自動播放／互動」切換(互動 = 暫停影片自己操作)
-  const hasAi = !!loaded && Object.values(loaded.cast).some((c) => c.actor === 'ai-float') && !embed
+  // 有 AI 助手(ai-assistant)的課:學員隨時可開 AI 自己操作,也給「自動播放／互動」切換(互動 = 暫停影片自己操作)
+  const hasAi = !!loaded && Object.values(loaded.cast).some((c) => isAiActor(c.actor)) && !embed
   const showMode = canHandsFree || hasAi
   // 播放膠囊(播放鍵所在的容器)在載入失敗時也要有:跟正常狀態同一個元件、同一個位置,只是沒有模式切換
   const showCapsule = showMode || (!!error && !embed)
@@ -717,7 +736,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     let playEl: Element | null = null
     let playHome: HTMLElement | null = null
     const attach = () => {
-      const play = box.querySelector('.vp-row .vp-play')
+      const play = realQuery(box, '.vp-row .vp-play')
       if (!play || host?.isConnected) return
       // 播放鍵搬進膠囊:膠囊 = 播放/暫停 + 自動播放/互動(shell 的事件綁在按鈕本身,搬動不影響)
       host = document.createElement('span')
@@ -878,7 +897,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   // 整個播放器只有這一個狀態來源:freePress、靜態演員、提示都讀 data-phase,不從播放/時間猜
   phaseRef.current = canHandsFree ? 'auto' : pm.phase
   useEffect(() => {
-    const vp = pageRef.current?.querySelector('.vp')
+    const vp = realQuery(pageRef.current, '.vp')
     vp?.setAttribute('data-phase', canHandsFree ? 'auto' : pm.phase)
     if (hasAi && !canHandsFree) vp?.setAttribute('data-mode', pm.mode)
     else vp?.removeAttribute('data-mode')
@@ -890,7 +909,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   // 互動模式:進度條上標出腳本寫的互動區間
   const modeOn = showMode && !canHandsFree && pm.mode === 'interact'
   useEffect(() => {
-    const track = pageRef.current?.querySelector<HTMLElement>('.vp-track')
+    const track = realQuery<HTMLElement>(pageRef.current, '.vp-track')
     if (!track) return
     track.querySelectorAll('[data-area]').forEach((n) => n.remove())
     const dur = durationRef.current
@@ -1031,7 +1050,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const [boardH, setBoardH] = useState(0)
   const boardOwners = useMemo(() => Object.fromEntries(moments.map((m) => [m.id, m.stage?.focus?.split(':')[0]])), [moments])
   const boardKinds = useMemo(() => Object.fromEntries(Object.entries(loaded?.cast ?? {}).map(([k, c]) => [k, c.actor])), [loaded])
-  const trackEl = useCallback(() => pageRef.current?.querySelector<HTMLElement>('.vp-track') ?? null, [])
+  const trackEl = useCallback(() => realQuery<HTMLElement>(pageRef.current, '.vp-track') ?? null, [])
 
   if (embed) {
     return (
@@ -1083,6 +1102,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     phases.length > 0 && styles.phased,
     // 互動模式:上下方列平時收起,滑鼠移過去才顯示
     showMode && inHands && styles.freeMode,
+    // 載入失敗時播放膠囊一直顯示(桌機的控制器平時收起,見 module.css)
+    error && styles.hasError,
     // 乾淨無縮放的舞台:安全區與版面變數見 live/flatStage.css
     flat && styles.flat,
     flat && 'fs-root',
@@ -1091,7 +1112,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     .join(' ')
 
   return (
-    <div ref={pageRef} className={classes} lang="zh-Hant" style={{ ...(flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : {}), ...(boardOn && boardH ? ({ '--vp-inset-bottom': `${boardH}px` } as CSSProperties) : {}) }}>
+    <div ref={pageRef} className={classes} data-static={staticActor && inHands ? '' : undefined} lang="zh-Hant" style={{ ...(flat && loaded?.safeArea ? (flatVars(loaded.safeArea) as CSSProperties) : {}), ...(boardOn && boardH ? ({ '--vp-inset-bottom': `${boardH}px` } as CSSProperties) : {}) }}>
       <div ref={boxRef} className={styles.box} />
       {/* 腳本與時間軸還沒載好:手機沒有中央大播放鍵(載入中的狀態在上面),這裡放三顆呼吸的小圓點 */}
       {!timeline.loaded && (
@@ -1118,6 +1139,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           {course && !embed && <TopicPill className={styles.headTopic} />}
           <h1>{course?.heading ?? (title || pageTitle)}</h1>
           {!course && <span className={styles.draft}>試做</span>}
+          {ttsSpeaking && (
+            <span className={styles.ttsTag} data-tts title="這句沒有錄好的語音,管理模式用瀏覽器內建朗讀">
+              內建朗讀
+            </span>
+          )}
         </header>
 
         {/* 右上角:草稿切換、動手試試、播放速度與字幕鈕 */}

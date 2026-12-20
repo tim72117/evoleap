@@ -14,7 +14,7 @@
 重新統計的方法:`evoleap script list` 與 `script get`/`draft-get` 抓全部腳本(一律帶 `-api`,見第 6 節),再統計 cast 與 steps;
 `web/scripts/check-script-interface.mjs --stats` 會印出每個演員的使用次數。
 
-目前(統計日 2026-12-17,本機資料庫,389 份腳本)有規範的演員:env-tabs、claude-desktop、browser、lt10-magic、lt11-helper、finder、person、lt9-wear、ai-float、lt8-kid-page、chat。
+目前(統計日 2026-12-17,本機資料庫,389 份腳本)有規範的演員:env-tabs、claude-desktop、browser、lt10-magic、lt11-helper、finder、person、lt9-wear、ai-assistant、lt8-kid-page、chat。
 排名與次數見各演員 `INTERFACE.md` 的「使用概況」。
 
 ## 2. 各演員 INTERFACE.md 的格式範本

@@ -13,11 +13,14 @@ describe('resolveBrowserSpec', () => {
   })
   it('沒寫 region 或不是 browser 原樣回傳(同一個物件)', () => {
     const a = { actor: 'browser', props: { url: 'x' } }
-    const b = { actor: 'devtools', props: { region: 'tabs' } }
+    const b = { actor: 'ai-assistant', props: { region: 'tabs' } }
     expect(resolveBrowserSpec(a)).toBe(a)
     expect(resolveBrowserSpec(b)).toBe(b)
     const c = { actor: 'browser' }
     expect(resolveBrowserSpec(c)).toBe(c)
+  })
+  it('devtools 已併入 browser:直接寫 devtools 丟錯並教怎麼改', () => {
+    expect(() => resolveBrowserSpec({ actor: 'devtools', props: { play: true } })).toThrow(/已經併入 browser.*region.*devtools/)
   })
   it('region 不認得就丟錯', () => {
     expect(() => resolveBrowserSpec({ actor: 'browser', props: { region: 'tab' } })).toThrow(/region/)
@@ -29,7 +32,7 @@ describe('resolveBrowserScript', () => {
   const script = {
     cast: {
       a: { actor: 'browser', props: { region: 'tabs', tabs: [] } },
-      b: { actor: 'ai-float', props: { base: { actor: 'browser', props: { region: 'console' } }, tools: [{ actor: 'browser', props: { region: 'devtools' } }] } },
+      b: { actor: 'phone-frame', props: { actor: 'browser', props: { region: 'console' } } },
       c: { actor: 'phone-frame', props: { actor: 'browser', props: { region: 'page', url: 'u' } } },
       d: { actor: 'browser', props: { url: 'old' } },
     },
@@ -38,8 +41,7 @@ describe('resolveBrowserScript', () => {
   it('cast 與內嵌的演員設定都改寫,其餘不動', () => {
     const out = resolveBrowserScript(script)
     expect(out.cast.a).toEqual({ actor: 'env-tabs', props: { tabs: [] } })
-    expect((out.cast.b.props as { base: unknown }).base).toEqual({ actor: 'ads-console', props: {} })
-    expect((out.cast.b.props as { tools: unknown[] }).tools[0]).toEqual({ actor: 'devtools', props: {} })
+    expect(out.cast.b.props).toEqual({ actor: 'ads-console', props: {} })
     expect(out.cast.c.props).toEqual({ actor: 'browser', props: { url: 'u' } })
     expect(out.cast.d).toBe(script.cast.d)
     expect(out.steps).toBe(script.steps)
@@ -47,6 +49,12 @@ describe('resolveBrowserScript', () => {
   it('沒有用 region 的腳本原樣回傳,不複製', () => {
     const plain = { cast: { x: { actor: 'browser', props: { url: 'x' } } }, steps: [] }
     expect(resolveBrowserScript(plain)).toBe(plain)
+  })
+  it('cast 與內嵌的演員設定裡直接寫 devtools 都丟錯', () => {
+    const bad = (cast: unknown) => ({ cast, steps: [] })
+    expect(() => resolveBrowserScript(bad({ a: { actor: 'devtools' } }))).toThrow(/已經併入 browser/)
+    expect(() => resolveBrowserScript(bad({ a: { actor: 'phone-frame', props: { actor: 'browser', props: { items: [{ actor: 'devtools' }] } } } }))).toThrow(/已經併入 browser/)
+    expect(() => resolveInChecker(bad({ a: { actor: 'phone-frame', props: { actor: 'devtools' } } }))).toThrow(/已經併入 browser/)
   })
   it('腳本檢查工具的實作和這裡一致', () => {
     expect(resolveInChecker(script)).toEqual(resolveBrowserScript(script))

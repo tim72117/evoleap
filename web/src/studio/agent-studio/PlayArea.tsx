@@ -78,6 +78,7 @@ export function PlayArea() {
       ro.disconnect()
       cancelAnimationFrame(frameRef.current)
       seqRef.current++
+      stageRef.current?.destroy()
       stageRef.current = null
       host.innerHTML = ''
     }

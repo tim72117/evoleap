@@ -6,14 +6,14 @@
 
 「以前自己寫程式 / 後來對話式 AI / 現在 AI Agent」的對照示範。兩種玩法(`task`):
 - `fix`:以前找出程式少掉的符號並補上(`look`、`mend`),現在說一句話讓 AI 做(`tell`、`craft`)。
-- `write`:以前一段一段自己寫、測試(`handwrite`),後來是對話式 AI(`turn: frame`;這一側只演編輯器的貼上、存檔、打開與網頁手點,聊天內容由 ai-float 的 AI 面板(`ai.looks.chat`,claude-desktop 的 Chat 分頁)依腳本的 `aiOpen/aiSend` 與 `asks` 演出),現在是 AI Agent 做事(`craft`);時代切換走上方共通進度條(script `phases`)。
+- `write`:以前一段一段自己寫、測試(`handwrite`),後來是對話式 AI(`turn: frame`;這一側只演編輯器的貼上、存檔、打開與網頁手點,聊天內容由 ai-assistant 的 AI 面板(展示員 claude-desktop 的 Chat 分頁)依腳本的 `aiOpen/aiSend` 與 `asks` 演出),現在是 AI Agent 做事(`craft`);時代切換走上方共通進度條(script `phases`)。
 
 演員只負責時間、動畫、狀態機與繪製。**程式碼、網頁、測試項目、對話、所有畫面字句都由腳本 props 傳入**(`content.ts`);缺必要欄位在載入(`init`)就丟錯並指出缺哪一個,沒有任何預設內容。
 
 ## 2. 使用概況
 
 本機資料庫(2026-12-17,約 500 份含草稿)用到 then-now 的腳本 3 份,已全部改成新介面:
-`l0/0.intro.json`(經 ai-float 的 `base`,task write)、`l0/0.intro-draft.json`(草稿,task write,無 agent)、`actors/then-now.json`(task fix)。
+`l0/0.intro.json`(基底演員,task write)、`l0/0.intro-draft.json`(草稿,task write,無 agent)、`actors/then-now.json`(task fix)。
 
 ## 3. props(登場設定)
 
@@ -25,8 +25,8 @@
 | `tally` | `{symbolChars, stepsLabel, stepsUnit, then, frame?, now}` | 無 | 是 | 實驗 | 對照表:每欄 `{title, rows:[{label, value: 字串｜{calc: time｜chars｜symbols｜said}, unit?}], steps[]}`;`symbolChars` 是算「要顧的符號」時算哪些字;`frame` 欄在後來時代做完才出現 | `actor.ts` tallyHtml |
 | `fix` | 物件 | 無 | task=fix 時必填 | 實驗 | `file`、`code`(行,每行 `[cls,text][]`)、`bugLine`、`right`、`keys{名稱:符號}`、`looks{行號:說明}`、`page`(預覽)、`aiSteps[]` | `content.ts` FixProps |
 | `write` | 物件 | 無 | task=write 時必填 | 實驗 | `file`、`chunks[]`(第一段是整份程式,有 `tests` 的是測試)、`frame[5]`(後來五段名稱:問 AI、貼上存檔打開、手點測試、貼回去問、修正後再貼再點;各段 `handwrite` 一次,`minutes.frame`、`preview.reveal.frame` 也跟著 5 段)、`hand{missed,wrong,breaks}`(手寫橋段:漏掉補上、寫錯改掉、段落停頓點)、`preview`、`chat`(對話式 AI 的字句與程式標記 `guard`、手點測試 `tests`、`retest`、介面字 `ui`)、`minutes{then,frame,now}`(各階段示意分鐘) | `content.ts` WriteProps |
-| `write.editor` | `"tool"` | 無(自己畫編輯器) | 否 | 實驗 | `"tool"`:以前手寫程式那一段的編輯器不在 then-now 畫(也不畫「寫了 N 行」),由外框 ai-float 的獨立工具(`editor`,VS Code 風格)同步演:腳本在 ai-float 的 `tools[].sync` 寫 `{ "handwrite": { "write": true, "cps": …, "pause": …, "lead": …, "tail": … } }`,`editor` 的 `draft` 放同一份程式與 `hand`。「後來」的貼上、存檔、打開、修正後再貼也一樣交給工具(`editor` 的 `play`,用 `sync` 清單依 `mode`、`framed` 挑)。這幾段只留預覽(撐滿),以前的測試那幾段(`tests`)才用左邊工作區;互動模式仍有「下一步」按鈕。畫面根元素 `.tn-frame` 帶 `data-solo`(1 = 現在只有預覽)、chunk 的 `tool: true`:這段測試在 VS Code 面板的終端機(editor `terminal`)裡跑,左邊不畫測試區也不畫「下一步」。換時代沒有按鈕(走上方進度條;「以前」最後一段打完自動接「後來」)。`data-chunk`(以前/後來現在第幾段,1 起算;給工具的 `show`/`panelShow` 選擇器用,例如 `.tn-frame[data-mode="then"][data-chunk="1"]` = 只在寫程式那一段) | `content.ts` WriteProps、`actor.ts` |
-| `write.viaAi`、`write.cues` | `number[]`、`{then:string[], frame:string[], turn:{frame?,now?}}` | 無 | 否 | 實驗 | 互動模式用:`viaAi` 是「後來」由 AI 面板推進的段(從 1 數起,不出現「下一步」按鈕);`cues` 是學員按完某一段(依序,空字串不通知)或按下換時代按鈕、演完後發給播放器的互動點代號(bw:cue)。畫面根元素 `.tn-frame` 帶 `data-mode`、`data-done`(這一邊寫好幾段),可給 ai-float 提示詞的 `when` 用 | `actor.ts` press/render |
+| `write.editor` | `"tool"` | 無(自己畫編輯器) | 否 | 實驗 | `"tool"`:以前手寫程式那一段的編輯器不在 then-now 畫(也不畫「寫了 N 行」),由舞台上另一位頂層演員(`editor`,VS Code 風格)同步演:舞台沒有 `sync`,腳本在同一時間用 `on` 對 `editor` 寫它自己的動作(內容同過去 `sync` 寫的那份:`write`、`cps`、`pause`、`lead`、`tail`),`editor` 的 `draft` 放同一份程式與 `hand`。「後來」的貼上、存檔、打開、修正後再貼也一樣交給工具(`editor` 的 `play`,用 `sync` 清單依 `mode`、`framed` 挑)。這幾段只留預覽(撐滿),以前的測試那幾段(`tests`)才用左邊工作區;互動模式仍有「下一步」按鈕。畫面根元素 `.tn-frame` 帶 `data-solo`(1 = 現在只有預覽)、chunk 的 `tool: true`:這段測試在 VS Code 面板的終端機(editor `terminal`)裡跑,左邊不畫測試區也不畫「下一步」。換時代沒有按鈕(走上方進度條;「以前」最後一段打完自動接「後來」)。`data-chunk`(以前/後來現在第幾段,1 起算;給工具的 `show`/`panelShow` 選擇器用,例如 `.tn-frame[data-mode="then"][data-chunk="1"]` = 只在寫程式那一段) | `content.ts` WriteProps、`actor.ts` |
+| `write.viaAi`、`write.cues` | `number[]`、`{then:string[], frame:string[], turn:{frame?,now?}}` | 無 | 否 | 實驗 | 互動模式用:`viaAi` 是「後來」由 AI 面板推進的段(從 1 數起,不出現「下一步」按鈕);`cues` 是學員按完某一段(依序,空字串不通知)或按下換時代按鈕、演完後發給播放器的互動點代號(bw:cue)。畫面根元素 `.tn-frame` 帶 `data-mode`、`data-done`(這一邊寫好幾段),可給 ai-assistant 提示詞的 `when` 用 | `actor.ts` press/render |
 | `preview`(在 `fix.page` / `write.preview`;另有選填 `contentMaxWidth` = 預覽網頁內容欄最大寬度像素,交給 browser;選填 `maxWidth` = 預覽瀏覽器視窗外框最大寬度像素,超過靠左,交給 browser 的 `maxWidth`,須 > 0) | `{url, steps:[網頁版本代號], wants:{want:網頁版本代號}, reveal?}` | 無 | 是 | 實驗 | 預覽用共通 browser 演員(look: card)顯示網頁素材(`web/src/content/live/<課程>/site/<版本>/`)。`steps` 依「顯示到第幾個部分」挑版本;`wants` 是想要的東西做好後的版本;`reveal` 是寫到第 n 段顯示 `steps` 的第幾個(write 必填)。探針目標(`items[].at`、`chat.tests[].at`)是網頁裡 `data-v` 標的元素 | `sample.ts` siteOf、`actor.ts` |
 | `agent` | `{steps, first, again, t?}` | 無 | task=write 做 AI Agent 時 | 實驗 | `steps` 進度;`first`/`again` 是預覽上自測的第一輪與重跑(`items[].at` 是預覽 html 內 `data-v` 的名稱);`t` 節奏(毫秒) | `actor.ts` AgentProps |
 | `tour` | boolean | false | 否 | 實驗 | 自動示範依 以前→後來→現在 接著演 | `actor.ts` auto |

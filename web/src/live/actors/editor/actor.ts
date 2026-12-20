@@ -12,11 +12,11 @@
 //   { "suggest": "  <p>…</p>\n" }    AI 補全:游標後面出現灰色的建議文字,還沒真的寫進檔案
 //   { "accept": true }               按 Tab 接受建議,灰字變成程式碼;open、type、paste 會清掉沒接受的建議
 //   { "write": true }                把 props.draft 的程式「手打」出來:一段一段打、漏了的行回頭用滑鼠點回去補、寫錯的行刪掉重打(時間與動作同 then-now 的 handwrite,共用 handEdit.ts);
-//                                    可寫 cps(每秒幾字)、pause(段落停頓毫秒)、lead / tail(打字前後的停留毫秒;跟著 ai-float 的基底動作 sync 時要和基底那一步的前後停留一致)
+//                                    可寫 cps(每秒幾字)、pause(段落停頓毫秒)、lead / tail(打字前後的停留毫秒;同步演出時要和基底那一步的前後停留一致)
 //   操作對不上(還沒打開檔案就輸入、沒有建議就 accept、沒有 draft 就 write)時載入就報錯。
 //
 // 其他 props:
-//   look      "vscode":VS Code 風格的小面板(左側活動列、檔案分頁、行號、程式碼區、底下藍色狀態列),給 ai-float 的浮動工具用;沒寫是原本的深色編輯器視窗
+//   look      "vscode":VS Code 風格的小面板(左側活動列、檔案分頁、行號、程式碼區、底下藍色狀態列),給舞台的工具面板用;沒寫是原本的深色編輯器視窗
 //   theme     "dark"(預設)或 "light":只對 look: vscode
 //   draft     { file, lines, hand? }:write 要打的程式(file 是檔名、lines 是每一行、hand 同 then-now 的 write.hand:missed、wrong、breaks);一開始就開著這個檔案(空白)
 //   status    { left?, right? }:look: vscode 的狀態列字句,可用 {lines}(目前行數)、{ln}(游標第幾行)、{col}(第幾欄);沒寫就不畫狀態列
@@ -27,7 +27,7 @@
 //             狀態與操作和 fc2-git 共用同一份邏輯(../fc2-git/core.ts)。commits、work(M、U、D)、ignore 同 fc2-git 的 props;view 是一開始的視圖(預設 scm);name 是專案資料夾名
 //   git 動作:change、create、remove、add、unstage、commit、restore、ignore、unignore、branch、switch、merge、tag(同 fc2-git);view("files"｜"scm"｜"graph");
 //             term("git status"):在終端機打這行指令並印出輸出(只能放不改狀態的指令:git status、git log、git check-ignore、ls、cat)。
-//             學員自己按列上的小按鈕、打終端機,走和腳本同一條路(ai-float 把 data-t 為 git:<動作>:<參數> 的點擊轉成這裡的動作)
+//             學員自己按列上的小按鈕、打終端機,走和腳本同一條路(data-t 為 git:<動作>:<參數> 的點擊轉成這裡的動作)
 //
 // 目標:window、code(程式碼區)、caret(游標所在的那一行)、ghost(灰色建議的第一行)、tab:<檔名>、status(狀態列);
 //       有 git 時另有 scm(側欄)、graph(圖表)、term(終端機)、msg(訊息框)、submit(提交鈕)、file:<檔名>(原始檔控制或檔案總管的那一列)、commit:<雜湊或 last>、view:<視圖>(活動列的按鈕)
@@ -418,7 +418,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
       g.notice.dataset.bad = bad ? '1' : '0'
       hold = keep
     }
-    // 學員的操作:寫在代理元素的 data-t 上送出 click,走和腳本一樣的路(ai-float 轉成動作)
+    // 學員的操作:寫在代理元素的 data-t 上送出 click,走和腳本一樣的路(轉成動作)
     const send = props.git ? document.createElement('i') : null
     if (send) {
       send.hidden = true

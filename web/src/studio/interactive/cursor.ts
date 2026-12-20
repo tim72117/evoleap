@@ -27,7 +27,6 @@ export function clickTarget(step: unknown): Where | null {
   if (click) return { sel: click }
   const base = s.base
   if (!base) return null
-  if (base.env === 'term' && str(base.type)) return { sel: '[data-t="af:tool:term"]' }
   const ads = Object.keys(base).find((k) => k.startsWith('ads'))
   return ads ? { sel: `[data-t="${targetOf(ads as Kind, base as unknown as Step)}"]` } : null
 }
@@ -72,29 +71,18 @@ export function operates(step: unknown): boolean {
   return [...Object.keys(s), ...Object.keys(base)].some((k) => !PASSIVE.has(k))
 }
 
-/** 整段示範要點的地方,照時間排。AI 面板還收著就交代事情的,先按工具列的 AI 按鈕,打開後才點輸入框;
- * 終端機面板已經開著就不再按工具列 */
+/** 整段示範要點的地方,照時間排。AI 面板還收著就交代事情的,先按工具列的 AI 按鈕,打開後才點輸入框 */
 export function clicksOf(plan: DemoPlan): { key: string; at: number; where: Where }[] {
   const all = plan.items
     .flatMap((item, i) => actionsOf(item).map((a, j) => ({ ...a, key: `${i}:${j}`, at: plan.starts[i] + a.at })))
     .sort((a, b) => a.at - b.at)
   const out: { key: string; at: number; where: Where }[] = []
   let open = false
-  let term = false
   for (const a of all) {
-    const step = a.step as { aiOpen?: unknown; aiClose?: unknown; aiSend?: unknown; aiApply?: unknown; aiChoose?: unknown; ai?: { user?: unknown }; base?: { env?: unknown; pane?: unknown; type?: unknown } }
+    const step = a.step as { aiOpen?: unknown; aiClose?: unknown; aiSend?: unknown; aiApply?: unknown; aiChoose?: unknown; ai?: { user?: unknown } }
     const sends = step.aiSend !== undefined || str(step.ai?.user) !== null
     // 腳本的動作寫了 point 就照它(選擇器;false 是這一下不指),沒寫由動作推
     let where = a.point === false ? null : a.point ? { sel: a.point } : clickTarget(a.step)
-    // AI 面板和終端機面板同時間只開一個(ai-float/model.ts 的 applyStep)
-    const pane = step.base?.env ?? step.base?.pane
-    if (pane !== undefined) {
-      if (pane === 'term') {
-        if (term && !a.point && str(step.base?.type)) where = null
-        if (!term) open = false
-      }
-      term = pane === 'term'
-    }
     let at = a.at
     if (sends && !open && where) {
       out.push({ key: `${a.key}:open`, at, where: { sel: '[data-t="af:open"]', wantOpen: true } })
@@ -102,7 +90,6 @@ export function clicksOf(plan: DemoPlan): { key: string; at: number; where: Wher
     }
     if (step.aiOpen || sends || step.ai || step.aiChoose !== undefined) {
       open = true
-      term = false
     }
     if (step.aiClose || step.aiApply) open = false
     if (!where) continue

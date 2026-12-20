@@ -1,6 +1,6 @@
 // 「帶著做」的 git 課(互動點寫 "keep": true,live/README.md):旁白進行時腳本直接操作同一個練習面板,學員的結果保留。
 // 這裡是純函式:依目前狀態判斷小任務做到沒、哪些步驟跟著播放位置走。
-import { stateAfter as devStateAfter } from '../live/actors/devtools/actor'
+import { stateAfter as devStateAfter } from '../live/actors/browser/devtools/actor'
 import { riskOf, stateAfter } from '../live/actors/fc2-git/actor'
 import { stateAfter as workspaceStateAfter } from '../live/actors/workspace/actor'
 

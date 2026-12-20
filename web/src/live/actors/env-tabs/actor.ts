@@ -175,7 +175,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
         return [t.id, VIEWS[viewOf(t)].mount(host, tabProps(t) as never) as ReturnType<typeof claudeDesktop.mount>] as const
       }),
     )
-    // float(外框 ai-float 傳的):這些分頁不排頁籤,改成浮在第一頁上面的面板
+    // float:這些分頁不排頁籤,改成浮在第一頁上面的面板
     const float = (props as { float?: string[] }).float ?? []
     const home = float.length ? tabs.find((t) => !float.includes(t.id))?.id : undefined
     if (float.length) {
@@ -183,6 +183,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
       frameEl.dataset.float = ''
       for (const id of float) q(`.et-panel[data-id="${CSS.escape(id)}"]`).dataset.float = ''
     }
+    for (const id of float) q(`.et-panel[data-id="${CSS.escape(id)}"]`).dataset.layer = id
     let pane = tabs[0].id
     let lastSeq = 0
     const setPane = (id: string): void => {
@@ -238,10 +239,19 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
     const signal = (name: string): void => {
       for (const t of tabs) if (viewOf(t) === 'browser') (views.get(t.id) as unknown as { signal?: (name: string) => void }).signal?.(name)
     }
-    root.addEventListener('ai:state', (e) => {
-      const state = (e as CustomEvent<string>).detail
-      signal(`ai-${state}`)
-      cue(`${stageKey}:${state}`)
+    // AI 做到哪(work 在做、ask 停在確認卡、stop 被拒絕):來源是 claude-desktop 的訊號 'ai:state'(signals(),由它的狀態推導,不是冒泡事件)。
+    // 兩個來源:① 舞台轉發(cast 寫 listens: "<claude-desktop 的代號>")→ hear;② 自己分頁裡的 claude-desktop 發 'actor:signal' → 問它的 signals()。同一個狀態只處理一次
+    let aiHeard = ''
+    const onAiState = (state: unknown): void => {
+      const next = typeof state === 'string' ? state : ''
+      if (next === aiHeard) return
+      aiHeard = next
+      if (!next) return
+      signal(`ai-${next}`)
+      cue(`${stageKey}:${next}`)
+    }
+    root.addEventListener('actor:signal', () => {
+      for (const t of tabs) if (viewOf(t) === 'claude-desktop') onAiState(views.get(t.id)?.signals?.()['ai:state'])
     })
     /** 這一次 et:run 的結尾訊號送過了沒;按下去之前狀態裡的那一個 */
     let ran = true
@@ -325,6 +335,7 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
             })
           })
 
+    const hearTimers = new Set<ReturnType<typeof setTimeout>>()
     return {
       render(frame, ms) {
         const v = frame.view
@@ -390,7 +401,23 @@ const actor = defineActor<Kind, Step, EnvTabsProps, EnvTabsState, string>({
           views.get(t.id)!.render({ events, view: null } as unknown as ActorFrame<never>, ms)
         }
       },
+      // 工具列的 pane 按鈕(舞台畫,cast.<代號>.tool 寫清單):這個分頁開著 = 面板開著
+      toolState: (id) => (id && views.has(id) ? { open: pane === id, used: pane === id } : null),
+      // 舞台轉發來的訊號(cast.<代號>.listens):claude-desktop 的 'ai:state'。晚一拍處理,不在舞台畫格裡同步動別的畫面
+      hear(_from, signals) {
+        const id = setTimeout(() => {
+          hearTimers.delete(id)
+          onAiState(signals['ai:state'])
+        })
+        hearTimers.add(id)
+      },
+      destroy() {
+        for (const id of hearTimers) clearTimeout(id)
+        hearTimers.clear()
+      },
       press(name) {
+        const toolPane = /^tool:pane:(.+)$/.exec(name)
+        if (toolPane) return views.has(toolPane[1]) ? ([{ pane: pane === toolPane[1] ? (home ?? tabs[0].id) : toolPane[1] }] as never) : null
         if (!playing) return null
         // 切分頁回來,命令列重新可以挑(上一次跑到一半被打斷也能再來)
         if (name.startsWith('et:pane:')) for (const set of bars) set(false)

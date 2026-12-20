@@ -2,6 +2,29 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.100.0] - 2026-12-21
+
+**ai-float 演員整個移除**(破壞性)。顯示歸舞台、單演員動作直達、流程歸 `ai-assistant`、展示員可換。沒有資料庫結構變更。
+
+### 破壞性變更
+
+- 演員 `ai-float` 移除,不留相容層。替代:`ai-assistant`(AI 助手流程)+ 舞台工具列 + `stage.with` / `stage.operable`。舊腳本載入時會明確報 `removed-actor`。
+- `devtools` 演員併入 `browser`,改用 `region: "devtools"`(`actors/browser/devtools/`)。
+- 舊 `ai-float` 的動作與 props(`base`、`spot`、`shell` 步驟、內部聚光層等)不再支援;聚光改用舞台的 `spotlight`。
+- 事件 `ai:state`、`base:ask` 改由演員宣告的 `listens` 轉發。
+- 工具列由舞台提供:`layout.toolbar`、`stage.operable`(`web/src/live/stageToolbar.ts`、`stageLayout.ts`、`stageUnits.ts`、`stagePanels.ts`、`stageRegistry.ts`、`stageBridge.ts`)。
+- 介面檢查(`check-script-interface.mjs`、`lib/interfaceLists.mjs`)新增規則;舊寫法會報錯。
+
+### 新增
+
+- `ai-assistant`、`player` 演員;`aiActors.ts`;TTS 旁白與備援(`ttsNarrator.ts`、`ttsFallback.ts`)。
+- 遷移工具 `web/scripts/migrate-ai-float.mjs`(`lib/migrateAiFloat.mjs`)。設計文件 `AI-ASSISTANT-DESIGN.md`。
+
+### 已知
+
+- 尚未遷移的腳本(約 50 份)載入時會明確報錯;**發版/部署前要先用遷移工具統一轉換**。
+- 尚未做畫面驗證(單元測試、tsc、go build/test 皆通過)。
+
 ## [0.99.10] - 2026-12-20
 
 互動課播放修正、`browser` 演員支援多區域、新增 `ipad`/`device` 演員、`db pull` 同步開放時間。沒有資料庫結構變更;唯一移除的是未被任何腳本使用的演員 `stage-flow`。

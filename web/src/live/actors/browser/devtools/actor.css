@@ -264,12 +264,12 @@
 .A-devtools .dt-warn { display: inline-block; margin-left: 0.5em; width: 1.15em; height: 1.15em; line-height: 1.15em; text-align: center; font-style: normal; font-size: 0.8em; font-weight: 700; color: #fff; background: #e37400; border-radius: 50%; }
 .A-devtools.is-play .dt-styles { overflow: auto; max-height: 36%; }
 
-/* ---------- 只有面板(props.look: "panel"):給 ai-float 的獨立工具,沒有瀏覽器視窗與網頁,面板填滿 ---------- */
+/* ---------- 只有面板(props.look: "panel"):給舞台 panel 版位的工具面板,沒有瀏覽器視窗與網頁,面板填滿 ---------- */
 .A-devtools.is-panel { font-size: 16px; }
 .A-devtools.is-panel .dt-bar, .A-devtools.is-panel .dt-addr, .A-devtools.is-panel .dt-page { display: none; }
 .A-devtools.is-panel .dt-body { flex-direction: column; }
 .A-devtools.is-panel .dt-panel { border: 0 !important; font-size: 0.9em; }
-/* 右上角留給 ai-float 的收合鈕,不畫自己的 ✕ */
+/* 右上角留給舞台工具面板的收合鈕,不畫自己的 ✕ */
 .A-devtools.is-panel .dt-close { visibility: hidden; width: 2.8em; }
 .A-devtools.is-panel .dt-picker, .A-devtools.is-panel .dt-device, .A-devtools.is-panel .dt-sep { display: none; }
 .A-devtools.is-panel .dt-styles { max-height: 42%; }

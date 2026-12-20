@@ -42,9 +42,9 @@ describe('phone-frame', () => {
     expect(() => actor.apply!(st0, 'inner', step({ zzz: 1 }))).toThrow(/沒有這個動作/)
     expect(() => actor.apply!(st0, 'inner', { inner: 1 } as never)).toThrow(/inner/)
   })
-  it('wrappedNames 在腳本任何地方找 phone-frame 包覆的演員(含 ai-float 的 base)', () => {
+  it('wrappedNames 在腳本任何地方找 phone-frame 包覆的演員(含其他演員 props 裡內嵌的)', () => {
     const script = {
-      cast: { p: { actor: 'phone-frame', props: { actor: 'browser' } }, a: { actor: 'ai-float', props: { base: { actor: 'phone-frame', props: { actor: 'chat' } } } } },
+      cast: { p: { actor: 'phone-frame', props: { actor: 'browser' } }, a: { actor: 'ai-assistant', props: { x: { actor: 'phone-frame', props: { actor: 'chat' } } } } },
     }
     expect(wrappedNames(script).sort()).toEqual(['browser', 'chat'])
     expect(wrappedNames({ cast: { x: { actor: 'browser' } } })).toEqual([])

@@ -259,3 +259,10 @@
 .A-editor.ed-vscode[data-narrow="true"] .ed-lines { font-size: 0.72em; }
 .A-editor.ed-vscode[data-narrow="true"] .ed-num { width: 2.2em; padding-right: 0.5em; }
 .A-editor.ed-vscode .ed-tab { white-space: nowrap; min-width: 0; text-overflow: ellipsis; overflow: hidden; }
+
+/* 捲軸統一(仿 VS Code):細、透明軌道、圓角滑塊;終端機、版本控制清單、圖表都用同一套 */
+.A-editor .ed-term-out, .A-editor .ed-gscm, .A-editor .ed-gfiles, .A-editor .ed-graph { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ed-dim, #8b8b8b) 55%, transparent) transparent; }
+.A-editor .ed-term-out::-webkit-scrollbar, .A-editor .ed-gscm::-webkit-scrollbar, .A-editor .ed-gfiles::-webkit-scrollbar, .A-editor .ed-graph::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+.A-editor .ed-term-out::-webkit-scrollbar-track, .A-editor .ed-gscm::-webkit-scrollbar-track, .A-editor .ed-gfiles::-webkit-scrollbar-track, .A-editor .ed-graph::-webkit-scrollbar-track, .A-editor .ed-term-out::-webkit-scrollbar-corner, .A-editor .ed-graph::-webkit-scrollbar-corner { background: transparent; }
+.A-editor .ed-term-out::-webkit-scrollbar-thumb, .A-editor .ed-gscm::-webkit-scrollbar-thumb, .A-editor .ed-gfiles::-webkit-scrollbar-thumb, .A-editor .ed-graph::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--ed-dim, #8b8b8b) 55%, transparent) padding-box; }
+.A-editor .ed-term-out::-webkit-scrollbar-thumb:hover, .A-editor .ed-gscm::-webkit-scrollbar-thumb:hover, .A-editor .ed-gfiles::-webkit-scrollbar-thumb:hover, .A-editor .ed-graph::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ed-dim, #8b8b8b) 80%, transparent) padding-box; }

@@ -77,8 +77,8 @@ const FPS = num('fps', 30) || 30
 const ASPECT = opt('aspect') ?? 'landscape'
 if (ASPECT !== 'landscape' && ASPECT !== 'portrait') die('--aspect 要是 landscape 或 portrait')
 const [VW, VH] = ASPECT === 'portrait' ? [1080, 1920] : [1920, 1080]
-// 舞台種類照腳本原本的設定(同 src/record/RecordPage.tsx):有互動點 demo 的課程腳本(或明寫 flat)走乾淨舞台,其餘(宣傳片)維持縮放舞台、1920×1080
-const FLAT = ASPECT === 'landscape' && scriptJson?.stage !== 'scaled' && (scriptJson?.stage === 'flat' || Object.values(scriptJson?.cast ?? {}).some((c) => c?.actor === 'ai-float') || (scriptJson?.steps ?? []).some((x) => Array.isArray(x?.demo)))
+// 舞台種類照腳本原本的設定(同 src/record/RecordPage.tsx):有互動點 demo 或用 ai-assistant 的課程腳本(或明寫 flat)走乾淨舞台,其餘(宣傳片)維持縮放舞台、1920×1080
+const FLAT = ASPECT === 'landscape' && scriptJson?.stage !== 'scaled' && (scriptJson?.stage === 'flat' || Object.values(scriptJson?.cast ?? {}).some((c) => c?.actor === 'ai-assistant') || (scriptJson?.steps ?? []).some((x) => Array.isArray(x?.demo)))
 // flat:視窗約 1280×720、像素密度 1.5(字級 16px 在 1080p 影片裡清楚),輸出仍是 1920×1080;--flat-width 可改視窗寬
 const FLAT_W = FLAT ? Number(opt('flat-width') ?? 1280) : VW
 const SCALE = FLAT ? VW / FLAT_W : 1

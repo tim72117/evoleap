@@ -21,22 +21,60 @@
   --fs-bottom: calc(var(--fs-chrome-bottom) + var(--fs-inset-bottom));
   --fs-left: calc(max(var(--fs-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
   --fs-right: calc(max(var(--fs-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));
-  /* 右側浮動工具列(ai-float 的 .af-bar)佔的寬:工具列量到後寫 --fs-tools-w(px,收合時的寬 + 間隙),沒有工具列為 0;
-     腳本 safeArea.reserve.tools 為 "none" 時 flatVars 把 --fs-tools-on 設 0,不保留。安全區右側讓出 --fs-tools,工具列自己貼在讓出的那一條裡 */
-  --fs-tools-w: 0px;
+  /* 版位 rail(右側直立工具列):工具列是舞台自己畫的(stageToolbar.ts,data-slot="rail"),位置與寬度由舞台配置。
+     --fs-rail-w = rail 收合時的寬(48px)加間隙(14px),有 rail 版位的頁面才有(下面的 :has);腳本 safeArea.reserve.tools 為 "none" 時 flatVars 把 --fs-tools-on 設 0:不保留。
+     安全區右側讓出 --fs-tools;窄畫面(data-fs-narrow,見 watchSafeArea)rail 浮在 base 上面、不保留。工具列自己貼在讓出的那一條裡 */
+  --fs-rail-w: 0px;
   --fs-tools-on: 1;
-  --fs-tools: calc(var(--fs-tools-w) * var(--fs-tools-on));
+  /* 版位 rail 的開關(舞台的 layout 步驟寫 data-fs-rail):關 = 右側不保留空間、rail 淡出;互動(data-static)期間一律開 */
+  --fs-rail-on: 1;
+  --fs-narrow-n: 0;
+  /* 腳本 layout.inset(stage.ts 寫 --fs-dyn-*-set,px):基底(安全區)再往內縮、讓出空間;互動(data-static)期間乘 0 回預設。layout.ms 是過渡時間(--fs-layout-ms) */
+  --fs-dyn-on: 1;
+  --fs-dyn-top-set: 0px;
+  --fs-dyn-right-set: 0px;
+  --fs-dyn-bottom-set: 0px;
+  --fs-dyn-left-set: 0px;
+  --fs-dyn-top: calc(var(--fs-dyn-top-set) * var(--fs-dyn-on));
+  --fs-dyn-right: calc(var(--fs-dyn-right-set) * var(--fs-dyn-on));
+  --fs-dyn-bottom: calc(var(--fs-dyn-bottom-set) * var(--fs-dyn-on));
+  --fs-dyn-left: calc(var(--fs-dyn-left-set) * var(--fs-dyn-on));
+  --fs-layout-ms: 400ms;
+  --fs-tools: calc(var(--fs-rail-w) * var(--fs-tools-on) * var(--fs-rail-on));
+  /* 1 = 右側保留條給 rail(安全區已讓過);0 = 沒保留(窄畫面 rail 浮在 base 上、或腳本 reserve.tools 為 "none") */
+  --fs-res: calc(var(--fs-tools-on) * (1 - var(--fs-narrow-n)));
+  /* 面板(AI 面板、獨立工具面板)與 base 的右側讓位,演員的版面直接用,不自己量 rail:
+     panel:右側保留給 rail 時只留 1em;否則排在 rail 左邊(--fs-rail-w);base:只有沒保留又不是窄畫面(rail 在 base 右緣內)才讓出 rail 寬,窄畫面 rail 浮在 base 上面 */
+  --fs-gap-panel: calc(1em * var(--fs-res) + var(--fs-rail-w) * (1 - var(--fs-res)));
+  --fs-gap-base: calc(var(--fs-rail-w) * (1 - var(--fs-res)) * (1 - var(--fs-narrow-n)));
   /* 頁面上方有「播放器外殼」(.box)被讓出一段時,這裡填它的下緣位移(手機工具列:--tool-h) */
   --fs-box-bottom: 0px;
 }
 
+.fs-root[data-fs-rail="off"] { --fs-rail-on: 0; }
+.fs-root[data-static] { --fs-rail-on: 1; --fs-dyn-on: 0; }
+/* 窄畫面(手機):rail 不保留空間,浮在 base 上面 */
+.fs-root[data-fs-narrow] { --fs-narrow-n: 1; --fs-tools: 0px; }
+/* 有 rail 版位的頁面才保留 rail 的寬 */
+.fs-root:has([data-slot="rail"]) { --fs-rail-w: 62px; }
+
+/* rail 版位的元素(舞台的工具列 .st-bar):位置貼在安全區右緣外讓出的那一條(窄畫面 --fs-tools 是 0:浮在 base 右緣內);[class] 只為了讓權重高於演員自己的預設位置 */
+.fs-root [data-slot="rail"][class] { right: calc(0.4em - var(--fs-tools, 0px)); }
+/* 腳本 layout.rail 關閉(影片舞台;互動期間 data-static 不套用):淡出並藏起來,不再保留版面;還原相反。連續播放才有淡出入(data-fs-rail-anim),拖進度條直接到位 */
+.fs-root[data-fs-rail="off"]:not([data-static]) [data-slot="rail"][class] { opacity: 0; visibility: hidden; pointer-events: none; }
+.fs-root[data-fs-rail-anim="on"] [data-slot="rail"][class] { transition: opacity 0.3s ease, visibility 0s 0s; }
+.fs-root[data-fs-rail-anim="on"][data-fs-rail="off"] [data-slot="rail"][class] { transition: opacity 0.3s ease, visibility 0s 0.3s; }
+/* 工具列要藏(layout.toolbar 為 false、"used" 還沒用到、沒有可顯示的按鈕):藏起來但仍佔位,rail 出現的那一刻畫面不縮窄 */
+.fs-root [data-slot="rail"][data-slot-hidden="true"] { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fs-root [data-slot="rail"][class] { transition: none !important; } }
+
 /* 安全區本身:靠左右最小留白或最大內容寬(取較大的內縮)置中。要蓋過頁面自己的版面規則(.staticLayer 的 padding、.phased 的 top…) */
 .fs-root .fs-safe {
   position: absolute !important;
-  left: max(var(--fs-left), calc((100% - var(--fs-max-w)) / 2)) !important;
-  right: max(calc(var(--fs-right) + var(--fs-tools)), calc((100% - var(--fs-max-w)) / 2)) !important;
-  top: var(--fs-top) !important;
-  bottom: var(--fs-bottom) !important;
+  left: calc(max(var(--fs-left), calc((100% - var(--fs-max-w)) / 2)) + var(--fs-dyn-left)) !important;
+  right: calc(max(calc(var(--fs-right) + var(--fs-tools)), calc((100% - var(--fs-max-w)) / 2)) + var(--fs-dyn-right)) !important;
+  top: calc(var(--fs-top) + var(--fs-dyn-top)) !important;
+  bottom: calc(var(--fs-bottom) + var(--fs-dyn-bottom)) !important;
   width: auto !important;
   height: auto !important;
   max-width: none !important;
@@ -49,7 +87,7 @@
 
 /* 影片舞台在外殼(.box)裡,下緣是從外殼量起(手機直拿時外殼下面還有工具列) */
 .fs-root .vp-stage.fs-safe {
-  bottom: calc(var(--fs-bottom) - var(--fs-box-bottom)) !important;
+  bottom: calc(var(--fs-bottom) + var(--fs-dyn-bottom) - var(--fs-box-bottom)) !important;
 }
 /* 乾淨舞台沒有縮放(transform),畫布不會自成層疊情境:章節卡(.st-over 的 z-index:20,還鋪到舞台外三倍)會跑到播放器控制列(.vp-ui)上面,
    播到字卡時控制列、字幕全被蓋住、頁面像卡死。讓整個影片舞台自成一層(isolation),卡片只在舞台層內排序,控制列在 DOM 後面,永遠在上 */
@@ -81,10 +119,58 @@
   font-size: 15px;
 }
 
-/* 浮動 AI(ai-float)的基底撐滿視窗寬度、不受最大內容寬限制:安全區右側統一讓出右側工具列的寬(--fs-tools),
+/* 浮動 AI(ai-assistant)的基底撐滿視窗寬度、不受最大內容寬限制:安全區右側統一讓出右側工具列的寬(--fs-tools),
    工具列貼在安全區右緣外的那一條,演員(基底、面板、其他演員)拿到的安全區已經不含工具列。
-   工具列量到寬度之前先用預設值(收合的膠囊約 48px + 間隙),避免它出現的那一刻畫面突然縮窄。腳本的 safeArea.maxWidth、reserve 寫在頁面根節點的內嵌樣式,優先於這一條 */
-.fs-root:has(.A-ai-float) {
+   rail 的寬度由舞台定(--fs-rail-w),不靠演員量,所以出現的那一刻畫面不會突然縮窄。腳本的 safeArea.maxWidth、reserve 寫在頁面根節點的內嵌樣式,優先於這一條 */
+.fs-root:has(.A-ai-assistant) {
   --fs-max-w: 100000px;
-  --fs-tools-w: 62px;
 }
+
+/* 新舞台標記(stage.ts 只在管理檢視 ?draft=1 / ?scenes=1 時設 data-fs-mark):確認載入的是有版位的新舞台 */
+.fs-root[data-fs-mark]::after {
+  content: '新舞台 · layout v1';
+  position: fixed; left: 8px; top: 64px; z-index: 60; pointer-events: none;
+  padding: 2px 8px; border-radius: 999px;
+  font: 600 11px/1.6 system-ui, sans-serif; color: #fff; background: rgba(46, 125, 50, 0.85);
+}
+
+/* layout.inset 的過渡(連續播放才有,拖進度條直接到位);尊重減少動態 */
+.fs-root[data-fs-layout-anim="on"] .fs-safe { transition: left var(--fs-layout-ms) ease, right var(--fs-layout-ms) ease, top var(--fs-layout-ms) ease, bottom var(--fs-layout-ms) ease; }
+@media (prefers-reduced-motion: reduce) { .fs-root[data-fs-layout-anim="on"] .fs-safe { transition: none; } }
+
+/* 舞台排位(layout.place)對演員本身的顯示/隱藏:演員外框的 opacity/visibility 由舞台每格寫(有快取),排位用屬性蓋過去,取消排位就回到舞台的算法 */
+.fs-root .slot[data-place-show='on'] { opacity: 1 !important; visibility: visible !important; }
+.fs-root .slot[data-place-show='off'] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+/* 面板規則(stagePanels.ts,stage.ts 的 renderToolbar 寫屬性):
+   data-panel-off  被別的浮動面板擠掉(同時只開一個),或按鈕的 panelShow 的畫面看不到:藏起來(演員外框或 data-layer 的那一層)
+   data-st-away    窄畫面 AI 面板開著、基底或工具在演時往右滑開(--st-away 0–1,part = 滑動中、full = 完全退開,不可點) */
+.fs-root [data-panel-off] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.fs-root [data-slot="panel"][data-st-away] { translate: calc(var(--st-away, 0) * 110%) 0; filter: opacity(calc(1 - var(--st-away, 0))); }
+.fs-root [data-slot="panel"][data-st-away="full"] { pointer-events: none; }
+
+/* ---------- 可顯示單位:舞台統一控制演員的呈現(位置、大小、窄版抽屜;見 stageUnits.ts / flatStage.ts) ----------
+   演員用屬性宣告自己的單位,CSS 與舞台程式負責一切版面:
+     data-slot="frame"  演員的外框(positioned、鋪滿、container-type: size:窄版與矮版的判斷看它的大小)
+     data-slot="panel"  浮動面板;data-unit="chat"(AI 對話面板)。data-place="center" 水平置中(預設靠右,讓出 rail)
+   工具內容演員(編輯器、瀏覽器…)沒有單位:它們是 cast 裡的頂層演員,用 layout.place 排進 panel / dock 版位(stage.ts renderPlacements) */
+[data-slot="frame"] { position: relative; width: 100%; height: 100%; overflow: visible; container-type: size; }
+[data-slot="panel"] { position: absolute; z-index: 5; top: 1em; right: var(--fs-gap-panel, 1em); bottom: 1em; }
+[data-slot="panel"][data-unit="chat"] { --pw: min(30em, 50%); width: var(--pw); }
+[data-slot="panel"][data-unit="chat"][data-place="center"] { --pw: min(40em, 100%); }
+/* 置中(place: center):水平置中,兩側都讓出右側工具列的寬,面板不與右側工具列重疊;窄畫面(抽屜)不套用 */
+@container (min-width: 641px) {
+  [data-slot="panel"][data-place="center"] { left: 0; right: 0; margin-inline: auto; width: min(var(--pw), calc(100% - 2 * var(--fs-gap-panel, 1em))); }
+}
+/* 窄畫面(frame ≤ 640px):底部抽屜。AI 面板近滿高(基底高度減 3em,頂端留一截看得出是浮著;內容自己捲動、輸入列固定在底)。
+   選擇器權重要不輸給上面寬畫面的 [data-unit="chat"] 規則(width: var(--pw)) */
+@container (max-width: 640px) {
+  [data-slot="panel"][data-unit] { top: auto; left: 0; right: var(--fs-gap-panel, 1em); bottom: 0; width: auto; height: 82%; }
+  [data-slot="panel"][data-unit="chat"] { bottom: 0.5em; height: calc(100% - 3.5em); min-height: min(100%, 17em); border-radius: 1.6em; box-shadow: 0 -0.4em 1.6em rgb(0 0 0 / 28%); }
+}
+/* 矮畫面(frame ≤ 500px 高):上下各留 0.4em */
+@container (max-height: 500px) {
+  [data-slot="panel"][data-unit] { top: 0.4em; bottom: 0.4em; height: auto; }
+}
+
+[data-layer] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }

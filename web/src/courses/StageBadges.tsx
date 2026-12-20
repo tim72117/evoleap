@@ -1,3 +1,4 @@
+import { isAiActor } from '../live/aiActors'
 import { useEffect, useRef, useState } from 'react'
 import { castActorNames, ensureActors } from '../live/actors/lazy'
 import { resolveBrowserScript } from '../live/browserRegions'
@@ -5,7 +6,7 @@ import { usesFlatStage } from '../live/flatStage'
 import type { StageScript } from '../live/stage'
 import styles from './StageBadges.module.css'
 
-// 管理者模式:課程清單每一課下方的膠囊標籤——這一課目前用哪種舞台(乾淨 / 縮放)、AI 是不是浮動工具(ai-float)。
+// 管理者模式:課程清單每一課下方的膠囊標籤——這一課目前用哪種舞台(乾淨 / 縮放)、AI 是不是浮動工具(ai-assistant)。
 // 看卡片進到畫面才讀腳本(草稿課讀草稿,其餘讀已發布版本,也就是學員現在看到的),同時最多 4 個請求,結果記在記憶體。
 
 type Kind = { flat: boolean; ai: 'float' | 'old' | 'none' }
@@ -27,10 +28,10 @@ function release(): void {
   waiting.shift()?.()
 }
 
-/** 腳本裡的 AI 畫面:ai-float 是浮動工具;Claude 桌面視窗直接當演員、env-tabs 的 AI 分頁、帶 assistant 的演員都算舊版 */
+/** 腳本裡的 AI 畫面:ai-assistant 是浮動工具;Claude 桌面視窗直接當演員、env-tabs 的 AI 分頁、帶 assistant 的演員都算舊版 */
 export function aiKind(s: StageScript): Kind['ai'] {
   const acts = Object.values(s.cast ?? {})
-  if (acts.some((c) => c.actor === 'ai-float')) return 'float'
+  if (acts.some((c) => isAiActor(c.actor))) return 'float'
   const old = acts.some((c) => {
     if (c.actor === 'claude-desktop') return true
     const p = (c.props ?? {}) as { assistant?: unknown; tabs?: { id?: string }[] }

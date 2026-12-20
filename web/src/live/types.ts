@@ -1,6 +1,9 @@
 // types.ts — 即時教學畫面引擎共用的型別:腳本格式、演員介面、舞台與演員之間傳遞的資料。
 // 規格見 README.md「舞台與演員」。演員一律用 defineActor 宣告,缺少必要成員或型別不符時 tsc 會報錯。
 import type { Point, Rect } from './kit'
+import type { LayoutSpec } from './stageLayout'
+import type { DispatchOut } from './stageBridge'
+import type { ToolDefault, ToolSpec, ToolState } from './stageToolbar'
 
 // ---------- 腳本(JSON) ----------
 
@@ -23,6 +26,13 @@ export interface CastEntry {
   parts?: Record<string, boolean>
   /** 自由操作:影片舞台上隨時可以點(演員要有 press);look: "card" 與 selfPress 的演員不用寫(README「自由操作」) */
   free?: boolean
+  /**
+   * 右側浮動工具列的按鈕(舞台畫、舞台管;見 stageToolbar.ts):物件 = 這位演員有一顆按鈕(label、icon、bar、pane、when、show、panelShow),
+   * 清單 = 好幾顆(每顆一個 pane:演員自己的分頁/面板,例如 env-tabs 的 float 分頁),false = 關掉演員預設的按鈕;沒寫就照演員定義的預設(沒有就沒有按鈕)
+   */
+  tool?: ToolSpec | ToolSpec[] | false
+  /** 訊息轉發(見 stageBridge.ts):這位演員聽誰的訊號。來源演員的 signals() 一有變,舞台就呼叫這位的 hear(來源代號, 訊號);由狀態推導、拖進度條也正確 */
+  listens?: string | string[]
   /** 頁籤名稱:寫了的演員(兩位以上、look: "card"、同一個位置)上方出現切換頁籤,學員隨時可以切(README「自由操作」) */
   tab?: string
 }
@@ -66,8 +76,10 @@ export type StageStep = CommonStepFields &
     | { checkpoint: string; body?: string }
     | { wait: number }
     | { parts: string; set: Record<string, boolean> }
+    | { layout: LayoutSpec }
+    | { spotlight: string | null }
   )
-export type StageKind = 'card' | 'callout' | 'show' | 'hide' | 'move' | 'checkpoint' | 'wait' | 'parts'
+export type StageKind = 'card' | 'callout' | 'show' | 'hide' | 'move' | 'checkpoint' | 'wait' | 'parts' | 'layout' | 'spotlight'
 export type StageStepOf<K extends StageKind> = Extract<StageStep, Record<K, unknown>>
 
 /** 演員的動作:鍵名就是動作種類,其餘欄位依演員而定 */
@@ -83,7 +95,7 @@ export type SafeAreaSpec = {
   maxWidth?: number | 'none'
   /** 額外內距,疊加在舞台自動讓開的標題列、進度列、控制列之上 */
   inset?: { top?: number; right?: number; bottom?: number; left?: number }
-  /** 舞台統一替右側浮動工具列(ai-float 的 .af-bar)保留的空間;tools: "auto"(預設)= 有 ai-float 且工具列顯示時,安全區右側讓出工具列的寬;"none" = 不保留(工具列壓在安全區內) */
+  /** 舞台統一替右側浮動工具列(ai-assistant 的 .aa-bar)保留的空間;tools: "auto"(預設)= 有 ai-assistant 且工具列顯示時,安全區右側讓出工具列的寬;"none" = 不保留(工具列壓在安全區內) */
   reserve?: { tools?: 'auto' | 'none' }
 }
 
@@ -185,6 +197,20 @@ export interface ActorInstance<St = undefined> {
    * 沒有 callout 或指到別的演員時傳 null,讓演員清掉
    */
   callout?(on: { target: string; text: string; opacity: number } | null): boolean
+  /**
+   * 選用:右側浮動工具列上這位演員的按鈕狀態(開著沒、用過沒、輪到用它、有新訊息),舞台每格在演員畫完後問;
+   * 按鈕本身、位置、展開收合都由舞台畫,按下去交給 press(演員定義的 toolbar.press)或由舞台改排位
+   */
+  toolState?(pane?: string): ToolState | null
+  /**
+   * 選用:現在對外的訊號(代號 → 值),由演員自己的狀態推導(不是一次性事件;同樣的狀態一定回同樣的訊號)。
+   * 腳本在別的演員的 cast 寫 listens: "<這位的代號>",舞台每格畫完(或收到這位發的 DOM 事件 'actor:signal')就問,有變就轉給聽的演員的 hear。值要能 JSON 序列化
+   */
+  signals?(): Record<string, unknown>
+  /** 選用:收到來源演員(from)現在的訊號(整份,不是差異;可能重複收到同樣的內容,要能重複處理)。腳本在這位的 cast 寫 listens 才會被呼叫。不要在裡面同步改演員自己的畫面,記下來等下一次 render */
+  hear?(from: string, signals: Record<string, unknown>): void
+  /** 選用:舞台銷毀時呼叫(清掉自己的計時器、監聽);沒寫就不呼叫 */
+  destroy?(): void
   /** 選用:放在舞台左側的浮空按鈕(靜態互動時由播放頁畫,點了和點身上的 data-t 一樣);沒有回傳 null */
   controls?(): ActorControl[] | null
   /** 選用:自動示範的下一步(靜態互動時載入後、每段回應演完後問一次);沒有下一步回傳 null */
@@ -222,6 +248,13 @@ export interface Actor<K extends string = string, S extends object = object, P e
    * 不暫停、不影響腳本;'advance' = 觸發腳本進行(送出、套用、確認),腳本在跑的時候不能做。沒寫、或沒涵蓋到的目標一律 advance。
    */
   pressClass?(name: string): 'view' | 'advance'
+  /** 選用:這個演員在右側浮動工具列的預設按鈕(腳本不用在 cast 寫 tool;label 可由 props 決定);按下去交給演員的 press(press 名稱) */
+  toolbar?(props: P): ToolDefault
+  /**
+   * 選用:這個動作要把結果送給別的演員演(結果派送,見 stageBridge.ts):回傳 [{ to: 目標演員代號, action: 目標演員的動作 }],
+   * 舞台在這一步之後多演一步 { ...action, on: to }(載入腳本時就展開進時間軸;學員互動的 react 也展開)。state 是這個動作演完後的狀態;沒有要送回傳空陣列
+   */
+  dispatch?(kind: K, step: S, props: P, state: St): DispatchOut[]
   /** 這個動作要多久(毫秒) */
   duration(kind: K, step: S, props: P, prev: St | undefined): number
   /** camera 為 auto 時建議看哪裡;false = 全景,undefined = 沿用上一個鏡頭 */

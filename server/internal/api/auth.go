@@ -212,6 +212,12 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	// 未登入不是錯誤(訪客瀏覽是常態),回 200 + user: null,避免瀏覽器主控台每頁都記一筆 401。
 	user, ok := s.currentUser(r)
 	if !ok {
+		// 本機 -open-studio(Cloud Run 上會拒絕啟動):沒登入也回一個本機管理員,前端才會顯示草稿與未公開的課。
+		// 只影響這個回應的畫面旗標;沒有建立登入 cookie,其他 API 的權限判斷不變
+		if s.cfg.OpenAdmin {
+			writeJSON(w, http.StatusOK, authResponse{User: sessionUser{User: store.User{ID: "open-studio", Email: "open-studio@localhost", Name: "本機管理員"}, IsAdmin: true}})
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"user": nil})
 		return
 	}

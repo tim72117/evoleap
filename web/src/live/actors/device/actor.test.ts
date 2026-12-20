@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+// @ts-expect-error 專案沒有裝 node 的型別;vitest 在 node 裡跑,讀原始碼檢查用
+import { readFileSync } from 'node:fs'
 import { defineActor } from '../../types'
 import { ACTORS } from '../index'
 import actor, { wrappedNames } from './actor'
@@ -95,5 +97,18 @@ describe('device 量不到寬度', () => {
       ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = saved
       delete ACTORS['phone-frame']
     }
+  })
+})
+
+const deviceCss: string = readFileSync(new URL('./actor.css', import.meta.url), 'utf8')
+const stageSrc: string = readFileSync(new URL('../../stage.ts', import.meta.url), 'utf8')
+
+describe('兩個 device 疊在同一個版位(交叉淡化)', () => {
+  it('Mac 外框的大小只看自己的容器,所以 device 包 player 與 device 包課程畫面在同一個 base 版位時外框完全重合', () => {
+    expect(deviceCss).toMatch(/\.dv-mac \{ --w: min\(100cqw, 100cqh \* 1\.44\);/)
+    expect(deviceCss).toMatch(/\.A-device \{ position: relative; width: 100%; height: 100%; container-type: size; \}/)
+  })
+  it('排位的 show 切換在 layout.ms > 0 連續播放時連 opacity、visibility 一起過渡(淡入淡出),演員與層相同', () => {
+    expect(stageSrc).toMatch(/opacity \$\{moveMs\}ms ease, visibility \$\{moveMs\}ms/)
   })
 })

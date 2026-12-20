@@ -32,7 +32,7 @@ type Kind = 'inner'
 type Target = 'frame' | 'screen' | (string & {})
 
 const WHO = 'ipad'
-/** 腳本裡所有 ipad 要包覆的演員(cast 與其他演員的 props 裡都找,例如 ai-float 的 base) */
+/** 腳本裡所有 ipad 要包覆的演員(cast 與其他演員的 props 裡都找,例如另一位演員 props 裡內嵌的演員) */
 export const wrappedNames = (script: unknown): string[] => wrappedNamesOf(script, WHO)
 
 const STATUS =

@@ -9,7 +9,7 @@ import (
 )
 
 // 瀏覽器練習場(課程「軟體課」2.5 的互動區,場景 browserScene):學員自己的 AI 透過 MCP 的 browser_ 工具檢查
-// 課程頁上的瀏覽器演員 devtools(web/src/live/actors/devtools/actor.ts)裡一個有錯的網頁。
+// 課程頁上的瀏覽器演員 devtools(web/src/live/actors/browser/devtools/actor.ts)裡一個有錯的網頁。
 // 和 Git 練習場共用同一套連線與場景機制(gitsandbox.go):SSE 推 {version, run, props, steps, history, operator},
 // 後端把操作變成演員的步驟,頁面照順序重播;學員在頁面上的點按以 {"op":"step","step":{…}} 送來。
 // 完全是記憶體裡的模擬,不執行任何 JS、不碰檔案。

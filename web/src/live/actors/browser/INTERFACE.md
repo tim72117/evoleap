@@ -10,7 +10,7 @@
 
 統計日 2026-12-17,本機資料庫 389 份腳本(含草稿),`stats.json`:
 
-> 2026-12-19 另做過一次較寬的清查(只算有沒有出現,不分動作):已發布腳本有 55 份在 cast 或任何 props 位置(含 ai-float 的 `base`、phone-frame 的 `props.actor`、env-tabs 分頁)出現 `browser`,草稿 18 份;別名 `env-tabs` 已發布 110、`devtools` 3、`ads-console` 1。下面的數字是 2026-12-17 依動作統計,兩者口徑不同,不能直接相減。
+> 2026-12-19 另做過一次較寬的清查(只算有沒有出現,不分動作):已發布腳本有 55 份在 cast 或任何 props 位置(含 phone-frame 的 `props.actor`、env-tabs 分頁)出現 `browser`,草稿 18 份;別名 `env-tabs` 已發布 110、`devtools` 3、`ads-console` 1。下面的數字是 2026-12-17 依動作統計,兩者口徑不同,不能直接相減。
 
 - 獨立當演員:31 份腳本(排除 tech-news 27 份),cast 47 項,步驟 379。
 - 動作次數:click 200、site 72、fill 46、scroll 35、width 12、go 10、reload 4。用到的腳本份數(自行統計,去重):click 19、site 19、scroll 13、fill 10、reload 4、width 3、go 3。
@@ -27,9 +27,9 @@
 | `url` | string | 空字串(2026-12-17 起;原本預設 bakery 路徑已移除,腳本自己寫) | 否 | 穩定 | 網址列文字;頁面裡有 `data-bw-url` 時以頁面為準 | `actor.ts:416`、`:470`、`:496` |
 | `look` | `card`/`board` | 無(舊式視窗) | 否 | 穩定(`card`);實驗(`board`) | `card`:網頁照畫面寬度排版、學員可直接捲動點擊,窄畫面只做響應式排版(不自動變手機;要手機外觀用 phone-frame 包覆);`board`:不畫瀏覽器框,鋪淡格線畫布(架構圖用)。其他值 mount 丟錯。env-tabs 的網頁分頁固定傳 `card`(分頁寫 `look: "board"` 才是 board) | `actor.ts:408-415`、`../env-tabs/actor.ts:76-81` |
 | `contentMaxWidth` | number(像素) | 無(滿寬) | 否 | 實驗 | 只對 `look: card`:網頁內容欄最大寬度,版面寬度超過它時 `.bw-body` 限寬並置中(視窗仍滿寬);窄畫面不受影響 |
-| `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 與 ai-float 的 `max-width:none`。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
+| `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 的 `max-width:none`。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
 | `chrome` | boolean | `true` | 否 | 實驗 | `false` = 只畫「網頁內容區」:沒有視窗標題列、紅黃綠、分頁標籤、網址列,也沒有視窗外框(邊框、圓角、陰影、最大寬度、置中邊距)與卡片的內距,內容直接貼滿容器、捲動條在容器內側;給外面已經有視窗的地方嵌入用(例如 `mac-screen` 的桌面瀏覽器視窗,2026-12-18)。不是布林 → init 丟錯。以 class `no-chrome` 實作 | `actor.ts`、`actor.css` |
-| `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(同 ai-float 底下瀏覽器的 `max-width:none` 規則,改成共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
+| `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(`max-width:none`,共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
 
 README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的腳本只有 1 份寫 `look`,其餘為舊式視窗,見第 8 節。
 
@@ -42,13 +42,13 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 |---|---|---|---|
 | (不寫) / `page` | `browser` | 單純的網頁視窗(桌機畫瀏覽器視窗、手機畫手機) | 本檔第 3 節 |
 | `tabs` | `env-tabs` | 分頁環境:每個分頁是網頁 / 終端機 / 對話 / 手機聊天(網頁分頁用的就是本演員的網頁視窗) | `env-tabs/INTERFACE.md` |
-| `devtools` | `devtools` | 被檢視的網頁加開發者工具面板(Elements / Console / Network) | `devtools/actor.ts` 的 props |
+| `devtools` | `devtools`(實作在 `devtools/`,2026-12-20 起腳本不能直接寫這個名稱) | 被檢視的網頁加開發者工具面板(Elements / Console / Network);練習面板、AI 助手分頁 | `devtools/INTERFACE.md` |
 | `console` | `ads-console` | Google Ads 後台頁,外面包一層瀏覽器視窗(沿用本演員的外框樣式) | `ads-console/model.ts` 的 props |
 
 - 寫法:`{ "actor": "browser", "props": { "region": "tabs", "tabs": [ … ] } }`;`region` 拿掉後,其餘 props 原封交給實際演員。
-- 內嵌的演員設定也一樣:ai-float 的 `base` / `tools[]`、phone-frame 包覆的演員,裡面的 `browser + region` 都會改寫。
+- 內嵌的演員設定也一樣:phone-frame 等包覆演員的 props,裡面的 `browser + region` 都會改寫。
 - `region` 只能選一個(不認得的值或陣列載入時報錯;檢查工具報 `bad-browser-region`)。一個畫面要同時有分頁和開發者工具,目前請用 `tabs` 分頁裡放 `devtools` 之外的內容、或另開一位演員。
-- 舊名稱 `env-tabs`、`devtools`、`ads-console` 仍可直接寫(別名),行為與畫面不變;新腳本請寫 `browser + region`。
+- 舊名稱 `env-tabs`、`ads-console` 仍可直接寫(別名),行為與畫面不變;新腳本請寫 `browser + region`。。
 - 下游程式若直接讀原始腳本(不經 `loadScript`,例如 `server/cmd/evoleap/scriptoutline.go`),看到的演員名稱是 `browser`,不是實際演員。
 
 ## 3B. regions:同一畫面同時開多個區域(2026-12-19,第二階段,實驗)
@@ -156,7 +156,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 5. **版本代號全域唯一、靠字串比對載入**:任何位置的字串值只要等於版本代號就觸發下載(`actor.ts:75`);版本代號與資料夾名稱相同,兩門課取同名後者覆蓋前者(`actor.ts:62-68`)。腳本裡的普通文字若恰好等於某版本代號(例如 `"v1"`)也會多下載一份(無害,但多一次請求)。
 6. **(已處理,2026-12-17)** 原本含課程資訊的預設值:`url` 預設 bakery 路徑與分頁標題後備字串「小森烘焙」都已移除(沒寫就空白)。依賴它們的 5 份腳本(`claude-code/resume`(草稿)、`demo/blocking-demo`、`l0/0.2-site`、`l1/1.0-order`、`vibe-coding/4.2`)已在本機補上 `url`;標題後備只有 `l0/site/intro1`、`intro2` 兩個沒有 `<title>` 的版本會受影響,目前沒有腳本使用。
 7. **`look` 沒寫是舊式視窗**:獨立使用的 31 份腳本只有 1 份寫 `look: "card"`;其他走舊式「縮放進視窗」的版面(`card` 才依螢幕寬度排版、`data-bw-*` 才有作用、學員才能接手,`actor.ts:408-415`、`:31-36`)。同一個素材在 card 與舊式下版面不同(寬度計算差異,`actor.ts:589-596`)。
-8. **`width` 在 card 模式不是真正的寬度**:card 的寬度取畫面寬與裝置寬較小者(`phone` 最大 390、`tablet` 最大 768,桌面不設上限);ai-float 裡的桌面寬跟著畫面(`actor.ts:589-593`)。`@media` 條件用的是這個實際寬度。
+8. **`width` 在 card 模式不是真正的寬度**:card 的寬度取畫面寬與裝置寬較小者(`phone` 最大 390、`tablet` 最大 768,桌面不設上限);桌面寬度不另外放寬。`@media` 條件用的是這個實際寬度。
 9. **`reload`/`site` 不重設 `width`**;`reload` 不重設 `scroll`(`actor.ts:344`、`:368`)。`site` 換版本才回頁首。
 10. **`data-bw-press` 依賴舞台的 DOM 結構**:用 `root.closest('.slot')?.querySelector('[data-t="…"]')` 找按鈕(`actor.ts:441`),且只處理真人點擊或轉送事件(`isTrusted`/`isForwarded`);腳本與素材改 slot 結構會悄悄失效。
 11. **env-tabs 不用 browser 的 `autoFocus` 與 `hotspots`**:在 env-tabs 分頁裡 `click`/`fill` 沒有自動鏡頭。
@@ -164,6 +164,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 
 ## 9. 異動紀錄
 
+。畫面、動作、目標、DOM 類別 `A-devtools` 都不變。
 - 2026-12-19:新增 `props.regions` 多區域模式(第 3B 節,`regions.ts`):同一畫面同時開 page + devtools 等區域,動作用 `in`/`do` 指向區域,目標用 `<區域>/<目標>`;舊寫法與 `region` 不受影響。
 - 2026-12-19:新增 `props.region`(`page`/`tabs`/`devtools`/`console`):一個演員名稱切換區域,載入腳本時改寫成 `browser`/`env-tabs`/`devtools`/`ads-console`(第 3A 節);沒寫 region 的腳本完全不受影響。
 - 2026-12-17:首次撰寫本規範(依程式現況,未改程式)。

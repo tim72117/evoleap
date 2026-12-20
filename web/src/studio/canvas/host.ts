@@ -23,7 +23,7 @@ import { SAFE } from '../../record/actors/kid-reel/layout'
 type Box = { x: number; y: number; w: number; h: number }
 type Mark = { at: number; label: string }
 
-const ACTOR_SRC = import.meta.glob(['/src/live/actors/*/actor.ts', '/src/studio/**/actors/*/actor.ts'], { query: '?raw', import: 'default' })
+const ACTOR_SRC = import.meta.glob(['/src/live/actors/*/actor.ts', '/src/live/actors/browser/*/actor.ts', '/src/studio/**/actors/*/actor.ts'], { query: '?raw', import: 'default' })
 
 const root = document.getElementById('canvas-root') as HTMLDivElement
 document.body.style.cssText = 'margin:0;background:#000'
@@ -61,7 +61,7 @@ function parseTargets(src: string): string[] {
 }
 async function targetsOf(actor: string): Promise<string[]> {
   if (targetNames[actor]) return targetNames[actor]
-  const key = Object.keys(ACTOR_SRC).find((k) => k.endsWith(`/actors/${actor}/actor.ts`))
+  const key = Object.keys(ACTOR_SRC).find((k) => k.endsWith(`/actors/${actor}/actor.ts`) || k.endsWith(`/actors/browser/${actor}/actor.ts`))
   targetNames[actor] = key ? parseTargets((await ACTOR_SRC[key]()) as string) : []
   if (!targetNames[actor].includes('window')) targetNames[actor].unshift('window')
   return targetNames[actor]
@@ -93,7 +93,8 @@ async function load({ script, voice: given, name, aspect: a = 'landscape' }: Loa
   data = resolveBrowserScript(withTeacher(data))
   await ensureActors(castActorNames(data)) // 延遲載入的演員要先登記進 ACTORS,舞台才找得到
   const { w, h } = stageSize(aspect)
-  // 舊舞台沒有銷毀的方法(stage.ts 不改):把它的 DOM 拿掉,演員的 ResizeObserver 看到 root 不在文件裡就會自己斷線;再放掉引用讓它被回收
+  // 先銷毀舊舞台(演員計時器、訊號監聽),再把 DOM 拿掉(演員的 ResizeObserver 看到 root 不在文件裡會自己斷線),最後放掉引用讓它被回收
+  stage?.destroy()
   el?.remove()
   stage = null
   el = null

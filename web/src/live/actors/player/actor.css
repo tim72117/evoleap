@@ -1,0 +1,62 @@
+/* 演員 player(原型):播放器殼。標記與 class 取自真播放器——進度條與控制列用 shell.css 的 .vp-*(外包 .vp.vp-float 讓選擇器命中),
+   互動控制器用互動頁 CSS module 的 modeHost/stopBtn/stopPlay/stopMain/stopModeBtn,右側假工具列是自己的 .pl-tools(不吃舞台 .st-bar 的規則)。
+   這個檔只負責「把它們放進一個視窗裡」的版面,不重寫它們的外觀。
+   注意:舞台量位置(rectOf,聚光與鏡頭用)不看獨立的 translate/scale 屬性,所以這裡的置中都不用 translate,工具列的置中也用 margin。 */
+.A-player { pointer-events: none; container-type: inline-size; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.A-player .pl-screen { position: absolute; inset: 0; overflow: hidden; border-radius: 0.9em; background: linear-gradient(180deg, #3a3f4a 0%, #23262d 100%); }
+/* 有基底時,內層演員自己畫背景:畫面區不再墊深色底 */
+.A-player[data-has-base] .pl-screen { background: none; }
+.A-player .pl-base { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
+.A-player .pl-label { position: absolute; left: 0; right: 0; top: 30%; text-align: center; color: rgb(255 255 255 / 38%); font-size: 22px; letter-spacing: 0.1em; }
+/* 真播放器的 .vp(shell.css)自己有底色、比例、寬度:這裡只把它鋪滿視窗當控制列的外層 */
+.A-player .pl-vp { position: absolute; inset: 0; width: auto; aspect-ratio: auto; background: none; overflow: visible; pointer-events: none; --vp-right: 0px; --vp-below: 0px; }
+.A-player .pl-vp .vp-ui { opacity: 1; }
+.A-player .vp-ticks i[data-on="false"] { opacity: 0.55; }
+/* 右側假工具列:自己的標記與樣式(類別 pl-*),不帶 data-slot="rail"、不沿用 .st-bar/.af-tool,舞台的工具列規則碰不到它。
+   大小跟著畫面區寬(container 單位),手機外框內不會被放大;置中用 margin(rectOf 量不到 translate) */
+.A-player .pl-afhost { position: absolute; inset: 0; width: auto; height: auto; pointer-events: none; }
+.A-player .pl-afhost[hidden] { display: none; }
+.A-player .pl-tools { --pl-surface: #fff; --pl-soft: #f5f4ee; --pl-line: #e3e2da; --pl-text: #151713; --pl-main: #1b1a16; --pl-on-main: #fffdf8;
+  position: absolute; right: 0.5em; top: 0; bottom: 0; height: fit-content; margin: auto 0; display: flex; flex-direction: column; gap: 2px; padding: 3px; z-index: 5;
+  font-size: clamp(7px, 2.4cqw, 16px); color: var(--pl-text); background: var(--pl-surface); border: 1px solid var(--pl-line); border-radius: 26px; box-shadow: 0 4px 14px rgb(0 0 0 / 22%); pointer-events: none; }
+.A-player .pl-tool { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5em; width: 2.5em; height: 2.5em; min-width: 0; min-height: 0; padding: 0; margin: 0; color: var(--pl-text); background: transparent; border: 0; border-radius: 999px; white-space: nowrap; font: inherit; pointer-events: none; }
+.A-player .pl-tool svg { flex: none; width: 1.15em; height: 1.15em; }
+.A-player .pl-tool span { display: none; }
+.A-player .pl-tool[aria-expanded="true"]:not(.pl-tool-toggle) { color: var(--pl-on-main); background: var(--pl-main); }
+.A-player .pl-tools[data-expanded="true"] .pl-tool { width: auto; justify-content: flex-start; padding: 0 0.8em 0 0.7em; }
+.A-player .pl-tools[data-expanded="true"] .pl-tool span { display: inline; font-weight: 700; font-size: 0.82em; }
+.A-player .pl-tools[data-expanded="true"] .pl-tool-toggle svg { rotate: 180deg; }
+@media (prefers-color-scheme: dark) {
+  .A-player .pl-tools { --pl-surface: #22211d; --pl-soft: #2e2d28; --pl-line: #45433c; --pl-text: #f4f2ea; --pl-main: #f4f2ea; --pl-on-main: #1b1a16; }
+}
+/* 互動控制器膠囊:桌機升起的位置(進度條上方、水平置中);外層用 flex 置中,不用 translate */
+.A-player .pl-capwrap { position: absolute; left: 0; right: 0; bottom: 74px; display: flex; justify-content: center; pointer-events: none; }
+.A-player .pl-capwrap > * { }
+.A-player [data-pressed="true"] { filter: brightness(0.9); }
+/* 寬畫面(桌機):升起的膠囊;窄畫面(手機直拿):互動頁把控制器放進底下工具列(bareBar),控制列(進度條)改放在它上方 */
+.A-player .pl-bare { display: none; }
+.A-player.pl-narrow .pl-capwrap { display: none; }
+.A-player.pl-narrow .pl-bare { display: flex; --tool-h: 56px; }
+.A-player.pl-narrow .pl-vp { bottom: 56px; }
+/* 底部列字級/顏色:舞台會把演員字級放大、顏色繼承成淺色,真頁面是 15px 深色;這裡釘成和互動頁相同的值 */
+.A-player .pl-bare { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 15px; color: #1f1e1b; }
+.A-player .pl-bare button { font-family: inherit; }
+.A-player .pl-bare [class*="modes"] button { font-size: 13px; font-weight: 700; line-height: 1; }
+.A-player .pl-bare [class*="barRate"] > button { font-size: 15px; font-weight: 600; }
+/* 桌機:真播放器把播放鍵搬進中間的膠囊(modeHost)、字幕鈕隱藏;控制列只剩時間、倍速、全螢幕。窄版(手機)整列由 .phoneBare 規則隱藏,底部改用 bareBar */
+.A-player:not(.pl-narrow) .vp-row .vp-play, .A-player .vp-row .vp-cc { display: none; }
+/* 示範用 AI 面板:放在畫面區右側、右側工具列的左邊;字級與寬度都跟著畫面區寬(真面板約 480px 寬、16px 字)。面板裡的外觀吃 ai-assistant 的 .af-panel 規則。整個不可點 */
+.A-player .pl-aipanel { position: absolute; right: 4.5em; top: 24%; bottom: 74px; width: 50cqw; margin: 0; z-index: 4; font-size: max(7px, 2cqw); visibility: hidden; opacity: 0; }
+.A-player.pl-narrow .pl-aipanel { right: 3.5em; top: 38%; width: 78cqw; bottom: 100px; font-size: max(7px, 2.6cqw); }
+.A-player .pl-aipanel .af-chat-host { font-size: inherit; }
+.A-player .A-ai-assistant, .A-player .A-ai-assistant * { pointer-events: none !important; }
+
+/* controls:false:不畫下方控制列;畫面區(與基底)鋪滿整個畫面,面板往下延伸到畫面底。有基底時畫面區不留圓角,和真舞台基底的課程畫面(device 的螢幕裡鋪滿、由外框裁圓角)一樣 */
+.A-player[data-controls="off"] .pl-vp, .A-player[data-controls="off"] .pl-capwrap, .A-player[data-controls="off"] .pl-bare { pointer-events: none; }
+.A-player[data-controls="off"] .pl-aipanel { bottom: 5%; }
+.A-player[data-has-base] .pl-screen { border-radius: 0; }
+
+/* 假播放器的互動模式展示:橘色呼吸圈(.attend-ring,attend.css)疊在最上層;停下來等學員時,播放膠囊升起(互動頁 modeHost[data-raised])在畫面區下緣 */
+.A-player .attend-ring { z-index: 8; }
+.A-player .pl-capwrap [class*="stopBtn"] { pointer-events: none; }
+.A-player .pl-capwrap [class*="modeHost"][data-raised] { transform: translateY(-100px); }

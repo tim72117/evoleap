@@ -38,7 +38,7 @@ props 不是開放的:多餘的鍵被悄悄忽略。
 ```
 
 ## 8. 隱性依賴與危險點
-- 被包覆的演員要先載入:`load` 會掃整份腳本(含 ai-float 的 base)找出所有 ipad 的 `props.actor` 並載入。
+- 被包覆的演員要先載入:`load` 會掃整份腳本(含其他演員 props 內嵌的)找出所有 ipad 的 `props.actor` 並載入。
 - 字級由機身寬度決定(container query 單位);內容區比整個舞台窄,內容演員的版面要能適應。
 - 被包覆演員的鏡頭提示(autoFocus、cues)不轉發;虛擬滑鼠(cursor)會轉發。
 - 外框樣式與 `phone-frame` 各自獨立(沒有共用 CSS),改手機外框不會影響這裡。

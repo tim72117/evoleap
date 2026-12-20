@@ -887,6 +887,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       /** 見 try.ts 的 fill */
       fill: (i: number, send?: boolean): void => live?.fill(i, send),
       stage: (current: number | null, done: number[], held: boolean, note?: string): void => live?.stage(current, done, held, note),
+      // 對外的訊號:學員送出的任務做到哪('ai:state');別的演員在 cast 寫 listens 聽它(見 stageBridge.ts)
+      signals: (): Record<string, unknown> => ({ 'ai:state': live?.told() ?? null }),
       render(frame, ms) {
         // 學員自己操作中:畫面由 try.ts 畫
         if (live?.held()) return

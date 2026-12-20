@@ -1,0 +1,34 @@
+/* gemini 展示員(粗略外框):頂端星形 + 名稱、泡泡、圓角輸入條。顏色用 --gm-* 變數,深色看 .dark */
+.A-gemini { --gm-bg: #fff; --gm-soft: #f0f4f9; --gm-line: #dde3ea; --gm-text: #1f1f1f; --gm-dim: #5f6368; --gm-accent: #4b7bec; height: 100%; }
+.A-gemini.dark { --gm-bg: #1e1f20; --gm-soft: #2d2f31; --gm-line: #444746; --gm-text: #e3e3e3; --gm-dim: #9aa0a6; --gm-accent: #8ab4f8; }
+.A-gemini .gm-win { display: flex; flex-direction: column; height: 100%; min-height: 20em; color: var(--gm-text); background: var(--gm-bg); border: 1px solid var(--gm-line); border-radius: 1.6em; overflow: hidden; font-family: 'Google Sans', system-ui, sans-serif; }
+.A-gemini .gm-head { display: flex; align-items: center; gap: 0.5em; padding: 0.8em 3.4em 0.8em 1em; font-size: 1.05em; }
+.A-gemini .gm-star { color: var(--gm-accent); flex: none; }
+.A-gemini .gm-blink { animation: gm-blink 1s ease-in-out infinite; }
+@keyframes gm-blink { 50% { opacity: 0.25; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { .A-gemini .gm-blink { animation: none; } }
+.A-gemini .gm-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7em; padding: 0.4em 1em 1em; }
+.A-gemini .gm-msg { display: flex; gap: 0.5em; max-width: 92%; }
+.A-gemini .gm-user { align-self: flex-end; }
+.A-gemini .gm-user .gm-bubble { background: var(--gm-soft); padding: 0.6em 1em; border-radius: 1.2em 1.2em 0.3em 1.2em; }
+.A-gemini .gm-bot { align-self: flex-start; }
+.A-gemini .gm-bot .gm-bubble { padding: 0.1em 0; line-height: 1.6; }
+.A-gemini .gm-think { align-self: flex-start; color: var(--gm-dim); font-size: 0.92em; }
+.A-gemini .gm-chip { align-self: flex-start; display: inline-flex; gap: 0.6em; align-items: baseline; padding: 0.3em 0.8em; font-size: 0.88em; color: var(--gm-dim); border: 1px solid var(--gm-line); border-radius: 999px; }
+.A-gemini .gm-chip small { opacity: 0.8; }
+.A-gemini .gm-todos { margin: 0; padding: 0; list-style: none; font-size: 0.92em; color: var(--gm-dim); }
+.A-gemini .gm-todos li[data-state='done'] { text-decoration: line-through; }
+.A-gemini .gm-ask { align-self: stretch; padding: 0.8em 1em; background: var(--gm-soft); border-radius: 1em; }
+.A-gemini .gm-ask pre { margin: 0.5em 0 0; font-size: 0.85em; white-space: pre-wrap; }
+.A-gemini .gm-opts { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 0.7em; }
+.A-gemini .gm-opt { padding: 0.3em 1em; border: 1px solid var(--gm-line); border-radius: 999px; }
+.A-gemini .gm-opt.on { color: var(--gm-bg); background: var(--gm-accent); border-color: var(--gm-accent); }
+.A-gemini .gm-ask.pending .gm-opt[data-t] { cursor: pointer; }
+.A-gemini .gm-dock { padding: 0.6em 0.8em 0.8em; }
+.A-gemini .gm-input { display: flex; align-items: center; gap: 0.6em; min-height: 3em; padding: 0.3em 0.5em 0.3em 1.2em; background: var(--gm-soft); border-radius: 999px; }
+.A-gemini .gm-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.A-gemini .gm-placeholder { color: var(--gm-dim); }
+.A-gemini .gm-typed:not(:empty) + .gm-placeholder { display: none; }
+.A-gemini .gm-send { flex: none; width: 2.2em; height: 2.2em; display: grid; place-items: center; border-radius: 50%; color: var(--gm-dim); }
+.A-gemini .gm-send.on { color: var(--gm-bg); background: var(--gm-accent); }
+.A-gemini .gm-send[data-t] { cursor: pointer; }

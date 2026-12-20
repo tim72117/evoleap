@@ -43,22 +43,42 @@ export function demoSpeech(plan: DemoPlan, at: number, durations: Record<string,
 }
 
 /** 照清單順序把動作套到演員的狀態上,演員不會的、狀態對不上的在載入時就報出來(指出項目 id) */
-export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string, keep = false, scenes: DemoScene[] = []): void {
-  const cast = script.cast?.[actor]
-  const def = cast && ACTORS[cast.actor]
-  if (!def?.init || !def.apply) throw new Error(`${where}:demo 的演員「${actor}」不能示範(要有狀態)`)
+export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: string, where: string, keep = false, scenes: DemoScene[] = [], withIds: readonly string[] = []): void {
+  const defOf = (id: string) => ACTORS[script.cast?.[id]?.actor ?? '']
+  const def = defOf(actor)
+  if (!script.cast?.[actor] || !def?.init || !def.apply) throw new Error(`${where}:demo 的演員「${actor}」不能示範(要有狀態)`)
+  // 動作屬於誰:寫了 on 就是那一位(只能是 focus 或 stage.with 的演員),沒寫就是 focus
+  const ownerOf = (step: Record<string, unknown>): string => {
+    const on = step.on
+    if (on === undefined) return actor
+    if (typeof on !== 'string' || (on !== actor && !withIds.includes(on))) throw new Error(`「on」寫的演員「${String(on)}」不是 stage.focus「${actor}」也不在 stage.with(${withIds.join('、') || '沒有'})裡`)
+    return on
+  }
   for (const sc of scenes) for (const a of [sc.initial ?? []].flat()) {
     const { at: _at, ...step } = a as Record<string, unknown>
-    if (!def.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 initial ${JSON.stringify(step)}:「${actor}」沒有這個動作`)
+    if ('layout' in step || 'spotlight' in step) continue
+    const who = ownerOf(step)
+    if (!defOf(who)?.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 initial ${JSON.stringify(step)}:「${who}」沒有這個動作`)
   }
-  // keep:動作接在學員做過的狀態上,做不到就跳過,這裡只檢查演員會不會這個動作
-  simulateDemo<unknown>(
+  // keep:動作接在學員做過的狀態上,做不到就跳過,這裡只檢查演員會不會這個動作;每位演員各自一份狀態
+  const states: Record<string, unknown> = {}
+  const init = (): void => {
+    for (const id of [actor, ...withIds]) {
+      const d = defOf(id)
+      states[id] = d?.init ? d.init((script.cast[id].props ?? {}) as never) : undefined
+    }
+  }
+  simulateDemo<void>(
     demo,
-    () => def.init!((cast.props ?? {}) as never),
-    (state, step) => {
-      const kind = def.kinds.find((k) => k in step)
-      if (!kind) throw new Error(`「${actor}」沒有這個動作`)
-      return keep ? state : def.apply!(state as never, kind as never, step as never)
+    init,
+    (_state, step) => {
+      // 舞台層級的 layout / spotlight(版位與聚光)不是演員的動作,由舞台演(stage.react),這裡不檢查演員
+      if ('layout' in step || 'spotlight' in step) return
+      const who = ownerOf(step as Record<string, unknown>)
+      const d = defOf(who)
+      const kind = d?.kinds.find((k) => k in step)
+      if (!kind) throw new Error(`「${who}」沒有這個動作`)
+      if (!keep && d.apply) states[who] = d.apply(states[who] as never, kind as never, step as never)
     },
     where,
   )

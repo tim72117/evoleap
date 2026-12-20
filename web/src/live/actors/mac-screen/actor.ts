@@ -1,5 +1,5 @@
 // 演員 mac-screen:擬真的 macOS 桌面畫面(選單列、桌布、Dock、桌面上的檔案圖示),沒有視窗。
-// ai-float 沒指定基底時預設用它;也可以當一般演員放在腳本裡,表示「學員的電腦桌面」。
+// 可以當一般演員放在腳本裡,表示「學員的電腦桌面」。
 // 全部用 CSS 與內嵌 SVG 畫,沒有圖檔,也沒有任何 Apple 的圖樣或桌布;沒有 CSS animation/transition,畫面只由狀態決定。
 // 字級與尺寸全用 em,根字級由容器寬高(container query 單位)決定:寬畫面照 flat 安全區放大到 17px,手機縮到 11px;
 // 容器 ≤ 640px 時整個畫面變成手機(狀態列、動態島、App 圖示格、底部 Dock、Home 指示條)。
@@ -105,7 +105,7 @@ export function dockOf(props: MacScreenProps): { app: string; running: boolean }
 const actor = defineActor<Kind, MacScreenStep, MacScreenProps, MacScreenState, Target>({
   name: 'mac-screen',
   kinds: KINDS,
-  // 當基底時鋪滿 ai-float 的畫面,尺寸全用 em,不是固定舞台尺寸的演員
+  // 當基底(舞台 base 版位)時鋪滿畫面,尺寸全用 em,不是固定舞台尺寸的演員
   page: true,
   init(props) {
     if (props.wallpaper !== undefined && !WALLPAPERS.includes(props.wallpaper)) fail(`wallpaper 要是 ${WALLPAPERS.join('、')} 其中之一`)

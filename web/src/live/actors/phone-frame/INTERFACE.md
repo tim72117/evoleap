@@ -34,7 +34,7 @@
 ```
 
 ## 8. 隱性依賴與危險點
-- 被包覆的演員要先載入:`load` 會掃整份腳本(含 ai-float 的 base)找出所有 phone-frame 的 `props.actor` 並載入。
+- 被包覆的演員要先載入:`load` 會掃整份腳本(含其他演員 props 內嵌的)找出所有 phone-frame 的 `props.actor` 並載入。
 - 外框用 em,字級由外面決定;機身高度用滿容器、比例約 9:19,內容區會比整個舞台窄。
 - 被包覆演員的鏡頭提示(autoFocus、cues)不轉發;虛擬滑鼠(cursor)會轉發。
 

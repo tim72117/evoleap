@@ -10,7 +10,7 @@ import l02 from '../../../../server/internal/store/storetest/fixture/live/l0/0.2
 import { withL02Moments } from './l0-0.2'
 import intro from '../../../../server/internal/store/storetest/fixture/live/l0/0.intro.json'
 import { withL0IntroMoments } from './l0-intro'
-import { checkInteract, expandAnswers, momentsOf, collapsedParts, staticScript, withoutAnswer, type Answer, spotId, untilReached } from './scene'
+import { checkInteract, checkOperable, checkWith, pressOwner, expandAnswers, momentsOf, collapsedParts, staticScript, withoutAnswer, type Answer, spotId, untilReached } from './scene'
 
 const script = {
   title: 't',
@@ -331,6 +331,61 @@ describe('序章的互動版', () => {
 
   it('原本的腳本改了位置時,找不到就丟錯', () => {
     expect(() => withL0IntroMoments({ ...base, steps: base.steps.slice(0, 5) })).toThrow('l0-intro.ts')
+  })
+})
+
+describe('stage.with(靜態舞台多位頂層演員)', () => {
+  const kindsOf = (id: string): readonly string[] => (id === 'pl' ? ['seek', 'jump'] : id === 'ed' ? ['open'] : ['aiOpen'])
+  const script = {
+    cast: { ws: { actor: 'ai-assistant', place: 'full' }, ed: { actor: 'editor', place: 'full', hidden: true }, pl: { actor: 'player', place: 'right', hidden: true }, other: { actor: 'notes' } },
+    steps: [
+      { show: 'ws' },
+      { on: 'pl', seek: { to: 0.5 }, narration: '旁白' },
+      { open: 'a.md' },
+      { aiOpen: 'x' },
+      { layout: { place: { pl: { slot: 'full' } } } },
+      { on: 'other', say: '別人' },
+      { id: 'p1', checkpoint: 't', options: [{ label: 'ok', steps: [] }] },
+    ],
+  } as unknown as StageScript
+  const stepsOf = (out: StageScript) => out.steps as unknown as Record<string, unknown>[]
+
+  it('with 的演員一起載入:cast 鋪滿、保留 hidden,他們的動作與自己的 show/on 都留著', () => {
+    const out = staticScript(script, {}, 'p1', 'ws', ['aiOpen'], [{ id: 'pl', kinds: kindsOf('pl') }, { id: 'ed', kinds: kindsOf('ed') }])
+    expect(Object.keys(out.cast)).toEqual(['pl', 'ed', 'ws'])
+    expect(out.cast.pl.place).toBe('full')
+    expect(out.cast.pl.hidden).toBe(true)
+    expect(out.cast.ws.hidden).toBe(false)
+    const steps = stepsOf(out)
+    expect(steps.map((s) => s.show ?? s.on ?? Object.keys(s)[0])).toEqual(['ws', 'pl', 'open', 'aiOpen'])
+    expect(steps.every((s) => !('narration' in s))).toBe(true)
+  })
+  it('沒寫 with(預設)和原本逐值相同:只有 focus 一位', () => {
+    const out = staticScript(script, {}, 'p1', 'ws', ['aiOpen'])
+    expect(Object.keys(out.cast)).toEqual(['ws'])
+    expect(stepsOf(out).map((s) => s.show ?? Object.keys(s)[0])).toEqual(['ws', 'aiOpen'])
+  })
+  it('checkWith:要在演員表、不重複、不含 focus', () => {
+    const ok = { focus: 'ws', with: ['pl', 'ed'] }
+    expect(() => checkWith(ok, ['ws', 'pl', 'ed'], 'x')).not.toThrow()
+    expect(() => checkWith({ focus: 'ws', with: [] }, ['ws'], 'x')).toThrow('清單')
+    expect(() => checkWith({ focus: 'ws', with: ['nope'] }, ['ws'], 'x')).toThrow('不在演員表')
+    expect(() => checkWith({ focus: 'ws', with: ['pl', 'pl'] }, ['ws', 'pl'], 'x')).toThrow('重複')
+    expect(() => checkWith({ focus: 'ws:panel', with: ['ws'] }, ['ws'], 'x')).toThrow('focus')
+  })
+  it('checkWith 連 stage.operable 一起檢查:要在 stage.with 裡、不重複、至少一位', () => {
+    expect(() => checkWith({ focus: 'ws', with: ['pl', 'ed'], operable: ['pl'] }, ['ws', 'pl', 'ed'], 'x')).not.toThrow()
+    expect(() => checkOperable({ focus: 'ws', with: ['pl'], operable: [] }, 'x')).toThrow('清單')
+    expect(() => checkOperable({ focus: 'ws', with: ['pl'], operable: ['ed'] }, 'x')).toThrow('不在 stage.with')
+    expect(() => checkOperable({ focus: 'ws', with: ['pl'], operable: ['pl', 'pl'] }, 'x')).toThrow('重複')
+    expect(() => checkOperable({ focus: 'ws', with: ['pl'] }, 'x')).not.toThrow()
+  })
+  it('pressOwner:focus 與 stage.operable 的 with 演員可操作,其他 with 演員只是背景', () => {
+    expect(pressOwner(undefined, 'ws')).toBe('ws')
+    expect(pressOwner('ws', 'ws', ['ed'])).toBe('ws')
+    expect(pressOwner('ed', 'ws', ['ed'])).toBe('ed')
+    expect(pressOwner('pl', 'ws', ['ed'])).toBeUndefined()
+    expect(pressOwner('pl', 'ws')).toBeUndefined()
   })
 })
 

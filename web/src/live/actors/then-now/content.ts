@@ -8,7 +8,7 @@ export type Seg = [cls: 't' | 'a' | 'p' | 's' | 'x', text: string]
 export type TestItem = { name: string; ok: boolean; why?: string; /** 沒寫的是不開畫面的測試 */ at?: string }
 export type TestFix = { file: string; how: string; before: readonly string[]; remove: string; add: readonly string[]; after: readonly string[]; done: string }
 export type TestRun = { how: string; items: readonly TestItem[]; summary: string; each: number; stopOnFail?: boolean; fix?: TestFix }
-export type Chunk = { name: string; lines: readonly string[]; tests?: TestRun; /** 這段測試在 ai-float 的 VS Code 面板(editor 的 terminal)裡跑,左邊不畫測試區、也不畫「下一步」(按鈕在面板裡) */ tool?: boolean; ms?: number; edits?: boolean; chat?: ChatStage }
+export type Chunk = { name: string; lines: readonly string[]; tests?: TestRun; /** 這段測試在 VS Code 面板(editor 的 terminal)裡跑,左邊不畫測試區、也不畫「下一步」(按鈕在面板裡) */ tool?: boolean; ms?: number; edits?: boolean; chat?: ChatStage }
 
 /** 預覽:用共通的 browser 演員顯示網頁素材(src/content/live/<課程>/site/<版本>/),這裡只寫「什麼時候顯示哪一個版本」 */
 export interface PreviewProps {
@@ -42,7 +42,7 @@ export interface WriteProps {
   /** 「後來」依序的五段(階段名稱):問 AI、貼上存檔打開、手點測試、把問題貼回去問、修正後再貼再點 */
   frame: [string, string, string, string, string]
   hand: HandProps
-  /** "tool":以前手寫程式那一段的編輯器由外框 ai-float 的獨立工具(editor,VS Code 風格)畫,這裡只留預覽;測試那幾段仍用左邊工作區。沒寫就自己畫編輯器(原本的樣子) */
+  /** "tool":以前手寫程式那一段的編輯器由舞台上獨立的 editor 演員(VS Code 風格)畫,這裡只留預覽;測試那幾段仍用左邊工作區。沒寫就自己畫編輯器(原本的樣子) */
   editor?: 'tool'
   /** 互動模式(學員自己按):「後來」裡由 AI 面板推進的段(從 1 數起),這幾段不出現「下一步」按鈕 */
   viaAi?: number[]
@@ -63,7 +63,7 @@ export interface FixProps {
   /** 「現在」AI 做的幾件事(進度列) */
   aiSteps: string[]
 }
-/** 「後來」在 then-now 這一側(編輯器與預覽)要的資料;聊天內容本身由腳本的 ai 步驟與 ai-float 的 claude-desktop(Chat 分頁)演出 */
+/** 「後來」在 then-now 這一側(編輯器與預覽)要的資料;聊天內容本身由腳本的 ai 步驟與 ai-assistant 的展示員 claude-desktop(Chat 分頁)演出 */
 export interface ChatProps {
   /** 第一版少了的那一行(用行內容的一部分指認);修正就是補上這一行和它的下一行。程式本身用 write.chunks[0].lines */
   guard: string

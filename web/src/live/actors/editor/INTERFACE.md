@@ -4,11 +4,11 @@
 
 ## 1. 用途
 
-通用程式碼編輯器:檔案分頁、行號、程式碼區,依副檔名上色(html、css、js)。演出「自己一行一行寫程式」(`type`、`paste`、`write` 手打)與「AI 補全」(`suggest`、`accept`)。兩種外觀:原本的深色視窗(舞台用),和 `look: "vscode"`(VS Code 風格的小面板,給 ai-float 的獨立工具用,見 `../ai-float/INTERFACE.md` 的 `tools[].actor`)。程式與課程內容全由腳本 props 傳入,演員不含課程字串(「打開一個檔案開始寫程式」是預設提示字,可用 `empty` 換掉)。
+通用程式碼編輯器:檔案分頁、行號、程式碼區,依副檔名上色(html、css、js)。演出「自己一行一行寫程式」(`type`、`paste`、`write` 手打)與「AI 補全」(`suggest`、`accept`)。兩種外觀:原本的深色視窗(舞台用),和 `look: "vscode"`(VS Code 風格的小面板,給舞台 panel 版位的工具面板用)。程式與課程內容全由腳本 props 傳入,演員不含課程字串(「打開一個檔案開始寫程式」是預設提示字,可用 `empty` 換掉)。
 
 ## 2. 使用概況(2026-12-17,`props.git` 是 2026-12-18 新增,launch 0.3 用)
 
-2026-12-17 本機資料庫:舞台上直接當演員的老用法是 `open`、`type`、`paste`、`suggest`、`accept`(L2 4.1、`web/0.2.json` 等);`look: "vscode"` 與 `write` 只有 `l0/0.intro.json`(software 1.1)的 ai-float 工具用。
+2026-12-17 本機資料庫:舞台上直接當演員的老用法是 `open`、`type`、`paste`、`suggest`、`accept`(L2 4.1、`web/0.2.json` 等);`look: "vscode"` 與 `write` 只有 `l0/0.intro.json`(software 1.1)的工具面板用。
 
 ## 3. props(登場設定)
 
@@ -21,7 +21,7 @@
 | `draft` | `{ file, lines[], hand? }` | 無 | 否 | 實驗 | `write` 要打的程式;`file` 是檔名(一開始就開著、空白)、`lines` 每一行、`hand` 同 then-now 的 `write.hand`(`missed`、`wrong`、`breaks`;沒寫就是一路打完)。缺 `file` 或 `lines` → init 丟錯 |
 | `status` | `{ left?, right? }` | 不畫狀態列 | 否 | 實驗 | `look: vscode` 的狀態列字句,`{lines}`(目前行數)、`{ln}`(游標行)、`{col}`(游標欄)會填入,由腳本決定要寫什麼(「寫了 {lines} 行」之類) |
 | `plays` | `{ 名稱: { lead?, scale?, events[] } }` | `{}` | 否 | 實驗 | 命名的示範,動作 `play` 演。事件 `{ at, ms?, mouse?, text?, saved?, opened?, mark? }`:`at`(play 自己的時間)那一刻把檔案換成 `text`(字串,或 `{ draft: true, omit?: "行內容的一部分" }` = draft 全部或略過某行)、存檔/打開狀態、標出一行(`mark`,行內容的一部分,`null` 取消);`mouse`(`code`｜`save`｜`open`)是 `[at, at+ms)` 滑鼠移過去、70% 處按下。實際時間 = `lead` + `scale` × play 時間 |
-| `terminal` | `{ title?, button?: { label, press }, runs: { 名稱: TestRun } }` | 無 | 否 | 實驗 | `look: vscode`:底部終端機。`runs` 的格式同 then-now 的 `TestRun`(how、items、summary、each、stopOnFail、fix),動作 `run` 演一遍(失敗後有 fix 會停一下、改程式、重跑);`button` 是還沒跑時的「▶ 執行」按鈕,只在互動頁出現,按下去等於按 `press` 這個名稱(ai-float 會轉給基底) |
+| `terminal` | `{ title?, button?: { label, press }, runs: { 名稱: TestRun } }` | 無 | 否 | 實驗 | `look: vscode`:底部終端機。`runs` 的格式同 then-now 的 `TestRun`(how、items、summary、each、stopOnFail、fix),動作 `run` 演一遍(失敗後有 fix 會停一下、改程式、重跑);`button` 是還沒跑時的「▶ 執行」按鈕,只在互動頁出現,按下去等於按 `press` 這個名稱 |
 | `buttons` | `{ save?, open? }`(各 `{ label, done }`) | 無 | 否 | 實驗 | `look: vscode`:分頁列右邊的「存檔」「打開」兩顆示意按鈕,`saved`/`opened` 為真時顯示 `done` 字(例如「已存檔」「重新整理」),給 `play` 的滑鼠點;沒寫就不畫 |
 | `empty` | string | 打開一個檔案開始寫程式 | 否 | 實驗 | 還沒打開檔案時的提示字 |
 | `git` | `{ commits?, work?, ignore?, view?, name? }` | 無 | 否 | 實驗 | `look: vscode` 的 Git 畫面(2026-12-18 新增,見第 3.1 節)。`commits`、`work`(`M`、`U`、`D`)、`ignore` 同 fc2-git 的起始設定;`view`:一開始的視圖(`files`｜`scm`｜`graph`,預設 `scm`);`name`:專案資料夾名(檔案總管標題與終端機提示字,沒寫用 `project`,再沒有就是 `project`)。不是 `look: vscode`、或同時寫 `draft`、`terminal.runs` → init 丟錯 |
@@ -35,7 +35,7 @@
 - `graph` Git 圖表:左邊線與點(每個分支一條線、最新的 commit 在最上面、HEAD 的點外圈白色),右邊訊息、分支與標籤(chip)、短雜湊;有未提交的變更時最上面多一列虛線點。
 - 底部終端機(有 `git` 就一直顯示):腳本用動作 `term` 打指令,學員自己也可以打(`git status`、`git add`、`git commit -m`、`git restore --staged`、`git log`、`git check-ignore`、`echo 規則 >> .gitignore`、`cat .gitignore`、`ls`、`clear`、`help`,解析在 `web/src/gitPractice/terminal.ts`);學員打的接在腳本打過的後面。
 
-學員的操作(按列上的小按鈕、「✓ 提交」、活動列、終端機裡會改狀態的指令)都走 `press`(`data-t` 為 `git:<動作>:<參數>` 與 `ed:view:<視圖>`),editor 判斷做得了才回傳動作,做不了在側欄的提示列顯示原因(例如「暫存區是空的,先 add」);add 不該存的檔照做、但提示列提醒。放在 ai-float 的獨立工具裡時,ai-float 把它轉成 `{ "tool": { "代號": 動作 } }`。固定介面文字(「原始檔控制」「變更」「已暫存的變更」「還原」「提交」「檔案總管」「Git 圖表」「終端機」)寫死中文。
+學員的操作(按列上的小按鈕、「✓ 提交」、活動列、終端機裡會改狀態的指令)都走 `press`(`data-t` 為 `git:<動作>:<參數>` 與 `ed:view:<視圖>`),editor 判斷做得了才回傳動作,做不了在側欄的提示列顯示原因(例如「暫存區是空的,先 add」);add 不該存的檔照做、但提示列提醒。動作直接回給這位演員(舞台補 `on`)。固定介面文字(「原始檔控制」「變更」「已暫存的變更」「還原」「提交」「檔案總管」「Git 圖表」「終端機」)寫死中文。
 
 ## 4. 動作(kinds / steps)
 
@@ -61,7 +61,7 @@
 
 上面 git 動作的語意與 fc2-git 同名動作一模一樣(`../fc2-git/core.ts` 的 `applyCore`)。
 
-`write` 的畫面是進度的純函式(共用 `../then-now/handEdit.ts` 的 `handFrame`):一段一段打、段落間停一下、漏掉的行之後用滑鼠點回去補、寫錯的行刪掉重打。跟著 ai-float 的基底動作 `sync` 時,畫面的進度來自基底那一步,所以 `lead`、`tail` 要和基底那一步的前後停留一致(then-now 的 handwrite 是 240、1440,`cps`、`pause` 也要一樣)。
+`write` 的畫面是進度的純函式(共用 `../then-now/handEdit.ts` 的 `handFrame`):一段一段打、段落間停一下、漏掉的行之後用滑鼠點回去補、寫錯的行刪掉重打。同步演出時,畫面的進度來自基底那一步,所以 `lead`、`tail` 要和基底那一步的前後停留一致(then-now 的 handwrite 是 240、1440,`cps`、`pause` 也要一樣)。
 
 ## 5. 目標(targets)
 

@@ -119,7 +119,7 @@
    - 接手時用 `starts` 依序對應 flows 的第 k 個 tool/edit/say/todos/ask 事件(`try.ts:168`、`:216`),講解的順序或數量與 flows 不同會接錯位;`thinking` 不算(不在 flows,`:107`)。
    - `checkTry` 規定每個任務 flows 要有 ask/accept/plan/auto 四種,流程內只能用 tool/edit/say/todos/ask,且任何步驟都不能出現 `select` 鍵(`try.ts:104-109`)。
    - `then`(`try.ts:10`、`:228-239`)不在 README 說明:用 DOM 找 `.slot` 內 `[data-t="…"]` 的按鈕並 `click()`,依賴外殼(env-tabs / 播放頁)的 DOM;目前沒有腳本用。`blank` 同。
-   - 往外送 `ai:state` 事件(`try.ts:248`),env-tabs 與 ai-float 接收(`env-tabs/actor.ts:241`、`ai-float/actor.ts:384`)。
+   - 往外送 `ai:state` 事件(`try.ts:248`),env-tabs 與 ai-assistant 接收。
    - `fill`/`stage` 是掛在 mount 回傳物件上的額外方法,供 env-tabs 呼叫(`actor.ts:864-866`),不屬於腳本介面。
 8. **介面文字有一部分寫死、換 `lang` 不會變**:標題列分頁 `Chat/Cowork/Code`(`:462`)、窗欄文字(`:492-506`,含假數字 `+262`、`−8`、`19%`、`39 finished`)、側欄選單 `MENU_ITEMS`(`:260`)、帳號 `evoleap`(`:469`)、`try.ts` 的模式選單與標題(`:21-26`、`:48`、`:70`)、`NO_ANSWER`「沒有回答」(`try.ts:19`)。`labels` 只能換 new/recent/placeholder/thinking 四個。
 9. **預設值含產品資訊**:`model` 預設 `Opus 5.5`(`:196`)、`folder` 預設 `~/projects/demo`(`:194`)。不寫時會出現,不是中性空狀態(檢查清單第 3 項)。
@@ -127,7 +127,7 @@
 11. **動作名稱與其他演員撞名**:`say`(person)等動作名稱撞名。同腳本有兩個以上會的演員時每步要 `on`(`stage.ts:395`)。腳本 `l0/0.0-tools` 有 2 個 claude-desktop,靠 cast 代號 `claude`(及 `login`)區分。
 12. **tool 名稱**:圖示只有 Read、Write、Edit、Bash、Grep、Glob、WebFetch、WebSearch(`:210`);`lang` 檔 `tools` 對照表翻譯動詞,不在表中原樣顯示(`:545`)。`tone` 只認 `"err"`,其他值當成功(`:542`)。
 13. **thinking 的狀態只在動作進行中出現**:`p>=1` 後消失(`:659-662`),旁白比 1500ms 長時多出來的時間沒有思考中字樣。
-14. **被別的演員引用**:ai-float 把它當 AI 面板(`ai.looks` 的 `chat: true` 就地切 Chat 分頁);異動 kinds / props 會連動。
+14. **被別的演員引用**:ai-assistant 的展示員 claude 用它畫 AI 面板;異動 kinds / props 會連動。
 15. **課程資訊檢查**(總綱第 7 節):程式與 CSS 沒有課程、人名字串,沒有依 cast 代號或課程分支;名稱不含課程編號;文字由腳本傳入。未通過項目:固定標籤無法用 props 換語言(第 8 點);預設值含產品資訊(第 9 點);帳號 `evoleap` 固定在程式裡。
 
 ## 9. 異動紀錄

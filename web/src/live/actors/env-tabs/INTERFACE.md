@@ -16,7 +16,7 @@ env-tabs 自己只做:分頁清單與切換(`pane`)、把每一步轉給對應�
 - 用到 env-tabs 的腳本 194 份(排除 tech-news 後同為 194),cast 項數 194(cast 代號固定寫 `ws`,見第 8 節)。
 - `stats.json` 只算腳本頂層 `steps`:39 步(`click` 32、`site` 7)。**實際上絕大部分動作寫在互動點的 `demo[].do[]` 裡**(帶 `env`),`stats.json` 沒有計入;自行遞迴統計(未去重,數字為「步」):click 約 1700、user 459、say 450、tool 約 700、edit 約 290、thinking 259、state 237、scroll 334、site 250、choose 190、todos 118、fill 71、width 32、receive 35、reply 13、type 約 40、pane 27、go 10、reload 5、newSession 約 19、mode 18、modeMenu 4、print 約 9、secret 3。
 - 各動作用到的腳本份數(去重):user 170、say 170、click 167、thinking 154、tool 153、state 148、edit 125、ask 94、choose 92、scroll 81、site 69、todos 49、fill 26、newSession 16、type 16、receive 16、mode 13、reply 11、width 11、pane 5、modeMenu 4、print 4、reload 3、session 3、go 2、secret 2;**menu、fork、tell、panel、remote、clear、restart 在 env-tabs 腳本中 0 份**。
-- props:`tabs` 194(分頁:AI 約 177、browser 約 211、terminal 21、chat 16;browser 分頁帶 `look: "board"` 2 個)、`runs` 1、`stages` 2、`bar` 0、`float` 0(由 ai-float 傳入)。
+- props:`tabs` 194(分頁:AI 約 177、browser 約 211、terminal 21、chat 16;browser 分頁帶 `look: "board"` 2 個)、`runs` 1、`stages` 2、`bar` 0、`float` 0(內部)。
 - 腳本只用到的目標:`focus: "ws"`(整個演員,317 處)與 `ws:section:*`(16 處,轉給網頁分頁)。
 
 ## 3. props(登場設定)
@@ -27,7 +27,22 @@ env-tabs 自己只做:分頁清單與切換(`pane`)、把每一步轉給對應�
 | `runs` | `{ 代號: Step[] }` | 無 | 否 | 實驗 | 學員按了才演的示範;每步要有 `env`。網頁素材用 `data-bw-press="et:run:代號"` 觸發 | `actor.ts:161-162`、`plan.ts:34-37`、`actor.ts:398-402` |
 | `stages` | `{ key, tab?, task?, run? }[]` | 無 | 否 | 實驗 | 主幹步驟(順序即主幹順序);網頁分頁寫 `data-bw-stage="key"` 就走到這一步 | `plan.ts:41-59`、`actor.ts:203-228` |
 | `bar` | boolean | `true` | 否 | 實驗 | `false` = 不排分頁列(腳本自己用 `pane` 切);只是 `hidden`,分頁按鈕仍在 DOM | `actor.ts:38`、`actor.ts:159` |
-| `float` | string[] | 無 | 否 | 實驗(內部) | 由 ai-float 傳入,腳本不要寫:這些分頁改成浮在第一頁上的面板 | `actor.ts:179-185` |
+| `float` | string[] | 無 | 否 | 實驗 | 這些分頁不排頁籤,改成浮在第一頁上的面板(面板那一層標 `data-layer="<分頁代號>"`);按鈕由舞台畫:cast 寫 `tool` 清單,每顆一個 `pane`(見下方範例) | `actor.ts:179-185` |
+
+**`float` 範例**(終端機與檔案兩個分頁浮在第一頁上,工具列各一顆按鈕;`when` 輪到用時呼吸、`show` 看得到才顯示按鈕、`panelShow` 看得到才畫面板,選擇器都是選填,在整個 cast 畫面上找):
+
+```json
+"cast": {
+  "ws": {
+    "actor": "env-tabs",
+    "props": { "tabs": [ { "id": "web", "label": "網頁", "view": "browser", "site": "…" }, { "id": "term", "label": "終端機", "view": "terminal" }, { "id": "files", "label": "檔案", "view": "terminal" } ], "float": ["term", "files"] },
+    "tool": [
+      { "label": "終端機", "icon": "terminal", "pane": "term", "when": ".go-run", "show": ".site-ready" },
+      { "label": "檔案", "icon": "folder", "pane": "files", "panelShow": ".site-ready" }
+    ]
+  }
+}
+```
 
 `tabs[]` 各項的鍵(`tabProps` 拿掉 `id`、`label`、`view`,其餘原封不動轉給子演員,`actor.ts:76-81`;工具不檢查巢狀鍵):
 
@@ -153,7 +168,7 @@ env-tabs 自己只做:分頁清單與切換(`pane`)、把每一步轉給對應�
 8. **cast 代號全部是 `ws`**:194 份腳本的 env-tabs 代號都是 `ws`;程式沒有依代號分支(只比對 `actor === 'env-tabs'`,`../../studio/interactive/scene.ts:179`、`StaticActor.tsx:272`),屬慣例。
 9. **`ads-console` 註解與程式不符**:`../ads-console/actor.ts:3` 寫「分頁寫 `"view": "ads"`」,但 `viewOf` 只認 4 種 view,會丟錯(`plan.ts:7`);沒有腳本使用。(待確認:是進行中的改動還是註解過時。)
 10. **固定介面文字寫死中文**:`'切換環境'`、`'點這裡挑要交代的事'`、`'這一步換你：到「終端機」分頁打指令'`、`'點這裡挑指令'`、`'送出指令'`(`actor.ts:159`、`:213`、`:264`、`:276`)無法用 props 換語言(總綱第 7 節第 4 項);沒有課程個別資訊、演員名稱不含課程編號、沒有依課程分支的程式。
-11. **`float` 由 ai-float 傳入**:ai-float 目前在改動中,`float`、`tools` 的行為以 ai-float 為準(`actor.ts:179`)。
+11. **`float` 搭配 cast 的 `tool` 清單用**(舞台畫按鈕,按下去交給演員 `press('tool:pane:<分頁>')` 切分頁、`toolState(分頁)` 回報開著沒)。
 12. **stats.json 低估**:頂層 `steps` 只有 39 步,實際動作在 `demo[].do[]`、`runs[]`;異動 env-tabs 或其子演員前,要遞迴找 `env` 欄位才找得全受影響的腳本。
 
 ## 9. 異動紀錄

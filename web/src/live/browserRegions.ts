@@ -8,19 +8,28 @@
 //   { "actor": "browser", "props": { "region": "page",     …browser 的 props } }    → browser(單純的網頁視窗)
 //   { "actor": "browser", "props": { …沒寫 region } }                                → browser,完全照舊
 //
-// 改寫在 cast 與其他演員 props 裡內嵌的演員設定(ai-float 的 base / tools、phone-frame 包覆的演員)都會處理。
-// 舊名稱 env-tabs / devtools / ads-console 仍可直接寫,行為不變(別名);這份改寫只處理「browser + region」。
+// 改寫在 cast 與其他演員 props 裡內嵌的演員設定(phone-frame 等包覆演員的 props)都會處理。
+// 舊名稱 env-tabs / ads-console 仍可直接寫,行為不變(別名);devtools 已經併入 browser(2026-12-20):
+// 它的實作搬到 actors/browser/devtools/,腳本直接寫 { "actor": "devtools" } 會報錯,要寫 browser + region: "devtools"
+// (actors/lazy.ts 只讓 ensureActors 載得到區域實作,演員展示頁不再列它)。
 // check-script-interface.mjs 有一份同樣規則的實作(它是 mjs 不能 import 這裡),browserRegions.test.ts 檢查兩邊一致。
 
 /** region 對應的實際演員 */
 export const BROWSER_REGIONS = { page: 'browser', tabs: 'env-tabs', devtools: 'devtools', console: 'ads-console' } as const
 export type BrowserRegion = keyof typeof BROWSER_REGIONS
 
+/** 已經併入 browser 的演員名稱:腳本不能再直接寫,要改寫成 browser + region(對應的區域名稱) */
+export const MERGED_INTO_BROWSER = { devtools: 'devtools' } as const
+
 type Spec = { actor?: unknown; props?: unknown }
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** 一筆演員設定({ actor, props }):是 browser 且寫了 props.region 才改寫,其餘原樣回傳(同一個物件) */
 export function resolveBrowserSpec<T extends Spec>(spec: T): T {
+  if (typeof spec.actor === 'string' && spec.actor in MERGED_INTO_BROWSER) {
+    const region = MERGED_INTO_BROWSER[spec.actor as keyof typeof MERGED_INTO_BROWSER]
+    throw new Error(`演員「${spec.actor}」已經併入 browser:請改寫成 { "actor": "browser", "props": { "region": "${region}", …原本的 props } }`)
+  }
   if (spec.actor !== 'browser' || !isObject(spec.props) || !('region' in spec.props)) return spec
   const { region, ...rest } = spec.props
   if (typeof region !== 'string' || !(region in BROWSER_REGIONS)) {

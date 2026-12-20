@@ -92,3 +92,50 @@
 /* 整課 live 的舞台(data-all-live):一律不蓋手勢層,點哪裡就是哪裡;不靠 :has,免得瀏覽器晚一步才套用 */
 .vp[data-all-live] .vp-hit,
 .vp[data-free-press]:has(.slot:not([style*='visibility: hidden']) [data-live]) .vp-hit { pointer-events: none; }
+
+/* 右側浮動工具列(舞台擁有,見 stageToolbar.ts):一條垂直置中的膠囊,預設只有圖示,展開(data-expanded)顯示文字。
+   版位 rail(data-slot="rail"):貼在哪、讓出多少寬、何時淡出入由 flatStage.css 配置;這裡只管外觀。按鈕的類別沿用 af-tool / af-fab / af-dot / af-attend(互動頁的呼吸圈、控制列收合依它) */
+.live-stage .st-bar {
+  --af-surface: #fff; --af-soft: #f5f4ee; --af-line: #e3e2da; --af-text: #151713; --af-main: #1b1a16; --af-on-main: #fffdf8;
+  position: absolute; z-index: 8; right: max(0.4em, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+  font: 16px/normal -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: var(--af-text);
+  background: var(--af-surface); border: 1px solid var(--af-line); border-radius: 26px; box-shadow: 0 4px 14px rgb(0 0 0 / 22%); pointer-events: auto;
+}
+@media (prefers-color-scheme: dark) {
+  .live-stage .st-bar { --af-surface: #22211d; --af-soft: #2e2d28; --af-line: #45433c; --af-text: #f4f2ea; --af-main: #f4f2ea; --af-on-main: #1b1a16; }
+}
+.live-stage .st-bar[hidden] { display: none; }
+.live-stage .st-bar[data-slot-hidden="true"] { visibility: hidden; pointer-events: none; }
+.live-stage .st-bar button { font: inherit; cursor: pointer; text-decoration: none; pointer-events: auto; }
+.live-stage .st-bar button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.live-stage .st-bar .st-tool { display: contents; }
+.live-stage .st-bar .af-tool { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: max(40px, 2.5em); min-height: max(40px, 2.5em); padding: 0; color: var(--af-text); background: transparent; border: 0; border-radius: 999px; white-space: nowrap; }
+.live-stage .st-bar .af-tool:hover { background: var(--af-soft); }
+.live-stage .st-bar .af-tool[hidden] { display: none; }
+/* 平常一律不填色,只有圖示線條;對應的面板開著(aria-expanded)才填深色圓底、圖示反白 */
+.live-stage .st-bar .af-tool[aria-expanded="true"]:not(.af-bar-toggle), .live-stage .st-bar .af-tool[aria-expanded="true"]:not(.af-bar-toggle):hover { color: var(--af-on-main); background: var(--af-main); }
+.live-stage .st-bar .af-tool svg { flex: none; width: 1.15em; height: 1.15em; }
+.live-stage .st-bar .af-tool span { display: none; font-weight: 700; font-size: 0.82em; }
+.live-stage .st-bar[data-expanded="true"] .af-tool { justify-content: flex-start; padding: 0 0.8em 0 0.7em; }
+.live-stage .st-bar[data-expanded="true"] .af-tool span { display: inline; }
+.live-stage .st-bar[data-expanded="true"] .af-bar-toggle svg { rotate: 180deg; }
+/* 停靠中(data-docked):這位演員現在停在 dock 版位。用綠色標示(不同於一般、呼吸、選中),不可點(舞台不處理)、不可聚焦,沒有 hover 效果;放開只由腳本的排位步驟 */
+.live-stage .st-bar .af-tool[data-docked="true"],
+.live-stage .st-bar .af-tool[data-docked="true"]:hover,
+.live-stage .st-bar .af-tool[data-docked="true"][aria-expanded="true"]:not(.af-bar-toggle),
+.live-stage .st-bar .af-tool[data-docked="true"][aria-expanded="true"]:not(.af-bar-toggle):hover { color: #fff; background: var(--af-docked, #1f8a5b); cursor: default; box-shadow: none; transform: none; }
+/* 輪到用它(.af-attend)的波紋由播放器統一畫(studio/interactive/attend.ts) */
+.live-stage .st-bar .af-dot { position: absolute; top: 0.1em; right: 0.1em; width: 0.7em; height: 0.7em; border-radius: 50%; background: #9bd16b; }
+.live-stage .st-bar .af-dot[hidden] { display: none; }
+
+/* 浮動工具面板的 ✕(舞台畫在演員外框上,stageToolbar.closeHtml):寬畫面才有;窄畫面抽屜用工具列按鈕收 */
+.live-stage .st-close-wrap { display: contents; }
+.live-stage .st-close { position: absolute; z-index: 60; top: 0.45em; right: 0.55em; width: 2.2em; height: 2.2em; padding: 0; display: grid; place-items: center; font: inherit; line-height: 1; color: #5c6057; background: #f5f4ee; border: 1px solid #e3e2da; border-radius: 50%; cursor: pointer; pointer-events: auto; }
+.live-stage .st-close:hover { background: #fff; color: #151713; }
+.live-stage .st-close:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+.live-stage .st-close[hidden] { display: none; }
+.fs-root[data-fs-narrow] .live-stage .st-close { display: none; }
+@media (prefers-color-scheme: dark) {
+  .live-stage .st-close { color: #b9b6aa; background: #2e2d28; border-color: #45433c; }
+  .live-stage .st-close:hover { background: #22211d; color: #f4f2ea; }
+}

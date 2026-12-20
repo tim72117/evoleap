@@ -7,10 +7,18 @@ import { ACTORS } from './index'
 
 const LOADERS = import.meta.glob<{ default: AnyActor }>('./*/actor.ts')
 const nameOf = (key: string): string => key.slice(2, -'/actor.ts'.length)
-const BY_NAME: Record<string, () => Promise<{ default: AnyActor }>> = Object.fromEntries(Object.entries(LOADERS).map(([k, load]) => [nameOf(k), load]))
+// browser 的區域實作(actors/browser/<區域>/actor.ts,例如 devtools):腳本不能直接寫它們的名稱,
+// 只能寫 { actor: "browser", props: { region: "<區域>" } },載入腳本時(browserRegions.ts)改寫成這個實際演員。
+// 所以它們只在 BY_NAME(ensureActors 載得到),不在 LAZY_ACTOR_NAMES(演員展示頁不列)。
+const REGION_LOADERS = import.meta.glob<{ default: AnyActor }>('./browser/*/actor.ts')
+const regionNameOf = (key: string): string => key.slice('./browser/'.length, -'/actor.ts'.length)
+const BY_NAME: Record<string, () => Promise<{ default: AnyActor }>> = Object.fromEntries([
+  ...Object.entries(LOADERS).map(([k, load]) => [nameOf(k), load] as const),
+  ...Object.entries(REGION_LOADERS).map(([k, load]) => [regionNameOf(k), load] as const),
+])
 
-/** 可以載入的演員名稱(演員展示頁要列出,即使還沒載入) */
-export const LAZY_ACTOR_NAMES: string[] = Object.keys(BY_NAME)
+/** 可以載入的演員名稱(演員展示頁要列出,即使還沒載入);不含 browser 的區域實作 */
+export const LAZY_ACTOR_NAMES: string[] = Object.keys(LOADERS).map(nameOf)
 
 const pending = new Map<string, Promise<void>>()
 

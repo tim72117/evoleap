@@ -9,7 +9,7 @@
 //   url        網址列的網址(預設 https://shop.example/);第一個請求(document)的名稱取它的主機名稱
 //   title      分頁標題(預設 小森選物)
 //   open       一開始開發者工具就是開著的(預設 false)
-//   look       "panel":只畫開發者工具面板(沒有瀏覽器視窗與網頁),給 ai-float 的獨立工具用(tools[].actor)。一直是開著的(open、close 的行為見下),
+//   look       "panel":只畫開發者工具面板(沒有瀏覽器視窗與網頁),給舞台 panel 版位的工具面板用。一直是開著的(open、close 的行為見下),
 //              不能同時寫 play、assistant。面板檢視的 DOM 預設是內建的示範小店,可用 dom 換成跟基底網頁對得上的簡化版
 //   dom        選用(給 look: "panel" 用,也可以不寫 look):換掉 Elements 檢視的 DOM 樹。{ id, tag, attrs?: [[名稱, 值]], text?, kids?, size?: [寬, 高], css?: ["選擇器 {", "宣告;", "}"] },
 //              根要是 id "html"、裡面要有 id "body"(body 裡的元素才算「網頁上看得到」);id 不可重複。換了之後元素 id 用你自己的
@@ -27,7 +27,7 @@
 // 動作:
 //   { "open": true }            按 F12 打開開發者工具(停在目前的分頁;沒選過元素時選 body)。已經開著時報錯
 //   { "open": "title" }         在網頁的元素上按右鍵 →「檢查」:打開(或已經開著)並切到 Elements,選中那一行
-//                               (look: "panel":沒有網頁可以按右鍵,就是直接切到 Elements、展開並選中那一行,0.7 秒;給 ai-float 的 sync 用,基底點了哪個元素就同步選到哪個節點)
+//                               (look: "panel":沒有網頁可以按右鍵,就是直接切到 Elements、展開並選中那一行,0.7 秒;給同步演出用,基底點了哪個元素就同步選到哪個節點)
 //   { "close": true }           按右上角的 ✕ 關掉開發者工具
 //   { "tab": "network" }        切換分頁:elements、console、network(不分大小寫)
 //   { "pick": true }            按左上角的選取工具(箭頭),進入選取模式;{ "pick": false } 取消
@@ -47,7 +47,7 @@
 //   { "chat": { "user": "…" } } (要 props.assistant)AI 助手分頁的對話多一段(claude-desktop 的 user、say、tool);"chat": "clear" 清空
 //   { "reset": true }          回到起始的畫面(開發者工具、分頁、Console、網頁文字),保留對話:帶著做的課按播放時,畫面回到目前這段說明的樣子
 //   { "pane": "ai" }            切分頁:ai(AI 助手)、screen(瀏覽器)
-//   look: "panel" 沒有網頁,所以 open: true、close、pick、click 會報錯(面板的開關交給 ai-float 的工具列);hover、inspect、tab、reload、log 等照常
+//   look: "panel" 沒有網頁,所以 open: true、close、pick、click 會報錯(面板的開關交給舞台的工具面板);hover、inspect、tab、reload、log 等照常
 //   舞台的 show / hide 也可以順便帶一個動作。操作對不上目前的狀態時載入就報錯,並指出第幾步。
 //
 // 目標(腳本裡寫成「演員代號:目標」):
@@ -55,11 +55,11 @@
 //   tab:<分頁>、el:<id>(網頁上的元素)、node:<id>(Elements 樹的行)、styles(Elements 下方的 CSS)、
 //   console(Console 分頁內容)、console:last(最後一行訊息)、clear(清除鈕)、network(Network 分頁內容)、
 //   request:<N 或名稱>(Network 的列)、detail(請求細節)
-import { askRelevant as relevantAsk, mountAsks, SPARK, type AiAsk } from '../../aiAsks'
-import { chatKind, chatMs, mountAiPane, type Assistant } from '../../aiPane'
-import { kit } from '../../kit'
-import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type CursorShape, type Hotspot } from '../../types'
-import type { ClaudeStep } from '../claude-desktop/actor'
+import { askRelevant as relevantAsk, mountAsks, SPARK, type AiAsk } from '../../../aiAsks'
+import { chatKind, chatMs, mountAiPane, type Assistant } from '../../../aiPane'
+import { kit } from '../../../kit'
+import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type CursorShape, type Hotspot } from '../../../types'
+import type { ClaudeStep } from '../../claude-desktop/actor'
 import './actor.css'
 
 // ---------- 型別 ----------
@@ -612,7 +612,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     const doc = docOf(props)
     const expanded = props.dom === undefined ? INITIAL_EXPANDED : (props.expanded ?? ['html', 'body'])
     for (const id of expanded) if (!doc.index[id]?.node.kids?.length) throw new Error(`devtools 的 props.expanded:「${id}」不是有子元素的元素`)
-    // 面板版一直是開著的(開關由 ai-float 的工具列管)
+    // 面板版一直是開著的(開關由舞台的工具面板管)
     const open = panel || !!props.open
     const st0 = { doc, panel, open, tab, selected: open ? 'body' : null, expanded: [...expanded], console: msgs, reqs: reqsOf(props), recorded: false, request: null, temp: {},
       play: !!props.play, assistant: !!props.assistant, pane: 'screen', paneSeq: 0, chat: [], texts: {}, boot: msgs, fixed: false, cssFixed: false, found: false }
@@ -625,7 +625,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     switch (kind) {
       case 'open': {
         if (v === true) {
-          if (st.panel) throw new Error('open:面板版(look: "panel")一直是開著的,開關交給 ai-float 的工具列;要選元素用 open: "元素 id"')
+          if (st.panel) throw new Error('open:面板版(look: "panel")一直是開著的,開關交給舞台的工具面板;要選元素用 open: "元素 id"')
           if (st.open) throw new Error('open:開發者工具已經打開了')
           return { ...st, open: true, selected: st.selected ?? 'body', temp: {} }
         }
@@ -633,7 +633,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         return { ...st, open: true, tab: 'elements', selected: id, expanded: withAncestors(st.doc, st.expanded, id), temp: {} }
       }
       case 'close':
-        if (st.panel) throw new Error('close:面板版(look: "panel")沒有關閉鈕,要收起用 ai-float 的 toolClose')
+        if (st.panel) throw new Error('close:面板版(look: "panel")沒有關閉鈕,要收起由舞台的工具面板控制')
         mustOpen(st, 'close')
         return { ...st, open: false, temp: {} }
       case 'tab':
@@ -934,7 +934,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
         if (ev && !k) ev = null // show/hide 沒帶動作:畫面不變(hide 的過程中舞台給的仍是退場前的狀態)
         const local = ev ? ev.local : Infinity
         const step = (ev?.step ?? {}) as DevtoolsStep
-        // 面板版(look: "panel")的時間跟著 ai-float 給的長度(sync 時等於基底那一步):畫面最多在一半時換,重新整理從頭記錄
+        // 面板版(look: "panel")的時間跟著同步給的長度(sync 時等於基底那一步):畫面最多在一半時換,重新整理從頭記錄
         const cut = !ev || !k ? 0 : panelOnly ? (k === 'reload' ? 0 : Math.min(cutOf(k, step), ev.dur * 0.5)) : v.state.play && k !== 'reload' ? 0 : cutOf(k, step)
         const sh = ev && k && local < cut ? v.prev : v.state
         latest = v.state

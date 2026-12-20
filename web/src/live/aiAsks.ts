@@ -3,6 +3,7 @@
 // 演員只給:狀態(state)、怎麼判斷一個條件(cond)、怎麼送一個步驟(press)、這一步現在做不做得了(canDo)。
 import { mountAiDock, type AiCtl } from './aiDock'
 import { chatMs } from './aiPane'
+import { TOOL_ICONS } from './stageToolbar'
 import type { ClaudeStep } from './actors/claude-desktop/actor'
 
 /** when:現在的情境才列出(全部符合):asked:<之前問過的代號或那句話>,其他條件由演員的 cond 判斷。問過的不再列出(repeat: true 除外) */
@@ -90,4 +91,4 @@ export function mountAsks<St extends { chat: readonly unknown[] }>(o: Opts<St>):
   })
 }
 
-export const SPARK = '<svg class="ai-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>'
+export const SPARK = TOOL_ICONS.spark

@@ -48,14 +48,23 @@
 //
 // 有狀態的演員(SPEC 2A.5):定義了 init(props)/apply(state, kind, step) 的演員,舞台在 load 時依序推算每一步前後的狀態,
 // render 收到 { events, view: { state, prev, ev } };操作對不上狀態時 apply 丟錯,load 會指出是腳本第幾步。演員退場時清空 state.temp。
+import { registerStage } from './stageRegistry'
 import { webFontPx } from './webSize'
 import { blockingAt, blockingFor, blockPreroll, checkBlocking, planBlocking, scheduleBlocking, type BlockingSpec, type BlockCue, type Mark } from './blocking'
 import { cameraPoseAt, planCameraKeys, prerollOf, scheduleCameraKeys, type CameraCue } from './camera'
 import { kit, type Rect, type Styles } from './kit'
 import { clearMark, setMark } from './mark'
 import { ACTORS } from './actors'
+import { REMOVED_ACTORS } from './aiActors'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
+import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
+import { avoidObstacles, baseButtonRects, fullWidthOf, isCompactWidth, slotsOf } from './flatStage'
+import { checkListens, dispatchStep, forwardPlan, MAX_DISPATCH, routesOf, type Dispatch, type DispatchOut } from './stageBridge'
+import { awayOf, exclusivePanels, learnerAt, touchOf, type CatEvent, type PanelCand } from './stagePanels'
+import { DOCK_MS, dockFontPct } from './stageUnits'
+import { markHandled, markLive } from './liveSurface'
+import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
 import type {
   ActorControl,
   ActorEvent,
@@ -88,6 +97,8 @@ export interface Stage {
   load(script: StageScript, opts?: { voice?: Record<string, number>; aspect?: Aspect; cursor?: boolean }): Promise<number>
   /** 舞台目前的方向 */
   readonly aspect: Aspect
+  /** 銷毀舞台:取消未完成的載入、拆掉轉發與觀察、通知每位演員清計時器;之後不要再用這個舞台 */
+  destroy(): void
   /** 畫出 ms 時的畫面(同一個時間點一定畫出同一個畫面) */
   renderAt(ms: number): void
   /** 換掉演員登場時的區塊設定(演員展示頁用),下一次 renderAt 生效 */
@@ -114,6 +125,11 @@ export interface Stage {
    * 同一位演員上一段還沒演完又被觸發時,上一段直接跳到結果。之後 renderAt 也會帶著這些回應的結果(重排版時不會還原)。
    */
   react(steps: Step[], opts?: { fromFrame?: boolean }): { id: number; duration: number }
+  /**
+   * 結果派送(stageBridge.ts):把 d.action 當成目標演員(d.to)的動作演出(補上 on: d.to),接在目標演員目前的狀態上;等同 react([{ ...d.action, on: d.to }]),
+   * 之後 renderAt 也帶著這個回應的結果(seek 安全)。from 是來源演員代號(要在演員表裡)。演員自己的動作要送結果,寫 Actor.dispatch,載入與 react 時舞台自動展開,不用呼叫這個
+   */
+  dispatch(d: Dispatch): { id: number; duration: number }
   /** 畫出回應 id 的第 ms 毫秒(從觸發那一刻算起),舞台本身停在上一次 renderAt 的時間 */
   reactAt(id: number, ms: number): void
   /** 清掉演過的回應與自己切的頁籤:下一段回應從時間軸結尾的狀態演起(畫面在下次 reactAt 或 renderAt 時更新) */
@@ -149,8 +165,9 @@ const STAGE_HTML = `
     <div class="st-card" hidden></div>
   </div>`
 
-const STAGE_KINDS: readonly StageKind[] = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts']
+const STAGE_KINDS: readonly StageKind[] = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
 let stageSeq = 0
+
 // 這幾種疊加畫面有旁白時直接延長到講完,不讓畫面空等
 const STRETCH_KINDS: readonly string[] = ['card', 'callout', 'show']
 const NARRATION_DELAY = 150 // 字幕與旁白語音在這一步開始後多久出現
@@ -227,7 +244,17 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     slot.style.width = `${(r.w / W) * 100}%`
     slot.style.height = r.h == null ? 'auto' : `${(r.h / H) * 100}%`
   }
-  const $ = <T extends HTMLElement = HTMLElement>(s: string): T => root.querySelector<T>(s)!
+  // 只在自己建的那幾個元素裡找(不從 root 往下找):同一個 root 被另一個舞台重建(React 重跑 effect)後,舊舞台晚到的載入
+  // 會把工具列、演員插進新舞台的元素裡,畫面上就多出一條不歸新舞台管的工具列
+  const owned = [...root.children] as HTMLElement[]
+  const $ = <T extends HTMLElement = HTMLElement>(s: string): T => {
+    for (const c of owned) {
+      if (c.matches(s)) return c as T
+      const f = c.querySelector<T>(s)
+      if (f) return f
+    }
+    return null as unknown as T
+  }
 
   let cast: Record<string, Member> = {}
   let castOrder: string[] = []
@@ -255,11 +282,31 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   // 切換頁籤(演員表的 tab):學員點頁籤時改看哪一位(null 照腳本)
   let tabIds: string[] = []
   let peeked: string | null = null
+  // 右側浮動工具列(舞台擁有,不屬於任何演員;stageToolbar.ts):按鈕清單、工具列元素、學員在互動期間自己開關的面板(代號 → 開著沒)
+  let tools: ToolItem[] = []
+  let toolBar: HTMLElement | null = null
+  let learnerTools: Record<string, boolean> = {}
+  /** 學員互動期間「最近一次打開/動作」的序號(代號 → 序號,越大越新):面板互斥比新舊用,和時間軸毫秒放在同一條軸上(stagePanels.learnerAt) */
+  let learnerTouch: Record<string, number> = {}
+  let touchSeq = 0
+  /** 上一格被互斥擠掉的按鈕(key → true):按下去不是開關,而是把擠掉它的面板收起 */
+  let toolLoser: Record<string, boolean> = {}
+  /** 上一格贏的面板(演員代號;null 沒有) */
+  let panelWinner: string | null = null
+  /** 訊息轉發:路線(from → to)與每條路線上一次轉出去的訊號(signalKey),每次 load 重建 */
+  let routes: { from: string; to: string }[] = []
+  let heard: Record<string, string> = {}
+  /** 上一格畫出來的各工具「面板開著沒」(學員按按鈕時據此決定開或關) */
+  let toolOpen: Record<string, boolean> = {}
+  /** 上一格畫出來的各工具「停靠中」(停靠中的按鈕不可點,放開只由腳本的排位步驟) */
+  let toolDocked: Record<string, boolean> = {}
+  /** 窄畫面工具列避開基底按鈕:基底自己的按鈕變了(學員點了網頁、切分頁)時重算;每次 load 重建 */
+  let castWatch: MutationObserver | null = null
 
   // ---------- 演員(actors/index.ts 登記的演員) ----------
   function loadActor(name: string): AnyActor {
     const def = ACTORS[name]
-    if (!def) throw new Error(`找不到演員:${name}(要在 actors/index.ts 登記)`)
+    if (!def) throw new Error(REMOVED_ACTORS[name] ?? `找不到演員:${name}(要在 actors/index.ts 登記)`)
     return def
   }
 
@@ -311,7 +358,236 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     castEl.appendChild(bar)
   }
 
+  /** 腳本的 cast 有 tool(或演員有預設按鈕)才畫工具列:右側 rail 版位,按鈕順序 = cast 順序;展開/收合是學員自己的檢視狀態(不由時間軸算) */
+  function mountToolbar(entries: StageScript['cast']): void {
+    toolBar?.remove()
+    toolBar = null
+    learnerTools = {}
+    const checked: Record<string, { tool?: ReturnType<typeof checkToolSpec> }> = {}
+    for (const id of castOrder) checked[id] = entries[id].tool === undefined ? {} : { tool: checkToolSpec(id, entries[id].tool) }
+    for (const el of owned.flatMap((o) => [...o.querySelectorAll('.st-close-wrap')])) el.remove()
+    tools = resolveTools(castOrder, checked, Object.fromEntries(castOrder.map((id) => [id, cast[id].def.toolbar?.(cast[id].props)])))
+    if (!tools.length) return
+    // 浮動工具面板的 ✕(寬畫面):舞台畫在面板外框(演員外框)上,跟著面板走;只有舞台處理的按鈕(沒有演員自己的 press)才有
+    for (const id of new Set(tools.filter((t) => !t.press && t.bar).map((t) => t.id))) {
+      const wrap = document.createElement('template')
+      wrap.innerHTML = closeHtml(id)
+      const el = wrap.content.firstElementChild as HTMLElement
+      markLive(el)
+      cast[id].slot.appendChild(el)
+    }
+    const bar = document.createElement('div')
+    bar.className = 'st-bar'
+    bar.dataset.slot = 'rail'
+    bar.dataset.expanded = 'false'
+    bar.setAttribute('role', 'toolbar')
+    bar.setAttribute('aria-label', '浮動工具')
+    bar.setAttribute('aria-orientation', 'vertical')
+    // 先藏著,由 renderToolbar 決定顯示(任何路徑讓第一次 render 沒跑到,工具列也不會露出來)
+    bar.hidden = true
+    bar.dataset.slotHidden = 'true'
+    bar.innerHTML = toolbarHtml(tools)
+    markLive(bar)
+    const toggle = bar.querySelector<HTMLElement>('.af-bar-toggle')!
+    toggle.addEventListener('click', (e) => {
+      markHandled(e)
+      const open = bar.dataset.expanded !== 'true'
+      bar.dataset.expanded = String(open)
+      toggle.setAttribute('aria-expanded', String(open))
+      toggle.setAttribute('aria-label', open ? '收合工具列' : '展開工具列')
+    })
+    $('.st-cam').insertBefore(bar, $('.st-fx'))
+    toolBar = bar
+    castWatch?.disconnect()
+    if (typeof MutationObserver === 'function') {
+      let queued = false
+      castWatch = new MutationObserver(() => {
+        if (queued) return
+        queued = true
+        queueMicrotask(() => {
+          queued = false
+          avoidToolbar()
+        })
+      })
+      castWatch.observe($('.st-cast'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] })
+    }
+  }
+
+  /**
+   * 窄畫面工具列浮在基底上:垂直置中蓋到基底上的按鈕就往上或往下挪(flatStage.avoidObstacles)。
+   * 寬畫面工具列有自己的保留欄不用挪;有面板開著(窄畫面面板就是整個基底)就不動,免得開面板的瞬間跳位置
+   */
+  function avoidToolbar(): void {
+    const bar = toolBar
+    if (!bar) return
+    const fs = bar.closest<HTMLElement>('.fs-root')
+    const safe = bar.closest<HTMLElement>('[data-fs-safe]')
+    if (!fs || !safe) return
+    if (!isCompactWidth(fullWidthOf(fs, safe))) {
+      if (bar.style.marginTop) bar.style.marginTop = ''
+      return
+    }
+    if (bar.dataset.slotHidden === 'true' || Object.values(toolOpen).some(Boolean)) return
+    avoidObstacles(bar, safe, baseButtonRects($('.st-cast')))
+  }
+
+  // ---------- 演員之間的訊息(stageBridge.ts) ----------
+  /** 腳本的 cast.<代號>.listens:建好路線並檢查(聽的演員要有 hear、來源演員要有 signals);來源演員發 DOM 事件 'actor:signal' 時立刻轉發 */
+  function mountRoutes(entries: StageScript['cast']): void {
+    // 先把舊的路線與監聽拆掉:下面的檢查丟錯時,不留下上一份腳本的路線
+    ;(signalHost as HTMLElement | null)?.removeEventListener('actor:signal', onSignal)
+    signalHost = null
+    heard = {}
+    routes = []
+    for (const id of castOrder) {
+      if (entries[id].listens === undefined) continue
+      checkListens(id, entries[id].listens, castOrder)
+      if (!cast[id].inst.hear) throw new Error(`cast「${id}」的 listens:演員「${entries[id].actor}」不接收訊號(沒有 hear)`)
+    }
+    routes = routesOf(castOrder, entries)
+    for (const r of routes) if (!cast[r.from].inst.signals) throw new Error(`cast「${r.to}」的 listens 指到「${r.from}」,但演員「${cast[r.from].def.name}」不發訊號(沒有 signals)`)
+    signalHost = $('.st-cast')
+    signalHost.addEventListener('actor:signal', onSignal)
+  }
+  /** 舞台銷毀:停掉還在等下載的 load、拆轉發監聽與工具列觀察、通知每位演員清自己的計時器(React 重跑 effect 時舊舞台不留殘值) */
+  let destroyed = false
+  function destroy(): void {
+    if (destroyed) return
+    destroyed = true
+    loadGen++
+    ;(signalHost as HTMLElement | null)?.removeEventListener('actor:signal', onSignal)
+    signalHost = null
+    routes = []
+    heard = {}
+    castWatch?.disconnect()
+    castWatch = null
+    for (const id of Object.keys(cast)) cast[id].inst.destroy?.()
+  }
+  let signalHost: HTMLElement | null = null
+  const onSignal = (e: Event): void => forward((e.target as HTMLElement | null)?.closest<HTMLElement>('.slot[data-cast]')?.dataset.cast)
+  /** 問來源演員現在的訊號,有變就轉給聽的演員(src 沒給 = 全部路線)。訊號是演員由狀態推導的「準位」,不是一次性事件:拖進度條回溯,聽的演員收到的是那一格的訊號 */
+  function forward(src?: string): void {
+    const plan = forwardPlan(routes, src, heard, (id) => cast[id]?.inst.signals?.(), (id) => !!cast[id])
+    heard = plan.heard
+    for (const d of plan.deliveries) cast[d.to]?.inst.hear?.(d.from, d.signals)
+  }
+
+  /** 這一格的「誰最近動過」資料(renderAt 邊走時間軸邊記,renderToolbar 用):touch 演員最近一個動作的開始、openAt 演員最近一次被 layout.place 排成 show:true、cats 已經開始的演員動作(窄畫面面板滑開用) */
+  let frameNow: { touch: Record<string, number>; openAt: Record<string, number>; cats: CatEvent[] } = { touch: {}, openAt: {}, cats: [] }
+
+  /** 工具列這一格的樣子:按鈕開著沒、輪到用、有訊息由演員回報(沒有 toolState 的內容演員看排位),整條顯示與否由 layout.toolbar 與按鈕的演員決定;
+   *  再套舞台的面板規則(stagePanels.ts):同時只開一個浮動面板(互斥)、窄畫面 AI 面板滑開/還原、panelShow、工具面板的 ✕ */
+  function renderToolbar(layout: LayoutState, vis: Record<string, Visibility>, isStatic: boolean): void {
+    if (!toolBar) return
+    const castEl = $('.st-cast')
+    const seenCache = new Map<string, boolean>()
+    const visibleEl = (e: Element): boolean => !e.matches(':disabled, .is-off') && (e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
+    // 基底畫面看得到這個選擇器(同一格同一個選擇器只查一次);不帶 pane 的按鈕,演員自己就是面板,不算它自己裡面的
+    const seen = (selector: string, t: ToolItem): boolean => {
+      const own = t.pane ? '' : t.id
+      const k = `${own}|${selector}`
+      let v = seenCache.get(k)
+      if (v === undefined) {
+        v = [...castEl.querySelectorAll(selector)].some((e) => visibleEl(e) && (!own || !cast[own].slot.contains(e)))
+        seenCache.set(k, v)
+      }
+      return v
+    }
+    const model = toolbarModel(tools, {
+      // 顯示只由舞台狀態決定:layout.toolbar 與演員的排位/退場。互動頁靜態層的 layout 只有示範(do[])的 layout 步驟,學員接手(unreact)後清掉就回預設(顯示)
+      mode: layout.toolbar,
+      // 自己回報狀態的演員(例如 ai-assistant):退場或被排位成 show:false,他的按鈕跟著不出現;內容演員平常藏著,按鈕就是用來打開它的,一直都在
+      shown: (t) => toolShown(!!cast[t.id].inst.toolState, layout.place[t.id]?.show, vis[t.id].shown),
+      state: (t) => cast[t.id].inst.toolState?.(t.pane) ?? null,
+      placed: (t) => (isStatic ? !!learnerTools[t.id] : layout.place[t.id]?.show === true),
+      // 互動期間排位一律回預設(學員自己開的面板在 panel),不會停靠;影片時間軸上排在 dock 版位才算停靠
+      docked: (t) => !t.pane && !learnerTools[t.id] && dockedIn(layout.place, t.id, vis[t.id].shown),
+      // ✕ 只畫在浮動(panel 版位)的面板上;互動期間學員開的都排在 panel
+      panel: (t) => !t.press && (isStatic || layout.place[t.id]?.slot === 'panel'),
+      seen,
+    })
+    const itemOf = new Map(tools.map((t) => [t.key, t]))
+    // 面板互斥:同時開著的浮動面板只留最近打開/動作的那一個(停靠中的不算);時間軸用開始時間、學員互動用接在後面的序號,拖進度條回溯一致
+    // 同一位演員的多顆 pane 按鈕各自記時間(touchOf),剛打開的那顆贏
+    const siblings = (t: ToolItem): string[] => tools.filter((x) => x.id === t.id && x.key !== t.key).map((x) => x.key)
+    const atOf = (t: ToolItem): number => {
+      const learner = touchOf(learnerTouch, t.key, t.id, siblings(t))
+      if (learner !== undefined) return learnerAt(learner)
+      return (t.press ? touchOf(frameNow.touch, t.key, t.id, siblings(t)) : frameNow.openAt[t.id]) ?? 0
+    }
+    const cands: PanelCand[] = model.buttons.filter((b) => !b.hidden).map((b) => ({ id: b.id, open: b.open, docked: b.docked, at: atOf(itemOf.get(b.id) as ToolItem) }))
+    const { winner, losers } = exclusivePanels(cands)
+    panelWinner = winner
+    toolLoser = Object.fromEntries([...losers].map((k) => [k, true]))
+    for (const b of model.buttons) {
+      if (losers.has(b.id)) {
+        b.open = false
+        b.closable = false
+        b.attend = false
+      }
+    }
+    toolOpen = Object.fromEntries(model.buttons.map((b) => [b.id, b.open]))
+    toolDocked = Object.fromEntries(model.buttons.map((b) => [b.id, b.docked]))
+    // 窄畫面(安全區完整寬 ≤ 640):AI 面板開著時,基底或工具在演就往右滑開、AI 自己的聊天動作再滑回來
+    const fs0 = root.closest<HTMLElement>('.fs-root')
+    const safe0 = fs0?.querySelector<HTMLElement>('[data-fs-safe]')
+    const narrow = !!fs0 && !!safe0 && isCompactWidth(fullWidthOf(fs0, safe0))
+    for (const b of model.buttons) {
+      const t = itemOf.get(b.id) as ToolItem
+      const el = toolBar.querySelector<HTMLElement>(`[data-tool="${CSS.escape(b.id)}"]`)
+      if (!el) continue
+      el.hidden = b.hidden
+      el.setAttribute('aria-expanded', String(b.open))
+      // 停靠中:標色、不可點、不可聚焦(放開只由腳本的排位步驟)
+      el.dataset.docked = String(b.docked)
+      if (b.docked) el.setAttribute('aria-disabled', 'true')
+      else el.removeAttribute('aria-disabled')
+      el.tabIndex = b.docked ? -1 : 0
+      el.classList.toggle('af-attend', b.attend)
+      const dot = el.querySelector<HTMLElement>('.af-dot')
+      if (dot) dot.hidden = !b.dot
+      // 面板:被擠掉、或 panelShow 的畫面看不到 → 藏起來(data-panel-off,樣式在 flatStage.css);pane 按鈕的面板是演員裡標了 data-layer 的那一層
+      const panelEl = t.pane ? layerOf(`${t.id}:${t.pane}`) : cast[t.id].slot
+      if (panelEl) {
+        const off = losers.has(b.id) || b.panelHidden
+        if (panelEl.hasAttribute('data-panel-off') !== off) panelEl.toggleAttribute('data-panel-off', off)
+      }
+      // 面板外框的 ✕(寬畫面;舞台處理的按鈕才有)
+      const close = !t.press ? cast[t.id].slot.querySelector<HTMLElement>(':scope > .st-close-wrap > .st-close') : null
+      if (close && close.hidden === b.closable) close.hidden = !b.closable
+      // 窄畫面 AI 面板的滑開(面板演員自己回報狀態的按鈕)
+      if (t.press && !t.pane && cast[t.id].inst.toolState) {
+        const panel = cast[t.id].slot.querySelector<HTMLElement>('[data-slot="panel"]')
+        if (panel) {
+          const away = awayOf(narrow, b.open, frameNow.cats)
+          const v = away.toFixed(3)
+          if (panel.style.getPropertyValue('--st-away') !== v) panel.style.setProperty('--st-away', v)
+          const mode = away > 0.99 ? 'full' : away > 0 ? 'part' : null
+          if (panel.getAttribute('data-st-away') !== mode) {
+            if (mode) panel.setAttribute('data-st-away', mode)
+            else panel.removeAttribute('data-st-away')
+          }
+        }
+      }
+    }
+    // 互動頁:頁面上有靜態演員層(data-static-layer)時一律由靜態層負責工具列,影片舞台不畫(不管靜態層此刻顯示或隱藏)
+    const fsRoot = root.closest<HTMLElement>('.fs-root')
+    const gone = toolbarHidden(model.hidden, !!root.closest('[data-static-layer]'), !!fsRoot?.querySelector('[data-static-layer]'))
+    // hidden 屬性一併設(display:none):不依賴 visibility,任何樣式都蓋不回來
+    if (toolBar.hidden !== gone) toolBar.hidden = gone
+    const hidden = String(gone)
+    if (toolBar.dataset.slotHidden !== hidden) toolBar.dataset.slotHidden = hidden
+    avoidToolbar()
+  }
+
   const stageKindOf = (s: Step): StageKind | undefined => STAGE_KINDS.find((k) => k in s)
+
+  /** 演員的 dispatch 回傳的結果派送 → 要演的步驟(補 from、檢查目標與動作,見 stageBridge.ts) */
+  function dispatchSteps(from: string, outs: readonly DispatchOut[]): Step[] {
+    return outs.map((o) =>
+      dispatchStep({ from, to: o.to, action: o.action }, (id) => cast[id]?.def.kinds, (a) => !!stageKindOf(a as Step)) as Step,
+    )
+  }
 
   // ---------- 載入腳本 ----------
   let loadGen = 0
@@ -363,6 +639,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       cast[id].parts = checkParts(id, c.parts)
     }
     mountTabs(castEl, script.cast)
+    mountToolbar(script.cast)
+    mountRoutes(script.cast)
     // 整課都是網頁大小呈現(look: card):整個舞台就是可以操作的畫面,有自由操作的播放器不蓋手勢層(studio/interactive/freePress.ts)
     if (castOrder.every((id) => script.cast[id].props?.look === 'card')) root.dataset.allLive = ''
     else delete root.dataset.allLive
@@ -392,6 +670,20 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
             throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
           }
         }
+        if (stageKind === 'spotlight') {
+          try {
+            checkSpotlight((s as StageStepOf<'spotlight'>).spotlight)
+          } catch (e) {
+            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
+          }
+        }
+        if (stageKind === 'layout') {
+          try {
+            checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout))
+          } catch (e) {
+            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
+          }
+        }
         steps.push({ s, kind: stageKind, actor, n: i + 1, dur: 0, pause: 0 })
         return
       }
@@ -417,7 +709,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       }
     }
     const states: Record<string, unknown> = { ...cast0 }
-    for (const x of steps) {
+    let dispatched = 0
+    for (let xi = 0; xi < steps.length; xi++) {
+      const x = steps[xi]
       if (!x.actor || !(x.actor in states) || x.kind === 'parts') continue
       const def = cast[x.actor].def
       x.prev = states[x.actor]
@@ -434,10 +728,26 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         throw new Error(`${where(x.n, x.s)}:${e instanceof Error ? e.message : e}`)
       }
       x.state = states[x.actor] = next
+      // 結果派送(Actor.dispatch):這一步要把結果送給別的演員演 → 展開成緊接在後面的步驟(時間軸上的一步,拖進度條自然正確)
+      const dispatch = x.kind === 'show' || x.kind === 'hide' || x.kind === 'move' ? undefined : cast[x.actor].def.dispatch
+      if (dispatch) {
+        let extra: Step[]
+        try {
+          extra = dispatchSteps(x.actor, dispatch.call(cast[x.actor].def, x.kind as never, x.s as never, cast[x.actor].props as never, next as never))
+          if ((dispatched += extra.length) > MAX_DISPATCH) throw new Error(`結果派送超過 ${MAX_DISPATCH} 筆(演員之間是不是互相派來派去?)`)
+        } catch (e) {
+          throw new Error(`${where(x.n, x.s)}:${e instanceof Error ? e.message : e}`)
+        }
+        steps.splice(
+          xi + 1,
+          0,
+          ...extra.map((s2): PlannedStep => ({ s: s2, kind: cast[s2.on as string].def.kinds.find((k) => k in s2) as string, actor: s2.on as string, n: x.n, dur: 0, pause: 0 })),
+        )
+      }
     }
     for (const x of steps) {
       x.dur = x.s.ms ?? stageDuration(x)
-      x.pause = x.s.pause ?? (x.kind === 'parts' ? 0 : 250)
+      x.pause = x.s.pause ?? (x.kind === 'parts' || x.kind === 'layout' || x.kind === 'spotlight' ? 0 : 250)
     }
     // 角色的台詞(演員的 say)有自己的配音時(.voice.json 裡有這句,由 voice.mjs 依腳本的 voice.speakers 產生):
     // 台詞從這一步開始後 LINE_DELAY 毫秒念,這一步至少要念得完;它也算一段旁白的邊界,旁白和台詞不會疊在一起
@@ -559,6 +869,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     slotXform = {}
     reactLog = []
     reactClock = {}
+    learnerTouch = {}
+    toolLoser = {}
+    panelWinner = null
+    heard = {}
     for (const id of castOrder) kit.css(cast[id].slot, { transformOrigin: '', filter: '', zIndex: '' })
     renderAt(0)
     applyDetached()
@@ -575,6 +889,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       case 'checkpoint': return 400
       case 'wait': return (x.s as StageStepOf<'wait'>).wait
       case 'parts': return 1
+      case 'layout': return 1
+      case 'spotlight': return 1
     }
     const member = cast[x.actor as string]
     return member.def.duration(x.kind, x.s, member.props, x.prev)
@@ -596,18 +912,124 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     switch (ev.kind) {
       case 'callout': return (ev.s as StageStepOf<'callout'>).callout
       case 'card': case 'show': case 'move': return false
-      case 'hide': case 'checkpoint': case 'wait': case 'parts': return undefined
+      case 'hide': case 'checkpoint': case 'wait': case 'parts': case 'layout': case 'spotlight': return undefined
     }
     const f = cast[ev.actor as string].def.autoFocus?.(ev.kind, ev.s)
     return f ? `${ev.actor}:${f}` : f
   }
 
   // 「演員代號:目標」→ 元素;只寫代號表示整個演員
+  /** 舞台層級聚光(spotlight 步驟):持續到下一個 spotlight 步驟為止;目標用演員的 target(),可標任何演員。獨立的一層,不和 callout 的霧共用 */
+  let spotFog: ReturnType<typeof kit.spotlightLayer> | null = null
+  let spotAt: string | null = null
+  let lastRailMs = -1
+  let lastPlaceMs = -1
+  /** 排位寫過樣式的層(要還原時逐個清掉) */
+  let placedEls = new Set<HTMLElement>()
+  let wroteRail = false
+  let wroteInset = false
+  let lastInsetMs = -1
+  /** 排位的單位:「演員代號」= 演員本身的容器(.slot);「演員代號:層」= 演員容器裡標 data-layer 的元素 */
+  function layerOf(ref: string): HTMLElement | null {
+    const [id, layer] = ref.split(':')
+    if (layer === undefined) return cast[id]?.slot ?? null
+    return cast[id]?.slot.querySelector<HTMLElement>(`[data-layer="${CSS.escape(layer)}"]`) ?? null
+  }
+  /** layout.place 指到的演員與層要存在(載入時就擋下,不要播到一半才發現打錯字) */
+  function checkPlaceRefs(spec: LayoutSpec): void {
+    for (const ref of Object.keys(spec.place ?? {})) {
+      const [id, layer] = ref.split(':')
+      if (!cast[id]) throw new Error(`layout.place「${ref}」:演員表裡沒有「${id}」`)
+      if (layer !== undefined && !layerOf(ref)) {
+        const have = [...cast[id].slot.querySelectorAll<HTMLElement>('[data-layer]')].map((e) => e.dataset.layer).join('、')
+        throw new Error(`layout.place「${ref}」:演員「${id}」沒有可排位的層「${layer}」(有:${have || '沒有'})`)
+      }
+    }
+  }
+  const PLACE_STYLES = ['position', 'left', 'top', 'width', 'height', 'zIndex', 'opacity', 'visibility', 'pointerEvents', 'transition', 'fontSize'] as const
+  /** 每個排位單位上一格排在哪個版位(排進或離開 dock 的過渡預設用 DOCK_MS) */
+  const lastSlot = new Map<string, string | undefined>()
+  /**
+   * 排位(layout.place):把每一層放到指定的版位或矩形、前後順序、顯示與否。位置由舞台算(slotsOf),寫成層自己的 left/top/width/height(相對它的定位容器);
+   * 連續播放才有過渡(layout.ms),拖進度條直接到位;互動(學員操作,頁面 data-static)期間與沒有排位時清回演員自己的預設
+   */
+  function renderPlacements(fsRoot: HTMLElement, place: LayoutState['place'], ms: number, transMs: number, of: 'layer' | 'actor', msSet = false): void {
+    const cont = ms >= lastPlaceMs && lastPlaceMs >= 0 && ms - lastPlaceMs < 400
+    if (of === 'actor') lastPlaceMs = ms
+    const next = new Set<HTMLElement>()
+    const isActorRef = (ref: string): boolean => !ref.includes(':')
+    const entries = Object.entries(effectivePlace(place, learnerTools, fsRoot.hasAttribute('data-static'))).filter(([ref]) => isActorRef(ref) === (of === 'actor'))
+    for (const [ref, p] of entries) {
+      const el = layerOf(ref)
+      const castId = ref.split(':')[0]
+      const slots = el ? slotsOf(cast[castId].slot) : null
+      const safe = cast[castId].slot.closest<HTMLElement>('[data-fs-safe]')
+      const parent = el?.offsetParent as HTMLElement | null
+      if (!el || !slots || !safe || !parent) continue
+      const r = resolvePlacement(p, slots, { w: slots.rects.base.w, h: slots.rects.base.h })
+      const pr = parent.getBoundingClientRect()
+      const sr = safe.getBoundingClientRect()
+      const st = el.style
+      st.position = 'absolute'
+      st.left = `${(r.rect.x + sr.left - pr.left).toFixed(2)}px`
+      st.top = `${(r.rect.y + sr.top - pr.top).toFixed(2)}px`
+      st.width = `${r.rect.w.toFixed(2)}px`
+      st.height = `${r.rect.h.toFixed(2)}px`
+      st.zIndex = String(r.z)
+      // 停靠(dock 版位):面板長成展示區的大小時,字級跟著放大(dockFontPct);離開 dock 還原。位置、大小、字級一起過渡
+      const wasDock = lastSlot.get(ref) === 'dock'
+      if (p.slot === 'dock') st.fontSize = dockFontPct(slots.rects.panel, slots.rects.dock)
+      else if (wasDock) st.fontSize = ''
+      const dockMove = p.slot === 'dock' || wasDock
+      lastSlot.set(ref, p.slot)
+      const moveMs = dockMove && !msSet ? DOCK_MS : transMs
+      // 演員本身:沒寫 show 就照出場/退場(舞台每格自己算的 opacity 不蓋掉);其他情況與層一樣
+      // (演員外框的 opacity/visibility 是舞台每格用 kit.css 寫並快取的,這裡不能直接蓋,不然取消排位時快取與畫面對不上:改用 data-place-show,樣式在 flatStage.css)
+      const show = isActorRef(ref) ? p.show : r.show
+      if (isActorRef(ref)) {
+        if (show === undefined) delete el.dataset.placeShow
+        else el.dataset.placeShow = show ? 'on' : 'off'
+      } else {
+        st.opacity = r.show ? '1' : '0'
+        st.visibility = r.show ? 'visible' : 'hidden'
+        st.pointerEvents = r.show ? '' : 'none'
+      }
+      st.transition = cont && moveMs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease, opacity ${moveMs}ms ease, visibility ${moveMs}ms` : 'none'
+      el.dataset.placed = ''
+      next.add(el)
+    }
+    for (const el of placedEls) {
+      if (next.has(el) || (el.classList.contains('slot') === (of === 'layer'))) continue
+      // 演員外框的 opacity/visibility 是舞台用 kit.css 寫的(有快取),排位沒動過它們,這裡也不能清
+      for (const k of PLACE_STYLES) if (!(of === 'actor' && (k === 'opacity' || k === 'visibility' || k === 'pointerEvents'))) el.style[k] = ''
+      delete el.dataset.placed
+      delete el.dataset.placeShow
+    }
+    // 層與演員分兩次畫(演員的位置、透明度每格先由舞台寫,排位在它之後蓋上去):這一次只更新自己那一類
+    placedEls = new Set([...placedEls].filter((el) => el.classList.contains('slot') !== (of === 'actor')).concat([...next]))
+  }
+
+  function renderSpotlight(target: string | null): void {
+    const el = target ? resolve(target) : null
+    if (!el) {
+      spotFog?.show(null)
+      return
+    }
+    // 舞台層級聚光要一眼看得出來:霧比 callout 的淡灰濃(0.62),穿透區多留 12px、羽化 22px(callout 與 then-now 維持 kit 預設)
+    spotFog ??= kit.spotlightLayer($('.st-cam'), { z: 41, dim: 0.62, pad: 16, feather: 56 })
+    const r = rectOf(el)
+    spotFog.show({ x: r.x, y: r.y, w: r.w, h: r.h })
+  }
+
   function resolve(ref: string | null | undefined): HTMLElement | null {
     if (!ref) return null
     const [id, name] = ref.includes(':') ? ref.split(/:(.*)/s) : [ref, null]
     const c = cast[id]
     if (!c) return null
+    // 工具列是舞台的:「演員代號:fab」是這位演員在工具列上的按鈕,「:bar」是整條工具列(演員不再自己畫)
+    if ((name === 'fab' || name === 'bar') && tools.some((t) => t.id === id)) {
+      return name === 'bar' ? toolBar : (toolBar?.querySelector<HTMLElement>(`[data-tool="${CSS.escape(id)}"]`) ?? null)
+    }
     return name ? c.inst.target(name, views[id] ?? null) : c.slot
   }
   // 目標自己有縮放(例如瀏覽器演員的網頁畫面:照 1280 寬排版、再用 transform 縮到視窗裡)時,offsetWidth 量到的是縮放前的大小,
@@ -627,7 +1049,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const cam = $('.st-cam')
     const r = ownScaled(el, kit.rectIn(el, cam))
     const slot = el.closest<HTMLElement>('.slot')
-    if (!slot) return r
+    // 工具列的按鈕包在 .slot 裡只是為了讓點擊找得到演員:位置不受那位演員的調度(blocking)與外框縮放影響
+    if (!slot || slot.dataset.toolWrap !== undefined) return r
     const xf = slot.dataset.cast ? slotXform[slot.dataset.cast] : undefined
     // 別的演員也可能用 CSS 的 scale / translate 擺放外框(例如宣傳片把課程畫面縮進框裡;原點在左上),offset 量不到,這裡補上
     if (!xf && (slot.style.scale || slot.style.translate)) {
@@ -662,8 +1085,11 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       castOrder.map((id) => [id, { shown: !cast[id].hidden, ev: null, place: cast[id].place, move: null }]),
     )
     // 有狀態的演員:最後一個已經開始的動作決定 prev/state;還在進行中就帶上 ev
+    const layoutEvents: LayoutEvent[] = []
+    const spotEvents: SpotlightEvent[] = []
     const partsNow: Record<string, Record<string, boolean>> = Object.fromEntries(castOrder.map((id) => [id, cast[id].parts]))
     views = {}
+    frameNow = { touch: {}, openAt: {}, cats: [] }
     for (const id in cast0) views[id] = { state: cast0[id], prev: cast0[id], ev: null }
     // 上一次有虛擬滑鼠的操作:下一次從它點過的地方移過去,不必每次都從畫面角落進來
     let pointed: { actor: string; target: string; end: number } | null = null
@@ -687,11 +1113,21 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
           vis[id] = { ...vis[id], move: { from: vis[id].place, to, e } }
           vis[id].place = to
         }
+      } else if (ev.kind === 'layout') {
+        layoutEvents.push({ start: ev.start, set: (ev.s as StageStepOf<'layout'>).layout })
+        for (const [ref, p] of Object.entries((ev.s as StageStepOf<'layout'>).layout.place ?? {})) if (p?.show === true) frameNow.openAt[ref.split(':')[0]] = ev.start
+      } else if (ev.kind === 'spotlight') {
+        spotEvents.push({ start: ev.start, target: (ev.s as StageStepOf<'spotlight'>).spotlight })
       } else if (ev.kind === 'parts') {
         const id = ev.actor as string
         partsNow[id] = { ...partsNow[id], ...(ev.s as StageStepOf<'parts'>).set }
       } else if (ev.actor) {
         byActor[ev.actor].push(e)
+        // 誰最近動過、動作的種類(面板互斥與窄畫面滑開用,見 stagePanels.ts)
+        frameNow.touch[ev.actor] = ev.start
+        const touchedPane = paneOfStep(ev.s)
+        if (touchedPane) frameNow.touch[`${ev.actor}#${touchedPane}`] = ev.start
+        frameNow.cats.push({ panel: !!cast[ev.actor].inst.toolState, local, dur: ev.dur })
         const plan = cast[ev.actor].def.cursor?.(ev.kind, ev.s, ev.prev)
         if (plan) {
           if (local < ev.dur) fx.cursor = { plan, local, actor: ev.actor, prev: pointed, joined: !!pointed && ev.start - pointed.end < 100 }
@@ -703,12 +1139,20 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       }
     }
     // 觸發式回應:每位演員取最後一個已經開始的回應動作(蓋過時間軸上的狀態);還在演就帶上 ev
+    let reactLayout = null as LayoutSpec | null
+    let reactSpot: string | null | undefined
     for (const e of reactLog) {
       const t = reactClock[e.rid] ?? 0
       if (t < e.at) continue
+      if (e.actor === '') {
+        if (e.kind === 'layout') reactLayout = mergeSpec(reactLayout, (e.s as StageStepOf<'layout'>).layout)
+        else reactSpot = (e.s as StageStepOf<'spotlight'>).spotlight
+        continue
+      }
       const local = t - e.at + e.lead
       const full = e.dur + e.lead
       const going = t - e.at < e.dur
+      frameNow.cats.push({ panel: !!cast[e.actor].inst.toolState, local, dur: full })
       views[e.actor] = { state: e.state, prev: e.prev, ev: going ? { kind: e.kind, step: e.s, start: 0, dur: full, local, p: kit.clamp(local / full) } : null }
     }
     if (tabIds.length) {
@@ -726,6 +1170,46 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       }
       for (const el of root.querySelectorAll<HTMLElement>('[data-stage-tab]')) el.setAttribute('aria-selected', String(el.dataset.stageTab === active))
     }
+    // 版面狀態(layout 步驟):版位 rail 開或關,寫在頁面根節點(.fs-root)的 data-fs-rail,CSS 讀它決定右側要不要保留空間(flatStage.css);
+    // 不在 flat 舞台裡沒有版位,不寫。互動(靜態演員層)期間頁面的 data-static 讓 rail 一律開著
+    const layout: LayoutState = mergeLayout(layoutAt(layoutEvents, ms), reactLayout)
+    const fsRoot = root.closest<HTMLElement>('.fs-root')
+    // 同一個頁面(.fs-root)可能有好幾個舞台(影片舞台、互動時的靜態演員層…):只有「這個舞台有 layout 資料,或之前寫過非預設值要還原」才寫,
+    // 沒有 layout 資料的舞台(例如互動頁的影片舞台)不去蓋掉別的舞台寫的值
+    const hasLayout = layoutEvents.length > 0 || !!reactLayout || timeline.some((ev) => ev.kind === 'layout')
+    if (fsRoot && (hasLayout || wroteRail)) {
+      wroteRail = !layout.rail
+      const rail = layout.rail ? 'on' : 'off'
+      if (fsRoot.dataset.fsRail !== rail) {
+        // 連續播放中(離上一格 400ms 內往前)才淡出入;跳時間(拖進度條)直接到位
+        fsRoot.dataset.fsRailAnim = ms >= lastRailMs && lastRailMs >= 0 && ms - lastRailMs < 400 ? 'on' : 'off'
+        fsRoot.dataset.fsRail = rail
+      }
+      lastRailMs = ms
+    }
+    // 版面的 inset(縮小基底、讓出空間)與過渡時間:寫成 --fs-dyn-*-set(px)與 --fs-layout-ms,flatStage.css 乘上 --fs-dyn-on(互動期間 data-static 為 0,回預設);
+    // 同樣只有「這個舞台有 layout 資料,或之前寫過非零值要還原」才寫;連續播放才有過渡(data-fs-layout-anim),拖進度條直接到位
+    const insetSet = INSET_SIDES.some((side) => layout.inset[side] !== DEFAULT_LAYOUT.inset[side])
+    if (fsRoot && (hasLayout || wroteInset)) {
+      wroteInset = insetSet
+      const key = INSET_SIDES.map((side) => layout.inset[side]).join(',')
+      if (fsRoot.dataset.fsInset !== key) {
+        fsRoot.dataset.fsLayoutAnim = ms >= lastInsetMs && lastInsetMs >= 0 && ms - lastInsetMs < 400 ? 'on' : 'off'
+        fsRoot.style.setProperty('--fs-layout-ms', `${layout.ms}ms`)
+        for (const side of INSET_SIDES) fsRoot.style.setProperty(`--fs-dyn-${side}-set`, `${layout.inset[side]}px`)
+        fsRoot.dataset.fsInset = key
+      }
+      lastInsetMs = ms
+    }
+    // 排位(layout.place):各層的位置、大小與前後順序(只動這個舞台自己的演員容器,不會蓋掉別的舞台寫的)
+    if (fsRoot && (hasLayout || placedEls.size || Object.keys(learnerTools).length)) renderPlacements(fsRoot, layout.place, ms, layout.ms, 'layer', !!layout.msSet)
+    // 新舞台標記:管理檢視(?draft=1 或 ?scenes=1)時在畫面左上角顯示小標籤,確認載入的是有版位(slots)的新舞台
+    if (fsRoot && !fsRoot.dataset.fsStage) {
+      fsRoot.dataset.fsStage = 'layout-v1'
+      const q = new URLSearchParams(window.location.search)
+      if (q.get('draft') === '1' || q.get('scenes') === '1') fsRoot.dataset.fsMark = '1'
+    }
+    spotAt = reactSpot !== undefined ? reactSpot : spotlightAt(spotEvents, ms)
     const marks: Record<string, Mark> = blocking ? blockingAt(blockCues, ms, aspect) : {}
     for (const id of castOrder) {
       const c = cast[id]
@@ -751,6 +1235,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       kit.css(c.slot, style)
       c.inst.render({ events: byActor[id], view: views[id] ?? null }, ms)
     }
+    // 排位(演員本身):舞台每格先寫演員外框的位置與透明度,排位在它之後蓋上去
+    if (fsRoot && (hasLayout || placedEls.size || Object.keys(learnerTools).length)) renderPlacements(fsRoot, layout.place, ms, layout.ms, 'actor', !!layout.msSet)
+    // 演員之間的訊息:演員都畫完了,問來源演員現在的訊號,有變就轉給聽的演員(下一格的 render 才畫到)
+    forward()
+    // 工具列(演員都畫完才問他們的工具狀態);互動期間(data-static)版面回預設
+    renderToolbar(layout, vis, !!fsRoot?.hasAttribute('data-static'))
 
     applyParts(partsNow)
 
@@ -759,6 +1249,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 3. 教學效果
     renderCard(fx.card)
     renderCallout(fx.callout)
+    renderSpotlight(spotAt)
     renderCursor(showCursor ? fx.cursor : null)
   }
 
@@ -934,9 +1425,31 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const now: Record<string, unknown> = {}
     const offset: Record<string, number> = {}
     const planned: ReactEvent[] = []
-    steps.forEach((s, i) => {
-      const where = `回應的第 ${i + 1} 步 ${JSON.stringify(s).slice(0, 80)}`
-      if (stageKindOf(s)) throw new Error(`${where}:回應只能是演員的動作`)
+    const queue: Step[] = [...steps]
+    let dispatched = 0
+    for (let i = 0; i < queue.length; i++) {
+      const s = queue[i]
+      const where = `回應的第 ${Math.min(i + 1, steps.length)} 步 ${JSON.stringify(s).slice(0, 80)}`
+      // 舞台層級的 layout / spotlight 可以寫在回應裡(互動課 demo[].do[]):互動頁沒有影片時間軸,用這個辦法讓版位與聚光跟著示範演出
+      const sk = stageKindOf(s)
+      if (sk === 'layout' || sk === 'spotlight') {
+        try {
+          if (sk === 'layout') checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout))
+          else checkSpotlight((s as StageStepOf<'spotlight'>).spotlight)
+        } catch (e) {
+          throw new Error(`${where}:${e instanceof Error ? e.message : e}`)
+        }
+        // 學員用工具列開關面板:演出時才記他開了哪些(按下去但被互動頁擋下、沒演的不留痕跡)
+        const tool = toggledTool(s)
+        if (tool) learnerTools[tool.id] = tool.open
+        // 面板互斥比新舊:這一步把哪些演員排成 show:true,記下序號(越大越新)
+        for (const [ref, p] of Object.entries(sk === 'layout' ? ((s as StageStepOf<'layout'>).layout.place ?? {}) : {})) if (p?.show === true) learnerTouch[ref.split(':')[0]] = ++touchSeq
+        const at = offset[''] ?? 0
+        offset[''] = at + 1
+        planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur: 1, lead: 0 })
+        continue
+      }
+      if (sk) throw new Error(`${where}:回應只能是演員的動作(舞台步驟只有 layout、spotlight 可以)`)
       if (s.on && !cast[s.on]) throw new Error(`${where}:演員表裡沒有「${s.on}」`)
       const able = (s.on ? [s.on] : castOrder).filter((x) => cast[x].def.kinds.some((k) => k in s))
       if (!able.length) throw new Error(`${where}:沒有演員會這個動作`)
@@ -959,7 +1472,21 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       offset[id] = at + dur
       now[id] = state
       planned.push({ rid, actor: id, kind, s, prev, state, at, dur, lead })
-    })
+      learnerTouch[id] = ++touchSeq
+      const learnerPane = paneOfStep(s)
+      if (learnerPane) learnerTouch[`${id}#${learnerPane}`] = touchSeq
+      // 結果派送(Actor.dispatch):這一步要送給別的演員的結果,接在後面一起演
+      if (def.dispatch) {
+        let extra: Step[]
+        try {
+          extra = dispatchSteps(id, def.dispatch(kind as never, s as never, cast[id].props as never, state as never))
+          if ((dispatched += extra.length) > MAX_DISPATCH) throw new Error(`結果派送超過 ${MAX_DISPATCH} 筆(演員之間是不是互相派來派去?)`)
+        } catch (e) {
+          throw new Error(`${where}:${e instanceof Error ? e.message : e}`)
+        }
+        queue.splice(i + 1, 0, ...extra)
+      }
+    }
     // 同一位演員上一段還沒演完:那一段直接跳到結果
     const touched = new Set(planned.map((e) => e.actor))
     for (const e of reactLog) if (touched.has(e.actor)) reactClock[e.rid] = Infinity
@@ -968,8 +1495,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     return { id: rid, duration: Math.max(0, ...Object.values(offset)) }
   }
 
-  return {
+  const stageApi: Stage = {
     load,
+    destroy,
     renderAt,
     react,
     peek(id) {
@@ -980,6 +1508,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       peeked = null
       reactLog = []
       reactClock = {}
+      learnerTools = {}
+      learnerTouch = {}
+    },
+    dispatch(d) {
+      if (!cast[d.from]) throw new Error(`派送 ${d.from} → ${d.to}:演員表裡沒有「${d.from}」`)
+      return react(dispatchSteps(d.from, [{ to: d.to, action: d.action }]), { fromFrame: true })
     },
     reactAt(id, ms) {
       reactClock[id] = ms
@@ -994,12 +1528,33 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     },
     element: resolve,
     pressable: (id) => !!cast[id]?.inst.press,
-    press: (id, name) => (cast[id]?.inst.press?.(name) as Step[] | null) ?? null,
+    // 演員回的操作步驟沒寫 on 時,別的演員也會同一個動作(多位頂層演員,例如兩個 ai-assistant 都有 aiOpen)就補上 on:這位演員,不然 react 分不出交給誰
+    press: (id, name) => {
+      // 舞台自己處理的工具列按鈕(內容演員沒有 press):開著就關、關著就開;互動期間(排位回預設)記在 learnerTools,演出時才排得進 panel 版位
+      const toolId = toolIdOf(name)
+      if (toolId) {
+        if (!cast[toolId] || !tools.some((t) => t.id === toolId) || toolDocked[toolId]) return null
+        return toggleSteps(toolId, !!toolOpen[toolId]) as unknown as Step[]
+      }
+      // 演員自己處理的按鈕(AI 的「交給 AI」、pane 按鈕)被別的面板擠掉時:按下去 = 把擠掉它的(舞台處理的)面板收起,它自己就回來;演員的 press 只會照自己的狀態開關,不能用
+      const item = tools.find((t) => t.id === id && t.press === name)
+      if (item && toolLoser[item.key]) {
+        const w = panelWinner && tools.find((t) => t.key === panelWinner)
+        // 擠掉它的是同一位演員的別顆 pane 按鈕(演員自己處理):照演員自己的 press 走,打開它就是最新的,會把另一顆擠掉
+        if (!(w && w.press)) return w && !toolDocked[w.key] ? (toggleSteps(w.id, true) as unknown as Step[]) : null
+      }
+      const steps = cast[id]?.inst.press?.(name) as Step[] | null | undefined
+      if (!steps) return null
+      return steps.map((s) => (s.on || !cast[id].def.kinds.some((k) => k in s) || castOrder.filter((x) => cast[x]?.def.kinds.some((k) => k in s)).length < 2 ? s : { ...s, on: id }))
+    },
+    // 舞台的步驟(layout)只是改排位:看得見的觀看操作,不停影片
     interrupts: (id, steps) => {
+      if (steps.length && steps.every((s) => stageKindOf(s as Step))) return false
       const ask = cast[id]?.def.interrupts
       return !ask || steps.some((s) => ask.call(cast[id].def, s as never) !== false)
     },
     pressClass: (id, name) => {
+      if (toolIdOf(name) || paneOf(name)) return 'view'
       const ask = cast[id]?.def.pressClass
       return ask && ask.call(cast[id].def, name) === 'view' ? 'view' : 'advance'
     },
@@ -1030,6 +1585,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       return timeline.map(({ kind, s, start, dur, actor }) => ({ kind, actor, start, dur, step: s }))
     },
   }
+  registerStage(root, stageApi)
+  return stageApi
 }
 
 // 開發時引擎的程式一改就整頁重新載入:舞台、外殼、演員是掛上去就一直在跑的物件,不是 React 元件,

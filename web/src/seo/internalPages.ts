@@ -23,7 +23,6 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/members', '會員'],
     ['/studio/docs', '文件'],
     ['/studio/actor-interaction/showcase', '演員展示'],
-    ['/studio/actor-interaction/ai-float', '浮動 AI 試做'],
     ['/studio/ai-tips', 'AI 工具技巧'],
     ['/studio/web-basics/5-1', '網頁運作知識 5.1 試做'],
     ['/studio/vibe-coding/4-1', 'L2 基礎 4.1 試做'],

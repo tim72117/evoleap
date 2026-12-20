@@ -122,9 +122,9 @@
   .A-ads-console .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .A-ads-console .ad-row dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* 放在浮動 AI(ai-float)底下當基底時:右下角讓給浮動按鈕,不要蓋住「下一步」「發布」 */
-.A-ai-float .A-ads-console .ad-foot { padding-right: 9em; }
-.A-ai-float .A-ads-console .ad-main { scroll-padding-bottom: 5em; }
+/* 右下角讓給浮動按鈕,不要蓋住「下一步」「發布」 */
+.A-ads-console .ad-foot { padding-right: 9em; }
+.A-ads-console .ad-main { scroll-padding-bottom: 5em; }
 /* props.url:外面包瀏覽器視窗(browser 的外框),後台填滿視窗內容區 */
 .A-ads-console .ad-chrome.A-browser.card { height: 100%; padding: 0 0 0.6em; font-size: inherit; color: inherit; }
 .A-ads-console .ad-chrome .ad-app { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; }

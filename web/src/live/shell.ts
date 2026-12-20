@@ -30,6 +30,7 @@ import { messages } from '../i18n/current'
 import { createNarration, type Clip } from './narration'
 import { drawVoiceOrb, placeVoiceOrb, VOICE_ORB_HTML } from './voiceOrb'
 import { stageSize } from './place'
+import { destroyStageOf } from './stageRegistry'
 import type { Aspect } from './types'
 
 export type ShellChapter = { at: number; label: string }
@@ -83,6 +84,8 @@ export interface Shell {
   /** 目前的播放速度 */
   readonly rate: number
   readonly muted: boolean
+  /** 靜音旁白與字幕(setSilent 設的):互動頁的分支內容不播原旁白時用,TTS 後備要看這個 */
+  readonly silent: boolean
   toggleMute(): void
   /** 暫時不出旁白聲音和字幕(互動模式);不改學員的靜音、字幕偏好 */
   setSilent(on: boolean): void
@@ -230,7 +233,11 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
         </div>
       </div>`
   container.appendChild(root)
-  const $ = <T extends HTMLElement = HTMLElement>(s: string): T => root.querySelector<T>(s)!
+  // 播放區裡的演員(例如教學課的假播放器 player)也有一樣的 .vp-track/.vp-play 標記且排在前面,所以略過 .A-player 裡面的,取真的殼元素
+  const $ = <T extends HTMLElement = HTMLElement>(s: string): T => {
+    for (const el of root.querySelectorAll<T>(s)) if (!el.closest('.A-player')) return el
+    return null as unknown as T
+  }
   const canvas = $('.vp-canvas')
   canvas.appendChild(o.stage)
   $('.vp-title').textContent = o.title || ''
@@ -839,6 +846,9 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     refit: fit,
     toggleMute,
     setSilent,
+    get silent() {
+      return silent
+    },
     get muted() {
       return state.muted
     },
@@ -888,6 +898,8 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
     destroy() {
       saveProgress()
       destroyed = true
+      // 先銷毀舞台(演員的計時器、訊號監聽),再拆殼與畫面
+      destroyStageOf(opts.stage)
       document.removeEventListener('pagehide', saveProgress)
       cancelAnimationFrame(state.raf)
       clearTimeout(state.hideTimer)

@@ -1,0 +1,48 @@
+/* 演員 ai-assistant:舞台上一個鋪滿的透明圖層,只有 AI 面板會畫東西(其餘不擋下面的演員;右側浮動工具列是舞台的,見 stage.css 的 .st-bar);寬畫面靠右,窄畫面是底部抽屜。選擇器都以 .A-ai-assistant 開頭。
+   接觸面(給互動頁、游標、呼吸圈用)的名稱:data-t="af:…"、.af-panel、.af-chip、.af-attend、.af-attend-input(腳本與網頁素材的 data-bw-press 也用 af:,改名要連腳本一起轉)。 */
+.A-ai-assistant {
+  --af-surface: #fff; --af-soft: #f5f4ee; --af-line: #e3e2da; --af-text: #151713; --af-dim: #5c6057; --af-main: #1b1a16; --af-on-main: #fffdf8;
+  width: 100%; height: 100%; box-sizing: border-box; pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  font-size: 16px; color: var(--af-text);
+}
+.A-ai-assistant *, .A-ai-assistant *::before, .A-ai-assistant *::after { box-sizing: border-box; }
+@media (prefers-color-scheme: dark) {
+  .A-ai-assistant { --af-surface: #22211d; --af-soft: #2e2d28; --af-line: #45433c; --af-text: #f4f2ea; --af-dim: #b9b6aa; --af-main: #f4f2ea; --af-on-main: #1b1a16; }
+}
+.A-ai-assistant .aa-wrap { position: relative; width: 100%; height: 100%; overflow: visible; }
+.A-ai-assistant button { font: inherit; cursor: pointer; text-decoration: none; pointer-events: auto; }
+.A-ai-assistant button:focus-visible { outline: 3px solid #2563c9; outline-offset: 2px; }
+
+/* 面板本身不畫外框:看到的就是展示員(claude-desktop)的視窗 */
+.A-ai-assistant .af-panel { pointer-events: auto; }
+.A-ai-assistant .af-chat-host.A-claude-desktop.card { width: 100%; height: 100%; padding: 0; }
+.A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card .cd-sidebar { display: none; }
+.A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card .cd-window { max-width: none; height: 100%; margin: 0; }
+.A-ai-assistant .af-close { position: absolute; z-index: 6; top: 0.45em; right: 0.55em; width: 2.2em; height: 2.2em; padding: 0; display: grid; place-items: center; color: var(--af-dim); background: var(--af-soft); border: 1px solid var(--af-line); border-radius: 50%; }
+.A-ai-assistant .af-panel .af-chat-host.ios .cd-head .cm-navbtn { visibility: hidden; }
+.A-ai-assistant .af-panel:has(.af-chat-host.ios) .af-close { top: 0.9em; right: 0.9em; }
+
+.A-ai-assistant .af-foot { display: flex; flex-direction: column; gap: 0.4em; max-height: 12em; overflow-y: auto; margin-bottom: 0.5em; font-size: 0.9em; }
+.A-ai-assistant .af-foot:empty { display: none; }
+.A-ai-assistant .af-chip { flex: none; width: 100%; min-height: 2.5em; padding: 0.35em 0.9em; text-align: left; color: var(--af-text); background: var(--af-soft); border: 1px solid var(--af-line); border-radius: 0.8em; }
+.A-ai-assistant .af-chat-host .cd-send[data-t] { cursor: pointer; }
+.A-ai-assistant .af-panel .ask .opt[data-t] { cursor: pointer; }
+
+@container (max-width: 640px) {
+  .A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card.ios .cd-bar { flex-wrap: wrap; row-gap: 0.3em; font-size: 0.74em; }
+  .A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card.ios .cd-bar .cd-folder { display: inline-flex; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card.ios .cd-bar .cm-model { display: inline; }
+  .A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card.ios .cd-input { min-height: 2.2em; padding-bottom: 0.4em; }
+  .A-ai-assistant .af-panel .af-chat-host.A-claude-desktop.card .cd-window { border-radius: 1.6em; }
+}
+
+/* 捲軸:面板裡的捲動區用細、半透明的捲軸 */
+.A-ai-assistant .af-panel, .A-ai-assistant .af-panel * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--af-dim, #9a948a) 55%, transparent) transparent; }
+.A-ai-assistant .af-panel ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+.A-ai-assistant .af-panel ::-webkit-scrollbar-track, .A-ai-assistant .af-panel ::-webkit-scrollbar-corner { background: transparent; }
+.A-ai-assistant .af-panel ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--af-dim, #9a948a) 55%, transparent) padding-box; }
+.A-ai-assistant .af-panel ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--af-dim, #9a948a) 80%, transparent) padding-box; }
+.A-ai-assistant .af-panel .af-chat-host .cm-title, .A-ai-assistant .af-panel .af-chat-host .cd-sessTitle, .A-ai-assistant .af-panel .af-chat-host .cd-sessMeta { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.A-ai-assistant .af-main.af-main { flex: none; width: 100%; min-height: 2.5em; padding: 0.35em 0.9em; font-weight: 600; color: var(--af-on-main); background: var(--af-main); border: 1px solid var(--af-main); border-radius: 0.8em; cursor: pointer; }
+.A-ai-assistant .af-panel .af-chat-host.A-gemini { height: 100%; }

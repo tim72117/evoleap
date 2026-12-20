@@ -1,5 +1,5 @@
 // 「後來:對話式 AI」在 then-now 這一側的示範:編輯器(貼上、存檔、打開)與網頁上手點測試。
-// 聊天本身(提問、AI 回覆、貼回去再問)不在這裡:由 ai-float 的 AI 面板(claude-desktop 的 Chat 分頁)依腳本的 ai 步驟演出。畫面是時間 t(毫秒)的純函式。
+// 聊天本身(提問、AI 回覆、貼回去再問)不在這裡:由 ai-assistant 的 AI 面板(claude-desktop 的 Chat 分頁)依腳本的 ai 步驟演出。畫面是時間 t(毫秒)的純函式。
 import { kit } from '../../kit'
 import type { ChatProps } from './content'
 

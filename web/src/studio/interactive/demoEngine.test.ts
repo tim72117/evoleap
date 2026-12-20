@@ -25,6 +25,21 @@ const lab = thenNow as unknown as AnyActor
 const apply = (state: unknown, step: object) => lab.apply!(state as never, lab.kinds.find((k) => k in step) as never, step as never)
 const stateOf = (steps: object[]) => steps.reduce<unknown>(apply, lab.init!(writeProps() as never))
 
+describe('示範動作寫給 stage.with 的演員(on)', () => {
+  const two = { cast: { lab: { actor: 'then-now', props: writeProps() }, lab2: { actor: 'then-now', props: writeProps() } }, steps: [] } as unknown as StageScript
+  const item = (o: object) => [{ id: 'w', segment: 's', do: o as ScriptStep }]
+  it('on 指到 with 的演員就照那位演員檢查;沒寫 on 是 focus', () => {
+    expect(() => checkDemoActions(item({ on: 'lab2', handwrite: true }), two, 'lab', 'x', false, [], ['lab2'])).not.toThrow()
+    expect(() => checkDemoActions(item({ on: 'lab2', nope: true }), two, 'lab', 'x', false, [], ['lab2'])).toThrow('「lab2」沒有這個動作')
+  })
+  it('on 不是 focus 也不在 with 裡 → 載入時就擋下', () => {
+    expect(() => checkDemoActions(item({ on: 'lab2', handwrite: true }), two, 'lab', 'x')).toThrow('不是 stage.focus')
+  })
+  it('舞台步驟(layout、spotlight)不算演員的動作', () => {
+    expect(() => checkDemoActions(item({ layout: { rail: false }, spotlight: null } as object), two, 'lab', 'x', false, [], ['lab2'])).not.toThrow()
+  })
+})
+
 describe('示範時間線', () => {
   it('寫錯在載入時指出項目', () => {
     expect(checkDemo(demo, 'x')).toBe(demo)

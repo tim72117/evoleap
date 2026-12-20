@@ -227,7 +227,7 @@ export interface BrowserProps {
   width?: BrowserWidth
   url?: string
   look?: 'card' | 'board'
-  /** card 的視窗不限最大寬度,填滿容器(和 ai-float 底下的瀏覽器一樣);沒寫維持原本的 64em 上限置中 */
+  /** card 的視窗不限最大寬度,填滿容器;沒寫維持原本的 64em 上限置中 */
   fill?: boolean
   /** 只對 look: card:網頁內容欄的最大寬度(像素),寬畫面時置中、不再隨視窗無限拉寬;沒寫維持滿寬 */
   contentMaxWidth?: number
@@ -600,9 +600,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // card:網頁的寬高就是這塊畫面在螢幕上的大小(舞台縮放倍率乘回來),版面跟著真的螢幕寬度走
         const canvas = card ? root.closest<HTMLElement>('.live-stage') : null
         const shrink = canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 1
-        // 浮動 AI 外框(ai-float)的基底:桌面寬度不設 1280 上限,跟著畫面寬度
-        const fills = !board && state.width === 'desktop' && !!root.closest('.A-ai-float')
-        const across = fills ? vw * shrink : Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
+        const across = Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
         const lw = card ? across : kit.lerp(from.w, to.w, wp)
         const lh = card ? vh * shrink : kit.lerp(from.h, to.h, wp)
         const m = card ? 0 : kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)

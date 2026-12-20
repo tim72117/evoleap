@@ -4,6 +4,7 @@ import { loadScript, loadVoice } from '../live/scripts'
 import { stageSize } from '../live/place'
 import { createStage } from '../live/stage'
 import type { Aspect, StageScript } from '../live/types'
+import { isAiActor } from '../live/aiActors'
 import { usesFlatStage, watchSafeArea } from '../live/flatStage'
 import { mountShell } from '../live/shell'
 import '../live/shell.css'
@@ -51,8 +52,8 @@ function RecordStage({ script, aspect }: { script: string; aspect: Aspect }) {
         // 腳本有互動點的 demo(課程腳本):把示範清單併進時間軸,和課程播放器同一份算法;沒有 demo 的腳本(宣傳片)原樣
         const hasDemo = (data.steps as { demo?: unknown }[]).some((x) => Array.isArray(x.demo))
         const script2: StageScript = hasDemo ? flattenDemos(data, momentsOf(data), voice?.durations) : data
-        // 舞台種類照腳本原本的設定(usesFlatStage;直式一律縮放舞台,和 record-live.mjs 的 FLAT 一致);只有帶 demo 的課程腳本或明寫 flat 的才走 flat,其餘(宣傳片)維持縮放舞台、流程不變
-        const isFlat = aspect === 'landscape' && usesFlatStage(data) && (data.stage === 'flat' || hasDemo || Object.values(data.cast ?? {}).some((c) => c.actor === 'ai-float'))
+        // 舞台種類照腳本原本的設定(usesFlatStage;直式一律縮放舞台,和 record-live.mjs 的 FLAT 一致);只有帶 demo、用 ai-assistant 或明寫 flat 的課程腳本才走 flat,其餘(宣傳片)維持縮放舞台、流程不變
+        const isFlat = aspect === 'landscape' && usesFlatStage(data) && (data.stage === 'flat' || hasDemo || Object.values(data.cast ?? {}).some((c) => isAiActor(c.actor)))
         setFlat(isFlat)
         let stage: ReturnType<typeof createStage>
         let lastMs = 0

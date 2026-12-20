@@ -15,7 +15,7 @@
 //   { "mend": "\"" }           (task 是 fix)在找到的地方補一個符號(fix.keys 裡的);要先 look 找到才行
 //   { "replay": 3 }            (task 是 write)回到目前這一邊的第 3 個階段重新演
 //   { "turn": "frame" }        (task 是 write)換到中間的「後來」;"now" / "then" 換到另外兩邊;各自的進度保留
-//   write.editor 是 "tool" 時:以前手寫程式的編輯器不在這裡畫(由 ai-float 的獨立工具 editor 同步演,見 ../ai-float/INTERFACE.md 的 tools[].sync),這裡只演狀態、預覽與測試。
+//   write.editor 是 "tool" 時:以前手寫程式的編輯器不在這裡畫(由舞台上獨立的 editor 演員同步演),這裡只演狀態、預覽與測試。
 //   { "tell": "…", "want": "x" }   對 AI 說一句話(逐字打出);want 是這句話要的東西,沒寫時用 asks 裡同一句的 want
 //   { "craft": true }          AI 動手,預覽上長出成品;要先 tell
 //   { "tally": true }          把各個時代並排對照;要先 craft
@@ -517,7 +517,7 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
 
         frame.dataset.mode = st.mode
         frame.dataset.fixed = st.fixed || st.mode === 'now' ? '1' : '0'
-        // 目前這一邊寫好幾段(ai-float 的提示詞用 when 選擇器依它決定什麼時候列出)
+        // 目前這一邊寫好幾段(ai-assistant 的提示詞用 when 選擇器依它決定什麼時候列出)
         frame.dataset.done = String(countOf(st))
         // 學員按的那一步演完了:通知播放器走到下一個互動點
         if (learner && !view.ev && ((learner.turn && st.mode === learner.turn) || (!learner.turn && st.mode === learner.mode && countOf(st) >= learner.n))) {
@@ -532,11 +532,11 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
         const era = eraOf(view.prev.mode)
         const chunk = Math.min(chunksOf(c, era).length, countOf(view.prev) + 1)
         const busy = kind === 'handwrite' && step.handwrite === true && local < T.writeLead + writeTyping(c, era, chunk, step)
-        // write.editor 是 tool:以前手寫程式、後來貼上存檔打開的編輯器都由 ai-float 的浮動工具(VS Code)畫,這裡只留預覽;以前測試那幾段才用左邊的工作區
+        // write.editor 是 tool:以前手寫程式、後來貼上存檔打開的編輯器都由舞台上獨立的 editor 演員(VS Code)畫,這裡只留預覽;以前測試那幾段才用左邊的工作區
         const shownIdx = (busy ? chunk : countOf(st)) - 1
         const solo = c.task === 'write' && c.write!.editor === 'tool' && (st.mode === 'frame' || (st.mode === 'then' && !(shownIdx >= 0 && chunksOf(c, 'then')[shownIdx]?.tests && !chunksOf(c, 'then')[shownIdx].tool)))
         frame.dataset.solo = solo ? '1' : '0'
-        // 以前現在在第幾段(1 起算;腳本的 ai-float 工具用 show 選擇器依它決定什麼時候出現)
+        // 以前現在在第幾段(1 起算;腳本的工具面板用 show 選擇器依它決定什麼時候出現)
         frame.dataset.chunk = st.mode !== 'now' ? String(Math.max(1, shownIdx + 1)) : ''
         if (st.mode !== 'now' && st.task === 'write') {
           const all = busy ? kit.graphemes(chunkText(c, era, chunk)).length : 0

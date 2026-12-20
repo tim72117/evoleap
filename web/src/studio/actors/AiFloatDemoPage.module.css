@@ -1,8 +1,0 @@
-.page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: #e9e5dc; }
-.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; padding: 8px 12px; font-size: 14px; color: #151713; }
-.bar p { margin: 0; color: #5c6057; }
-.group { display: flex; gap: 4px; }
-.group button { min-height: 36px; padding: 0 14px; font: inherit; color: #151713; background: #fff; border: 1px solid #d8d6cc; border-radius: 999px; cursor: pointer; }
-.group button[aria-pressed='true'] { color: #fffdf8; background: #1b1a16; border-color: #1b1a16; }
-.stage { flex: 1; min-height: 0; position: relative; }
-.stage :global(.live-stage) { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }

@@ -1,6 +1,8 @@
 # 乾淨無縮放的舞台(flat stage)設計與盤點
 
-狀態:**設計稿,尚未實作**。本文只做讀程式盤點與設計,沒有改任何程式、腳本或資料庫。
+> **2026-12-21 提醒**:本文 §1~§6 是 2026-12-17~18 的調查與設計稿,當時的 `ai-float` 已於 2026-12-20 整個移除,改由 `actors/ai-assistant/`(AI 面板與流程)加舞台工具列(`stageToolbar.ts`、`.st-bar`)取代,現況見 §7.5~§7.8。文中 `ai-float/...` 的檔案路徑、行號、`.A-ai-float`、`--af-reserve` 等都是**歷史記錄**,那些檔案已不存在。
+
+狀態:**設計稿,尚未實作**(歷史;§7 起已實作)。本文只做讀程式盤點與設計,沒有改任何程式、腳本或資料庫。
 來源需求(使用者原話):「加入一個乾淨無縮放的舞台,指定一個顯示安全區,互動式的腳本統一用這個舞台」。
 所有位置寫成 `檔案:行`,路徑相對於 `web/`(行號為 2026-12-17 工作目錄的內容,含他人未提交異動)。
 
@@ -131,7 +133,7 @@ A 層 10 份(課號請以 `FLAT-STAGE-SCRIPTS.md` §2 為準):如何獲利 1.12-
   "safeArea": {                          // 全部選填;單位 px,或 "auto"
     "maxWidth": 1200,                    // 內容最大寬,置中;預設 auto = 不限(取安全區寬)
     "inset": { "top": 0, "right": 0, "bottom": 0, "left": 0 },   // 額外內距,疊加在舞台自動保留之上
-    "reserve": { "tools": "auto" }       // 右側工具欄:auto = 有 ai-float 且工具列顯示時才保留;"none" = 不保留
+    "reserve": { "tools": "auto" }       // 右側工具欄:auto = 有 ai-assistant 且工具列顯示時才保留;"none" = 不保留
   }
 }
 ```
@@ -140,9 +142,9 @@ A 層 10 份(課號請以 `FLAT-STAGE-SCRIPTS.md` §2 為準):如何獲利 1.12-
 - 舞台自動保留的項目**腳本不用寫**:標題列、PhaseBar(`phases` 有寫才佔)、控制列與字幕、手機底部工具列、`env(safe-area-inset-*)`、左側按鈕列(演員有 `controls` 時)。
 - 只有 `safeArea.maxWidth/inset/reserve` 是腳本層級的覆寫;**不放 per-演員**(不同演員要不同寬度,用演員自己的 `place` 在安全區內分配)。
 
-**已實作:右側浮動工具列的保留(2026-12-18)**——`flatStage.css` 的 `.fs-root` 新增 `--fs-tools-w`(工具列寬,ai-float 量到後寫回,量到前 `:has(.A-ai-float)` 預設 62px)、`--fs-tools-on`(1 或 0)、`--fs-tools`(兩者相乘);`.fs-safe` 的右緣 = `max(--fs-right + --fs-tools, 置中邊界)`。腳本 `safeArea.reserve.tools`:`"auto"`(預設)保留,`"none"` 不保留(`flatVars` 輸出 `--fs-tools-on: 0`;`checkFlatSpec`、`check-script-interface.mjs` 驗證)。工具列(`.fs-root .A-ai-float .af-bar`)貼安全區右緣外的那一條,演員拿到的安全區不含工具列;ai-float 在 flat 下 `--af-reserve` 固定 `1em`、`--af-reserve-base` 為 `0px`,不再重複讓位。`toolsReserved(fsRoot)`(flatStage.ts)讓演員讀這個設定。
+**已實作:右側浮動工具列的保留(2026-12-18)**——`flatStage.css` 的 `.fs-root` 新增 `--fs-rail-w`(rail 寬,見 7.5;原 `--fs-tools-w` 已由舞台定值取代)、`--fs-tools-on`(1 或 0)、`--fs-tools`(兩者相乘);`.fs-safe` 的右緣 = `max(--fs-right + --fs-tools, 置中邊界)`。腳本 `safeArea.reserve.tools`:`"auto"`(預設)保留,`"none"` 不保留(`flatVars` 輸出 `--fs-tools-on: 0`;`checkFlatSpec`、`check-script-interface.mjs` 驗證)。工具列(`.fs-root .A-ai-float .af-bar`)貼安全區右緣外的那一條,演員拿到的安全區不含工具列;ai-float 在 flat 下 `--af-reserve` 固定 `1em`、`--af-reserve-base` 為 `0px`,不再重複讓位。`toolsReserved(fsRoot)`(flatStage.ts)讓演員讀這個設定。
 
-**已實作:ai-float 工具停靠(2026-12-18)**——獨立工具的面板可用 `toolDock` 飛到展示區:flat 舞台的展示區就是 `.fs-safe`(含 `safeArea.maxWidth`、`inset`;右側工具列預留 `--fs-tools` 已經從安全區扣掉,不再重複扣;`reserve.tools` 為 `"none"` 時由 ai-float 自己扣工具列的寬)。規則細節見 `actors/ai-float/INTERFACE.md`。
+**(歷史)ai-float 工具停靠(2026-12-18;現由舞台的 dock 版位與工具列接手,見 §7.8)**——獨立工具的面板可用 `toolDock` 飛到展示區:flat 舞台的展示區就是 `.fs-safe`(含 `safeArea.maxWidth`、`inset`;右側工具列預留 `--fs-tools` 已經從安全區扣掉,不再重複扣;`reserve.tools` 為 `"none"` 時基底多拿空間,見 §7.8)。規則細節見 `actors/ai-assistant/INTERFACE.md` 與 §7.7。
 
 ### 3.4 窄畫面與手機收斂規則(統一門檻)
 
@@ -266,7 +268,7 @@ script.stage === 'scaled' → false
 
 ## 6. 待使用者決定
 
-1. **是否採 auto 判斷**:已採用(0.95.0):沒寫 `stage` 時,用 `ai-float` 或有互動點/自帶互動的腳本自動走 flat,明寫 `scaled` 例外。
+1. **是否採 auto 判斷**:已採用(0.95.0):沒寫 `stage` 時,用 `ai-assistant` 或有互動點/自帶互動的腳本自動走 flat,明寫 `scaled` 例外。
 2. **R2(`interaction:'stage'`,l0 的 0.0/0.1/0.2/intro 舊課)要不要一起併進 flat**:併進去要重做 `ActorPush`;不併則「互動式腳本統一」會留一個例外。
 3. **字級與最大寬度基準**:flat 的內容最大寬與基準字級(現有 16px/`--u` 最大 18px/`PAGE_WIDTH` 640/`place.window` 1728)。建議:安全區寬度上限 1200px、字 16px;請確認。
 4. **`fixedSize` 與 `zoomed` 演員**(3D 列印繪圖、模擬器類):由演員在安全區內自己縮放內容,還是 flat 不支援這類演員(留在 R1/R3)。
@@ -276,3 +278,128 @@ script.stage === 'scaled' → false
 8. **ISS-37 原文**:請提供或貼上,以便逐條核對 §5-3。
 9. **文件更新時機**:INTERFACE-POLICY 與 README 的更新點(§3.7)要在實作時一起改,還是先改文件定規格(依你的 course-changes-sync-docs 慣例,課程重整需同步 DOC-17 與課程文件;腳本清單出來後再評估)。
 10. **互動式腳本的範圍**:A(有 cue)10 份、B(live+demo)205 份、C(只有 interact)3 份;flat 是否一律涵蓋 A+B(215 份,建議),C 層 3 份(絕對矩形、blocking、未掛課為主)是否排除或另案。
+
+
+## 7. 版位與舞台層級的能力(2026-12-20)
+
+職責:**空間與位置由舞台配置**;演員只拿到容器、矩形與變數,不自己量視窗、不寫舞台的版面變數。本節是舞台端已提供的部分;ai-float 這一輪沒改,下一輪重構時改吃這裡的版位並移除舊路徑。
+
+### 7.1 版位(slots)
+- 名稱(`stageLayout.ts` 的 `SLOT_NAMES`):`base` 內容區(= 安全區 `.fs-safe`)、`panel` 浮動面板區、`rail` 右側工具列、`dock` 停靠展示區(浮動面板飛進去的那一塊)、`overlay` 整個安全區加保留條(聚光等疊層)、`full` 整個播放頁(含安全區之外,見 7.2)。底部的「下方浮動工具列」仍是既有的 `dockHost()`(`[data-fs-dock]`),不在這張表裡。
+- `computeSlots({ safe, rail, narrow })`(純函式,影片舞台與互動靜態層共用,沒有第二份算法):桌機 rail 在 base 右邊不重疊;窄畫面 rail 浮在 base 右緣上面、不佔位,`panel` 是底部抽屜(`drawer: true`)。座標以「安全區加右側保留條」的左上角起算。
+- `slotsOf(el)`(`flatStage.ts`):演員讀自己所在舞台的版位矩形(只讀;含 `full` 整頁,見 7.2);不在 flat 舞台回 `null`。rail 寬是舞台定的 `--fs-rail-w`(62px = 收合工具列 48px + 間隙 14px;頁面裡有 `data-slot="rail"` 的元素才有,窄畫面為 0)、`--fs-tools-on`(`safeArea.reserve.tools`)與 `--fs-rail-on`(layout 步驟)三個值相乘。
+
+### 7.2 `layout` 步驟:rail 開關、基底 inset、排位、過渡
+`{ "layout": { "rail": false, "inset": { "bottom": 160, "right": 60 }, "ms": 600 } }`,欄位都可以不寫,沒寫的沿用前一個狀態(`inset` 逐邊沿用);預設 rail 開、inset 全 0、ms 400。
+- `inset`(px,四邊 `top/right/bottom/left` 各 0–2000):**基底(安全區)再往內縮、讓出空間**,疊加在原本的安全區讓位之上(`flatStage.css` 的 `--fs-dyn-*`;stage.ts 寫 `--fs-dyn-*-set` 與 `--fs-layout-ms`)。`base/panel/dock/overlay` 版位跟著縮小,演員用 container query 或 `slotsOf` 讀到的就是縮小後的矩形。縮小後的寬度同樣算進窄畫面判斷(640 門檻看安全區實際可用寬)。
+- `ms`:這一步 inset 變化的過渡毫秒(0–5000);連續播放才有過渡(`data-fs-layout-anim`),拖進度條、重設瞬間套用;尊重 reduced-motion。
+- **`full` 版位**:整個播放頁(`.fs-root`)的矩形,座標以安全區左上角為原點、安全區之外(標題列、下緣控制列與字幕、右緣)是負數,例:桌機 1366×768 → `{ x: -83, y: -44, w: 1366, h: 768 }`;右下角 = `(x+w, y+h)`。要貼著真實播放器位置畫東西的演員(假播放器)讀 `slotsOf(el).rects.full`,把自己的容器設成這塊(`position:absolute; left:x; top:y; width:w; height:h`,參考點是 `.fs-safe`,安全區不裁切:演員容器本身不要 overflow hidden 在 `.fs-safe` 上),不必縮小基底;要不要同時縮小基底用 `inset`。
+- 互動(`data-static`)期間 `--fs-dyn-on: 0`:inset 一律回預設,和 rail 一樣學員操作時不被腳本影響。大段重設(`stageCarry`)保留累積的 layout(rail 與 inset 逐邊疊,`ms: 0` 瞬間套用)。
+- 沒寫新欄位的舊腳本行為與之前完全相同(變數預設 0)。
+- `check-script-interface` 認得 `rail/inset/ms`,值不合法(非布林、負數、超範圍、未知邊或欄位)算違規。
+
+#### rail 開關
+`{ "layout": { "rail": false } }` 關閉版位 rail 並**不再保留右側空間**,`true` 還原;沒寫永遠開。
+- 時間軸算當時狀態(`layoutAt`,拖進度條回溯正確);舞台把結果寫在頁面根節點 `.fs-root` 的 `data-fs-rail="on|off"`,`flatStage.css` 的 `--fs-rail-on` 乘進 `--fs-tools`,安全區右側因此釋出或收回空間。
+- 學員自己操作(互動)期間頁面根節點有 `data-static`,`--fs-rail-on` 一律 1:學員要操作時 rail 不會被腳本關著。
+- 在 flat 舞台之外(沒有 `.fs-root`)沒有版位,步驟不產生效果。
+- **互動課的 `demo[].do[]` 也能寫**:`layout`、`spotlight` 是舞台步驟,互動頁沒有影片時間軸,所以 `stage.react()` 特別接受這兩種(其他舞台步驟仍不行),照 `demo` 的 `at` 演出、跟著播放位置回溯;例:`{ "layout": { "rail": false }, "at": 0 }`、`{ "spotlight": "tool:player:bar", "at": 900 }`。學員自己操作時(`data-static`)rail 仍強制開,不受 demo 影響。
+
+#### 排位(`place`):位置、大小、前後順序(2026-12-20)
+**原則**:舞台排位的單位只有一種規則,**基底不是特例**。位置、大小、前後順序(z,像前景/後景)、顯示與否都由舞台決定,演員只畫內容。排位單位有兩種:① **cast 裡的每一位頂層演員**(key 只寫演員代號,例如 `player`、`editor`);② 演員內部在容器上標了 `data-layer="<層代號>"` 的一層(key 寫 `演員代號:層`,ai-float 的基底是 `ws:base`)。要同時有多個畫面(例如編輯器在後、播放器在前),寫成 cast 裡的獨立演員,不要塞進某個演員裡。
+`{ "layout": { "place": { "pl": { "slot": "full", "z": 10 }, "ed": { "slot": "base", "z": 0 } }, "ms": 500 } }`
+- key = `演員代號`(演員本身)或 `演員代號:層`;值 = 排位物件,或 `null`(回到預設)。沒寫的不動。演員本身的 `show`:不寫 = 照出場/退場(`show`/`hide` 步驟、cast 的 `hidden`);寫 `true`/`false` = 強制顯示/隱藏。
+- 排位物件:`slot`(`base`、`panel`、`rail`、`dock`、`overlay`、`full`)**或**矩形 `x、y、w、h`(四個都寫;px 或 `"50%"`,座標以安全區左上角起算,% 是安全區寬〔x、w〕或高〔y、h〕);`z`(-50~50 整數,大的在前面,預設 1);`show`(false = 先藏著,預設 true)。沒寫 slot 也沒寫矩形放 `base`。
+- 同一層下一次寫的**幾何整組換掉**(slot 與矩形二選一),`z`、`show` 逐項沿用。
+- 實作:`stageLayout.ts` 的 `checkPlace`、`mergePlace`、`resolvePlacement`(純函式);`stage.ts` 的 `renderPlacements`(層在演員畫之前、演員本身在每格由舞台寫完外框之後)把結果寫成那個單位容器的 `left/top/width/height/z-index/opacity/visibility`(相對它的定位容器,以安全區換算)。過渡用 `layout.ms`,連續播放才有、拖進度條直接到位、尊重 reduced-motion。
+- 狀態由時間算(拖進度條回溯正確);大段重設的 `stageCarry` 帶進新大段(`ms: 0` 瞬間);互動(`data-static`)期間回演員自己的預設(基底鋪滿、其他層藏著)。
+- 載入時驗證:演員要在 cast、那一層要存在(錯了列出該演員有哪些層)。`check-script-interface` 也認得。
+- 窄畫面(640):`slot` 名稱照 `computeSlots` 的窄版規則(rail 浮在 base 上面、panel/dock 是整個 base);矩形照寫的值,不自動換算。
+- 預設:沒被排位的演員照 cast(`place`、`hidden`);`layout.place` 排進 base 版位的基底演員鋪滿、z 0(AI 助手預設層級 20)。要同時看到時,前面的 z 大。
+- 不在 flat 舞台(沒有 `.fs-root`)沒有版位,排位不產生效果。
+
+### 7.3 `spotlight` 步驟:舞台層級聚光
+`{ "spotlight": "<演員代號>:<目標>" }` 開霧化聚光(`kit.spotlightLayer`,目標處穿透、周圍淡灰霧);`{ "spotlight": null }` 收起。持續到下一個 spotlight 步驟為止(和一次性的 `callout` 不同);目標用演員的 `target()`,可標任何演員(含 ai-float 裡的工具:`ai:tool:player:bar`)。時間軸算當時狀態,可回溯。獨立一層(z 41),不和 `callout` 的霧共用。
+動作名稱是 `spotlight`:舞台依鍵名辨認舞台步驟,演員的動作不能與舞台步驟同名。
+
+### 7.4 窄版斷點
+只有 `FLAT.narrowPx`(640):`isNarrowWidth(w)` 是唯一判斷,`isNarrowSafe(el)`、`computeSlots` 的 `narrow`、頁面根節點的 `data-fs-narrow` 都用它。演員的 CSS 用 `@container (width < 640px)`(容器查詢不能讀變數;寫成 `<` 才與 `isNarrowWidth` 一致),數字必須與 `FLAT.narrowPx` 相同,各演員用測試鎖住(ai-float 的 actor.test.ts)。
+
+### 7.5 ai-float 重構(2026-12-20 已完成,ai-float 已移除、不留相容層)
+- **rail 版位**:舞台的工具列 `.st-bar`(見 7.7)標 `data-slot="rail"`。位置(貼安全區右緣外讓出的一條)、淡出入(`layout.rail`,連續播放約 0.3 秒、拖進度條直接到位、尊重 reduced-motion)、內容還沒用到時的隱藏(`data-slot-hidden`,仍佔位)全由 `flatStage.css` 負責;ai-float 不再寫 `--fs-tools-w`、不再有 `data-shell*`。
+- **面板與基底的右側讓位**:舞台提供 `--fs-gap-panel`(保留給 rail 時 1em,否則排在 rail 左邊)與 `--fs-gap-base`(只有沒保留又不是窄畫面時讓出 rail 寬),取代 `--af-reserve` / `--af-reserve-base`;ai-float、env-tabs、then-now 直接讀。
+- **聚光**:ai-float 的 `spot` 動作與內部聚光層移除,用舞台的 `spotlight`。`shell` 步驟、`shellState.ts`、`data-shell-tools` 一併移除,`toolbar` 動作改為 `layout.rail`。
+- **窄畫面**:門檻只有 `FLAT.narrowPx`(640)一個數字。右側工具列保不保留位置用 `isCompactWidth(fullWidthOf(…))`(完整寬度 = 安全區寬 + 已讓給 rail 的寬,≤ 640,與原本「頁面寬 ≤ 664」逐像素相同,也不會因為保留了 rail 而自己變窄、來回跳);ai-float 的抽屜 JS 用 `isCompactWidth(wrap.clientWidth)`,CSS 維持 `@container (max-width: 640px)` / `(min-width: 641px)`(同步點,actor.test.ts 鎖住);`DRAWER_MAX_WIDTH`、`MOBILE_MAX_PX`(664)移除。其他演員的 `isNarrowSafe`(< 640)不動。
+- **停靠**:演員(或某一層)用 `layout.place` 排進 `dock` 版位,位置大小與過渡(`layout.ms`)由舞台的排位處理;舊的 `createDocking`(FLIP)與 `dockTarget` 已刪。停靠時字級不會跟著放大(舊版會),見 7.8 的缺口。
+- **縮放舞台分支移除**:AI 助手(`ai-assistant`)一律乾淨舞台;`"stage": "scaled"` 搭配 `ai-assistant` 會被 check-script-interface 擋下。
+- **可顯示單位(stageUnits.ts + flatStage.ts/css)**:演員只宣告 `data-slot`(`frame`/`panel`)與 `data-unit`(`chat`)、`data-place`,並回報狀態(開關)。位置與大小(靠右/置中、`--pw`)、窄版底部抽屜(≤640,選擇器權重不輸給桌機寬度規則)、矮版(≤500)都在 `flatStage.css`;開關姿態 `panelPose/slideAway/poseStyle` 與避開基底按鈕 `avoidShift` 在 `stageUnits.ts`;`applyUnitPose`、`avoidObstacles`、`baseButtonRects` 在 `flatStage.ts`。工具內容演員(編輯器、瀏覽器…)沒有單位:它們是 cast 的頂層演員,用 `layout.place` 排進 panel / dock 版位;「工具面板」不是 ai-float 的概念,只是舞台對某位演員的呈現方式。已刪的舊規則:`data-unit="tool"`、`panel-close`、`data-slot="base"` 的讓位規則、`data-fit="fixed"` 縮放(固定尺寸的演員由 StaticActor 自己縮放)、session 側欄。
+- **仍沒有人做的**:`away` 的語意(最近一步是聊天還是工具/基底,窄版面板滑開)。工具列已改為舞台擁有(7.7)。
+- 已知差異:窄畫面展開工具列時不再把面板往左推;`reserve.tools: "none"` 的桌機停靠區不再扣工具列寬(沒有腳本用)。
+
+
+### 7.6 互動課同時載入多位頂層演員(`stage.with`,2026-12-20)
+
+**調查結論**(改之前):互動課學員動手時畫面是「靜態演員層」(`StaticActor.tsx`),它的舞台用 `scene.ts` 的 `staticScript` 載入——**cast 只留 `stage.focus` 那一位**(`interact.cast` 最多再加旁邊一張卡片 `BesideActor`,是第二個獨立舞台),其他演員的動作整個丟掉。依賴「單一演員」的地方:`staticScript`(留一位 cast、只留他的步驟)、`StaticActor` 的 `actor`(一切 pressClass、spots、`stage.setParts`、`controls`、`freePress`、拖曳、凍結都以它為準)、`demoEngine` 的 `sceneScreen/screenOf`(算步驟,不分演員,交給 `stage.react`)。示範動作由 `stage.react(screen.steps)` 交給舞台,舞台依 `on` 或「唯一會這個動作的演員」分派——所以舞台本身已能管多位演員,缺的只是靜態層載入時別把他們丟掉。
+
+**做法**:互動點 `stage` 新增可選欄位 `with: ["代號", …]`(不寫 = 原行為,逐值不變):
+- 靜態舞台除了 `focus` 演員,再載入 `with` 的演員(`staticScript` 的 `withActors`):他們的動作(`on` 指定,或唯一會該動作)與 `show/hide/parts` 都保留,`place` 一律 `full`(鋪滿安全區),是否出現看 cast 的 `hidden` 與 `layout.place`(排位到哪、z、`show`)。
+- **可操作的是 `focus` 演員,加上 `stage.operable` 列的 `with` 演員**(見下):觸發點(spots)、pressClass、凍結、拖曳、`freePress` 仍只認 `focus`;`with` 的演員是舞台排位的單位,示範時演出;學員動手(`data-static`)時排位全部回預設,所以 `with` 的演員要寫 `hidden: true`(互動時就不出現)。
+- **`stage.operable`(2026-12-21)**:`stage.operable: ["代號", …]`(都要在 `stage.with` 裡)= 學員接手後這些 `with` 演員也能操作(舊互動課要同時操作基底與 AI 面板)。點擊依所在的演員(`.slot[data-cast]`)交給該演員自己的 `press`(`StaticActor` 的 `pressOwner`);沒列在 `operable` 的 `with` 演員仍只是背景,點了不處理。`focus` 仍是觸發點、`asks`、提示光的主對象。`check`:`scene.ts` 的 `checkOperable`、介面檢查 `bad-stage-operable`。寫法:`"stage": { "focus": "ws", "with": ["ed"], "operable": ["ed"] }`。
+- 示範動作一律用 `on` 指定演員(`{ "on": "pl", "seek": { "to": 0.6 } }`);排位寫 `layout.place`(演員代號當 key)。
+- `check`:`with` 要是演員代號清單、都在 cast、不重複、不含 focus(`scene.ts` 的 `checkWith`)。
+
+### 7.7 右側浮動工具列由舞台擁有(2026-12-20)
+**決定**:工具列不屬於任何演員(原本在 `ai-assistant` 內的 `.aa-bar`,只剩一顆「交給 AI」,舊 ai-float 的工具按鈕與展開鈕都丟了)。舞台依 cast 的宣告畫整條工具列,按下去由舞台改那位演員的排位狀態。實作:`stageToolbar.ts`(純函式:按鈕解析、顯示模型、HTML、按下去的步驟)+ `stage.ts`(`mountToolbar`、`renderToolbar`、`press`)+ `stage.css`(`.st-bar` 外觀)+ `flatStage.css`(rail 版位:位置、淡出入、保留空間)。
+- **腳本宣告**:`cast.<代號>.tool`:`{ "label": "編輯器", "icon": "code" }` = 這位演員有一顆按鈕(icon:spark、terminal、code、devtools、box、folder,預設 box;`bar: false` 不畫按鈕);`false` = 關掉演員預設的按鈕。演員可以在定義裡給預設按鈕(`Actor.toolbar(props)`:label、icon、press;ai-assistant 是「交給 AI」,字用 `props.ai.button` 換),腳本就不用寫 tool。按鈕順序 = cast 順序。cast 裡沒有任何按鈕時舞台不畫工具列、也不保留 rail 的寬。
+- **按下去**:演員自己處理的按鈕(有 `toolbar.press`,例如 `af:open`)交給演員的 `press`,由演員決定開或關;其餘(內容演員:編輯器、瀏覽器、終端機…)由舞台處理(`data-t="bar:tool:<代號>"`):關著就把那位演員排進 `panel` 版位並顯示,開著就隱藏,實際上就是演一個 `layout.place` 步驟,所以停靠、飛回、窄版抽屜全部沿用舞台既有的版位機制。互動期間(排位回預設)學員開的面板記在舞台的 `learnerTools`,照樣排進 `panel`。這類按鈕是觀看操作(不停影片、不算觸發腳本)。
+- **狀態**:演員用 `ActorInstance.toolState()` 回報 `{ open, used?, attend?, dot? }`(開著沒、用過沒、輪到用它、有新訊息),舞台畫成按鈕的 `aria-expanded`、`.af-attend`(呼吸圈)與小圓點;沒有 `toolState` 的內容演員看排位(`layout.place[代號].show === true` = 開著)。按鈕的 class 沿用 `af-tool`、`af-fab`(AI 按鈕)、`af-dot`、`af-attend`。
+- **顯示**:`layout.toolbar`:`true` 顯示(預設)、`false` 先藏起來(位置照留,出現時畫面不縮窄)、`"used"` 用過(任一工具開著、AI 聊過)才出現(取代舊的 `toolbar: 'used'` 設定)。不同於 `layout.rail`:rail 關閉會把保留的寬度還給畫面。自己回報狀態的演員(ai-assistant)退場或被排位成 `show: false` 時,他的按鈕跟著不出現,全部按鈕都不出現整條就藏起來——所以「真的 AI 示範完才開啟」用 `layout.place.<AI 演員>.show` 或 `layout.toolbar` 都行。內容演員平常藏著,按鈕就是用來打開它的,一直都在(要先藏用 `layout.toolbar: false`)。互動期間舞台一律顯示。
+- **目標**:`<代號>:fab` = 這位演員在工具列上的按鈕、`<代號>:bar` = 整條工具列,由舞台回答(演員不再有這兩個目標)。
+- **版位 panel 的矩形**:寬畫面是靠右的浮動面板區(寬 min(608px、62%)、上下留 16px,與 AI 面板、工具面板的預設位置一致),窄畫面是整個 base(抽屜);所以 `{"slot":"panel"}` 排進去的演員就是一個工具面板。
+- **停靠中**:`layout.place` 把演員(或他的某一層)排在 `dock` 版位且看得到,他的按鈕就標 `data-docked`(綠色、算開著、`aria-disabled`、不可聚焦),按下去舞台不處理;放開只由腳本的排位步驟(排回 panel 或隱藏)。互動期間排位回預設,不會停靠。判斷是純函式 `stageToolbar.dockedIn`。
+- **窄畫面避開基底按鈕**:窄畫面(安全區完整寬 ≤ 640)工具列浮在基底上,垂直置中蓋到基底上的按鈕就往上、再往下挪 frame 高的 27%(`stageUnits.avoidShift`,蓋到的比不挪少才換;舊 ai-float 同一套數字)。「基底上的按鈕」= cast 畫面裡看得到、沒停用的 `button`(含 shadow root;不含面板、工具列、停靠區自己的與假播放器 `.A-player`),由 `flatStage.baseButtonRects` 找、`avoidObstacles` 套用;每次 `renderToolbar` 與 cast 內元素的 `hidden/disabled/class/子節點` 變動時重算(學員點了網頁、切分頁也跟著)。有面板開著就不動(窄畫面面板就是整個基底)。
+- **學員的開關演出時才記**:`press` 只回傳步驟(`{ layout:{place:…}, toolToggle:<代號> }`),不改任何狀態;`react` 真的演這一步時才據步驟的 `show` 記進 `learnerTools`。互動頁擋下、沒演的操作不留痕跡。
+- **展開/收合不是差異**:舊 ai-float 的 `af-bar-toggle` 也只翻轉按鈕上的 `data-expanded`(學員自己的檢視偏好,從不進時間軸),舞台版相同。
+- **與舊 ai-float 工具列沒有差異**:按鈕、停靠中、避開、展開收合、`toolbar:'used'`(`layout.toolbar:"used"`)都已對應。
+
+### 7.8 對照舊 ai-float 的查漏(2026-12-20):已對應、刻意不做、還漏的
+對照依據:ai-float 的 INTERFACE/actor.ts/model.ts/actor.css(備份在 scratchpad `ai-float-removed-backup/`)。
+- **已對應**:工具列(按鈕、展開收合、停靠中、`toolbar:"used"`、窄畫面避開基底按鈕)→ 舞台 7.7;AI 面板位置/置中/窄版抽屜/矮畫面 → `flatStage.css`;動作 `ai`、`aiOpen`、`aiClose`、`aiSend`、`aiChoose`、`asksOn` → ai-assistant;`base`、`tool`、`toolOpen/Close/Dock/Float` → 腳本直接 `on` 演員與 `layout.place`(panel / dock 版位,過渡 `layout.ms`);目標 `window/panel/prompt/send/fab/bar` 與 `<代號>:…`;`asks` 的 prompt/label/reply/when/cue、`bw:cue`、基底的 `controls()`;`place:"center"`。
+- **刻意不做**:`triggers`、`sessions`(0 份腳本用);工具的 `sync`(腳本直接對演員寫動作);基底 1920×1080 固定縮放(`data-fit="fixed"`,StaticActor 的 fixedSize 自己縮放);展開/收合進時間軸(舊版也不是)。
+- **還漏**:1、2(`result` / `aiApply` / `autoApply` / `ai.looks`)是 ai-assistant 端的流程,依賴 7.9 的結果派送 API(舞台端已備好);其餘 3–9 項舞台端已在 7.9 完成(2026-12-21)。
+
+### 7.9 舞台端遷移完成(2026-12-21;ISS-42「八、舞台端遷移完成」)
+舊 ai-float 只剩 ai-assistant 端的流程(`result` / `aiApply` / `ai.looks`)沒做;下面是舞台/引擎端 7 項,全部不留相容層。純函式都有單元測試;瀏覽器裡的實際畫面**沒有人工驗證過**(見最後一條)。
+
+**1. 演員間訊息轉發(`stageBridge.ts`、`stage.ts` 的 `mountRoutes`/`forward`)**——取代 bubbling CustomEvent
+- 腳本在聽的演員的 cast 宣告:`"ws": { "actor": "env-tabs", "listens": "cd" }`(字串或字串陣列;來源要在 cast、不能聽自己,`checkListens`、介面檢查 `bad-listens`)。
+- 來源演員實作 `ActorInstance.signals(): Record<string, unknown>`(**由自己的狀態推導的「準位」**,同樣的狀態一定回同樣的訊號,不是一次性事件);聽的演員實作 `hear(from, signals)`(收到整份訊號,可能重複收到同樣內容,要能重複處理;不要在裡面同步改畫面,env-tabs 用 setTimeout)。
+- 舞台每格 `renderAt` 在演員都畫完後問所有來源的 `signals()`,`signalKey` 與上一次不同才呼叫 `hear`(每條路線各記一次,load 時清空);來源演員想立刻通知(例如 rAF 裡的即時操作)就在自己的根元素發 `new CustomEvent('actor:signal', { bubbles: true, composed: true })`——事件**不帶資料**,只叫舞台現在去問。拖進度條:`renderAt` 讓來源演員依該格狀態回報訊號,聽的演員收到的就是那一格的訊號。
+- 已改:`claude-desktop`(`signals()` → `{ 'ai:state': 'work'|'ask'|'stop'|null }`,`try.ts` 不再發 `ai:state`,改發 `actor:signal`)、`ads-console`(`signals()` → `{ 'base:ask': AskRequest|null }`,不再發 `base:ask`)、`env-tabs`(`hear` 收 `ai:state`;自己分頁裡的 claude-desktop 發 `actor:signal` 時問它的 `signals()`,兩個來源同一個狀態只處理一次)。**ai-assistant 要收 `base:ask`:在自己的 cast 寫 `"listens": "<ads-console 代號>"`,實作 `hear(from, signals)` 讀 `signals['base:ask']`**(`null` = 收起)。
+
+**2. 引擎結果派送 `{from, to, action}`(`stageBridge.ts`)**——給 ai-assistant 的 `result` 用
+- 演員在定義上實作 `Actor.dispatch(kind, step, props, state): { to, action }[]`(`state` = 這個動作演完後的狀態;沒有要送回 `[]`)。舞台補上 `from`(這位演員代號),檢查(`dispatchStep`):目標在 cast、不是自己、action 是物件、不是舞台的步驟(layout、show…)、是目標演員會的動作;通過就等於在這一步**之後**多演一步 `{ ...action, on: to }`。
+- **載入腳本時展開成時間軸上的一步**(`load` 的 apply 迴圈裡 `steps.splice`,錯誤訊息帶原步驟編號),所以 seek 到哪都正確;學員互動的 `react()` 同樣展開(接在來源那一步後面,目標演員接在它目前的狀態上)。同一次載入/react 最多展開 50 筆(`MAX_DISPATCH`),擋互相派送的迴圈。
+- 外面直接派:`stage.dispatch({ from, to, action })`(= `react([{...action, on: to}])`,fromFrame)。
+- ai-assistant 端:`aiApply` 的 `dispatch` 回 `[{ to: ask.to, action: ask.result[i] }]` 即可;`autoApply`、`resultCue` 由它自己的狀態決定要不要回。
+
+**3. 面板互斥與窄畫面滑開/還原(`stagePanels.ts`、`renderToolbar`)**
+- 互斥:`exclusivePanels`:同時開著(不含停靠中)的浮動面板只留「最近打開/動作」的一個,其餘被擠掉(`data-panel-off`:淡出、隱藏,按鈕不亮、不呼吸)。新舊 = 時間軸用「該演員最近一個動作的開始」(回報 `toolState` 的演員)或「最近一次 `layout.place` 排成 `show:true` 的步驟開始」(內容演員);學員互動期間用接在時間軸之後的序號(`learnerAt`),比時間軸一律新。按被擠掉的按鈕 = 把擠掉它的舞台處理的面板收起(演員自己處理的 press 只會照自己的狀態開關,不能用)。
+- 窄畫面(安全區完整寬 ≤ 640)AI 面板(任何回報 `toolState` 且按鈕走演員 press 的演員)開著時:最近一個演員動作是面板演員自己的(chat)→ 在前;是別的演員(work:基底、工具)→ 往右滑開(`awayOf` → `slideAway`,種類換的那一步演 EXIT_MS/ENTER_MS,連續同類不重複)。結果寫在面板元素 `--st-away`(0–1)與 `data-st-away`(`part`/`full`,full 不可點);樣式在 `flatStage.css`,不碰演員自己寫的 pose。
+- **ai-assistant 不需要改任何東西**(面板元素要有 `data-slot="panel"`,現在就有)。
+
+**4. dock(`stageUnits.ts` + `stageLayout.ts` + `renderPlacements`)**
+- 排進 `dock` 版位:外框字級跟著放大(`dockFontPct`:面板版位到 dock 版位的比例,夾在 100%–150%(`DOCK_FONT_MAX`)),離開 dock 還原;位置、大小、字級用同一組 CSS transition 過渡。`layout.ms` 沒明寫(`LayoutState.msSet` 為空)時,排進或離開 dock 的過渡用 `DOCK_MS`(700ms),寫了就照寫的。
+- `dockRect` 接上 `computeSlots`(dock 版位 = base 夾在安全區裡,扣掉基底保留區);`dockFontScale` 被 `dockFontPct` 用;`lerpRect`、`dockProgress`(及其測試)是死碼,已刪(位置動畫交給 CSS transition)。
+
+**5. 工具面板 ✕(`stageToolbar.closeHtml`)**:舞台處理的按鈕(沒有演員自己的 press)在演員外框裡畫一顆 ✕(`.st-close`,跟著面板走);只有「開著、排在 `panel` 版位(互動期間學員開的都算)、沒停靠、面板看得到」時顯示(`toolbarModel` 的 `closable`);窄畫面(`data-fs-narrow`)不畫,抽屜用工具列按鈕收。按下去 = 工具列上同一顆按鈕(`bar:tool:<代號>`)。
+
+**6. `cast.<代號>.tool` 支援清單**:`tool` 可寫物件(一顆)、物件清單(多顆)、`false`。每顆:`label`、`icon`、`bar`、`pane`(開關演員自己的哪個分頁/面板)、`when`、`show`、`panelShow`(CSS 選擇器,在整個 cast 畫面上找看得到的元素)。清單裡每顆要 `label` 與 `pane`,`pane` 不重複。
+- 按鈕 key:沒寫 pane = 演員代號;寫了 = `演員代號#pane`(`ToolItem.key`;工具列 `data-tool` 用它,`data-cast` 仍是演員代號)。pane 按鈕按下去交給演員 `press('tool:pane:<pane>')`、開著沒問 `toolState(pane)`;面板是演員內標了 `data-layer="<pane>"` 的那一層(env-tabs 的 float 分頁已標)。
+- `when`:看得到 → 按鈕呼吸(沒開著才呼吸);`show`:看得到才顯示按鈕(沒寫一直顯示);`panelShow`:看得到才畫面板(沒寫跟 `show` 一樣),看不到 → `data-panel-off` 把面板藏起來。不帶 pane 的按鈕(演員自己就是面板),選擇器不算演員自己裡面的元素。
+- env-tabs `float` 範例(`env-tabs/INTERFACE.md` 第 3 節):`"ws": { "actor": "env-tabs", "props": { "tabs": [...], "float": ["term", "files"] }, "tool": [ { "label": "終端機", "icon": "terminal", "pane": "term", "when": ".go-run" }, { "label": "檔案", "icon": "folder", "pane": "files" } ] }`。
+- 同步:`stageToolbar.checkToolSpec`(回 `ToolSpec | ToolSpec[] | false`)、`types.ts`(`CastEntry.tool`、`listens`、`ActorInstance.signals/hear/toolState(pane)`、`Actor.dispatch`)、`scripts/check-script-interface.mjs`(`bad-tool` 清單與新欄位規則、`bad-listens`)。
+
+**7. 基底保留區(`stageLayout.baseOverlay` + `computeSlots` 的 `overlay`)**:工具列沒佔保留條(腳本 `safeArea.reserve.tools:"none"`)、寬畫面、`layout.rail` 開著、工具列看得到時,它壓在安全區右緣內:`base`、`panel`、`dock` 版位少掉那一條(`slotsOf` 量出來),`rail` 版位就是那一條。工具列藏起來(`layout.toolbar` 為 false / `"used"` 沒用到 / 沒有按鈕)、`layout.rail:false`、窄畫面(rail 本來就浮在 base 上)一律是 0:基底拿到整個空間。**注意**:預設 `reserve.tools:"auto"` 時保留條仍照 7.5「藏起來仍佔位」保留(出現時畫面不縮窄),沒有因為工具列藏起來就把寬度還給基底(要還就寫 `layout.rail:false` 或 `reserve.tools:"none"`);這是對「或工具列隱藏時」的保守解讀,需要使用者確認。
+
+**尚未驗證**:以上全部沒有在瀏覽器裡看過(規則:不開瀏覽器、不做視覺測試)。需要人工看:互斥的淡出與按鈕狀態、窄畫面 AI 面板滑開的時機與手感、`data-st-away` 的 translate/filter 疊在 ai-assistant 面板上的效果、dock 字級過渡、✕ 位置與可點、env-tabs pane 按鈕與 `data-layer` 面板、`base:ask`/`ai:state` 轉發到真的 ai-assistant/env-tabs。

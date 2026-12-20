@@ -39,7 +39,7 @@ const innerOf = (step: PhoneFrameStep): Record<string, unknown> => {
   const v = step.inner
   return typeof v === 'object' && v && !Array.isArray(v) ? v : fail('inner 要寫成被包覆演員的動作(物件)')
 }
-/** 腳本裡所有 phone-frame 要包覆的演員(cast 與其他演員的 props 裡都找,例如 ai-float 的 base) */
+/** 腳本裡所有 phone-frame 要包覆的演員(cast 與其他演員的 props 裡都找,例如另一位演員 props 裡內嵌的演員) */
 export function wrappedNames(script: unknown): string[] {
   const out = new Set<string>()
   const walk = (v: unknown): void => {

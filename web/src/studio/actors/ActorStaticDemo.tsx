@@ -119,6 +119,7 @@ export function ActorStaticDemo({ actor, hidden }: { actor: string; hidden: stri
       ro.disconnect()
       cancelAnimationFrame(frameRef.current)
       seqRef.current++
+      stageRef.current?.destroy()
       stageRef.current = null
     }
     // show 只用 ref 與參數,不需要跟著重建

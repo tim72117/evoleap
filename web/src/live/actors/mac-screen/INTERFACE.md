@@ -1,14 +1,14 @@
 # mac-screen 介面規範
 
-> 狀態:實驗(新演員,尚無腳本使用)    規範依據:`actor.ts`、`actor.css`(2026-12-18 撰寫)。對照文件:`../../README.md` 演員表、「浮動 AI(ai-float)」預設基底。
+> 狀態:實驗(新演員,尚無腳本使用)    規範依據:`actor.ts`、`actor.css`(2026-12-18 撰寫)。對照文件:`../../README.md` 演員表、「浮動 AI(ai-assistant)」。
 
 ## 1. 用途
 
-擬真的 macOS 桌面(選單列、原創桌布、Dock、桌面圖示;可用 `browse` 在桌面上開一個 Chrome 風格的瀏覽器視窗),表示「學員的電腦桌面」。`ai-float` 沒指定基底時預設用它。全部用 CSS 與內嵌 SVG 畫,沒有 Apple 的圖樣或桌布。
+擬真的 macOS 桌面(選單列、原創桌布、Dock、桌面圖示;可用 `browse` 在桌面上開一個 Chrome 風格的瀏覽器視窗),表示「學員的電腦桌面」。可當舞台的基底演員。全部用 CSS 與內嵌 SVG 畫,沒有 Apple 的圖樣或桌布。
 
 ## 2. 使用概況
 
-統計日 2026-12-18:新演員,用到的腳本 0 份(ai-float 預設基底啟用後,沒寫 `base` 的 ai-float 腳本都會用它)。
+統計日 2026-12-18:新演員,用到的腳本 0 份。
 
 ## 3. props(登場設定)
 
@@ -31,7 +31,7 @@ props 不是開放的:多餘的鍵被悄悄忽略。
 | `browse` | 值:`{ site, url, title, color? }`:`site` 是 browser 演員的網頁素材代號,`url` 是網址列文字,`title` 是分頁標題,`color` 是分頁 favicon 色塊(預設灰) | 550 | 無 | 缺任何必填字串 → 丟錯 | 實驗 | `actor.ts` apply |
 | `closeWindow` | 值:`true` | 400 | 桌面上有開著的視窗 | 沒有視窗 → 丟錯 | 實驗 | `actor.ts` apply |
 
-**桌面視窗(`browse`、`closeWindow`,2026-12-18)**:在桌布上、Dock 之上開一個瀏覽器視窗:分頁列(紅黃綠、帶 favicon 色塊與標題的分頁、新分頁)、工具列(上一頁、下一頁、重新整理、含鎖頭的網址列)、內容區是 browser 演員(`look: card`、`fill`)畫出網頁素材。視窗沒開時 `browse` 是開(淡入並浮起),已開時是換頁(沒有動畫);`closeWindow` 淡出關閉。同時只有一個視窗;手機大小(容器 ≤ 640px)視窗改成幾乎滿版:左右各留 0.7em、上面避開狀態列與動態島(top 3.4em)、下面避開底部 Dock 與 Home 指示條(bottom 8.6em),z-index 蓋過手機主畫面;分頁列與工具列縮小(分頁撐滿、拿掉新分頁與選單圖示、只留重新整理),內容區可捲動。視窗在 Mac 螢幕(基底)裡面,ai-float 與 flat 舞台已經把右側工具列的寬度從基底讓出去,所以不會被工具列、字幕、底部列蓋住。網頁素材放在 `src/content/live/<課程>/site/<代號>/`,`load` 會連同腳本用到的素材一起下載 browser。視窗裡的網頁不能互動(學員按不到)。CSS 注意:手機版 `.ms-win` 規則必須排在桌面 `.ms-win` 之後(同特異性,否則被蓋掉);`.A-mac-screen` 用 `isolation: isolate`,內部 z-index(手機層 3、視窗 4)不會蓋過播放器字幕(`.vp-caption` z-index 2)。虛擬滑鼠(`cursor()`):`browse` 先到 Dock 的瀏覽器圖示(pointer,視窗已開時略過)再到網址列 `win:addressbar`(text);`closeWindow` 到紅色關閉鈕 `win:close`(pointer)。
+**桌面視窗(`browse`、`closeWindow`,2026-12-18)**:在桌布上、Dock 之上開一個瀏覽器視窗:分頁列(紅黃綠、帶 favicon 色塊與標題的分頁、新分頁)、工具列(上一頁、下一頁、重新整理、含鎖頭的網址列)、內容區是 browser 演員(`look: card`、`fill`)畫出網頁素材。視窗沒開時 `browse` 是開(淡入並浮起),已開時是換頁(沒有動畫);`closeWindow` 淡出關閉。同時只有一個視窗;手機大小(容器 ≤ 640px)視窗改成幾乎滿版:左右各留 0.7em、上面避開狀態列與動態島(top 3.4em)、下面避開底部 Dock 與 Home 指示條(bottom 8.6em),z-index 蓋過手機主畫面;分頁列與工具列縮小(分頁撐滿、拿掉新分頁與選單圖示、只留重新整理),內容區可捲動。視窗在 Mac 螢幕(基底)裡面,flat 舞台已經把右側工具列的寬度從基底讓出去,所以不會被工具列、字幕、底部列蓋住。網頁素材放在 `src/content/live/<課程>/site/<代號>/`,`load` 會連同腳本用到的素材一起下載 browser。視窗裡的網頁不能互動(學員按不到)。CSS 注意:手機版 `.ms-win` 規則必須排在桌面 `.ms-win` 之後(同特異性,否則被蓋掉);`.A-mac-screen` 用 `isolation: isolate`,內部 z-index(手機層 3、視窗 4)不會蓋過播放器字幕(`.vp-caption` z-index 2)。虛擬滑鼠(`cursor()`):`browse` 先到 Dock 的瀏覽器圖示(pointer,視窗已開時略過)再到網址列 `win:addressbar`(text);`closeWindow` 到紅色關閉鈕 `win:close`(pointer)。
 
 可用共同欄位 `ms` 覆寫長度。舞台的 `show` / `hide` 可以順便帶動作。
 
@@ -67,7 +67,7 @@ props 不是開放的:多餘的鍵被悄悄忽略。
 
 ## 8. 隱性依賴與危險點
 
-- Dock 圖示不是 `<button>`,ai-float 的工具列避讓(找基底上的按鈕)不會把它們當成要避開的按鈕;Mac 是獨立的角色,工具列是互動工具:ai-float 以 `--af-reserve-base` 把整個 Mac 螢幕(含外框)縮窄,讓出工具列的位置,工具列在 Mac 外面,不壓在外框上。
+- Dock 圖示不是 `<button>`,右側工具列避讓(找基底上的按鈕)不會把它們當成要避開的按鈕;Mac 是獨立的角色,工具列是互動工具:舞台以 `--fs-gap-base` 把整個 Mac 螢幕(含外框)縮窄,讓出工具列的位置,工具列在 Mac 外面,不壓在外框上。
 - App 名稱與 Dock 名稱靠完全相同的字串比對(`Finder`、`終端機`…),寫錯不報錯,只是小點不亮。
 
 ## 9. 異動紀錄

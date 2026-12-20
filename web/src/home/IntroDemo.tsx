@@ -233,6 +233,7 @@ export function IntroDemo({ script, label, artwork }: { script: string; label: s
       cancelled = true
       cancelAnimationFrame(raf)
       wakeRef.current = null
+      stage?.destroy()
       root.replaceChildren()
     }
   }, [visible, script])

@@ -3,6 +3,7 @@ import { createAttend } from './attend'
 import { createCursor, operates } from './cursor'
 import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
+import { isAiActor } from '../../live/aiActors'
 import { snapMoved } from './playMode'
 import { ADVANCE_EVENT, allowPress, overlayStillValid, scriptHereMarks, type PressClass } from './pressClass'
 import { usesFlatStage } from '../../live/flatStage'
@@ -11,7 +12,7 @@ import { createStage, type Stage, type StageScript } from '../../live/stage'
 import type { ActorControl, ScriptStep } from '../../live/types'
 import { dragPlan, type DragPlan } from '../../kids/drag'
 import { DragLayer } from '../../kids/DragLayer'
-import { clickInPage, collapsedParts, goneInPage, spotId, staticScript, untilReached, type Answer, type Answers, type InteractSpot, type Moment } from './scene'
+import { clickInPage, collapsedParts, goneInPage, pressOwner, spotId, staticSelfPress, staticScript, untilReached, type Answer, type Answers, type InteractSpot, type Moment } from './scene'
 import { useT } from '../../i18n/I18nProvider'
 import { useCourseSandbox } from '../../gitPractice/courseSandbox'
 import { GuideLayer } from '../../gitPractice/GuideLayer'
@@ -141,6 +142,7 @@ function BesideActor({
     return () => {
       cancelled = true
       ro.disconnect()
+      stage.destroy()
       stageRef.current = null
       onStage(null)
       root.replaceChildren()
@@ -183,6 +185,10 @@ function BesideActor({
   )
 }
 type Measured = { rects: Record<string, Rect>; height: number }
+
+/** stage.with 的演員(同一個靜態舞台多載入的頂層演員):代號與他們會的動作 */
+const withOf = (script: StageScript, moment: { stage?: { with?: string[] } }): { id: string; kinds: readonly string[] }[] =>
+  (moment.stage?.with ?? []).map((id) => ({ id, kinds: ACTORS[script.cast[id]?.actor]?.kinds ?? [] }))
 
 /** 靜態舞台上這位演員的狀態(演員的 init/apply 是純函式;舞台沒有對外提供狀態),拖曳時算可以放的位置用 */
 function actorStateOf(script: StageScript, actor: string): unknown {
@@ -287,8 +293,11 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   /** 同一格畫面裡可能連演好幾步:下一步要看得到上一步的結果,不能等 React 重畫 */
   const historyRef = useRef(history)
   // 帶著做(學員做過的結果保留,只往前演,GuideLayer):git、DevTools 這類練習面板。env-tabs(網頁版課)的畫面只看播放位置,
-  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-float(浮動 AI)、then-now(做法怎麼改變)同 env-tabs
-  const guided = !!moment.keep && !['env-tabs', 'ai-float', 'then-now'].includes(script.cast[(moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0]) ?? '']?.actor ?? '')
+  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-assistant(浮動 AI)、then-now(做法怎麼改變)同 env-tabs
+  const TIMELINE_ACTORS = ['env-tabs', 'ai-assistant', 'then-now']
+  // 主角之外 stage.with 載入的演員(例如 AI 助手)也算:有它們的畫面一樣只看播放位置
+  const timelineIds = [moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0] ?? '', ...(moment.stage?.with ?? [])]
+  const guided = !!moment.keep && !timelineIds.some((id) => TIMELINE_ACTORS.includes(script.cast[id]?.actor ?? ''))
   const record = (steps: ScriptStep[], reset = false): void => {
     if (!guided) return
     historyRef.current = reset ? steps : [...historyRef.current, ...steps]
@@ -407,21 +416,25 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   // 演員要放在左側的浮空按鈕
   const [controls, setControls] = useState<ActorControl[]>([])
   const readControls = (): void => setControls(stageRef.current?.controls(actor) ?? [])
+  // 點到哪位演員的東西:focus 演員之外,只有 stage.operable 列的 with 演員接手後也能操作,其餘的 with 演員只是背景
   const pressActor = (e: { target: EventTarget }): void => {
-    const name = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-t]')?.dataset.t : undefined
-    if (name) press(name)
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-t]') : null
+    const name = el?.dataset.t
+    if (!name) return
+    const owner = pressOwner(el.closest<HTMLElement>('.slot[data-cast]')?.dataset.cast, actor, moment.stage?.operable)
+    if (owner) press(name, owner)
   }
-  const press = (name: string): void => {
+  const press = (name: string, owner: string = actor): void => {
     const stage = stageRef.current
     if (!self || !stage) return
     // 互動點上按到觸發點的目標(鍵盤、左側按鈕):和點觸發點一樣,算進 until
-    const spot = interact && spots.find((s) => s.target === `${actor}:${name}`)
+    const spot = interact && spots.find((s) => s.target === `${owner}:${name}`)
     if (spot) {
       pressSpot(spot)
       return
     }
     // 腳本的選項指到的目標是「回答」,交給播放頁;其他的由演員依目前狀態決定
-    const option = moment.options.findIndex((o) => o.target === `${actor}:${name}`)
+    const option = moment.options.findIndex((o) => o.target === `${owner}:${name}`)
     if (option >= 0) {
       if (!locked) onAnswer({ option })
       return
@@ -430,11 +443,11 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     if (interact && !VIEW_ONLY.includes(name.split(':')[0])) return
     // 操作分類(pressClass.ts):觸發腳本的操作在腳本跑的時候不能做;觀看類的操作播放中也能做,不暫停、不進互動
     const what0 = name.split(':')[0]
-    const pcls: PressClass = what0 === 'tab' || what0 === 'stage' ? 'view' : stage.pressClass(actor, name)
+    const pcls: PressClass = what0 === 'tab' || what0 === 'stage' ? 'view' : stage.pressClass(owner, name)
     const live = demoRef.current?.shell()
     if (gatedRef.current && !allowPress(pcls, { playing: !!live?.playing, frozen: frozenRef.current, mode: autoModeRef.current ? 'auto' : undefined })) return
     if (pcls === 'view' && live && moment.demo && !guided && what0 !== 'tab' && what0 !== 'stage') {
-      const own = stage.press(actor, name)
+      const own = stage.press(owner, name)
       if (!own) return
       if (!viewSteps.current.length) viewKey.current = null
       viewSteps.current.push(...(own as ScriptStep[]))
@@ -452,14 +465,14 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     if (moment.demo && !guided) {
       const what = name.split(':')[0]
       const shell = demoRef.current?.shell()
-      if (what === 'tab' || what === 'stage' || !shell || !ACTORS[script.cast[actor]?.actor]?.selfPress) {
+      if (what === 'tab' || what === 'stage' || !shell || !ACTORS[script.cast[owner]?.actor]?.selfPress) {
         pressDemo(name)
         return
       }
-      const own = stage.press(actor, name)
+      const own = stage.press(owner, name)
       if (!own) return
       // 單純點選觀看:不停影片(演員的 interrupts),結果疊在畫面上
-      if (!stage.interrupts(actor, own)) {
+      if (!stage.interrupts(owner, own)) {
         selfStop.current()
         const run = { stage, ...stage.react(own as never, { fromFrame: true }) }
         selfStop.current = play([run], () => measureRef.current())
@@ -470,11 +483,11 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       runSelf(own)
       return
     }
-    const steps = stage.press(actor, name)
+    const steps = stage.press(owner, name)
     // 接著後端時:送出去,等後端的狀態回來才演
     if (!steps) return
     // 接著後端時:分頁、對話這類畫面的事在這裡演,其餘送後端(後端不認得畫面的步驟)
-    const kind = script.cast[actor]?.actor
+    const kind = script.cast[owner]?.actor
     const view = steps.filter((x) => isViewStep(x as Record<string, unknown>, kind))
     const rest = steps.filter((x) => !isViewStep(x as Record<string, unknown>, kind))
     if (rest.length && link.press(rest)) {
@@ -837,7 +850,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       const clock = ff ? ff.vt : (frozenRef.current && snapRef.current ? snapRef.current(time) : time) - d.at
       const main = plan.segment[locate(plan, clock).index]
       setShownDemo(`${view?.segment ?? main}|${view ? main : ''}`)
-      let screen = view ? screenOf(plan, clock, view) : sceneScreen(plan, clock)
+      let screen = view ? screenOf(plan, clock, view) : sceneScreen(plan, clock, frozenRef.current && !!snapRef.current)
       const after = view ? null : screenAfter(plan, clock, d.tail)
       try {
         // 示範走完後時間軸上這位演員還有動作(測驗的回應等):接著演;接不上就停在示範做完的樣子
@@ -1074,9 +1087,9 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     let ro: ResizeObserver | null = null
     // 大小上限是演員在主舞台上的大小
     const place = placeOf(script.cast[actor]?.place)
-    // 浮動 AI 外框(ai-float)的基底撐滿畫面寬度:不限寬,也不跟影片舞台的寬度(那要等版面排好才量得準,內容會先窄後寬跳一下)
+    // 浮動 AI(ai-assistant)當焦點:撐滿畫面寬度,不限寬,也不跟影片舞台的寬度(那要等版面排好才量得準,內容會先窄後寬跳一下)
     // flat:大小就是安全區,不另外限制寬高
-    const fills = flat || script.cast[actor]?.actor === 'ai-float'
+    const fills = flat || isAiActor(script.cast[actor]?.actor)
     host.style.maxWidth = fills ? 'none' : `${place.w}px`
     if (place.h != null && !flat) host.style.maxHeight = `${place.h}px`
     // 自己處理點擊的演員當一般網頁排版:限制在好讀的寬度,高度用滿,放不下在演員裡捲動
@@ -1085,9 +1098,9 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       host.style.maxHeight = ''
     }
     host.classList.toggle(styles.staticPage, asPage)
-    /** 演員自己處理點擊:一般網頁排版的演員,或固定尺寸但宣告 selfPress 的演員(寫了 interact 的互動點也是:
+    /** 演員自己處理點擊:一般網頁排版的演員,或固定尺寸但宣告 selfPress 的演員(focus 或 stage.operable 任一位;寫了 interact 的互動點也是:
      *  觸發點的透明按鈕蓋在上面照常觸發,其他地方例如面板分頁由演員自己處理) */
-    const selfHandled = asPage || (interactive && !!ACTORS[script.cast[actor]?.actor]?.selfPress)
+    const selfHandled = asPage || (interactive && staticSelfPress(actor, moment.stage?.operable, (id) => !!ACTORS[script.cast[id]?.actor]?.selfPress))
     /** 當一般網頁時,寬度跟影片舞台上這位演員一樣,開場和後面才不會一寬一窄;找不到影片舞台(量不到)用 PAGE_WIDTH */
     const matchVideoWidth = (): void => {
       if (!asPage || fills) return
@@ -1165,7 +1178,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       for (const sel of clicksRef.current) clickInPage(stage, actor, sel)
     }
     const cast = script.cast[actor]
-    const base0 = staticScript(script, answers, moment.id, actor, ACTORS[cast.actor]?.kinds ?? [])
+    const base0 = staticScript(script, answers, moment.id, actor, ACTORS[cast.actor]?.kinds ?? [], withOf(script, moment))
     const base = split ? ({ ...base0, cast: { [actor]: { ...base0.cast[actor], props: { ...base0.cast[actor].props, only: 'page' } } } } as StageScript) : base0
     const played = drops.length ? ({ ...base, steps: [...base.steps, ...drops] } as StageScript) : base
     const dragging = moment.stage?.drag && !split ? dragPlan(cast.actor, actor, actorStateOf(played, actor)) : null
@@ -1219,7 +1232,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
         if (cancelled) return
         loadedStage.current = stage
         setShownStage(stage)
-        setSelf(selfHandled && stage.pressable(actor))
+        setSelf(selfHandled && staticSelfPress(actor, moment.stage?.operable, (id) => stage.pressable(id)))
         measure() // 第一次一定會畫:collapsed 還是空字串
         setPlan(dragging)
         ro = new ResizeObserver(measure)
@@ -1251,6 +1264,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       cancelled = true
       cancelAnimationFrame(raf)
       ro?.disconnect()
+      stage.destroy()
       stageRef.current = null
       // 舊舞台已經拆掉:接著練習場的連線不能再對它送狀態,等新的載好再設
       setShownStage(null)
@@ -1315,7 +1329,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   )
 
   return (
-    <div className={[styles.staticLayer, controls.length ? styles.withRail : '', flat ? `${styles.flatLayer} fs-safe` : ''].filter(Boolean).join(' ')} data-fs-safe={flat ? '' : undefined} data-testid={parked ? 'static-actor-parked' : 'static-actor'} style={parked ? { opacity: 0, zIndex: -1 } : undefined} inert={parked}>
+    <div className={[styles.staticLayer, controls.length ? styles.withRail : '', flat ? `${styles.flatLayer} fs-safe` : ''].filter(Boolean).join(' ')} data-static-layer={parked ? undefined : ''} data-fs-safe={flat ? '' : undefined} data-testid={parked ? 'static-actor-parked' : 'static-actor'} style={parked ? { opacity: 0, zIndex: -1 } : undefined} inert={parked}>
       {controls.length > 0 && (
         <div className={styles.staticRail} role="group">
           {controls.map((c) => (
