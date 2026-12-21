@@ -13,14 +13,15 @@ AI 助手的「流程」:對話面板、建議提問、送出、回覆演到哪�
 |---|---|
 | `presenter` | 展示員:`claude`(預設)、`gemini`,或用 `registerPresenter` 登記的自訂名稱(第 6 節) |
 | `ai` | `button` 是工具列按鈕的字;`looks` 是具名外觀 `{ 名稱: 覆蓋 ai 的 props }`(`chat: true` = 聊天模式);其餘交給展示員(claude:title、folder、branch、mode、model、dark、labels、cps…) |
-| `asks` | `{ 代號: { prompt, label?, reply?, when?, cue?, result?, resultLabel?, resultCue?, look?, autoApply? } }` 建議提問;`reply` 是共通回覆詞彙(thinking、say、tool、edit、todos、ask、choose、mode) |
-| `place` | `"right"`(預設)、`"center"`:面板水平位置;`"bottom-left"`、`"bottom-right"`、`"top-left"`、`"top-right"`:**浮動小視窗**貼該角落(寬 `min(85%, 22em)`、高約 48%,留 `--fs-gap-panel` 邊距,不蓋住另一半;手機與寬畫面都適用,影片與互動模式都生效)。只由腳本指定,**不能拖移**;不寫 = 行為不變(手機仍是底部抽屜)。例:`"props": { "place": "bottom-left" }` |
+| `asks` | `{ 代號: { prompt, label?, reply?, when?, cue?, result?, resultLabel?, resultCue?, look?, autoApply?, follow? } }` 建議提問;`reply` 是共通回覆詞彙(thinking、say、tool、edit、todos、ask、choose、mode) |
+| `place` | `"right"`(預設)、`"center"`:面板水平位置;`"bottom-left"`、`"bottom-right"`、`"top-left"`、`"top-right"`:**浮動小視窗**貼該角落(寬 `min(85%, 22em)`、高約 48%,留 `--fs-gap-panel` 邊距,不蓋住另一半;手機與寬畫面都適用,影片與互動模式都生效;`"side"`:寬畫面是右側直欄(同 `"right"`,接近全高),窄畫面是左下角小視窗)。只由腳本指定,**不能拖移**;不寫 = 行為不變(手機仍是底部抽屜)。例:`"props": { "place": "bottom-left" }` |
 
 `asks.<代號>` 的結果與外觀欄位:
 
 - `result`:動作清單,AI 回覆後要演在**其他演員**身上的結果。每項 `{ "on": "<演員代號>", …那位演員自己的動作… }`,例如 `[{ "on": "code", "open": "a.js" }, { "on": "page", "reload": true }]`。沒有 `on`、只有 `on`、舊寫法 `{ "tool": { "代號": {…} } }` / `{ "base": {…} }` 一律載入時報錯(改成 `on` 指到 cast 裡的演員)。
 - `resultLabel`:套用鈕上的字,沒寫 = 「套用到畫面」。`resultCue`:學員按套用、`aiApply` 演完時發的 `bw:cue`(不等派送出去的動作演完)。
-- `autoApply`:回覆演完自動套用(不顯示套用鈕;要有 `result`;可重複問,問過仍列在建議提問)。學員點這句時自動接 `aiApply`;腳本要自己寫 `{ "aiApply": "<代號>" }`。回覆裡有確認卡的,等最後一張按過才接。
+- `autoApply`:回覆演完自動套用(不顯示套用鈕;要有 `result`;可重複問,問過仍列在建議提問)。學員點這句、或按送出鈕送出輸入框裡帶入的這句時,自動接 `aiApply`;腳本要自己寫 `{ "aiApply": "<代號>" }`。回覆裡有確認卡的,等最後一張按過才接。
+- `follow`:學員自己做的這一輪,自動套用(與套用派送出去的動作)之後接著演的對話,每項 `{ "ai": <一則> }` 或 `{ "aiClose": true }`;要有 `autoApply`。腳本播放的那條路不讀它,腳本自己寫 `ai` / `aiClose`。
 - `look`:帶入或送出這句時先換成 `ai.looks` 的這個外觀(對話從空白開始)。
 
 ## 3. 動作

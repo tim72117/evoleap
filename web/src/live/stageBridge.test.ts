@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkListens, cleanSignals, dispatchStep, forwardPlan, routesOf, signalKey } from './stageBridge'
+import { startAt, checkListens, cleanSignals, dispatchStep, forwardPlan, routesOf, signalKey } from './stageBridge'
 
 describe('listens', () => {
   it('字串或陣列、去重;壞的丟錯', () => {
@@ -74,5 +74,18 @@ describe('forwardPlan(舞台每格要轉發什麼)', () => {
     const r = forwardPlan(routes, undefined, heard, () => ({ k: 1 }), (id) => id !== 'as')
     expect(r.deliveries.map((d) => d.to)).toEqual(['as2'])
     expect(heard).toEqual({ 'ws>as': 'x' })
+  })
+})
+
+describe('startAt(回應步驟的起始時間)', () => {
+  const offset = { term: 900, map: 100 }
+  it('沒寫 afterPrev:只接在自己的上一步之後(和原本一樣)', () => {
+    expect(startAt(offset, 'map', undefined)).toBe(100)
+    expect(startAt(offset, 'as', false)).toBe(0)
+  })
+  it('afterPrev:等前面所有演員演完;型別錯丟錯', () => {
+    expect(startAt(offset, 'map', true)).toBe(900)
+    expect(startAt({}, 'map', true)).toBe(0)
+    expect(() => startAt(offset, 'map', 'yes')).toThrow('afterPrev')
   })
 })

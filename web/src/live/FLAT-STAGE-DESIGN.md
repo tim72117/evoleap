@@ -312,7 +312,7 @@ script.stage === 'scaled' → false
 - 排位物件:`slot`(`base`、`panel`、`rail`、`dock`、`overlay`、`full`)**或**矩形 `x、y、w、h`(四個都寫;px 或 `"50%"`,座標以安全區左上角起算,% 是安全區寬〔x、w〕或高〔y、h〕);`z`(-50~50 整數,大的在前面,預設 1);`show`(false = 先藏著,預設 true)。沒寫 slot 也沒寫矩形放 `base`。
 - 同一層下一次寫的**幾何整組換掉**(slot 與矩形二選一),`z`、`show` 逐項沿用。
 - 實作:`stageLayout.ts` 的 `checkPlace`、`mergePlace`、`resolvePlacement`(純函式);`stage.ts` 的 `renderPlacements`(層在演員畫之前、演員本身在每格由舞台寫完外框之後)把結果寫成那個單位容器的 `left/top/width/height/z-index/opacity/visibility`(相對它的定位容器,以安全區換算)。過渡用 `layout.ms`,連續播放才有、拖進度條直接到位、尊重 reduced-motion。
-- 狀態由時間算(拖進度條回溯正確);大段重設的 `stageCarry` 帶進新大段(`ms: 0` 瞬間);互動(`data-static`)期間回演員自己的預設(基底鋪滿、其他層藏著)。
+- 狀態由時間算(拖進度條回溯正確);大段重設的 `stageCarry` 帶進新大段(`ms: 0` 瞬間);互動(`data-static`)期間回演員自己的預設(基底鋪滿、其他層藏著),互動點寫了 `stage.place` 的回到該初始排版(7.6)。
 - 載入時驗證:演員要在 cast、那一層要存在(錯了列出該演員有哪些層)。`check-script-interface` 也認得。
 - 窄畫面(640):`slot` 名稱照 `computeSlots` 的窄版規則(rail 浮在 base 上面、panel/dock 是整個 base);矩形照寫的值,不自動換算。
 - 預設:沒被排位的演員照 cast(`place`、`hidden`);`layout.place` 排進 base 版位的基底演員鋪滿、z 0(AI 助手預設層級 20)。要同時看到時,前面的 z 大。
@@ -347,6 +347,12 @@ script.stage === 'scaled' → false
 - **`stage.operable`(2026-12-21)**:`stage.operable: ["代號", …]`(都要在 `stage.with` 裡)= 學員接手後這些 `with` 演員也能操作(舊互動課要同時操作基底與 AI 面板)。點擊依所在的演員(`.slot[data-cast]`)交給該演員自己的 `press`(`StaticActor` 的 `pressOwner`);沒列在 `operable` 的 `with` 演員仍只是背景,點了不處理。`focus` 仍是觸發點、`asks`、提示光的主對象。`check`:`scene.ts` 的 `checkOperable`、介面檢查 `bad-stage-operable`。寫法:`"stage": { "focus": "ws", "with": ["ed"], "operable": ["ed"] }`。
 - 示範動作一律用 `on` 指定演員(`{ "on": "pl", "seek": { "to": 0.6 } }`);排位寫 `layout.place`(演員代號當 key)。
 - `check`:`with` 要是演員代號清單、都在 cast、不重複、不含 focus(`scene.ts` 的 `checkWith`)。
+- **`stage.place`:初始排版(2026-12-21)**:學員動手時腳本的 `layout` 步驟不保留,要讓兩位演員並排就寫在互動點上,格式同 `layout.place`(7.2):
+  `"stage": { "focus": "ws", "with": ["ed"], "place": { "ws": { "x": 0, "y": 0, "w": "50%", "h": "100%" }, "ed": { "x": "50%", "y": 0, "w": "50%", "h": "100%", "show": true } } }`
+  - 只能排主角(`focus`)與 `with` 的演員(或他們的層);不能寫 `null`、不能和 `split` 併用;只在 flat 舞台有效(否則載入時丟錯)。`show` 規則照舊:cast 寫 `hidden: true` 的演員要寫 `show: true` 才看得到。
+  - 互動模式採用它;示範播放中 `layout.place` 步驟照常蓋過,學員接手時回到初始排版,步驟寫 `null` 也回到初始排版。學員開的工具面板(排進 panel,收起後藏起來)、dock 照舊。沒寫的互動點不變。
+  - 要讓 `with` 演員也能點,照舊寫 `operable`。窄畫面照寫的值,不自動改上下排。
+  - 實作:`scene.ts` 的 `checkStagePlace`;`staticScript` 在最前面補一個 `layout` 步驟,排位帶內部欄位 `initial`(腳本不能寫),`effectivePlace` 在 `data-static` 時取它。`stage.ts` 沒改。介面檢查 `bad-stage-place`。
 
 ### 7.7 右側浮動工具列由舞台擁有(2026-12-20)
 **決定**:工具列不屬於任何演員(原本在 `ai-assistant` 內的 `.aa-bar`,只剩一顆「交給 AI」,舊 ai-float 的工具按鈕與展開鈕都丟了)。舞台依 cast 的宣告畫整條工具列,按下去由舞台改那位演員的排位狀態。實作:`stageToolbar.ts`(純函式:按鈕解析、顯示模型、HTML、按下去的步驟)+ `stage.ts`(`mountToolbar`、`renderToolbar`、`press`)+ `stage.css`(`.st-bar` 外觀)+ `flatStage.css`(rail 版位:位置、淡出入、保留空間)。
@@ -405,3 +411,29 @@ script.stage === 'scaled' → false
 **尚未驗證**:以上全部沒有在瀏覽器裡看過(規則:不開瀏覽器、不做視覺測試)。需要人工看:互斥的淡出與按鈕狀態、窄畫面 AI 面板滑開的時機與手感、`data-st-away` 的 translate/filter 疊在 ai-assistant 面板上的效果、dock 字級過渡、✕ 位置與可點、env-tabs pane 按鈕與 `data-layer` 面板、`base:ask`/`ai:state` 轉發到真的 ai-assistant/env-tabs。
 
 **8. AI 浮動小視窗(`ai-assistant` 的 `props.place` 四個角落)**:`bottom-left`/`bottom-right`/`top-left`/`top-right` 讓聊天面板(`data-slot="panel" data-unit="chat"`,`data-place` 屬性)變成貼角落的小視窗,寬 `min(85%, 22em)`、高 48%、邊距 `--fs-gap-panel`,CSS 在 `flatStage.css` 抽屜/矮畫面規則之後(權重較高),窄畫面與寬畫面都套用,不蓋住另一半。放在 cast 的 props 而不是 `layout.place`,所以互動模式(`data-static`)不會被清掉。**無拖移**:位置只由腳本決定;不寫 `place` 時行為不變(手機底部抽屜、寬畫面靠右)。
+
+
+### 7.10 回應步驟依序演:`afterPrev`(2026-12-21)
+`react()`(互動頁的按鈕回應、`demo[].do[]`)裡不同演員的步驟各自計時、同時開始。步驟寫 `"afterPrev": true` = 等排在它**前面**的步驟(任何演員,含 layout / spotlight)都演完才開始;沒寫的步驟照舊(接在自己演員的上一步之後)。要串三步以上,每一步都寫。
+- 例(終端機指令列跑完才通知網頁):`{ "type": "login" }, { "on": "map", "click": "[data-bw-signal=\"auth\"]", "afterPrev": true }`。
+- 帶 `toolToggle` 的 `layout` 步驟(學員面板開關)寫了 `afterPrev` 時,面板到輪到它演才開關;沒寫照舊在按下去時就記。
+- 只影響 `react()`;影片時間軸本來就依序,不讀這個欄位(腳本頂層步驟寫了會被 check-script-interface 當成不認得的欄位)。
+- 後面的操作打斷正在演的回應時,還沒開始的步驟直接跳到結果(與原本「同一位演員上一段沒演完就跳到結果」相同)。
+- 實作:`stageBridge.startAt`。
+
+相關的 opt-in 演員能力:`browser` 的 `props.stageCues`(網頁步驟發 `bw:cue` 與訊號 `web:stage`、接 `ai:state`)、`fc1-terminal` 的 `props.commands`(指令列,`when` 比對收到的訊號),見各自的 INTERFACE.md。
+
+
+## AI 助手與主畫面怎麼排(`duet.ts`)
+
+1. **預設:浮動**。AI、工具面板浮在主畫面上,主畫面不縮放。寬畫面右側有浮動面板時,主畫面平移往左讓(最多到左邊界,移到底還蓋到就讓它蓋),同一章節內停在左邊、換章節才回中;面板在左側或置中時不動。移動有 350ms 過渡(跳時間直接到位)。窄畫面不平移,照舊:基底在演時 AI 往右滑開。`ai-assistant` 的 `props.place: "bottom-right"` 在窄畫面排左下(右側是工具列)。只是展示 AI 的動作、內容不重要的段落就用預設;主畫面正在操作的位置用 `ai-assistant` 的 `props.place` 避開。
+2. **先後**:一方演完換另一方,用 `aiOpen`／`aiClose`(或工具面板開合)輪流在前,不並排。
+3. **並排**:只用在兩邊都重要且必須同時看的段落,腳本在該段寫 `{ "layout": { "beside": true } }`,看完寫 `false`。
+
+並排時:寬畫面 AI 排右側一欄,主畫面維持原本大小、被蓋到才左移,還放不下才縮到剛好;窄畫面主畫面在上、AI 在左下;工具面板(Finder、終端機…)一起讓出 AI 欄。AI 被排進 panel／dock／矩形、`props.place` 是 `center`、或 AI 沒開時不套用;畫面上有矩形排位的演員時主畫面不動。
+
+互動模式接手時,排在 `base` 版位的排位(這一段的基底是誰)會保留。
+
+工具演員(有 `cast.tool` 按鈕)排在 `base` 版位時,工具列按鈕變綠色、不可關閉(提示「目前是主畫面,無法關閉」),不參加面板互斥;離開 base 後照一般工具開關。
+
+`layout.place` 讓演員出現或消失時淡入/淡出 300ms(`fade.ts`,跟著時間軸;`prefers-reduced-motion` 時直接切換;淡出中不收點擊)。`show`／`hide` 步驟與 AI 面板開合本來就有動畫。

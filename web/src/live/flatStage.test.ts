@@ -135,9 +135,9 @@ describe('工具列(舞台擁有):CSS 與接線', () => {
   it('接線:窄畫面工具列避開基底按鈕、停靠中的按鈕不處理按下、學員的開關演出時才記', async () => {
     const ts = await read('./stage.ts')
     expect(ts).toContain('avoidObstacles(bar, safe, baseButtonRects(')
-    // 按下去(press)不改 learnerTools:只在演出(react)時據步驟記;停靠中的按鈕回 null
-    expect((ts.match(/learnerTools\[[^\]]+\]\s*=[^=]/g) ?? []).length).toBe(1)
-    expect(ts).toMatch(/const tool = toggledTool\(s\)\s*\n\s*if \(tool\) learnerTools\[tool\.id\] = tool\.open/)
+    // 按下去(press)不改 learnerTools:只在演出(react,或寫了 afterPrev 的輪到它演時)據步驟記;停靠中的按鈕回 null
+    expect((ts.match(/learnerTools\[[^\]]+\]\s*=[^=]/g) ?? []).length).toBe(2)
+    expect(ts).toMatch(/if \(tool && !later\) learnerTools\[tool\.id\] = tool\.open/)
     expect(ts).toMatch(/toolDocked\[toolId\]\) return null/)
   })
   it('player 的假工具列自成一套:不帶 data-slot="rail"、不沿用舞台工具列的 class,CSS 也不引用', async () => {

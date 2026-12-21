@@ -33,6 +33,23 @@
 
 README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的腳本只有 1 份寫 `look`,其餘為舊式視窗,見第 8 節。
 
+### 3.1 stageCues(opt-in,實驗)
+
+`"stageCues": true` 讓獨立的 browser 接手「網頁步驟帶動課程流程」(`stageCues.ts`;沒寫時演員沒有 `signals`、`hear`,行為不變):
+
+- 網頁換步驟(`data-bw-stage`)→ 發互動模式代號 `bw:cue`(= 步驟代號),並回報訊號 `web:stage`(別的演員寫 `cast.<代號>.listens` 聽)。
+- 收到 `ai:state`(自己的 cast 寫 `"listens": "<AI 演員代號>"`)→ 點網頁裡 `data-bw-signal="ai-work|ai-ask|ai-stop"` 的元素,發代號 `<步驟>:<狀態>`。
+- 別的演員要通知網頁:送 `{ "on": "<代號>", "click": "[data-bw-signal=\"名稱\"]" }`。學員接手中(畫面不照時間軸重畫)這種通知點擊仍會交給網頁;其他點擊照舊不蓋學員的畫面。
+
+### 3.2 followPreview(opt-in,實驗)
+
+`"followPreview": true` 加上 `"listens": "<then-now 代號>"`(那位 `then-now` 要寫 `externalPreview: true`):browser 當它的預覽,由舞台另外排位(`follow.ts`)。
+
+- `then-now:page`(`{site}`)→ 顯示的版本以它為準,蓋過自己的 `site` 狀態(版本不存在就維持原本的)。
+- `then-now:probe`(`{at,state,part,who}` 或 `null`)→ 在自己上面畫測試游標、遮罩、✓/✗(共用 `live/probe.ts`、`probe.css`);`at` 是網頁裡 `data-v` 的名稱,`"bar"` 是網址列。
+- 收到訊號後晚一拍重畫(不在舞台轉發的當下改畫面),拖進度條或匯出影片時可能慢一格。
+- 可和 `stageCues` 並用(這兩種訊號以外的照舊交給 stageCues)。沒寫時沒有多出 `hear`,行為不變。
+
 ## 3A. region:一個名稱、切換區域(2026-12-19)
 
 腳本的瀏覽器類畫面統一寫演員名稱 `browser`,用 `props.region` 選要開哪個區域;載入腳本時(`loadScript`,`browserRegions.ts`)改寫成實際演員,
@@ -176,7 +193,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 {
   "actor": "browser",
   "status": "stable",
-  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "contentMaxWidth": "experimental", "chrome": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "fill": "experimental", "contentMaxWidth": "experimental", "chrome": "experimental", "stageCues": "experimental", "followPreview": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {

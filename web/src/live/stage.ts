@@ -59,12 +59,15 @@ import { REMOVED_ACTORS } from './aiActors'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
 import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
+import { isAiActor } from './aiActors'
+import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
+import { FADE_MS, fadesAt, type LayoutChange } from './fade'
 import { avoidObstacles, baseButtonRects, fullWidthOf, isCompactWidth, slotsOf } from './flatStage'
-import { checkListens, dispatchStep, forwardPlan, MAX_DISPATCH, routesOf, type Dispatch, type DispatchOut } from './stageBridge'
+import { startAt, checkListens, dispatchStep, forwardPlan, MAX_DISPATCH, routesOf, type Dispatch, type DispatchOut } from './stageBridge'
 import { awayOf, exclusivePanels, learnerAt, touchOf, type CatEvent, type PanelCand } from './stagePanels'
 import { DOCK_MS, dockFontPct } from './stageUnits'
 import { markHandled, markLive } from './liveSurface'
-import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
+import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, atBase, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
 import type {
   ActorControl,
   ActorEvent,
@@ -217,7 +220,7 @@ interface TimelineEvent {
 }
 type Moving = { from: Place; to: Place; e: ActorEvent }
 /** 觸發式回應的一個動作:at 是在這段回應裡的開始時間;lead 是略過的虛擬滑鼠時間(使用者自己點,動作從點下去開始) */
-type ReactEvent = { rid: number; actor: string; kind: string; s: Step; prev: unknown; state: unknown; at: number; dur: number; lead: number }
+type ReactEvent = { rid: number; actor: string; kind: string; s: Step; prev: unknown; state: unknown; at: number; dur: number; lead: number; tool?: { id: string; open: boolean } }
 type CursorNow = { plan: CursorPlan; local: number; actor: string; prev: { actor: string; target: string } | null; joined: boolean }
 type Visibility = { shown: boolean; ev: ActorEvent | null; place: Place; move: Moving | null }
 
@@ -407,9 +410,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         queueMicrotask(() => {
           queued = false
           avoidToolbar()
+          const present = castOrder.filter((id) => cast[id].slot.parentNode)
+          if (JSON.stringify(decideDuet(present)) !== JSON.stringify(duetIds)) renderAt(lastMs)
+          else applySlide(present, lastMs)
         })
       })
-      castWatch.observe($('.st-cast'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] })
+      castWatch.observe($('.st-cast'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class', 'data-open'] })
     }
   }
 
@@ -501,7 +507,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       state: (t) => cast[t.id].inst.toolState?.(t.pane) ?? null,
       placed: (t) => (isStatic ? !!learnerTools[t.id] : layout.place[t.id]?.show === true),
       // 互動期間排位一律回預設(學員自己開的面板在 panel),不會停靠;影片時間軸上排在 dock 版位才算停靠
-      docked: (t) => !t.pane && !learnerTools[t.id] && dockedIn(layout.place, t.id, vis[t.id].shown),
+      docked: (t) => !t.pane && (atBase(layout.place, t.id, vis[t.id].shown) || (!learnerTools[t.id] && dockedIn(layout.place, t.id, vis[t.id].shown))),
       // ✕ 只畫在浮動(panel 版位)的面板上;互動期間學員開的都排在 panel
       panel: (t) => !t.press && (isStatic || layout.place[t.id]?.slot === 'panel'),
       seen,
@@ -516,7 +522,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       return (t.press ? touchOf(frameNow.touch, t.key, t.id, siblings(t)) : frameNow.openAt[t.id]) ?? 0
     }
     const cands: PanelCand[] = model.buttons.filter((b) => !b.hidden).map((b) => ({ id: b.id, open: b.open, docked: b.docked, at: atOf(itemOf.get(b.id) as ToolItem) }))
-    const { winner, losers } = exclusivePanels(cands)
+    // 寬畫面 AI 和工具面板(Finder、終端機…)可以並排(duet.ts 讓位),AI 不參加互斥;窄畫面放不下,照舊只開最新的一個,收掉後另一個自己回來
+    const fsWide = root.closest<HTMLElement>('.fs-root')
+    const safeWide = fsWide?.querySelector<HTMLElement>('[data-fs-safe]')
+    const wide = !!fsWide && !!safeWide && !isCompactWidth(fullWidthOf(fsWide, safeWide))
+    const placeNow = effectivePlace(layout.place, learnerTools, isStatic)
+    const beside = (id: string): boolean => {
+      const c = cast[itemOf.get(id)!.id]
+      return wide && layout.beside && isAiActor(c.def.name) && onBase(placeNow[itemOf.get(id)!.id]) && c.slot.querySelector('[data-slot="panel"]')?.getAttribute('data-place') !== 'center'
+    }
+    const { winner, losers } = exclusivePanels(cands.filter((c) => !beside(c.id)))
     panelWinner = winner
     toolLoser = Object.fromEntries([...losers].map((k) => [k, true]))
     for (const b of model.buttons) {
@@ -543,6 +558,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       if (b.docked) el.setAttribute('aria-disabled', 'true')
       else el.removeAttribute('aria-disabled')
       el.tabIndex = b.docked ? -1 : 0
+      const why = b.docked && atBase(layout.place, t.id, vis[t.id].shown) ? '目前是主畫面,無法關閉' : ''
+      if (el.title !== why) el.title = why
       el.classList.toggle('af-attend', b.attend)
       const dot = el.querySelector<HTMLElement>('.af-dot')
       if (dot) dot.hidden = !b.dot
@@ -619,6 +636,13 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     auto = script.camera === 'auto'
     const castEl = $('.st-cast')
     castEl.innerHTML = '<style class="st-parts"></style>'
+    // 換腳本:上一份量到的寬、保持中的位移、並排判斷都不沿用
+    spanCache.clear()
+    slideHold = null
+    slideMs = -1
+    duetIds = null
+    duetPlace = {}
+    duetOn = false
     partsCss = ''
     cast = {}
     castOrder = Object.keys(script.cast || {})
@@ -947,6 +971,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     }
   }
   const PLACE_STYLES = ['position', 'left', 'top', 'width', 'height', 'zIndex', 'opacity', 'visibility', 'pointerEvents', 'transition', 'fontSize'] as const
+  /** 演員外框上由舞台每格自己寫的樣式(取消排位時不清) */
+  const STAGE_OWNED: readonly string[] = ['left', 'top', 'width', 'height', 'opacity', 'visibility', 'pointerEvents']
   /** 每個排位單位上一格排在哪個版位(排進或離開 dock 的過渡預設用 DOCK_MS) */
   const lastSlot = new Map<string, string | undefined>()
   /**
@@ -994,14 +1020,14 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         st.visibility = r.show ? 'visible' : 'hidden'
         st.pointerEvents = r.show ? '' : 'none'
       }
-      st.transition = cont && moveMs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease, opacity ${moveMs}ms ease, visibility ${moveMs}ms` : 'none'
+      st.transition = cont && moveMs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease${of === 'actor' && !(castId in learnerTools) ? '' : `, opacity ${moveMs}ms ease, visibility ${moveMs}ms`}` : 'none'
       el.dataset.placed = ''
       next.add(el)
     }
     for (const el of placedEls) {
       if (next.has(el) || (el.classList.contains('slot') === (of === 'layer'))) continue
-      // 演員外框的 opacity/visibility 是舞台用 kit.css 寫的(有快取),排位沒動過它們,這裡也不能清
-      for (const k of PLACE_STYLES) if (!(of === 'actor' && (k === 'opacity' || k === 'visibility' || k === 'pointerEvents'))) el.style[k] = ''
+      // 演員外框的 opacity/visibility 是舞台用 kit.css 寫的(有快取)、位置大小是這一格剛用 applyPlace 寫回預設的,排位都不清
+      for (const k of PLACE_STYLES) if (!(of === 'actor' && STAGE_OWNED.includes(k))) el.style[k] = ''
       delete el.dataset.placed
       delete el.dataset.placeShow
     }
@@ -1141,11 +1167,20 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 觸發式回應:每位演員取最後一個已經開始的回應動作(蓋過時間軸上的狀態);還在演就帶上 ev
     let reactLayout = null as LayoutSpec | null
     let reactSpot: string | null | undefined
+    // 排位造成的淡入淡出看「改完多久了」:時間軸用影片時間,觸發式回應(互動示範)用它自己的時鐘
+    const changes: LayoutChange[] = [...layoutEvents].sort((a, b) => a.start - b.start).filter((e) => e.start <= ms).map((e) => ({ set: e.set, age: ms - e.start, first: e.start === 0 }))
     for (const e of reactLog) {
       const t = reactClock[e.rid] ?? 0
       if (t < e.at) continue
+      if (e.tool) {
+        learnerTools[e.tool.id] = e.tool.open
+        delete e.tool
+      }
       if (e.actor === '') {
-        if (e.kind === 'layout') reactLayout = mergeSpec(reactLayout, (e.s as StageStepOf<'layout'>).layout)
+        if (e.kind === 'layout') {
+          reactLayout = mergeSpec(reactLayout, (e.s as StageStepOf<'layout'>).layout)
+          changes.push({ set: (e.s as StageStepOf<'layout'>).layout, age: t - e.at })
+        }
         else reactSpot = (e.s as StageStepOf<'spotlight'>).spotlight
         continue
       }
@@ -1211,6 +1246,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     }
     spotAt = reactSpot !== undefined ? reactSpot : spotlightAt(spotEvents, ms)
     const marks: Record<string, Mark> = blocking ? blockingAt(blockCues, ms, aspect) : {}
+    // 先把每位演員的位置、透明度、排位都定好,最後才叫演員畫:演員畫的時候會量自己的大小(排位後的)
+    const drawn: string[] = []
     for (const id of castOrder) {
       const c = cast[id]
       const v = vis[id]
@@ -1225,6 +1262,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         placed = { x: lerp('x') as number, y: lerp('y') as number, w: lerp('w') as number, h: lerp('h') }
       }
       applyPlace(c.slot, placed)
+      lastPlaced[id] = placed
       let style: Styles
       if (!v.ev) style = { opacity: v.shown ? '1' : '0', transform: 'none' }
       else if (v.shown) style = kit.enter(kit.progress(v.ev.local, 0, 420), { dist: '1.5em', scale: 0.96 })
@@ -1233,14 +1271,32 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       if (mark) applyMark(id, c.slot, placed, mark, style)
       style.visibility = Number(style.opacity) > 0 ? 'visible' : 'hidden'
       kit.css(c.slot, style)
-      c.inst.render({ events: byActor[id], view: views[id] ?? null }, ms)
+      drawn.push(id)
     }
     // 排位(演員本身):舞台每格先寫演員外框的位置與透明度,排位在它之後蓋上去
     if (fsRoot && (hasLayout || placedEls.size || Object.keys(learnerTools).length)) renderPlacements(fsRoot, layout.place, ms, layout.ms, 'actor', !!layout.msSet)
+    // 雙主角排版(基底 + AI 助手):先照上一格的決定讓位,演員畫的時候量到的就是讓位後的大小
+    const duetBefore = duetIds
+    applyDuet(drawn, duetBefore)
+    const draw = (id: string): void => cast[id].inst.render({ events: byActor[id], view: views[id] ?? null }, ms)
+    for (const id of drawn) draw(id)
     // 演員之間的訊息:演員都畫完了,問來源演員現在的訊號,有變就轉給聽的演員(下一格的 render 才畫到)
     forward()
     // 工具列(演員都畫完才問他們的工具狀態);互動期間(data-static)版面回預設
     renderToolbar(layout, vis, !!fsRoot?.hasAttribute('data-static'))
+    // 演員畫完、面板互斥定了才知道這一格 AI 面板開不開:決定變了就重新讓位,大小改變的基底重畫一次
+    duetPlace = effectivePlace(layout.place, learnerTools, !!fsRoot?.hasAttribute('data-static'))
+    duetOn = layout.beside
+    duetIds = decideDuet(drawn)
+    if (JSON.stringify(duetIds) !== JSON.stringify(duetBefore)) {
+      const touchedIds = new Set([duetBefore, duetIds].flatMap((d) => (d ? [...d.base, ...d.panel] : [])))
+      for (const id of drawn) if (touchedIds.has(id)) applyPlace(cast[id].slot, lastPlaced[id])
+      if (fsRoot && (hasLayout || placedEls.size || Object.keys(learnerTools).length)) renderPlacements(fsRoot, layout.place, ms, 0, 'actor', !!layout.msSet)
+      applyDuet(drawn, duetIds)
+      for (const id of drawn) if (touchedIds.has(id)) draw(id)
+    } else applyDuet(drawn, duetIds, false) // 基底在畫之前已經讓過位,再映射一次會縮兩次
+    applyFade(drawn, changes, layout.place, duetPlace, Object.fromEntries(drawn.map((id) => [id, vis[id].shown])))
+    applySlide(drawn, ms)
 
     applyParts(partsNow)
 
@@ -1251,6 +1307,180 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     renderCallout(fx.callout)
     renderSpotlight(spotAt)
     renderCursor(showCursor ? fx.cursor : null)
+  }
+
+  /** 雙主角排版(duet.ts):這一格要讓位的基底演員(null = 不排)、實際生效的排位、每位演員排位前的位置(重新讓位時寫回) */
+  let duetIds: { base: string[]; panel: string[] } | null = null
+  let duetPlace: LayoutState['place'] = {}
+  /** 腳本這一段寫了 layout.beside(沒寫 = AI 浮在上面,什麼都不讓) */
+  let duetOn = false
+  const lastPlaced: Record<string, Place> = {}
+
+  function decideDuet(drawn: readonly string[]): { base: string[]; panel: string[] } | null {
+    if (!duetOn || !root.closest('.fs-root')) return null
+    const actors: DuetActor[] = drawn.map((id) => {
+      const slot = cast[id].slot
+      const ai = isAiActor(cast[id].def.name)
+      const wrap = ai ? slot.querySelector<HTMLElement>('.aa-wrap') : null
+      const show = slot.dataset.placeShow
+      return {
+        id,
+        ai,
+        // 置中的 AI 面板是腳本要它當主角,不讓位
+        open: !!wrap && wrap.dataset.open === 'true' && !slot.hasAttribute('data-panel-off') && wrap.querySelector('[data-slot="panel"]')?.getAttribute('data-place') !== 'center',
+        shown: show ? show === 'on' : slot.style.visibility !== 'hidden',
+        place: duetPlace[id],
+      }
+    })
+    return duetGroups(actors)
+  }
+
+  /** 把讓位套到畫面上:基底演員外框映射進左側/上方的區域,AI 面板的位置寫成 CSS 變數(樣式在 flatStage.css)。不加過渡:演員畫的時候要量到最後的大小 */
+  function applyDuet(drawn: readonly string[], ids: { base: string[]; panel: string[] } | null, moveBase = true): void {
+    const host = $('.st-cast')
+    const fs = root.closest<HTMLElement>('.fs-root')
+    const safe = fs?.querySelector<HTMLElement>('[data-fs-safe]')
+    const w = host?.clientWidth ?? 0
+    const h = host?.clientHeight ?? 0
+    const narrow = !!fs && !!safe && isCompactWidth(fullWidthOf(fs, safe))
+    const l = ids && fs && safe && w && h ? duetLayout(w, h, narrow) : null
+    let base = l?.base
+    // 寬畫面:基底此刻還是原本大小,量內容的左右緣決定要不要移、要不要縮
+    if (l && !narrow && moveBase && ids!.base.length) base = { ...l.base, ...fitBase(spanOf(host, drawn.filter((id) => ids!.base.includes(id))), l.base.w, w) }
+    for (const id of drawn) {
+      const slot = cast[id].slot
+      if (isAiActor(cast[id].def.name)) {
+        slot.toggleAttribute('data-duet', !!l)
+        if (!l) continue
+        const vars = { x: l.ai.x, y: l.ai.y, w: l.ai.w / l.ai.k, h: l.ai.h / l.ai.k }
+        for (const [k, v] of Object.entries(vars)) slot.style.setProperty(`--duet-${k}`, `${v.toFixed(2)}px`)
+        slot.style.setProperty('--duet-k', l.ai.k.toFixed(3))
+        // 兩邊不重疊了,窄畫面不用再把 AI 面板滑開
+        const panel = slot.querySelector<HTMLElement>('[data-slot="panel"]')
+        panel?.removeAttribute('data-st-away')
+        panel?.style.setProperty('--st-away', '0.000')
+      } else if (moveBase && l && !narrow && ids!.panel.includes(id)) {
+        const st = slot.style
+        const p = fitPanel(slot.offsetLeft, slot.offsetWidth, l.base.w)
+        st.transition = 'none'
+        st.left = `${p.left.toFixed(2)}px`
+        st.width = `${p.width.toFixed(2)}px`
+      } else if (moveBase && base && ids!.base.includes(id)) {
+        const st = slot.style
+        st.transition = 'none' // 排位的過渡會讓寬度逐格漂移,量到的也不是最後的大小
+        st.left = mapInto(st.left, w, base.x, base.w, false)
+        st.top = mapInto(st.top, h, base.y, base.h, false)
+        st.width = mapInto(st.width, w, base.x, base.w, true)
+        st.height = mapInto(st.height, h, base.y, base.h, true)
+      }
+    }
+  }
+
+  /** 排位造成的出現/消失淡 300ms(fade.ts);學員互動中被改掉的排位(實際生效和時間軸不一樣)不淡 */
+  function applyFade(drawn: readonly string[], changes: readonly LayoutChange[], scripted: LayoutState['place'], effective: LayoutState['place'], shownNow: Readonly<Record<string, boolean>>): void {
+    // shownNow:這一格 show／hide 步驟的結果(不是開場的 hidden):已被 hide 藏掉的不會因排位閃出再淡掉,show 叫出的由排位藏掉時照樣淡出
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const fades = still || !changes.length ? {} : fadesAt(changes, shownNow)
+    for (const id of drawn) {
+      const slot = cast[id].slot
+      const f = scripted[id]?.show === effective[id]?.show ? fades[id] : undefined
+      if (f) {
+        slot.dataset.fade = f.dir
+        slot.style.setProperty('--fs-fade', f.p.toFixed(3))
+      } else if (slot.dataset.fade) {
+        delete slot.dataset.fade
+        slot.style.removeProperty('--fs-fade')
+      }
+    }
+  }
+
+  const spanCache = new Map<string, { l: number; r: number }>()
+  let slideHold: SlideHold | null = null
+  let slideMs = -1
+
+  /** 同一組基底、同一個舞台大小只量一次:內容的動畫、換畫面不會讓位置一直變 */
+  function spanOf(host: HTMLElement, ids: readonly string[]): { l: number; r: number } | null {
+    const key = `${ids.join()}|${host.clientWidth}x${host.clientHeight}`
+    const cached = spanCache.get(key)
+    if (cached) return cached
+    const span = contentSpan(host, ids)
+    // 字型或圖片還沒載完時量到的寬不記,下一格重量
+    const settled = document.fonts?.status !== 'loading' && [...host.querySelectorAll('img')].every((i) => i.complete)
+    if (settled && span && span.r - span.l > host.clientWidth * 0.3) spanCache.set(key, span)
+    return span
+  }
+
+  /** 版面位置(offset*),不受進場縮放、位移動畫影響 */
+  function leftIn(host: HTMLElement, el: HTMLElement): number {
+    let x = 0
+    for (let e: HTMLElement | null = el; e && e !== host; e = e.offsetParent as HTMLElement | null) x += e.offsetLeft
+    return x
+  }
+
+  /** 浮動(沒並排)的寬畫面:右側有浮動面板時基底往左平移讓位(只用 translate,版面與演員量到的大小都不變) */
+  function applySlide(drawn: readonly string[], ms: number): void {
+    const host = $('.st-cast')
+    const fs = root.closest<HTMLElement>('.fs-root')
+    const safe = fs?.querySelector<HTMLElement>('[data-fs-safe]')
+    const w = host?.clientWidth ?? 0
+    const shown = (id: string): boolean => {
+      const s = cast[id].slot
+      return !s.hasAttribute('data-panel-off') && (s.dataset.placeShow ? s.dataset.placeShow === 'on' : s.style.visibility !== 'hidden')
+    }
+    const off = !w || !fs || !safe || duetIds !== null || isCompactWidth(fullWidthOf(fs, safe)) || drawn.some((id) => shown(id) && duetPlace[id]?.x !== undefined)
+    const bases = off ? [] : drawn.filter((id) => !isAiActor(cast[id].def.name) && onBase(duetPlace[id]) && shown(id))
+    let panelLeft: number | null = null
+    for (const id of off ? [] : drawn) {
+      if (!shown(id)) continue
+      const ai = isAiActor(cast[id].def.name)
+      if (ai ? cast[id].slot.querySelector<HTMLElement>('.aa-wrap')?.dataset.open !== 'true' : duetPlace[id]?.slot !== 'panel') continue
+      const panel = ai ? cast[id].slot.querySelector<HTMLElement>('[data-slot="panel"]') : cast[id].slot
+      if (!panel?.offsetWidth) continue
+      const left = leftIn(host, panel)
+      if (onRight(left, panel.offsetWidth, w)) panelLeft = Math.min(panelLeft ?? Infinity, left)
+    }
+    let dx = 0
+    if (bases.length) {
+      const chapter = chapters.filter((c) => c.at <= ms).length
+      const key = `${chapter}|${bases.join()}|${w}x${host.clientHeight}`
+      slideHold = holdSlide(slideHold, key, ms, slideDx(spanOf(host, bases), panelLeft))
+      dx = slideHold?.dx ?? 0
+    }
+    // 連續播放(或學員剛點)才滑過去;跳時間直接到位
+    const smooth = slideMs >= 0 && ms >= slideMs && ms - slideMs < 400 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    slideMs = ms
+    for (const id of drawn) {
+      const st = cast[id].slot.style
+      // 淡出中的舊基底停在原地淡掉,不要先跳回中間
+      if (cast[id].slot.dataset.fade === 'out') continue
+      const value = bases.includes(id) && dx ? `${(-dx).toFixed(2)}px 0px` : ''
+      if (!value && !st.translate) continue
+      const others = st.transition.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => s && s !== 'none' && !s.startsWith('translate'))
+      st.transition = [...others, ...(smooth ? ['translate 350ms ease'] : [])].join(', ') || 'none'
+      st.translate = value
+    }
+  }
+
+  /** 基底演員畫面實際畫到的左右緣(演員容器 px):往下找到第一層有底色、框線、陰影、圖或文字的元素就停,透明的外框與留白不算 */
+  function contentSpan(host: HTMLElement, ids: readonly string[]): { l: number; r: number } | null {
+    let l = Infinity
+    let r = -Infinity
+    const todo: Element[] = ids.filter((id) => cast[id].slot.style.visibility !== 'hidden').flatMap((id) => [...cast[id].slot.children])
+    for (let i = 0; i < todo.length; i++) {
+      const el = todo[i]
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue
+      const paints =
+        !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor) || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' || parseFloat(cs.borderTopWidth) > 0 ||
+        /^(img|svg|canvas|video|iframe)$/i.test(el.tagName) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
+      const box = el as HTMLElement
+      if (paints && box.offsetWidth > 1 && box.offsetHeight > 1) {
+        const x = leftIn(host, box)
+        l = Math.min(l, x)
+        r = Math.max(r, x + box.offsetWidth)
+      } else todo.push(...el.children)
+    }
+    return r > l ? { l, r } : null
   }
 
   // 調度的站位疊在出場/退場的效果上:位移與縮放放在前面(以外框左上角為原點),透明度相乘
@@ -1441,12 +1671,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         }
         // 學員用工具列開關面板:演出時才記他開了哪些(按下去但被互動頁擋下、沒演的不留痕跡)
         const tool = toggledTool(s)
-        if (tool) learnerTools[tool.id] = tool.open
+        // 寫了 afterPrev 的開關(例如指令跑完才收面板):輪到它演時才記(renderAt),其他照舊馬上記
+        const later = !!tool && !!(s as { afterPrev?: unknown }).afterPrev
+        // 同一個面板之後又被操作:還沒輪到的舊開關作廢
+        if (tool) for (const e of [...reactLog, ...planned]) if (e.tool?.id === tool.id) delete e.tool
+        if (tool && !later) learnerTools[tool.id] = tool.open
         // 面板互斥比新舊:這一步把哪些演員排成 show:true,記下序號(越大越新)
         for (const [ref, p] of Object.entries(sk === 'layout' ? ((s as StageStepOf<'layout'>).layout.place ?? {}) : {})) if (p?.show === true) learnerTouch[ref.split(':')[0]] = ++touchSeq
-        const at = offset[''] ?? 0
+        const at = startAt(offset, '', (s as { afterPrev?: unknown }).afterPrev)
         offset[''] = at + 1
-        planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur: 1, lead: 0 })
+        planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur: 1, lead: 0, ...(later ? { tool: tool! } : {}) })
         continue
       }
       if (sk) throw new Error(`${where}:回應只能是演員的動作(舞台步驟只有 layout、spotlight 可以)`)
@@ -1468,7 +1702,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       // 使用者自己點的:沒有虛擬滑鼠,略過滑鼠移過去的那一段
       const lead = Math.max(0, def.cursor?.(kind, s, prev)?.clickAt ?? 0)
       const dur = Math.max(1, (s.ms ?? def.duration(kind, s, cast[id].props, prev)) - lead)
-      const at = offset[id] ?? 0
+      const at = startAt(offset, id, (s as { afterPrev?: unknown }).afterPrev)
       offset[id] = at + dur
       now[id] = state
       planned.push({ rid, actor: id, kind, s, prev, state, at, dur, lead })
@@ -1484,6 +1718,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         } catch (e) {
           throw new Error(`${where}:${e instanceof Error ? e.message : e}`)
         }
+        // 瞬間重播的步驟(示範引擎把演過的步驟寫成 ms: 1),它派送出去的結果也要瞬間演完;否則結果照原速度重演,示範每走一步預覽就退回舊版再重做一次
+        if (s.ms === 1) extra = extra.map((x) => ({ ...x, ms: 1 }) as Step)
         queue.splice(i + 1, 0, ...extra)
       }
     }
@@ -1492,7 +1728,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     for (const e of reactLog) if (touched.has(e.actor)) reactClock[e.rid] = Infinity
     reactLog.push(...planned)
     reactClock[rid] = 0
-    return { id: rid, duration: Math.max(0, ...Object.values(offset)) }
+    // 讓演員出現或消失的排位步驟還要淡 300ms:時鐘得走完,不然停在半透明
+    const fadeEnds = planned.filter((e) => e.actor === '' && e.kind === 'layout' && Object.values((e.s as StageStepOf<'layout'>).layout.place ?? {}).some((p) => p?.show !== undefined)).map((e) => e.at + FADE_MS)
+    return { id: rid, duration: Math.max(0, ...Object.values(offset), ...fadeEnds) }
   }
 
   const stageApi: Stage = {

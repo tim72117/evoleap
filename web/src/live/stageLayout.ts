@@ -77,6 +77,7 @@ export function baseOverlay(o: { narrow: boolean; reserved: boolean; railOn: boo
 
 // ---------- layout 步驟 ----------
 //   { "layout": { "rail": false } }                          右側工具列開關(含保留空間)
+//   { "layout": { "beside": true } }                         AI 與主畫面並排(duet.ts);只用在兩邊都重要、要同時看的段落,看完寫 false。預設 false = AI 浮在上面
 //   { "layout": { "toolbar": false } }                       工具列先藏起來(位置照留,出現時畫面不縮窄);true 顯示;"used" 用過(打開過任一工具、AI 聊過)才出現
 //   { "layout": { "inset": { "bottom": 120 }, "ms": 500 } }  縮小基底(安全區)往內讓出空間(px,四邊各自可寫;沒寫的邊沿用前一個狀態),ms 是過渡時間
 //   { "layout": { "place": { "player": { "slot": "full", "z": 10 } } } }  排位:演員(代號)或演員內的一層(演員:層)放哪個版位或矩形、前後順序 z、顯示與否(見下面「排位」)
@@ -89,16 +90,16 @@ export type Inset = Record<InsetSide, number>
 /** 工具列顯示:true 顯示、false 藏起來(位置照留)、"used" 用過才出現 */
 export type ToolbarMode = boolean | 'used'
 /** msSet:腳本明寫過 ms(沒寫過時 dock 的過渡用 DOCK_MS) */
-export type LayoutState = { rail: boolean; toolbar: ToolbarMode; inset: Inset; ms: number; msSet?: true; place: Record<string, Placement> }
+export type LayoutState = { beside: boolean; rail: boolean; toolbar: ToolbarMode; inset: Inset; ms: number; msSet?: true; place: Record<string, Placement> }
 /** 腳本寫的 layout 內容(每個欄位都可以不寫) */
-export type LayoutSpec = { rail?: boolean; toolbar?: ToolbarMode; inset?: Partial<Inset>; ms?: number; place?: Record<string, Placement | null> }
-export const LAYOUT_KEYS: readonly string[] = ['rail', 'toolbar', 'inset', 'ms', 'place']
+export type LayoutSpec = { beside?: boolean; rail?: boolean; toolbar?: ToolbarMode; inset?: Partial<Inset>; ms?: number; place?: Record<string, Placement | null> }
+export const LAYOUT_KEYS: readonly string[] = ['rail', 'toolbar', 'inset', 'ms', 'place', 'beside']
 export const ZERO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 }
 /** 沒寫 ms 時的過渡時間 */
 export const DEFAULT_LAYOUT_MS = 400
 export const MAX_INSET_PX = 2000
 export const MAX_LAYOUT_MS = 5000
-export const DEFAULT_LAYOUT: LayoutState = { rail: true, toolbar: true, inset: ZERO_INSET, ms: DEFAULT_LAYOUT_MS, place: {} }
+export const DEFAULT_LAYOUT: LayoutState = { beside: false, rail: true, toolbar: true, inset: ZERO_INSET, ms: DEFAULT_LAYOUT_MS, place: {} }
 
 /** 一個 layout 步驟開始的時間與它設的值(沒寫的欄位沿用前一個狀態) */
 export type LayoutEvent = { start: number; set: LayoutSpec }
@@ -107,6 +108,7 @@ export type LayoutEvent = { start: number; set: LayoutSpec }
 export function mergeLayout(state: LayoutState, spec: LayoutSpec | null | undefined): LayoutState {
   if (!spec) return state
   return {
+    beside: spec.beside ?? state.beside,
     rail: spec.rail ?? state.rail,
     toolbar: spec.toolbar ?? state.toolbar,
     inset: spec.inset ? { ...state.inset, ...spec.inset } : state.inset,
@@ -129,6 +131,9 @@ export function checkLayout(spec: unknown): LayoutSpec {
     if (k === 'rail') {
       if (typeof v !== 'boolean') throw new Error('layout.rail 要寫 true(顯示右側工具列、保留位置)或 false(關閉)')
       set.rail = v
+    } else if (k === 'beside') {
+      if (typeof v !== 'boolean') throw new Error('layout.beside 要寫 true(AI 與主畫面並排,兩邊都重要且要同時看的段落)或 false(AI 浮在上面,預設)')
+      set.beside = v
     } else if (k === 'toolbar') {
       if (typeof v !== 'boolean' && v !== 'used') throw new Error('layout.toolbar 要寫 true(顯示)、false(先藏起來,位置照留)或 "used"(用過才出現)')
       set.toolbar = v
@@ -173,7 +178,8 @@ export function layoutAt(events: readonly LayoutEvent[], ms: number): LayoutStat
 
 export const MAX_Z = 50
 export type PlaceLen = number | string
-export type Placement = { slot?: SlotName; x?: PlaceLen; y?: PlaceLen; w?: PlaceLen; h?: PlaceLen; z?: number; show?: boolean }
+/** initial:內部欄位,互動點 stage.place(初始排版)產生的,腳本不用寫(介面檢查會擋);互動模式(effectivePlace)回到它 */
+export type Placement = { slot?: SlotName; x?: PlaceLen; y?: PlaceLen; w?: PlaceLen; h?: PlaceLen; z?: number; show?: boolean; initial?: Placement }
 const PLACE_KEYS = ['slot', 'x', 'y', 'w', 'h', 'z', 'show']
 const GEOMETRY = ['slot', 'x', 'y', 'w', 'h'] as const
 /** 排位對象:「演員代號」(演員本身的容器,舞台直接排位)或「演員代號:層」(演員內部標了 data-layer 的一層) */
@@ -193,6 +199,10 @@ export function checkPlace(v: unknown): Record<string, Placement | null> {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`layout.place.${ref} 要寫成物件(或 null 回到預設)`)
     const p: Placement = {}
     for (const [k, x] of Object.entries(raw as Record<string, unknown>)) {
+      if (k === 'initial') {
+        p.initial = checkPlace({ [ref]: x })[ref] ?? undefined
+        continue
+      }
       if (!PLACE_KEYS.includes(k)) throw new Error(`layout.place.${ref} 不認得「${k}」(只有 ${PLACE_KEYS.join('、')})`)
       if (k === 'slot') {
         if (typeof x !== 'string' || !(SLOT_NAMES as readonly string[]).includes(x)) throw new Error(`layout.place.${ref}.slot 要寫 ${SLOT_NAMES.join('、')} 其中一個`)
@@ -221,14 +231,16 @@ export function checkPlace(v: unknown): Record<string, Placement | null> {
 export function mergePlacement(old: Placement | undefined, add: Placement): Placement {
   const geo = GEOMETRY.some((k) => add[k] !== undefined)
   const keep: Placement = geo ? {} : Object.fromEntries(GEOMETRY.flatMap((k) => (old?.[k] !== undefined ? [[k, old[k]]] : []))) as Placement
-  return { ...keep, ...(old?.z !== undefined ? { z: old.z } : {}), ...(old?.show !== undefined ? { show: old.show } : {}), ...add }
+  return { ...keep, ...(old?.z !== undefined ? { z: old.z } : {}), ...(old?.show !== undefined ? { show: old.show } : {}), ...(old?.initial ? { initial: old.initial } : {}), ...add }
 }
 
-/** 狀態疊上 place 步驟(null 移除那一層的排位) */
+/** 狀態疊上 place 步驟(null 移除那一層的排位;有初始排版的回到初始排版) */
 export function mergePlace(state: Record<string, Placement>, spec: Record<string, Placement | null>): Record<string, Placement> {
   const out = { ...state }
   for (const [ref, p] of Object.entries(spec)) {
-    if (p === null) delete out[ref]
+    const initial = out[ref]?.initial
+    if (p === null && initial) out[ref] = { ...initial, initial }
+    else if (p === null) delete out[ref]
     else out[ref] = mergePlacement(out[ref], p)
   }
   return out
@@ -272,12 +284,19 @@ export function spotlightAt(events: readonly SpotlightEvent[], ms: number): stri
 }
 
 /**
- * 這一格實際生效的排位:影片(isStatic=false)照時間軸;互動(學員操作,data-static)期間一律回預設,只留兩種:
- * 腳本排進 dock 且沒藏的演員(它就是基底畫面,不是學員的操作)、學員自己用工具列開的面板(排進 panel 版位,不然按了沒反應)
+ * 這一格實際生效的排位:影片(isStatic=false)照時間軸;互動(學員操作,data-static)期間一律回預設,只留這幾種:
+ * 排在 base 版位的基底畫面指定、互動點的初始排版(stage.place;示範中排位改過的也回到它)、腳本排進 dock 且沒藏的演員(它就是基底畫面,不是學員的操作)、
+ * 學員自己用工具列開的面板(排進 panel 版位,不然按了沒反應)
  */
 export function effectivePlace(place: LayoutState['place'], learnerTools: Record<string, boolean>, isStatic: boolean): LayoutState['place'] {
   if (!isStatic) return place
   const learner: LayoutState['place'] = Object.fromEntries(Object.entries(learnerTools).map(([id, open]) => [id, { slot: 'panel', show: open, z: 6 }]))
   const docked = Object.fromEntries(Object.entries(place).filter(([, p]) => p.slot === 'dock' && p.show !== false))
-  return { ...docked, ...learner }
+  // 排進 base 版位的是「這一段的基底畫面是誰」(例如瀏覽器換成 Finder),接手時照舊;互動點的初始排版蓋過它
+  const bases = Object.fromEntries(Object.entries(place).filter(([, p]) => p.slot === 'base'))
+  const initial = Object.fromEntries(Object.entries(place).flatMap(([ref, p]) => (p.initial ? [[ref, p.initial]] : [])))
+  // 已經是主畫面的工具不能被學員先前開的面板蓋掉(它只有一個)
+  const out = { ...bases, ...initial, ...docked }
+  for (const [id, p] of Object.entries(learner)) if (!(out[id]?.slot === 'base' && out[id].show === true)) out[id] = p
+  return out
 }

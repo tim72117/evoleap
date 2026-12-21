@@ -107,3 +107,31 @@ describe('互動點 stage.with 與 demo 項目的動作', () => {
     expect(r.out).toMatch(/scenes\[s1\]\.initial\[0\]/)
   })
 })
+
+describe('互動點 stage.place(初始排版)', () => {
+  const at = (stage: unknown) => check({ stage: 'flat', cast: cast(), steps: [{ checkpoint: 'q', id: 'q', options: [{ label: 'ok', steps: [] }], stage }] })
+  const half = { x: 0, y: 0, w: '50%', h: '100%' }
+  it('合法寫法通過', () => {
+    expect(at({ focus: 'a', with: ['b'], place: { a: half, b: { slot: 'panel', z: 2, show: true } } }).code).toBe(0)
+  })
+  it('不在 focus/with、null、格式錯、不在 cast 都違規', () => {
+    for (const place of [{ b: half }, { a: null }, { a: { x: 0 } }, { a: { slot: 'left' } }, { zz: half }, { a: { slot: 'base', initial: {} } }]) {
+      const r = at({ focus: 'a', place })
+      expect(r.code, JSON.stringify(place)).toBe(1)
+      expect(r.out, JSON.stringify(place)).toMatch(/stage\.place/)
+    }
+  })
+})
+
+describe('demo[].do[] 的 afterPrev', () => {
+  const script = (afterPrev: unknown) => ({
+    cast: cast(),
+    steps: [{ checkpoint: 'q', id: 'q', stage: { focus: 'a', with: ['b'] }, demo: [{ id: 'd1', narration: 'n', do: [{ at: 0, layout: { place: { b: { slot: 'panel' } } }, afterPrev }, { at: 0, show: 'b', afterPrev }] }] }],
+  })
+  it('true / false 可以用', () => {
+    for (const v of [true, false]) expect(check(script(v)).code, String(v)).toBe(0)
+  })
+  it('型別錯報 bad-after-prev', () => {
+    expect(check(script('yes')).out).toMatch(/bad-after-prev/)
+  })
+})

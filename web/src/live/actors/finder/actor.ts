@@ -6,7 +6,9 @@
 //           例:{ "文件": { "工作報告.docx": "", "旅行照片": {} } }
 //   open    一開始打開的資料夾,用 "/" 分隔,相對 tree 的最上層;省略 = 最上層
 //   title   選用:固定的視窗標題;省略時標題列顯示目前資料夾的名稱
-//   sidebar 選用:是否畫左側欄(最近項目、喜好項目、位置、標籤…,純裝飾);預設 true。容器太窄時自動收起
+//   sidebar 選用:是否畫左側欄(最近項目、喜好項目、位置、標籤…,純裝飾);預設 true。容器太窄時自動收起。
+//           寫陣列 [{ label, icon?, path? }] = 自訂側欄:path 等於目前資料夾("" = 最上層)的那列反白;窄版不收起
+//   titles  選用:依資料夾給標題,例如 { "": "家目錄", "Downloads": "下載" };沒列到的照舊
 //   view    選用:'list'(列表,預設)或 'icon'(圖示)
 //   theme   選用:'light'(預設)、'dark',或 'auto'(跟系統 prefers-color-scheme)
 //
@@ -40,11 +42,21 @@ export interface FinderTree {
 }
 type TreeNode = FinderTree | string
 
+/** 自訂側欄的一列(props.sidebar 寫陣列時) */
+export interface FinderSideItem {
+  label: string
+  /** 圖示名稱(P 的鍵),省略 = folder 線條圖示 */
+  icon?: string
+  /** 目前打開的資料夾等於這個路徑時反白("" = 最上層);省略 = 永遠不反白 */
+  path?: string
+}
+
 export interface FinderProps {
   tree?: FinderTree
   open?: string
   title?: string
-  sidebar?: boolean
+  sidebar?: boolean | FinderSideItem[]
+  titles?: Record<string, string>
   view?: 'list' | 'icon'
   theme?: 'light' | 'dark' | 'auto'
 }
@@ -236,6 +248,8 @@ const icon = (name: string, dir: boolean | undefined): string => {
 
 // 側欄與工具列的線條圖示(原創的簡單線條,24×24)
 const P: Record<string, string> = {
+  apps: '<path d="M5 19.5L12 4.5l7 15M8 14h8"/>',
+  folder: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.5l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
   back: '<path d="M14.5 6l-6 6 6 6"/>',
   fwd: '<path d="M9.5 6l6 6-6 6"/>',
   icons: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.3"/>',
@@ -268,6 +282,11 @@ const SIDEBAR = [
   `<div class="fd-sg"><div class="fd-sh">位置</div>${sideItem('home', '家')}${sideItem('laptop', 'Mac')}${sideItem('airdrop', 'AirDrop')}${sideItem('network', '網路')}${sideItem('trash', '垃圾桶')}</div>`,
   `<div class="fd-sg"><div class="fd-sh">標籤</div>${tagItem('#3b8cf5', '藍色')}${tagItem('#ff453a', '紅色')}<div class="fd-si"><i class="fd-tagdot hollow"></i><span>所有標籤…</span></div></div>`,
 ].join('')
+const customSide = (items: FinderSideItem[]): string => `<div class="fd-sg">${items.map((it) => sideItem(it.icon ?? 'folder', kit.esc(it.label))).join('')}</div>`
+/** 這個資料夾的視窗標題:title(固定) → titles[路徑] → 資料夾名 → Finder */
+export const titleOf = (props: FinderProps, cwd: string): string => props.title || props.titles?.[cwd] || baseOf(cwd) || 'Finder'
+/** 自訂側欄裡要反白的列:path 等於目前資料夾 */
+export const sideOn = (items: FinderSideItem[], cwd: string): boolean[] => items.map((it) => it.path === cwd)
 const btn = (n: string, cls = ''): string => `<span class="fd-btn ${cls}">${svg(n)}</span>`
 const TOOLBAR = `<span class="fd-nav">${btn('back')}${btn('fwd', 'dis')}</span>`
 const TOOLS_R = (view: string): string =>
@@ -301,6 +320,15 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
       }
     }
     check(tree, '')
+    if (Array.isArray(props.sidebar)) {
+      for (const it of props.sidebar) {
+        if (!it || typeof it.label !== 'string' || !it.label) throw new Error('finder 的 props.sidebar:每一列都要有 label(字串)')
+        if (it.icon !== undefined && !Object.prototype.hasOwnProperty.call(P, it.icon)) throw new Error(`finder 的 props.sidebar:沒有「${it.icon}」這個圖示`)
+        if (it.path !== undefined && typeof it.path !== 'string') throw new Error('finder 的 props.sidebar:path 要是字串')
+      }
+    }
+    if (props.titles !== undefined && (!isDir(props.titles) || Object.values(props.titles).some((v) => typeof v !== 'string')))
+      throw new Error('finder 的 props.titles 要是物件(鍵是資料夾路徑,值是標題字串)')
     if (props.view !== undefined && props.view !== 'list' && props.view !== 'icon') throw new Error(`finder 的 props.view 只能是 "list" 或 "icon"`)
     if (props.theme !== undefined && !['light', 'dark', 'auto'].includes(props.theme)) throw new Error(`finder 的 props.theme 只能是 "light"、"dark" 或 "auto"`)
     const cwd = props.open ? resolve('', props.open, 'props.open') : ''
@@ -403,10 +431,12 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
     const viewMode = props.view === 'icon' ? 'icon' : 'list'
     root.classList.add(viewMode === 'icon' ? 'v-icon' : 'v-list')
     root.classList.toggle('no-side', props.sidebar === false)
+    const custom = Array.isArray(props.sidebar) ? props.sidebar : null
+    root.classList.toggle('custom-side', !!custom)
     root.dataset.theme = props.theme === 'dark' || props.theme === 'auto' ? props.theme : 'light'
     root.innerHTML =
       `<div class="fd-window"><div class="fd-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span>${TOOLBAR}<span class="fd-title"></span>${TOOLS_R(viewMode)}</div>` +
-      `<div class="fd-main"><div class="fd-side">${SIDEBAR}</div><div class="fd-pane"><div class="fd-body">` +
+      `<div class="fd-main"><div class="fd-side">${custom ? customSide(custom) : SIDEBAR}</div><div class="fd-pane"><div class="fd-body">` +
       `<div class="fd-head"><span></span><span>名稱</span><span class="c-date">修改日期</span><span class="c-size">大小</span><span class="c-kind">種類</span></div>` +
       `<div class="fd-list"></div><div class="fd-ghost" hidden></div></div></div></div></div>`
     const title = root.querySelector<HTMLElement>('.fd-title')!
@@ -415,6 +445,7 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
     const rowHtml = (r: Row): string =>
       `<div class="fd-row${r.dir ? ' is-dir' : ''}" data-path="${kit.esc(r.path)}" data-name="${kit.esc(r.name)}" data-st="${r.st}">${icon(r.name, r.dir)}<span class="fd-name">${kit.esc(r.name)}</span><span class="fd-c c-date">今天 上午 9:41</span><span class="fd-c c-size">${sizeLabel(r.name, r.dir)}</span><span class="fd-c c-kind">${kindLabel(r.name, r.dir)}</span></div>`
     let shownCwd = ''
+    const sideRows = custom ? [...root.querySelectorAll<HTMLElement>('.fd-side .fd-si')] : []
 
     // 依 view 算出這一格要畫的東西(不碰 DOM)
     function scene(view: ActorView<FinderState>): Scene {
@@ -476,7 +507,8 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
         const sc = scene(view)
         const { state, prev, k, local } = sc
         shownCwd = sc.cwd
-        kit.setIf(title, 'text', props.title || baseOf(sc.cwd) || 'Finder')
+        kit.setIf(title, 'text', titleOf(props, sc.cwd))
+        if (custom) sideOn(custom, sc.cwd).forEach((v, i) => sideRows[i]?.classList.toggle('on', v))
         kit.setIf(list, 'html', sc.rows.length ? sc.rows.map(rowHtml).join('') : `<div class="fd-empty">(空的)</div>`)
         kit.css(list, sc.body || { opacity: '1', transform: 'none' })
 

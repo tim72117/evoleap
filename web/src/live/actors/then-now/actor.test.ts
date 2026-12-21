@@ -38,7 +38,6 @@ describe('then-now:以前自己寫程式', () => {
   it('寫錯的參數會報錯', () => {
     expect(() => run(start(), [{ look: 5 }])).toThrow(/1 到 4/)
     expect(() => run(run(start(), [{ look: BUG_LINE }]), [{ mend: 'x' }])).toThrow(/符號/)
-    expect(() => init(fixProps({ asks: [{ text: '', want: 'menu' }] }))).toThrow(/asks/)
     expect(() => init(fixProps({ text: {} }))).toThrow(/text\./)
     expect(() => init(writeProps({ write: undefined }))).toThrow(/write/)
   })
@@ -61,20 +60,19 @@ describe('then-now:現在說一句話', () => {
     expect(st.mode).toBe('now')
     expect(() => run(st, [{ look: 1 }])).toThrow(/現在/)
     expect(() => run(st, [{ craft: true }])).toThrow(/先 tell/)
-    st = run(st, [{ tell: '加一份菜單' }])
+    expect(() => run(st, [{ tell: '加一份菜單' }])).toThrow(/want/)
+    st = run(st, [{ tell: '加一份菜單', want: 'menu' }])
     expect(st).toMatchObject({ told: '加一份菜單', want: 'menu', made: false })
     expect(() => run(st, [{ tally: true }])).toThrow(/先 craft/)
     st = run(st, [{ craft: true }, { tally: true }])
     expect(st).toMatchObject({ made: true, tallied: true })
   })
 
-  it('不在 asks 裡的句子要自己寫 want', () => {
+  it('want 要是預覽 wants 裡有的', () => {
     const st = run(fixed(), [{ turn: 'now' }])
-    expect(() => run(st, [{ tell: '做一個計算機' }])).toThrow(/want/)
     expect(run(st, [{ tell: '加上營業時間', want: 'hours' }]).want).toBe('hours')
     expect(() => run(st, [{ tell: '加上營業時間', want: 'nope' }])).toThrow(/want/)
   })
-
 })
 
 describe('then-now:以前自己寫(task: write)', () => {
@@ -99,12 +97,12 @@ describe('then-now:中間的對話式 AI 時代', () => {
 })
 
 describe('then-now:點下方進度回到那個階段', () => {
-  it('寫程式的時代退回到第 k 段之前;AI Agent 退回重新說或重新做', () => {
-    const st = run(init(writeProps({ asks: [{ text: '額滿', want: 'full' }] })), [{ handwrite: 'all' }])
+  it('寫程式的時代退回到第 k 段之前;AI Agent 退回重新說', () => {
+    const st = run(init(writeProps()), [{ handwrite: 'all' }])
     expect(run(st, [{ replay: 2 }])).toMatchObject({ written: 1, fixed: false })
-    const done = run(st, [{ turn: 'now' }, { tell: '額滿' }, { craft: true }])
+    const done = run(st, [{ turn: 'now' }, { tell: '額滿', want: 'full' }, { craft: true }])
     expect(run(done, [{ replay: 1 }])).toMatchObject({ told: null, made: false })
-    expect(run(done, [{ replay: 3 }])).toMatchObject({ told: '額滿', made: false })
+    expect(() => run(done, [{ replay: 2 }])).toThrow(/replay/)
     expect(() => run(st, [{ replay: 9 }])).toThrow(/replay/)
   })
 })

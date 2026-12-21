@@ -145,7 +145,11 @@
 /* 面板規則(stagePanels.ts,stage.ts 的 renderToolbar 寫屬性):
    data-panel-off  被別的浮動面板擠掉(同時只開一個),或按鈕的 panelShow 的畫面看不到:藏起來(演員外框或 data-layer 的那一層)
    data-st-away    窄畫面 AI 面板開著、基底或工具在演時往右滑開(--st-away 0–1,part = 滑動中、full = 完全退開,不可點) */
-.fs-root [data-panel-off] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.fs-root [data-panel-off],
+.fs-root .slot[data-panel-off][data-place-show] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+/* 藏起來的面板、被排位藏起來的演員:裡面自己寫了 visibility: visible / pointer-events: auto 的元素(AI 面板、按鈕)也一起關掉,不然看不到卻收得到點擊 */
+.fs-root [data-panel-off] *,
+.fs-root .slot[data-place-show='off'] * { visibility: hidden !important; pointer-events: none !important; }
 .fs-root [data-slot="panel"][data-st-away] { translate: calc(var(--st-away, 0) * 110%) 0; filter: opacity(calc(1 - var(--st-away, 0))); }
 .fs-root [data-slot="panel"][data-st-away="full"] { pointer-events: none; }
 
@@ -179,5 +183,21 @@
 [data-slot="panel"][data-unit="chat"][data-place$="-right"] { right: var(--fs-gap-panel, 1em); }
 [data-slot="panel"][data-unit="chat"][data-place^="bottom-"] { bottom: 0.5em; }
 [data-slot="panel"][data-unit="chat"][data-place^="top-"] { top: 0.5em; }
+/* side:寬畫面就是預設的右側直欄;窄畫面是左下角小視窗(右緣是工具列) */
+@container (max-width: 640px) {
+  [data-slot="panel"][data-unit="chat"][data-place="side"] { --pw: min(85%, 22em); width: var(--pw); height: 48%; min-height: 0; top: auto; bottom: 0.5em; left: 0.5em; right: auto; border-radius: 1.2em; }
+}
 
 [data-layer] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }
+
+/* 排位造成的淡出/淡入(fade.ts):不透明度由舞台依時間寫;淡出中的不收點擊 */
+.fs-root .slot[data-fade][data-fade] { opacity: var(--fs-fade) !important; visibility: visible !important; }
+.fs-root .slot[data-fade='out'][data-fade], .fs-root .slot[data-fade='out'][data-fade] * { pointer-events: none !important; }
+.fs-root .slot[data-place-show='off'][data-fade] * { visibility: inherit !important; }
+
+/* 雙主角排版(duet.ts):基底讓位時,AI 面板排在舞台算好的位置(寬畫面右側、窄畫面左下),放不下就整個縮放 */
+.fs-root .slot[data-duet] [data-slot="panel"][data-unit="chat"] {
+  left: var(--duet-x) !important; top: var(--duet-y) !important; right: auto !important; bottom: auto !important;
+  width: var(--duet-w) !important; height: var(--duet-h) !important; min-height: 0 !important; margin: 0 !important;
+  scale: var(--duet-k); transform-origin: 0 0;
+}

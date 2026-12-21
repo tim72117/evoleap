@@ -27,11 +27,14 @@ README 2A.5(init/apply)以它為範例。(`actor.ts:1`、`actor.ts:201`)
 | `tree` | 物件:鍵 = 名稱,值 = 物件(資料夾)或字串(檔案,內容不顯示) | `{}`(空的最上層) | 否 | 穩定 | 起始目錄樹。非物件、鍵含 `/`、值不是物件或字串 → init 丟錯 | `actor.ts:218-227` |
 | `open` | 字串,用 `/` 分隔,相對 tree 最上層 | `""`(最上層) | 否 | 穩定 | 一開始打開的資料夾;找不到或是檔案 → init 丟錯。`resolve` 可吃 `..`、`.`、開頭 `/` | `actor.ts:228-229`、`actor.ts:95-106` |
 | `title` | 字串 | 目前資料夾名稱,最上層時 `Finder` | 否 | 實驗 | 固定的視窗標題。沒有任何腳本用 | `actor.ts:394`、`actor.ts:42` |
-| `sidebar` | 布林 | `true` | 否 | 實驗 | 是否畫左側欄(最近項目、喜好項目、位置、標籤,純裝飾、不能操作)。`false` = 不畫;容器寬度不到約 34em(視窗內 em,19.2px)時不論設定都自動收起,44em 以下縮窄 | `actor.ts`(mount)、`actor.css` 窄版區塊 |
+| `sidebar` | 布林,或陣列 `[{label, icon?, path?}]` | `true` | 否 | 實驗 | 是否畫左側欄(最近項目、喜好項目、位置、標籤,純裝飾、不能操作)。`false` = 不畫;容器寬度不到約 34em(視窗內 em,19.2px)時不論設定都自動收起,44em 以下縮窄 | `actor.ts`(mount)、`actor.css` 窄版區塊 |
+| `titles` | 物件:鍵 = 資料夾路徑(`""` = 最上層),值 = 標題字串 | 無 | 否 | 實驗 | 依目前資料夾換標題;沒列到的照舊(資料夾名 / `Finder`)。`title` 有寫時以 `title` 為準 | `actor.ts`(init、render) |
 | `view` | `"list"` \| `"icon"` | `"list"` | 否 | 實驗 | 檢視模式:列表(欄位標題、斑馬紋)或圖示(大圖示、名稱在下)。其餘值 → init 丟錯 | `actor.ts`(init、mount) |
 | `theme` | `"light"` \| `"dark"` \| `"auto"` | `"light"` | 否 | 實驗 | 淺色、深色,或跟系統 `prefers-color-scheme`。其餘值 → init 丟錯 | `actor.ts`(init、mount)、`actor.css` |
 
 props 不是開放的:`init` 不檢查多餘的鍵(寫錯鍵名會被悄悄忽略),見第 8 節。
+
+`sidebar` 寫陣列 = 自訂側欄(取代預設那組):`label` 必填;`icon` 是圖示名稱(`recent`、`apps`、`desktop`、`doc`、`download`、`home`、`folder` 等,省略 = `folder`,寫錯 init 丟錯);`path` 等於目前資料夾時該列反白。自訂側欄在窄版不收起(只縮窄)。仍是裝飾,不能點。
 
 ## 4. 動作(kinds / steps)
 
@@ -144,6 +147,8 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 | 日期 | 版本 | 說明 |
 |---|---|---|
 | 2026-12-17 | — | 初版規範:依 `actor.ts` 現況整理,未改程式 |
+| 2026-12-21 | — | 字級上限:flat 舞台 15px(其餘舞台維持 19.2px);窄版斷點由 em 改成等值的 px,版面行為不變 |
+| 2026-12-21 | — | `sidebar` 可寫陣列(自訂側欄)、新增 `titles`;都是 opt-in,沒寫的腳本不變 |
 | 2026-12-18 | — | 外觀改為擬真 macOS Finder(側欄、工具列、列表欄位與斑馬紋、依類型的檔案圖示、交通燈、淺/深色);新增選用 props `sidebar`、`view`、`theme`(都有預設值,舊腳本不變);動作、目標、狀態與 DOM 類別(`.fd-window`、`.fd-body`、`.fd-row`、`.fd-ico`、`.fd-title`)不變。列表多了「修改日期」「大小」「種類」欄:日期固定顯示「今天 上午 9:41」,大小由名稱算出的假數字,純裝飾 |
 
 ## 機器可讀規範(給 check-script-interface.mjs)
@@ -152,7 +157,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 {
   "actor": "finder",
   "status": "stable",
-  "props": { "tree": "stable", "open": "stable", "title": "experimental", "sidebar": "experimental", "view": "experimental", "theme": "experimental" },
+  "props": { "tree": "stable", "open": "stable", "title": "experimental", "sidebar": "experimental", "titles": "experimental", "view": "experimental", "theme": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {

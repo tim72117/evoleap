@@ -1,6 +1,6 @@
 /* 演員 finder:仿 macOS Finder(Sonoma/Sequoia 風格)的小視窗。選擇器都以 .A-finder 開頭。
    動畫一律由 actor.ts 依時間設定 style,這裡不用 animation/transition(SPEC 第 1 節)。
-   版面:.fd-window 是容器(container: fd),窄了就依序收起欄位、工具列圖示、側欄。
+   版面:.fd-window 是容器(container: fd),窄了就依序收起欄位、工具列圖示、側欄(斷點用 px,不跟字級變)。
    外部(workspace)依賴的類別與變數:.fd-window .fd-body .fd-row .fd-ico(.dir/.file) .fd-title、--fd-bar --fd-line --fd-dim。 */
 .A-finder {
   --fd-bg: #ffffff;
@@ -23,6 +23,8 @@
   line-height: 1.5;
   color: var(--fd-text);
 }
+/* flat 舞台不縮放(1:1 CSS 像素),19.2px 會偏大:字級上限 15px。版面裡的尺寸都是 em,跟著縮 */
+.fs-root .A-finder { font-size: clamp(13px, 19.2px, 15px); }
 .A-finder[data-theme="dark"] {
   --fd-bg: #1e1e20;
   --fd-bar: #2a2a2d;
@@ -260,14 +262,14 @@
 .A-finder .fd-ghost .fd-ico.file { border-color: #fff; }
 .A-finder.v-icon .fd-ghost .fd-ico { font-size: 1em; }
 
-/* ---- 窄版:依序收起欄位、工具列圖示、側欄(以視窗寬度為準,em = 19.2px) ---- */
-@container fd (max-width: 52em) {
+/* ---- 窄版:依序收起欄位、工具列圖示、側欄(以視窗寬度為準;px = 原本 52/44/34em × 19.2) ---- */
+@container fd (max-width: 998px) {
   .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 10em; }
   .A-finder .fd-search { width: 6.4em; }
   .A-finder .fd-head, .A-finder .fd-row { grid-template-columns: 1.5em minmax(0, 1fr) 10em 9em; }
   .A-finder .c-size { display: none; }
 }
-@container fd (max-width: 44em) {
+@container fd (max-width: 845px) {
   .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 9em; }
   .A-finder .fd-head, .A-finder .fd-row { grid-template-columns: 1.5em minmax(0, 1fr) 9.5em; }
   .A-finder .c-kind { display: none; }
@@ -275,7 +277,7 @@
   .A-finder .fd-search { width: 2em; padding: 0; justify-content: center; }
   .A-finder .fd-search b { display: none; }
 }
-@container fd (max-width: 34em) {
+@container fd (max-width: 653px) {
   .A-finder .fd-bar, .A-finder .fd-main { --fd-sw: 0em; --fd-pull: 0em; --fd-barbg: var(--fd-bar); }
   .A-finder .fd-bar { border-bottom: 1px solid var(--fd-line); }
   .A-finder .fd-nav { margin-left: 0.7em; }
@@ -284,4 +286,11 @@
   .A-finder .c-date { display: none; }
   .A-finder .fd-search, .A-finder .fd-seg { display: none; }
 }
+/* 自訂側欄(props.sidebar 寫陣列):內容的一部分,窄版不收起,只縮小 */
+@container fd (max-width: 653px) {
+  .A-finder.custom-side .fd-bar, .A-finder.custom-side .fd-main { --fd-sw: 9.6em; }
+  .A-finder.custom-side .fd-nav { margin-left: 0.5em; }
+  .A-finder.custom-side .fd-side { display: block; padding-top: 0.4em; }
+}
+
 /* 圖示檢視的 .fd-row 是 flex、欄位全隱藏,上面的欄位規則對它沒有影響 */

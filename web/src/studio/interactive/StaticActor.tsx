@@ -13,6 +13,7 @@ import type { ActorControl, ScriptStep } from '../../live/types'
 import { dragPlan, type DragPlan } from '../../kids/drag'
 import { DragLayer } from '../../kids/DragLayer'
 import { clickInPage, collapsedParts, goneInPage, pressOwner, spotId, staticSelfPress, staticScript, untilReached, type Answer, type Answers, type InteractSpot, type Moment } from './scene'
+import { keepsTaken, takesPress } from './pressHands'
 import { useT } from '../../i18n/I18nProvider'
 import { useCourseSandbox } from '../../gitPractice/courseSandbox'
 import { GuideLayer } from '../../gitPractice/GuideLayer'
@@ -461,11 +462,11 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     onPress?.()
     onTouch?.()
     // 有示範時間線:切換鈕交給時間線;學員在演員身上的其他點擊不演、不記。
-    // 例外是宣告 selfPress 的演員:隨時可以動手,影片先暫停讓學員自己玩,按播放(或拖時間軸)回到講解的畫面
+    // 例外是宣告 selfPress 的演員(或 stage.operable 裡有 press 的,pressHands.ts):隨時可以動手,影片先暫停讓學員自己玩,按播放(或拖時間軸)回到講解的畫面
     if (moment.demo && !guided) {
       const what = name.split(':')[0]
       const shell = demoRef.current?.shell()
-      if (what === 'tab' || what === 'stage' || !shell || !ACTORS[script.cast[owner]?.actor]?.selfPress) {
+      if (what === 'tab' || what === 'stage' || !shell || !takesPress(owner, ACTORS[script.cast[owner]?.actor]?.selfPress, moment.stage?.operable, (id) => stage.pressable(id))) {
         pressDemo(name)
         return
       }
@@ -967,7 +968,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     let raf = 0
     const watch = (): void => {
       const s = takeRef.current.shell()
-      if (!s || freeRef.current || away() || (!s.playing && Math.abs(s.time - heldAt) < 1)) {
+      if (!s || keepsTaken({ playing: s.playing, time: s.time, heldAt, free: !!freeRef.current, away: away(), interacting: frozenRef.current })) {
         raf = requestAnimationFrame(watch)
         return
       }
@@ -1178,7 +1179,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       for (const sel of clicksRef.current) clickInPage(stage, actor, sel)
     }
     const cast = script.cast[actor]
-    const base0 = staticScript(script, answers, moment.id, actor, ACTORS[cast.actor]?.kinds ?? [], withOf(script, moment))
+    const base0 = staticScript(script, answers, moment.id, actor, ACTORS[cast.actor]?.kinds ?? [], withOf(script, moment), moment.stage?.place)
     const base = split ? ({ ...base0, cast: { [actor]: { ...base0.cast[actor], props: { ...base0.cast[actor].props, only: 'page' } } } } as StageScript) : base0
     const played = drops.length ? ({ ...base, steps: [...base.steps, ...drops] } as StageScript) : base
     const dragging = moment.stage?.drag && !split ? dragPlan(cast.actor, actor, actorStateOf(played, actor)) : null
@@ -1226,6 +1227,8 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       setMeasured({ rects, height: box.height })
     }
     measureRef.current = measure
+    // 初始排版(stage.place)的演員改大小時有過渡:過渡完再量一次觸發點的位置
+    if (moment.stage?.place) root.addEventListener('transitionend', measure)
     stage
       .load(played, { cursor: false })
       .then(() => {
@@ -1264,6 +1267,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       cancelled = true
       cancelAnimationFrame(raf)
       ro?.disconnect()
+      root.removeEventListener('transitionend', measure)
       stage.destroy()
       stageRef.current = null
       // 舊舞台已經拆掉:接著練習場的連線不能再對它送狀態,等新的載好再設

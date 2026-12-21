@@ -93,3 +93,11 @@ export function forwardPlan(
   }
   return { deliveries, heard: next }
 }
+
+// ---------- 回應步驟的起始時間(react) ----------
+/** 一步回應從什麼時候開始(ms):每位演員各自接著自己的上一步(所以不同演員同時演);步驟寫 afterPrev: true 時,等排在它前面的步驟(任何演員)都演完。
+ *  offset = 每位演員目前排到的結束時間 */
+export function startAt(offset: Readonly<Record<string, number>>, actor: string, afterPrev: unknown): number {
+  if (afterPrev !== undefined && typeof afterPrev !== 'boolean') throw new Error('afterPrev 要寫 true 或 false')
+  return afterPrev ? Math.max(0, ...Object.values(offset)) : (offset[actor] ?? 0)
+}

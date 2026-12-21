@@ -283,4 +283,8 @@
   /* 練習面板沒有暫存區:兩欄之間只留 commit 這一個箭頭 */
   .A-fc2-git.is-play .gt-frame:has(.gt-ai)[data-pane="screen"] .gt-arrow-add { display: none; }
   .A-fc2-git.is-play .gt-frame[data-pane="ai"] .gt-ai { max-width: 70em; }
+  /* AI 助手是舞台上另一位演員(props.aiDock: false):版面同上 */
+  .A-fc2-git.is-play.ext-ai .gt-frame[data-pane="screen"] .gt-repo,
+  .A-fc2-git.is-play.ext-ai .gt-frame[data-pane="screen"] .gt-arrow-commit { display: flex; }
+  .A-fc2-git.is-play.ext-ai .gt-frame[data-pane="screen"] .gt-arrow-add { display: none; }
 }

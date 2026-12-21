@@ -2,6 +2,28 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.101.0] - 2026-12-21
+
+舞台排版規則、元件拆成頂層演員、software 1.1 / 1.2 封面。**有不相容變更**(見下);沒有資料庫結構變更。部署後要接著發布對應的腳本草稿。
+
+### 不相容變更
+
+- `then-now`:移除內建的「對 AI 說」面板與「下一步」按鈕,連同 `write.viaAi`、`write.cues`、`text.pressNext`、`text.noteDone` 的 `{next}`。「現在」改由舞台上的 `ai-assistant` 演出,`tell` 一定要寫 `want`。舊版 `l0/0.intro` 腳本在這版會載入失敗,要發布新草稿。
+- 新草稿使用的 `ai-assistant` `props.place: "side"` 等新欄位,舊版程式不認得:先部署、再發布。
+
+### 新增
+
+- 舞台:`stage.place` 讓互動點指定初始排版;`layout.beside` 並排(預設仍是浮動);右側有浮動面板時主畫面往左讓;版位出現與消失淡入淡出;工具演員當基底時按鈕呈綠色、不可關閉;回應步驟 `afterPrev`。
+- 演員 opt-in 能力:`browser` 的 `stageCues`、`followPreview`;`fc1-terminal` 的 `commands`;`then-now` 的 `externalPreview`;`ai-assistant` 的 `autoApply`、`follow`、`place` 角落與 `side`;`finder` 的 `sidebar`、`titles`。
+- software 1.1、1.2 課程封面。
+
+### 修正
+
+- 浮動的 AI 面板不再蓋住工具面板;藏起來的面板不再收到點擊。
+- 示範送出時游標點送出按鈕。
+- `finder` 字級設上限。
+- 示範重播不再重演已完成步驟的派送結果。
+
 ## [0.100.1] - 2026-12-21
 
 修正 v0.100.0 部署的 e2e 失敗與刪課 500;沒有破壞性變更、沒有資料庫結構變更。

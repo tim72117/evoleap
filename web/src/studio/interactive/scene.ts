@@ -3,6 +3,8 @@
 // 互動點寫在腳本的 checkpoint 步驟上(id、options、free);舞台只把它當一般的練習點。
 // 學員回答後,把對應的步驟插到互動點後面、重新載入舞台:回答就是時間軸的一部分,
 // 所以畫面仍是時間的純函式(README 第 1 節),拖曳、倒轉、演員狀態都不用另外處理。
+import { usesFlatStage } from '../../live/flatStage'
+import { checkPlace, type Placement } from '../../live/stageLayout'
 import type { ScriptStep, StageScript } from '../../live/types'
 import { checkDemo, checkScenes, doneSteps, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
 
@@ -43,8 +45,10 @@ export type Moment = {
    * panel:寫 false 時停在這裡不自動打開側欄,學員只看到演員(靜態互動的操作點;作答的按鈕要放在演員上)
    * with:同一個靜態舞台再多載入這幾位頂層演員(cast 的代號):他們各自是舞台排位的單位(layout.place 排位置、大小、前後、顯示),
    *   示範動作用 on 指定演員;沒被排位時照 cast 的 hidden(寫 hidden: true 就不出現);學員操作(互動)期間只有 focus 演員可操作,with 的演員回到預設(通常是藏著)。不寫 = 只有 focus 一位
+   * place: 動手時的初始排版,格式同 layout.place(演員代號或「演員:層」→ slot 或百分比矩形、z、show);只能排 focus 與 with 的演員,
+   *   只用在靜態互動的乾淨舞台。學員開的工具面板、dock 照舊;不寫 = 原行為(全部鋪滿)
    */
-  stage?: { focus: string; with?: string[]; operable?: string[]; choices?: string; zone?: string[]; toggles?: { sel: string; label: string }[]; drag?: boolean; split?: boolean }
+  stage?: { focus: string; with?: string[]; operable?: string[]; choices?: string; zone?: string[]; toggles?: { sel: string; label: string }[]; drag?: boolean; split?: boolean; place?: Record<string, Placement> }
   /** 示範時間線:旁白一段接一段,到點觸發演員動作(demoEngine.ts、live/README.md) */
   demo?: DemoItem[]
   /** 場景:影片分段(章節)與互動區間的共通機制,範圍用 demo 項目 id 指定(demoEngine.ts DemoScene、live/README.md「場景」) */
@@ -117,6 +121,25 @@ export function checkWith(stage: NonNullable<Moment['stage']>, castIds: string[]
   checkOperable(stage, where)
 }
 
+/** 檢查 stage.place(初始排版):格式同 layout.place(不能寫 null),只能排這個靜態舞台載入的演員(actor = 主角,加 stage.with);層存不存在由舞台載入時檢查 */
+export function checkStagePlace(stage: NonNullable<Moment['stage']>, actor: string, castIds: string[], where: string): void {
+  if (stage.place === undefined) return
+  if (stage.split) throw new Error(`${where}:stage.place 不能和 stage.split 一起寫`)
+  let place: Record<string, Placement | null>
+  try {
+    place = checkPlace(stage.place)
+  } catch (e) {
+    throw new Error(`${where}:${(e as Error).message.replace('layout.place', 'stage.place')}`)
+  }
+  for (const [ref, p] of Object.entries(place)) {
+    const id = ref.split(':')[0]
+    if (!p) throw new Error(`${where}:stage.place.${ref} 要寫成物件(初始排版不用 null)`)
+    if (p.initial) throw new Error(`${where}:stage.place.${ref} 不認得「initial」`)
+    if (!castIds.includes(id)) throw new Error(`${where}:stage.place 的「${id}」不在演員表裡`)
+    if (id !== actor && !stage.with?.includes(id)) throw new Error(`${where}:stage.place 的「${id}」要是 stage.focus 的演員或列在 stage.with 裡`)
+  }
+}
+
 /** 點擊屬於誰:focus 演員自己、stage.operable 列的 with 演員;其他 with 演員(背景)回傳 undefined,不處理。點不到演員的位置(沒有 slot)算 focus */
 export function pressOwner(cast: string | undefined, focus: string, operable?: readonly string[]): string | undefined {
   if (!cast || cast === focus) return focus
@@ -151,6 +174,10 @@ export function momentsOf(script: StageScript): Moment[] {
     if (s.demo !== undefined && !s.stage?.focus) throw new Error(`互動點「${s.id}」寫了 demo,要寫 stage.focus 指出示範的演員`)
     if (s.stage?.with !== undefined) checkWith(s.stage, Object.keys(script.cast ?? {}), `互動點「${s.id}」`)
     else if (s.stage?.operable !== undefined) throw new Error(`互動點「${s.id}」:stage.operable 要搭配 stage.with`)
+    if (s.stage?.place !== undefined) {
+      checkStagePlace(s.stage, s.interact?.cast[0] ?? s.stage.focus?.split(':')[0], Object.keys(script.cast ?? {}), `互動點「${s.id}」`)
+      if (!usesFlatStage(script)) throw new Error(`互動點「${s.id}」:stage.place 只能用在乾淨舞台(腳本寫 "stage": "flat")`)
+    }
     if (s.scenes !== undefined && s.demo === undefined) throw new Error(`互動點「${s.id}」寫了 scenes,要同時寫 demo`)
     const demo = s.demo === undefined ? undefined : checkDemo(s.demo, `互動點「${s.id}」`)
     const scenes = s.scenes === undefined || !demo ? undefined : checkScenes(s.scenes, demo, `互動點「${s.id}」`)
@@ -228,8 +255,9 @@ export function withDemosDone(script: StageScript, moments: Moment[], plans: Rec
  * 演員鋪滿舞台(這個舞台不縮放,大小就是畫面上的大小)。其他演員的動作整個拿掉(不能只拿掉出場):他們的狀態要連續才推算得出來。
  * kinds 是這位演員會的動作(演員定義的 kinds),用來判斷沒寫 on 的步驟是不是他的。
  * withActors:同一個舞台多載入的頂層演員(stage.with),他們自己的動作也留著;focus 演員之外的演員不可操作。
+ * place:互動點的初始排版(stage.place),在最前面補一個 layout 步驟;沒寫就不補。
  */
-export function staticScript(script: StageScript, answers: Answers, momentId: string, actor: string, kinds: readonly string[], withActors: readonly { id: string; kinds: readonly string[] }[] = []): StageScript {
+export function staticScript(script: StageScript, answers: Answers, momentId: string, actor: string, kinds: readonly string[], withActors: readonly { id: string; kinds: readonly string[] }[] = [], place?: Record<string, Placement>): StageScript {
   const expanded = expandAnswers(script, answers).steps as Record<string, unknown>[]
   const end = expanded.findIndex((s) => s.id === momentId)
   if (end < 0) throw new Error(`腳本裡沒有互動點「${momentId}」`)
@@ -246,7 +274,8 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
   // 靜態舞台只有這一位演員:不用鏡頭,也不用調度(blocking 的其他演員不在這份演員表裡)
   // with 的演員:一樣鋪滿(排位由 layout.place 決定),沒被排位時照腳本寫的 hidden;演員表的順序就是預設前後,focus(可操作的)排最後 = 最上層,不被 with 的演員蓋住(要不同順序用 layout.place 的 z)
   const extras = Object.fromEntries(withActors.map((w) => [w.id, { ...script.cast[w.id], place: 'full' as const }]))
-  return { ...script, camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: steps as unknown as ScriptStep[] }
+  const initial = place && { layout: { place: Object.fromEntries(Object.entries(place).map(([ref, p]) => [ref, { ...p, initial: p }])) } }
+  return { ...script, camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: (initial ? [initial, ...steps] : steps) as unknown as ScriptStep[] }
 }
 
 /** 靜態舞台依寬度要關掉哪些區塊:演員宣告可以收合、舞台比門檻窄、又不在互動區的 */

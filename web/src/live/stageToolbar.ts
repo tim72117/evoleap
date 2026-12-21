@@ -203,6 +203,11 @@ export function toolbarModel(
   return { hidden, buttons: buttons.map(({ used: _used, ...b }) => b) }
 }
 
+/** 這位演員整個排在 base 版位且看得到(他現在就是主畫面):工具列按鈕比照停靠,綠色、不可關 */
+export function atBase(place: Record<string, { slot?: string; show?: boolean } | undefined>, id: string, shown: boolean): boolean {
+  return place[id]?.slot === 'base' && (place[id]?.show ?? shown)
+}
+
 /** 排位表裡這位演員(或他的某一層)現在停靠在 dock 版位且看得到;shown 是他沒寫 show 時的出場狀態 */
 export function dockedIn(place: Record<string, { slot?: string; show?: boolean } | undefined>, id: string, shown: boolean): boolean {
   return Object.entries(place).some(([ref, p]) => ref.split(':')[0] === id && p?.slot === 'dock' && (p.show ?? shown))

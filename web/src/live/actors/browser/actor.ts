@@ -43,8 +43,11 @@ import { createElement, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { kit } from '../../kit'
-import { defineActor, type ActorEvent, type AnyActor, type CommonStepFields, type CursorPlan } from '../../types'
+import { defineActor, type ActorEvent, type ActorInstance, type AnyActor, type CommonStepFields, type CursorPlan } from '../../types'
 import { composeRegions } from './regions'
+import { createStageCues, signalClicks } from './stageCues'
+import { createFollow } from './follow'
+import { createProbeLayer } from '../../probe'
 import './actor.css'
 import { webSize } from '../../webSize'
 import { browserLoader, loadRemoteSites } from './siteModules'
@@ -235,6 +238,10 @@ export interface BrowserProps {
   maxWidth?: number
   /** false = 只畫網頁內容區(沒有標題列、紅黃綠、網址列、視窗外框),給外面已經有視窗的地方嵌入用(mac-screen 的桌面視窗);沒寫或 true 維持原本的瀏覽器視窗 */
   chrome?: boolean
+  /** true:網頁換步驟(data-bw-stage)時發互動模式代號、對外回報訊號,並接 ai:state(stageCues.ts);沒寫完全沒有 */
+  stageCues?: boolean
+  /** true:接別的演員(then-now 的 externalPreview)送來的網頁版本與測試游標(cast 同時寫 listens;follow.ts);沒寫完全沒有 */
+  followPreview?: boolean
 }
 /** props.maxWidth 要是大於 0 的有限數字 */
 export const validMaxWidth = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
@@ -344,6 +351,8 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     const width = props.width ?? 'desktop'
     if (!isWidth(width)) throw new Error(`browser 的 props.width 要是 phone、tablet 或 desktop`)
     if (props.chrome !== undefined && typeof props.chrome !== 'boolean') throw new Error('browser 的 props.chrome 要寫 true 或 false')
+    if (props.stageCues !== undefined && typeof props.stageCues !== 'boolean') throw new Error('browser 的 props.stageCues 要寫 true 或 false')
+    if (props.followPreview !== undefined && typeof props.followPreview !== 'boolean') throw new Error('browser 的 props.followPreview 要寫 true 或 false')
     if (props.maxWidth !== undefined && !validMaxWidth(props.maxWidth)) throw new Error('browser 的 props.maxWidth 要是大於 0 的數字(像素)')
     return { site, width, scroll: 'top', clicks: [], loads: 0 }
   },
@@ -461,6 +470,15 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       markHandled(e)
       button.click()
     })
+    const cues = props.stageCues
+      ? createStageCues({
+          signal: (name) => shadow.querySelector<HTMLElement>(`[data-bw-signal="${CSS.escape(name)}"]`)?.click(),
+          cue: (value) => void root.dispatchEvent(new CustomEvent('bw:cue', { bubbles: true, detail: value })),
+          changed: () => void root.dispatchEvent(new CustomEvent('actor:signal', { bubbles: true, composed: true })),
+        })
+      : null
+    /** stageCues:上一格狀態裡的點擊數(學員接手中只放行新增的通知點擊) */
+    let seenClicks = 0
     // 網頁在元素上寫 data-bw-stage="代號"(走到哪一步):往外發 bw:stage,讓同一個演員的別處跟著換(env-tabs 的 props.stages)
     let stageNow = ''
     new MutationObserver(() => {
@@ -468,6 +486,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       if (!value || value === stageNow) return
       stageNow = value
       root.dispatchEvent(new CustomEvent('bw:stage', { bubbles: true, detail: value }))
+      cues?.stage(value)
     }).observe(shadow, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-bw-stage'] })
     const CREATE = new Set(['createElement', 'createTextNode', 'createDocumentFragment'])
     const pageDoc = new Proxy(shadow, {
@@ -567,7 +586,25 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     let last: (() => void) | null = null
     new ResizeObserver(() => outside.size && last?.()).observe(view)
 
-    return {
+    // props.followPreview(cast 再寫 listens 指到 externalPreview 的 then-now):網頁版本與測試游標照收到的訊號(follow.ts)
+    const follow = props.followPreview ? createFollow(() => last?.()) : null
+    let showProbe: ReturnType<typeof createProbeLayer> | null = null
+    /** 目標量法要用演員自己的 target(),在回傳的實例上 */
+    let find: (at: string) => HTMLElement | null = () => null
+
+    const instance: ActorInstance<BrowserState> & { signal(name: string): void } = {
+      ...(cues ? { signals: cues.signals } : {}),
+      ...(cues || follow
+        ? {
+            hear(from: string, signals: Record<string, unknown>): void {
+              if (!follow?.hear(signals)) cues?.hear(from, signals)
+            },
+            destroy(): void {
+              follow?.destroy()
+              cues?.destroy()
+            },
+          }
+        : {}),
       /** 演員身上別處發生了事(例如另一個分頁做完了):點頁面裡 data-bw-signal="名稱" 的元素,由頁面的程式接手 */
       signal: (name: string): void => shadow.querySelector<HTMLElement>(`[data-bw-signal="${CSS.escape(name)}"]`)?.click(),
       render(frameData, ms) {
@@ -577,6 +614,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         const v = frameData.view
         if (!v || !v.state) return
         let { state } = v
+        const followed = follow?.get()
         const { prev, ev } = v
         const k = ev ? kindOf(ev) : null
         // show/hide 沒帶動作:畫面不變;hide 時舞台清掉了狀態,退場過程中仍畫退場前的樣子
@@ -590,6 +628,9 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // 填表單:打字過程中先停在填之前,打完才當作填好(觸發事件)
         const filling = k === 'fill' && ev ? fillPlan((ev.step as StepOf<'fill'>).fill) : null
         if (filling && local < fillMs((ev!.step as StepOf<'fill'>).fill) - 300) eff = prev
+
+        // 跟著別的演員:版本以收到的為準(還沒下載或不存在就維持原本的)
+        if (followed?.site && hasSite(followed.site)) eff = { ...eff, site: followed.site }
 
         // 寬度(過渡中依進度在前後兩個尺寸之間插值)
         const wp = k === 'width' ? kit.ease.inOutCubic(kit.progress(local, 0, T.width)) : 1
@@ -618,7 +659,10 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         kit.css(flash, { opacity: (fl * 0.9).toFixed(3) })
 
         // 學員正在自己操作:網頁是他的,時間軸不蓋掉(放開之後重新載入,回到講解的畫面)
+        const before = seenClicks
+        seenClicks = eff.clicks.length
         if (frame.dataset.held !== undefined) {
+          if (cues) for (const sel of signalClicks(eff.clicks, before)) shadow.querySelector<HTMLElement>(sel)?.click()
           page.loads = -1
           return
         }
@@ -678,6 +722,15 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
           if (Math.abs(doc.scrollTop - y) > 0.5) doc.scrollTop = y
         }
         scriptY = y
+
+        // 測試游標:框與遮罩疊在整個演員上(第一次用到才建立)
+        if (followed && (showProbe || followed.probe)) {
+          if (!showProbe) {
+            root.style.position = 'relative'
+            showProbe = createProbeLayer(root, { find: (at) => find(at), window: () => win })
+          }
+          showProbe(followed.probe)
+        }
       },
 
       target(name) {
@@ -723,6 +776,8 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         return proxy
       },
     }
+    find = (at) => (at === 'bar' ? instance.target?.('addressbar', null) : instance.target?.(`sel:[data-v="${at}"]`, null)) as HTMLElement | null
+    return instance
   },
 })
 

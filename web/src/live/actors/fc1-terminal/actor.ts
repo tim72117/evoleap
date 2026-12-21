@@ -11,6 +11,8 @@
 //   look    "card":和 git 練習面板(fc2-git)的終端機同一個樣子——暖深色圓角卡片、沒有標題列、輸出由上往下,
 //           正在打的指令在底部的指令列(只是畫面,不能輸入)。呈現方式也相同:字在螢幕上維持一般網頁大小(16px,
 //           不跟著舞台縮小),寬畫面是置中的一欄(40em),手機鋪滿
+//   commands  選填的指令列(commands.ts、picker.ts):[{ "steps": [...], "when"?: { "訊號代號": "值" } }]。學員接手後點指令列挑指令,
+//           整行貼上、自動送出,演那幾步(寫了 on 的步驟交給別的演員)。when 依 cast.<代號>.listens 收到的訊號決定出不出現。沒寫 = 沒有指令列,其他完全不變
 //
 // 動作:
 //   { "type": "ls -la", "out": "第一行\n第二行", "tone": "err" }
@@ -28,6 +30,8 @@
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
 import { webSize } from '../../webSize'
+import { checkCommands, pressCommand, type TermCommand } from './commands'
+import { mountPicker } from './picker'
 import './actor.css'
 
 type TermKind = 'type' | 'print' | 'secret' | 'clear' | 'restart'
@@ -51,6 +55,7 @@ interface TermProps {
   title?: string
   embed?: boolean
   look?: 'card'
+  commands?: TermCommand[]
 }
 /** 畫面上的一段:cmd(打過的指令,null = 只是輸出)、當時的資料夾、輸出 */
 interface Block {
@@ -120,6 +125,7 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
   init(props) {
     if (props.os && props.os !== 'mac' && props.os !== 'win') throw new Error('fc1-terminal 的 props.os 要是 mac 或 win')
     if (props.look && props.look !== 'card') throw new Error('fc1-terminal 的 props.look 只能是 card')
+    checkCommands(props.commands, KINDS)
     return { cwd: props.cwd || '~', blocks: [] }
   },
 
@@ -203,7 +209,18 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
 
     const fit = card ? webSize(root) : null
 
+    const commands = checkCommands(props.commands, KINDS)
+    if (commands.length) root.classList.add('has-commands')
+    const picker = commands.length ? mountPicker(root, commands) : null
+
     return {
+      ...(picker
+        ? {
+            press: (name: string) => pressCommand(commands, name) as TermStep[] | null,
+            hear: picker.hear,
+            destroy: picker.destroy,
+          }
+        : {}),
       render(frame, ms) {
         fit?.()
         const view = frame.view
@@ -256,6 +273,7 @@ const actor = defineActor<TermKind, TermStep, TermProps, TermState, TermTarget>(
           kit.setIf(log, 'html', html)
           kit.setIf(cmdline, 'html', typingLine || tail || '<div class="ft-line">&nbsp;</div>')
         } else kit.setIf(log, 'html', html + tail)
+        picker?.sync({ playing: !root.querySelector('[data-held]'), typing: !!ev && ev.kind === 'type' && ev.p < 1, blocks: blocks.length })
       },
 
       target(name) {

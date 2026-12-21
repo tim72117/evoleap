@@ -87,7 +87,7 @@ describe('CourseListPage', () => {
 
   it('以單堂課為單位:只列已開放的課,連到單課網址,不列隱藏單元與規劃中的課', () => {
     const html = render({ status: 'ready', courses: [item('software', 'S', { summary: '簡介文字' })] })
-    expect(html.match(/<li/g)).toHaveLength(1)
+    expect(html.match(/<li[\s>]/g)).toHaveLength(1) // 不能只比 <li:封面插圖的 <linearGradient 也會中
     expect([...html.matchAll(/<h3[^>]*><a href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/courses/software/1-1'])
     expect(html).toContain('>a<')
     expect(html).toContain('>S</p>') // 卡片下方第二行是主題
@@ -106,7 +106,7 @@ describe('CourseListPage', () => {
 
   it('地圖回 404 的課不列,也不當成規劃中', () => {
     const html = render({ status: 'ready', courses: [item('software', 'S'), item('gone', 'G')] })
-    expect(html.match(/<li/g)).toHaveLength(1)
+    expect(html.match(/<li[\s>]/g)).toHaveLength(1) // 不能只比 <li:封面插圖的 <linearGradient 也會中
     expect(html).not.toContain('課 gone')
     expect(html).not.toContain(zh.courses.planned)
   })

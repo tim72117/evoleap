@@ -71,3 +71,22 @@
 .A-fc1-terminal.card .ft-caret { background: #9bd16b; }
 /* 指令和輸出之間留一點空,圈輸出時框線不會壓到指令那一行 */
 .A-fc1-terminal.card .ft-cmd + .ft-out { margin-top: 0.5em; }
+
+/* 指令列(props.commands 有寫才有):蓋在視窗下緣(card 版就是底部指令列的位置) */
+.A-fc1-terminal.has-commands .ft-window { position: relative; }
+.A-fc1-terminal .ft-picker { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 0.5em; min-height: 3.6em; padding: 0.5em 0.9em; border-radius: 0 0 1.375em 1.375em; }
+.A-fc1-terminal .ft-picker[hidden] { display: none; }
+.A-fc1-terminal .ft-picker button { font: inherit; cursor: pointer; }
+.A-fc1-terminal .ft-picker button[hidden] { display: none; }
+.A-fc1-terminal .ft-pick { flex: 1; min-width: 0; align-self: stretch; text-align: right; border: 0; background: none; color: #9b988d; }
+.A-fc1-terminal .ft-picker.on { background: #24221e; }
+.A-fc1-terminal .ft-picker.on .ft-pick { text-align: left; white-space: pre-wrap; word-break: break-all; color: #fffdf8; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8em; }
+.A-fc1-terminal .ft-go { flex: none; width: 2.5em; height: 2.5em; border: 0; border-radius: 50%; background: #9bd16b; color: #1b1a16; font-weight: 700; visibility: hidden; }
+.A-fc1-terminal .ft-picker.on .ft-go { visibility: visible; }
+.A-fc1-terminal .ft-menu { position: absolute; left: 0.5em; right: 0.5em; bottom: calc(100% + 0.3em); z-index: 5; padding: 0.4em; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / 30%); }
+.A-fc1-terminal .ft-menu[hidden] { display: none; }
+.A-fc1-terminal .ft-item { display: block; width: 100%; text-align: left; white-space: pre-wrap; word-break: break-all; border: 0; border-radius: 10px; padding: 0.6em; background: #f5f4ee; color: #151713; font-family: ui-monospace, Menlo, monospace; font-size: 0.8em; }
+.A-fc1-terminal .ft-item + .ft-item { margin-top: 0.3em; }
+.A-fc1-terminal .ft-go.press { animation: ft-press 0.32s ease-out; }
+@keyframes ft-press { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(155 208 107 / 70%); } 40% { transform: scale(0.82); } 100% { transform: scale(1); box-shadow: 0 0 0 0.9em rgb(155 208 107 / 0%); } }
+@media (prefers-reduced-motion: reduce) { .A-fc1-terminal .ft-go.press { animation: none; filter: brightness(0.85); } }

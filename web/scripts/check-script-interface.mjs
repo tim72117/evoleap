@@ -265,6 +265,12 @@ for (const f of files) {
     for (const k of Object.keys(inner)) if (!allowed.has(k)) add('違規', 'unknown-field', where, `${w}.${kinds[0]} 沒有欄位「${k}」`, w)
     if (kinds.includes('inner')) checkInner(inner.inner, wrappedOf(w, wrapped.props), `${where}.inner`)
   }
+  // 回應步驟(demo[].do[]、互動腳本的 do、場景 initial)可以寫 afterPrev(stageBridge.ts 的 startAt):檢查型別後拿掉,不當成演員欄位
+  const takeAfterPrev = (step, where) => {
+    if (!('afterPrev' in step)) return
+    if (typeof step.afterPrev !== 'boolean') add('違規', 'bad-after-prev', where, 'afterPrev 要寫 true 或 false')
+    delete step.afterPrev
+  }
   // 互動點(checkpoint 且有 stage / demo / scenes):stage.focus、stage.with 的演員要在 cast、不重複、with 不含 focus;
   // demo 項目與場景 initial 裡的動作(每項 { at, …步驟 })照一般步驟的規則檢查;沒寫 on 的演員動作屬於 stage.focus 的演員,on 只能是 focus 或 stage.with 的演員
   const checkMoment = (st, where) => {
@@ -293,11 +299,25 @@ for (const f of files) {
           for (const id of op) if (!withIds.includes(id)) add('違規', 'bad-stage-operable', `${where}.stage.operable`, `stage.operable 的「${id}」不在 stage.with 裡(可操作的演員要先用 stage.with 載入)`)
         }
       }
+      // 初始排版(src/studio/interactive/scene.ts 的 checkStagePlace):格式同 layout.place、不能寫 null,只能排主角與 stage.with 的演員
+      if ('place' in sg) {
+        const at = `${where}.stage.place`
+        if (sg.split) add('違規', 'bad-stage-place', at, 'stage.place 不能和 stage.split 一起寫')
+        if (s.stage === 'scaled') add('違規', 'bad-stage-place', at, 'stage.place 只能用在乾淨舞台("stage": "flat")')
+        checkPlace(sg.place, `${where}.stage`)
+        const main = st.interact?.cast?.[0] ?? focus
+        for (const [ref, p] of Object.entries(sg.place && typeof sg.place === 'object' ? sg.place : {})) {
+          const id = ref.split(':')[0]
+          if (p === null) add('違規', 'bad-stage-place', `${at}.${ref}`, '要寫成物件(初始排版不用 null)')
+          if (cast[id] && id !== main && !withIds.includes(id)) add('違規', 'bad-stage-place', `${at}.${ref}`, `「${id}」要是 stage.focus 的演員或列在 stage.with 裡`)
+        }
+      }
     }
     const doSteps = (list, w) => {
       for (const [i, raw] of [list ?? []].flat().entries()) {
         if (!raw || typeof raw !== 'object') continue
         const { at: _at, ...x } = raw
+        takeAfterPrev(x, `${w}[${i}]`)
         if ('asksOn' in x) continue
         const stageStep = STAGE.some((k) => k in x)
         if (!stageStep && focus) {
@@ -362,7 +382,8 @@ for (const f of files) {
       const ly = st.layout
       if (!ly || typeof ly !== 'object' || Array.isArray(ly)) add('違規', 'bad-layout', where, 'layout 要寫成物件,例如 { "rail": false } 或 { "inset": { "bottom": 120 } }')
       else for (const [k, v] of Object.entries(ly)) {
-        if (!['rail', 'toolbar', 'inset', 'ms', 'place'].includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 rail、toolbar、inset、ms、place)`)
+        if (!['rail', 'toolbar', 'inset', 'ms', 'place', 'beside'].includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 rail、toolbar、inset、ms、place、beside)`)
+        else if (k === 'beside' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.beside 要寫 true 或 false')
         else if (k === 'rail' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.rail 要寫 true 或 false')
         else if (k === 'toolbar' && typeof v !== 'boolean' && v !== 'used') add('違規', 'bad-layout', where, 'layout.toolbar 要寫 true、false 或 "used"')
         else if (k === 'ms' && !(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 5000)) add('違規', 'bad-layout', where, 'layout.ms 要寫 0 到 5000 的毫秒數')
@@ -422,7 +443,11 @@ for (const f of files) {
       for (const sc of o.scenes) if (sc.interact === true && sc.trigger === undefined) add('警告', 'scene-no-trigger', `${p}.scenes[${sc.id}]`, '互動場景沒有寫 trigger(觸發互動的按鈕);沒寫時任何互動按鈕都會讓旁白接著播(`[]` 表示沒有按鈕會觸發)')
     }
     for (const [k, v] of Object.entries(o)) {
-      if ((k === 'do' || k === 'initial') && Array.isArray(v)) v.forEach((x, i) => checkStep(x, `${p}.${k}[${i}]`))
+      if ((k === 'do' || k === 'initial') && Array.isArray(v)) v.forEach((x, i) => {
+        const step = x && typeof x === 'object' ? { ...x } : x
+        if (step) takeAfterPrev(step, `${p}.${k}[${i}]`)
+        checkStep(step, `${p}.${k}[${i}]`)
+      })
       else if (k !== 'cast' && k !== 'steps' && k !== 'props') nested(v, `${p}.${k}`, depth + 1)
     }
   }

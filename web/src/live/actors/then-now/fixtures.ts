@@ -2,9 +2,9 @@
 import type { ThenNowProps, TestRun } from './content'
 
 const text = {
-  tabThen: 'T1', tabNow: 'T3', tabFrame: 'T2', noteNow: '選一句話', noteMade: '做好了', noteTold: '說完了', sayFile: '對 AI 說', sayHint: '按送出', send: '送出', agentName: 'Agent', blank: '還沒有程式', meterSay: '說 {n} 句', timeMin: '{m} 分鐘', timeHour: '{h} 小時', timeHourMin: '{h} 小時 {m} 分',
+  tabThen: 'T1', tabNow: 'T3', tabFrame: 'T2', noteNow: '選一句話', noteMade: '做好了', noteTold: '說完了', blank: '還沒有程式', meterSay: '說 {n} 句', timeMin: '{m} 分鐘', timeHour: '{h} 小時', timeHourMin: '{h} 小時 {m} 分',
   noteStart: '找錯', noteFound: '找到了', noteFixed: '修好了', noteWrong: '補 {c} 還是壞的', keysLabel: '補上', keyAria: '補上 {c}', next: '繼續', meterCheck: '檢查 {n} 行', meterTry: '試 {n} 個', meterCode: '寫 {n} 行',
-  noteWrite: '自己寫', noteSay: '交給 AI', noteFrame: '對話式', noteDone: '完成「{name}」。下一步：{next}。', noteFail: '測試沒過', noteFrameFail: '每次都要搬', fileTests: '測試', fileFix: '修改 {file}', pressNext: '下一步：{name}',
+  noteWrite: '自己寫', noteSay: '交給 AI', noteFrame: '對話式', noteDone: '完成「{name}」。', noteFail: '測試沒過', noteFrameFail: '每次都要搬', fileTests: '測試', fileFix: '修改 {file}',
 }
 const tallyCol = (title: string) => ({ title, rows: [{ label: '時間', value: { calc: 'time' as const } }, { label: '字', value: { calc: 'chars' as const }, unit: ' 個' }, { label: '符號', value: { calc: 'symbols' as const } }, { label: '句', value: { calc: 'said' as const } }], steps: ['a', 'b'] })
 const tally = { symbolChars: '<>/="', stepsLabel: '步驟', stepsUnit: '步', then: tallyCol('以前'), frame: tallyCol('後來'), now: tallyCol('現在') }
@@ -13,10 +13,6 @@ export const fixProps = (over: Partial<ThenNowProps> = {}): ThenNowProps => ({
   task: 'fix',
   text,
   tally,
-  asks: [
-    { text: '加一份菜單', want: 'menu' },
-    { text: '把按鈕變大', want: 'button' },
-  ],
   fix: {
     file: 'index.html',
     code: [[['t', '<h1>'], ['x', 'shop'], ['t', '</h1>']], [['t', '<p>'], ['x', 'tag'], ['t', '</p>']], [['t', '<button '], ['a', 'class'], ['p', '='], ['s', '"order"'], ['t', '>'], ['x', 'buy'], ['t', '</button>']], [['t', '<p>'], ['x', 'addr'], ['t', '</p>']]],
@@ -24,7 +20,6 @@ export const fixProps = (over: Partial<ThenNowProps> = {}): ThenNowProps => ({
     right: '"',
     keys: { gt: '>', quote: '"', slash: '/', semi: ';' },
     looks: { 1: '第 1 行沒問題', 2: '第 2 行沒問題', 4: '第 4 行本身沒寫錯' },
-    aiSteps: ['讀', '寫', '測'],
     page: {
       url: 'file:///x/index.html',
       steps: ['s0', 's1'],
@@ -41,7 +36,6 @@ export const writeProps = (over: Partial<ThenNowProps> = {}): ThenNowProps => ({
   task: 'write',
   text,
   tally,
-  asks: [{ text: '額滿請關閉', want: 'full' }],
   write: {
     file: 'page.html',
     chunks: [
@@ -64,6 +58,6 @@ export const writeProps = (over: Partial<ThenNowProps> = {}): ThenNowProps => ({
       ui: { file: 'page.html', save: '存檔', saved: '已存檔', open: '打開', refresh: '重新整理', blankFile: '空白的檔案' },
     },
   },
-  agent: { steps: ['讀', '改', '測'], first: run(), again: run({ items: [{ name: 'a', ok: true }] }) },
+  agent: { first: run(), again: run({ items: [{ name: 'a', ok: true }] }) },
   ...over,
 })

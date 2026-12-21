@@ -19,6 +19,8 @@
 //   terminal  true 時(要同時 play:true),練習面板上方多「畫面／終端機」切換:終端機是模擬的,可以打 git status、add、commit、restore --staged、log、check-ignore、
 //             echo <規則> >> .gitignore、cat、ls、clear、help;打的指令轉成和點按鈕一樣的操作(走同一條路,接後端時也等後端回來才演),兩邊共用同一份狀態。
 //             別處(AI 工具)做的操作也會在終端機印一行「(AI) …」。解析在 web/src/gitPractice/terminal.ts。沒寫就沒有終端機
+//   aiDock    false:可以操作時不掛內建的 AI 對話膠囊(.ai-dock),頁面也就沒有這位演員的 AI 鈕;給舞台上已經另有 ai-assistant 的課用。
+//             沒寫(預設)照舊掛上。此時 asks 用不到;桌機畫面分頁和有 assistant 的課一樣把工作區、儲存庫並排
 //
 // 動作(依序操作;對不上目前狀態時載入就報錯,並指出第幾步):
 //   { "change": "index.html" }        改了一個已經存進版控的檔案:出現在工作區,標「修改」
@@ -114,6 +116,9 @@ export function askRelevant(ask: GitAsk, st: GitState): boolean {
   }
 }
 
+/** 要不要掛內建的 AI 對話膠囊:只有明寫 aiDock: false 才不掛 */
+export const usesAiDock = (props: { aiDock?: boolean }): boolean => props.aiDock !== false
+
 export function askTurn(ask: GitAsk, st: GitState): AskTurn {
   const turn: AskTurn = [{ chat: { user: ask.say } }]
   const run = (arg: string, press?: string[], out?: string) => turn.push({ chat: { tool: 'Bash', arg, result: '完成', ...(out ? { out } : {}) }, press })
@@ -167,6 +172,8 @@ export function askTurn(ask: GitAsk, st: GitState): AskTurn {
 
 interface GitProps {
   asks?: GitAsk[]
+  /** false = 不掛內建的 AI 對話膠囊(舞台上另有 ai-assistant 時用) */
+  aiDock?: boolean
   assistant?: { title?: string; folder?: string; model?: string; sessions?: string[] }
   commits?: string[]
   work?: Record<string, Status>
@@ -367,6 +374,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
   mount(root, props) {
     root.classList.add('A-fc2-git')
     root.classList.toggle('card', props.look === 'card')
+    root.classList.toggle('ext-ai', !usesAiDock(props))
     // 練習面板:只在可以操作的畫面出現
     const playing = !!props.play && !!root.closest('[data-pressable]')
     root.classList.toggle('is-play', playing)
@@ -477,7 +485,7 @@ const actor = defineActor<GitKind, GitStep, GitProps, GitState, GitTarget>({
         })
         ctl.later(at, ctl.done)
       }
-      mountAiDock(frame, {
+      if (usesAiDock(props)) mountAiDock(frame, {
         icon: icon(ICONS.spark, 'ai-ico'),
         ask: own ? () => own.filter((a) => !latest || askRelevant(a, latest)) : AI_ASK,
         onAsk: (ask, { reply, later, close, done }) => {

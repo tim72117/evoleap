@@ -11,7 +11,7 @@ import { kit } from '../../kit'
 import { applyUnitPose, isCompactWidth } from '../../flatStage'
 import { panelPose } from '../../stageUnits'
 import { isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
-import { aiPropsOf, askTriggerSelector, phaseOf, triggersVisible, applyStep, asking, chatAt, chatModeOf, claimApply, dispatchOf, durationOf, initState, inlineAsk, KINDS, PRESS_MS, resultCueOf, sendAt, showsBaseAsk, TOGGLE_MS, typedPart, typeMs, unsent, type AiAssistantProps, type AiState, type BaseAsk, type InlineAsk, type Kind, type Step } from './model'
+import { aiPropsOf, autoApplyOf, askTriggerSelector, phaseOf, triggersVisible, applyStep, asking, chatAt, chatModeOf, claimApply, dispatchOf, durationOf, initState, inlineAsk, KINDS, PRESS_MS, resultCueOf, sendAt, showsBaseAsk, TOGGLE_MS, typedPart, typeMs, unsent, type AiAssistantProps, type AiState, type BaseAsk, type InlineAsk, type Kind, type Step } from './model'
 import { presenterOf, type PresenterHandle } from './presenters'
 import './actor.css'
 
@@ -249,6 +249,11 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
         }
         fillComposer(composer, !sending && !(kind === 'aiOpen' && ev!.p < 1))
         pressSend(pressing)
+        // 示範游標(studio/interactive/cursor.ts)看它決定什麼時候點:還在打字 wait、按鈕按下中 press
+        const typing = sending ? sending.composer !== null : kind === 'ai' && ev!.p < 1 && 'user' in (ev!.step as { ai: object }).ai
+        if (pressing !== null) send.dataset.sending = 'press'
+        else if (typing) send.dataset.sending = 'wait'
+        else delete send.dataset.sending
         refresh()
         // 確認卡由學員按:選項掛上可以點的名稱
         for (const o of ui.choices()) {
@@ -324,11 +329,10 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
         // 連點:同一句的套用已經排進去、畫面還沒更新時不再排第二個(驗證都過了才記,回 null 不留副作用)
         if ('aiApply' in step && !claimApply(queuedApply, state, String(step.aiApply), Date.now())) return null
         // autoApply 的提示詞:回覆演完接著套用(回覆裡有確認卡的,最後一張按過、回覆走完才接)
-        const flow = after.flow
-        const auto = ('aiSend' in step && typeof step.aiSend === 'string' ? step.aiSend : null) ?? ('aiChoose' in step && flow ? flow : null)
-        if (auto && asks[auto]?.autoApply && flow === auto && !asking(after) && !after.queue.length) {
+        const auto = autoApplyOf(step, after)
+        if (auto) {
           if (!claimApply(queuedApply, state, auto, Date.now())) return null
-          return [step, { aiApply: auto, auto: true }] as unknown as ScriptStep[]
+          return [step, { aiApply: auto, auto: true }, ...(asks[auto].follow ?? [])] as unknown as ScriptStep[]
         }
         return [step as ScriptStep]
       },

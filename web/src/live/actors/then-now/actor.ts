@@ -4,7 +4,7 @@
 // 畫面:左邊是工作區,右邊是瀏覽器預覽。
 //   以前:四行 HTML,第 3 行的 class="order 少了結尾的引號,按鈕和地址從畫面上消失。
 //         學員一行一行檢查(look),找到之後從幾個符號裡挑一個補上(mend),補對才會好。
-//   現在:工作區換成對 AI 說話的輸入框,說一句話(tell),AI 當場做出來(craft)。
+//   現在:說一句話(tell),AI 當場做出來(craft)。說話的畫面與操作是舞台上的 ai-assistant(腳本用它的 result 派 tell、craft 過來),這裡只留一行提示與預覽。
 //   對照:最後把兩邊的字數、要顧的符號、步驟數並排(tally)。
 //
 // props(登場設定):內容全部由腳本傳入,欄位見 ./INTERFACE.md 與 ./content.ts(缺了會報錯,沒有預設內容)。
@@ -16,12 +16,13 @@
 //   { "replay": 3 }            (task 是 write)回到目前這一邊的第 3 個階段重新演
 //   { "turn": "frame" }        (task 是 write)換到中間的「後來」;"now" / "then" 換到另外兩邊;各自的進度保留
 //   write.editor 是 "tool" 時:以前手寫程式的編輯器不在這裡畫(由舞台上獨立的 editor 演員同步演),這裡只演狀態、預覽與測試。
-//   { "tell": "…", "want": "x" }   對 AI 說一句話(逐字打出);want 是這句話要的東西,沒寫時用 asks 裡同一句的 want
+//   { "tell": "…", "want": "x" }   學員(或腳本)對 AI 說了這句話;want 是這句話要的東西(預覽 wants 的鍵)
 //   { "craft": true }          AI 動手,預覽上長出成品;要先 tell
 //   { "tally": true }          把各個時代並排對照;要先 craft
 //
-// 目標:window、code、preview、note、meter、line:N、keys、key:名稱、next、prompt、ask:N、said、result、tally、tab:then|frame|now
+// 目標:window、code、preview、note、meter、line:N、keys、key:名稱、next、tally、tab:then|frame|now
 import { kit } from '../../kit'
+import { createProbeLayer, PAGE_SIGNAL, PROBE_SIGNAL, type Probe } from '../../probe'
 import { defineActor, type CommonStepFields } from '../../types'
 import './actor.css'
 import { chatFrame } from './chatEra'
@@ -43,8 +44,6 @@ export interface ThenNowState {
   task: 'fix' | 'write'
   /** task 是 write:寫了幾段(0–4) */
   written: number
-  /** 登場設定的 asks(tell 沒寫 want 時用來查) */
-  asks: { text: string; want: Want }[]
   /** 整理好的內容(init 時檢查 props 得到;所有課程內容都在這裡面) */
   c: Content
   /** 檢查過、沒寫錯的行(依檢查的順序,不重複) */
@@ -60,18 +59,14 @@ export interface ThenNowState {
   want: Want | null
   made: boolean
   tallied: boolean
-  /** 「現在」AI Agent 做的事有幾件(replay 檢查用) */
-  agentSteps: number
 }
-type Target = 'window' | 'code' | 'preview' | 'note' | 'meter' | 'keys' | 'next' | 'prompt' | 'said' | 'result' | 'tally' | `line:${number}` | `key:${string}` | `ask:${number}` | 'write' | `tab:${'then' | 'now'}`
+type Target = 'window' | 'code' | 'preview' | 'note' | 'meter' | 'keys' | 'next' | 'tally' | `line:${number}` | `key:${string}` | `tab:${'then' | 'now'}`
 
 const KINDS: readonly Kind[] = ['handwrite', 'replay', 'look', 'mend', 'turn', 'tell', 'craft', 'tally']
 const plain = (line: Seg[]): string => line.map((s) => s[1]).join('')
-/** AI Agent 測試的時間點(毫秒,從 craft 開始):第一次跑、修正、再跑;ticks 是做完每件事的時間(演出節奏,不含課程內容;腳本的 props.agent.t 可以改) */
-const AGENT_T_DEFAULT = { run1: 1600, fix: 4500, run2: 7600, ticks: [500, 1400, 9200], total: 9800 }
+/** AI Agent 測試的時間點(毫秒,從 craft 開始):第一次跑、修正、再跑(演出節奏,不含課程內容;腳本的 props.agent.t 可以改) */
+const AGENT_T_DEFAULT = { run1: 1600, fix: 4500, run2: 7600, total: 9800 }
 type AgentTiming = typeof AGENT_T_DEFAULT
-/** 畫面上正在測哪裡:游標移到 at,state 是移動中、通過、失敗 */
-type Probe = { at: string; state: 'move' | 'pass' | 'fail'; part: number; /** agent:發光的游標,掛名牌;script:自動腳本,沒有游標只框住目標 */ who?: 'agent' | 'script' }
 /** 跑一輪測試、從開始過了 t 毫秒時的游標;跑完停在失敗的地方(全過就收掉) */
 function probeOf(run: TestRun, t: number): Probe | null {
   if (t < 0) return null
@@ -92,10 +87,9 @@ function agentProbe(agent: AgentProps | undefined, t: number): Probe | null {
   const probe = probeOf(again ? agent.again : agent.first, t - (again ? T.run2 : T.run1))
   return probe && { ...probe, who: 'agent' }
 }
-const aiSteps = (st: ThenNowState, agent: AgentProps | undefined): readonly string[] => (st.task === 'write' ? agent?.steps ?? [] : st.c.fix!.aiSteps)
 const noteDone = (c: Content, era: Era, n: number, last: string): ThenNowState['note'] => {
   const list = chunksOf(c, era)
-  return n >= list.length ? { tone: 'bad', text: last } : { tone: 'ok', text: fill(c.text.noteDone, { name: list[n - 1].name, next: list[n].name }) }
+  return n >= list.length ? { tone: 'bad', text: last } : { tone: 'ok', text: fill(c.text.noteDone, { name: list[n - 1].name }) }
 }
 const noteWritten = (c: Content, n: number): ThenNowState['note'] => (n === 0 ? { tone: 'hint', text: c.text.noteWrite } : noteDone(c, 'then', n, c.text.noteFail))
 
@@ -106,7 +100,7 @@ const yes = (v: unknown, name: string): void => {
 export function init(props: ThenNowProps): ThenNowState {
   const c = contentOf(props)
   const task = c.task
-  return { mode: 'then', task, c, written: 0, framed: 0, asks: c.asks, looked: [], found: false, tried: [], fixed: false, moves: 0, note: { tone: 'hint', text: task === 'write' ? c.text.noteWrite : c.text.noteStart }, told: null, want: null, made: false, tallied: false, agentSteps: props.agent?.steps.length ?? 0 }
+  return { mode: 'then', task, c, written: 0, framed: 0, looked: [], found: false, tried: [], fixed: false, moves: 0, note: { tone: 'hint', text: task === 'write' ? c.text.noteWrite : c.text.noteStart }, told: null, want: null, made: false, tallied: false }
 }
 
 /** 換到某一邊時要顯示的訊息:照那一邊目前做到哪裡 */
@@ -140,11 +134,9 @@ export function apply(st: ThenNowState, kind: Kind, s: ThenNowStep): ThenNowStat
     case 'replay': {
       const k = s.replay
       if (st.task !== 'write') throw new Error('replay:這位演員的 task 不是 write')
-      if (typeof k !== 'number' || !Number.isInteger(k) || k < 1 || k > (st.mode === 'now' ? st.agentSteps + 1 : chunksOf(st.c, eraOf(st.mode)).length)) throw new Error('replay 要寫目前這一邊有的第幾個階段')
+      if (typeof k !== 'number' || !Number.isInteger(k) || k < 1 || k > (st.mode === 'now' ? 1 : chunksOf(st.c, eraOf(st.mode)).length)) throw new Error('replay 要寫目前這一邊有的第幾個階段')
       if (st.mode === 'now') {
-        const ask = st.asks[0]
-        if (!ask) return st
-        const next: ThenNowState = k === 1 ? { ...st, told: null, want: null, made: false } : { ...st, told: ask.text, want: ask.want, made: false }
+        const next: ThenNowState = { ...st, told: null, want: null, made: false }
         return { ...next, note: noteOf(next, 'now') }
       }
       if (st.mode === 'frame') return { ...st, framed: k - 1, note: noteFramed(st.c, k - 1) }
@@ -178,8 +170,8 @@ export function apply(st: ThenNowState, kind: Kind, s: ThenNowStep): ThenNowStat
       if (typeof s.tell !== 'string' || !s.tell.trim()) throw new Error('tell 要寫對 AI 說的一句話')
       if (st.mode !== 'now') throw new Error('tell:還在「以前」,先 turn')
       if (st.told) throw new Error('tell:已經說過了')
-      const want = s.want ?? st.asks.find((a) => a.text === s.tell)?.want
-      if (!want || !st.c.wantNames.includes(want)) throw new Error(`tell 要寫 want(${st.c.wantNames.join('、')}),或用 asks 裡的句子`)
+      const want = s.want
+      if (!want || !st.c.wantNames.includes(want)) throw new Error(`tell 要寫 want(${st.c.wantNames.join('、')})`)
       return { ...st, told: s.tell.trim(), want, note: { tone: 'hint', text: st.c.text.noteTold } }
     }
     case 'craft':
@@ -195,13 +187,11 @@ export function apply(st: ThenNowState, kind: Kind, s: ThenNowStep): ThenNowStat
   }
 }
 
-/** 各動作的長度與畫面切換的時間點(毫秒)。tell:打完字停 pressAt 按下送出,再到 sendAt 變成送出的泡泡 */
-const T = { writeLead: 150, writeTail: 900, writeAll: 600, writeMax: 1100, replay: 250, look: 900, lookAt: 320, mend: 1500, mendAt: 520, turn: 1100, turnAt: 450, tellLead: 300, pressAt: 350, sendAt: 600, tellTail: 1000, craft: 3400, craftTicks: [500, 1400, 2500], craftShow: 1400, tally: 1400 }
+/** 各動作的長度與畫面切換的時間點(毫秒)。craftNote:fix 的 craft 做到這時換訊息 */
+const T = { writeLead: 150, writeTail: 900, writeAll: 600, writeMax: 1100, replay: 250, look: 900, lookAt: 320, mend: 1500, mendAt: 520, turn: 1100, turnAt: 450, tell: 300, craft: 3400, craftNote: 2500, craftShow: 1400, tally: 1400 }
 /** 自動示範(寫程式、跑測試、AI Agent 做事)放慢幾倍:原速看不清楚在做什麼 */
 const SLOW = 1.6
 const isDemo = (kind: Kind | undefined, task: unknown): boolean => kind === 'handwrite' || (kind === 'craft' && task === 'write')
-/** 打字速度(每秒幾個字):慢到看得出是一個字一個字打 */
-const CPS = 11
 /** 自己寫程式的打字速度(一段很長,打快一點) */
 const CODE_CPS = 90
 /** 重跑:每一項都通過 */
@@ -223,6 +213,13 @@ const writeTyping = (c: Content, era: Era, n: number, step?: ThenNowStep): numbe
   if (chunk?.edits) return chunk.ms!
   // 程式再長也很快帶過;測試那一段一項一項跑
   return run ? testLength(run) : Math.min(chunksOf(c, era)[n - 1]?.ms ?? T.writeMax, kit.typeDuration(chunkText(c, era, n), CODE_CPS))
+}
+/** 預覽現在該顯示哪一版網頁;side 是看哪一邊(AI 還沒做好時仍是換之前那邊),chatOpened 是對話示範裡網頁已經打開 */
+export function shownSite(c: Content, st: ThenNowState, side: ThenNowState['mode'], chatOpened: boolean): string {
+  const now = side === 'now'
+  const total = c.preview.steps.length - 1
+  const shown = c.task === 'write' ? (now ? total : side === 'frame' ? (chatOpened ? total : previewParts(c, 'frame', st.framed)) : previewParts(c, 'then', st.written)) : now || st.fixed ? total : 0
+  return siteOf(c, shown, now && st.made ? st.want : null)
 }
 const eraOf = (mode: ThenNowState['mode']): Era => (mode === 'frame' ? 'frame' : 'then')
 const span = (cls: string, text: string): string => `<span class="tn-${cls}">${kit.esc(text)}</span>`
@@ -281,7 +278,6 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
       const era = eraOf(prev?.mode ?? 'then')
       return step.handwrite === 'all' ? T.writeAll * SLOW : SLOW * (T.writeLead + writeTyping(c, era, Math.min(chunksOf(c, era).length, (prev ? countOf(prev) : 0) + 1), step) + T.writeTail)
     }
-    if (kind === 'tell') return T.tellLead + kit.typeDuration(step.tell ?? '', CPS) + T.tellTail
     return T[kind]
   },
   autoFocus() {
@@ -290,7 +286,6 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
 
   mount(root, props) {
     const c = contentOf(props)
-    const asks = c.asks
     const tx = c.text
     const code = c.fix?.code ?? []
     const bug = c.fix?.bugLine ?? -1
@@ -311,56 +306,20 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
     const isTall = kit.tallWatch(root)
     const work = q('.tn-work')!
     const browserHost = q('.tn-browser')!
+    // externalPreview:預覽是舞台上另一位頂層 browser 演員,這裡不畫;要顯示哪一版、游標在哪改用訊號回報
+    const external = props.externalPreview === true
+    if (external) frame.dataset.preview = 'external'
+    let signals: Record<string, unknown> = {}
     // 預覽是共通的 browser 演員(card:網頁大小呈現),網頁版本由 props.preview 指定
-    const bw = browser.mount(browserHost, { site: c.preview.steps[0], look: 'card', fill: true, width: 'desktop', url: c.preview.url, contentMaxWidth: c.preview.contentMaxWidth, maxWidth: c.preview.maxWidth })
+    const bw = external ? null : browser.mount(browserHost, { site: c.preview.steps[0], look: 'card', fill: true, width: 'desktop', url: c.preview.url, contentMaxWidth: c.preview.contentMaxWidth, maxWidth: c.preview.maxWidth })
     const meter = q('.tn-meter')!
     const tally = q('.tn-tally')!
-    // 畫面測試的框與游標:疊在右邊網頁上(不放進會重畫的網頁內容裡)
+    // 畫面測試的框與游標:疊在右邊網頁上(不放進會重畫的網頁內容裡)。目標在 browser 演員的網頁裡(data-v 標的元素)或網址列;browser 給的是內容區裡的替身
     const view_ = q('.tn-view')!
-    const probeBox = document.createElement('div')
-    probeBox.className = 'tn-probe'
-    probeBox.hidden = true
-    probeBox.innerHTML = '<span class="tn-pointer"><i class="tn-ring"></i><i class="tn-arrow"></i></span><span class="tn-verdict"></span>'
-    // AI Agent 測試:遮罩蓋住預覽,只在正在操作的地方穿透(共通的 kit.spotlightLayer);放在游標框之前,游標在遮罩上面
-    const spot = kit.spotlightLayer(view_)
-    view_.appendChild(probeBox)
-    // 用 offset 量在預覽框裡的位置(舞台整張縮放時也正確;不含捲動)
-    const offsetIn = (el: HTMLElement): { x: number; y: number } => {
-      let x = 0
-      let y = 0
-      for (let e: HTMLElement | null = el; e && e !== view_; e = e.offsetParent as HTMLElement | null) {
-        x += e.offsetLeft
-        y += e.offsetTop
-      }
-      return { x, y }
-    }
-    const showProbe = (probe: Probe | null): void => {
-      // 目標在 browser 演員的網頁裡(data-v 標的元素)或網址列;browser 給的是內容區裡的替身
-      const el = probe ? ((probe.at === 'bar' ? bw.target?.('addressbar', null) : bw.target?.(`sel:[data-v="${probe.at}"]`, null)) as HTMLElement | null | undefined) ?? null : null
-      probeBox.hidden = !el
-      if (!el || !probe) {
-        spot.show(null)
-        return
-      }
-      const { x, y } = offsetIn(el)
-      // 遮罩只蓋在瀏覽器視窗上(視窗外的留白、陰影不蓋)
-      const win = view_.querySelector<HTMLElement>('.bw-window')
-      const wp = win ? offsetIn(win) : null
-      spot.show(probe.who === 'agent' ? { x, y, w: el.offsetWidth, h: el.offsetHeight } : null, win && wp ? { x: wp.x, y: wp.y, w: win.offsetWidth, h: win.offsetHeight, radius: parseFloat(getComputedStyle(win).borderTopLeftRadius) || 0 } : undefined)
-      Object.assign(probeBox.style, { left: `${x}px`, top: `${y}px`, width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px` })
-      probeBox.dataset.s = probe.state
-      probeBox.dataset.who = probe.who ?? 'you'
-      probeBox.querySelector('.tn-verdict')!.textContent = probe.state === 'fail' ? '✗' : probe.state === 'pass' ? '✓' : ''
-      // 游標從框外滑進來,到了點一下
-      const p = kit.ease.outCubic(Math.min(1, probe.part / 0.5))
-      const pointer = probeBox.querySelector<HTMLElement>('.tn-pointer')!
-      pointer.style.transform = `translate(${((1 - p) * 60).toFixed(1)}px, ${((1 - p) * 40).toFixed(1)}px) scale(${probe.part > 0.5 && probe.part < 0.65 ? 0.8 : 1})`
-      // 點下去的光圈:依時間算(不用 CSS 動畫)
-      const ripple = Math.min(1, Math.max(0, (probe.part - 0.5) / 0.4))
-      const ring = probeBox.querySelector<HTMLElement>('.tn-ring')!
-      ring.style.transform = `scale(${(0.4 + ripple * 1.8).toFixed(2)})`
-      ring.style.opacity = ripple > 0 && ripple < 1 ? (1 - ripple).toFixed(2) : '0'
-    }
+    const showProbe = createProbeLayer(view_, {
+      find: (at) => (at === 'bar' ? bw?.target?.('addressbar', null) : bw?.target?.(`sel:[data-v="${at}"]`, null)) as HTMLElement | null | undefined,
+      window: () => view_.querySelector<HTMLElement>('.bw-window'),
+    })
     const pressable = !!root.closest('[data-pressable]')
     frame.dataset.task = props.task ?? 'fix'
     if (props.task === 'write') {
@@ -393,48 +352,24 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
       return `<div class="tn-file">${kit.esc(c.fix!.file)}</div><p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-code" data-t="code">${lines}</div>${keys || next ? `<div class="tn-acts">${keys}${next}</div>` : ''}`
     }
 
-    /** 自己寫(互動模式):「下一步」按鈕,演下一段;打字中、這個時代寫完了就不出現 */
-    const nextBtn = (st: ThenNowState, typing: unknown): string => {
-      const list = chunksOf(c, eraOf(st.mode))
-      const n = countOf(st)
-      if (!pressable || typing) return ''
-      const btn = (name: string): string => `<div class="tn-acts"><button type="button" class="tn-next" data-t="write" data-attend>${kit.esc(fill(tx.pressNext, { name }))}</button></div>`
-      // 下一段是 tool:true(測試在 VS Code 面板的終端機裡跑):按鈕在面板裡,這裡不畫
-      if (n < list.length) return (st.mode === 'frame' && c.write!.viaAi?.includes(n + 1)) || list[n].tool ? '' : btn(list[n].name)
-      // 這一邊都演完了:不畫換時代的按鈕(換時代走上方進度條,或「以前」最後一段打完自動接「後來」)
-      return ''
-    }
-    /** 自己寫:寫好的幾段,加上正在打的那一段(自動示範,沒有按鈕) */
+    /** 自己寫:寫好的幾段,加上正在打的那一段(沒有推進用的按鈕:互動模式由 AI 面板與時間軸推進) */
     const writeHtml = (st: ThenNowState, typing: { chunk: number; chars: number; cps?: number; pause?: number } | null, elapsed: number): string => {
       const era = eraOf(st.mode)
       if (era === 'frame' && st.mode === 'frame') {
         // 還沒開始:第一段的第 0 毫秒
         const now = chunksOf(c, era)[(typing ? typing.chunk : countOf(st)) - 1]
         const chat = now ? chatFrame(now.chat!, typing ? elapsed : now.ms!, c.write!.chat, c.write!.chunks[0].lines) : chatFrame(1, 0, c.write!.chat, c.write!.chunks[0].lines)
-        return `<p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-code tn-chatera" data-t="code">${chat.html}</div>${nextBtn(st, typing)}`
+        return `<p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-code tn-chatera" data-t="code">${chat.html}</div>`
       }
       const run = chunksOf(c, era)[(typing ? typing.chunk : countOf(st)) - 1]?.tests
       const stage = run ? testStage(run, typing ? elapsed : testLength(run)) : null
       const file = stage?.fixing ? fill(tx.fileFix, { file: run!.fix!.file }) : run ? tx.fileTests : c.write!.file
       const body = stage ? stage.html : codeHtml(c, era, countOf(st), typing)
-      return `<div class="tn-file">${kit.esc(file)}</div><p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-code ${run ? 'tn-testing' : 'tn-source'}" data-t="code">${body}</div>${nextBtn(st, typing)}`
+      return `<div class="tn-file">${kit.esc(file)}</div><p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-code ${run ? 'tn-testing' : 'tn-source'}" data-t="code">${body}</div>`
     }
 
-    const nowHtml = (st: ThenNowState, typed: string, ticks: number, working: boolean, compose: { caret: boolean; pressed: boolean } | null): string => {
-      // 打字中:輸入框裡一個字一個字出現,打完按下送出
-      if (compose) {
-        return `<div class="tn-file">${kit.esc(tx.sayFile)}</div><p class="tn-note" data-t="note" data-tone="hint">${kit.esc(tx.sayHint)}</p><div class="tn-prompt" data-t="prompt"><div class="tn-compose"><div class="tn-input" data-t="said">${kit.esc(typed)}<i class="tn-caret" style="opacity:${compose.caret ? 1 : 0}"></i></div><span class="tn-send${compose.pressed ? ' pressed' : ''}">${kit.esc(tx.send)}</span></div></div>`
-      }
-      const list =
-        st.told === null
-          ? `<div class="tn-asks">${asks.map((a, i) => `<${tag} class="tn-ask" data-t="ask:${i}">${kit.esc(a.text)}</${end}>`).join('')}</div>`
-          : `<div class="tn-said" data-t="said">${kit.esc(typed)}</div>${
-              st.made || working
-                ? `<ol class="tn-ai" data-t="result">${aiSteps(st, props.agent).map((s, i) => `<li data-on="${i < ticks ? 1 : 0}"><span class="tn-flag">${i < ticks ? CHECK : ''}</span>${kit.esc(s)}</li>`).join('')}</ol>`
-                : ''
-            }`
-      return `<div class="tn-file">${kit.esc(tx.sayFile)}</div><p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p><div class="tn-prompt" data-t="prompt">${list}</div>`
-    }
+    /** 「現在」:說話、送出、建議句與進度都是舞台上 ai-assistant 的事,這裡只有一行提示 */
+    const nowHtml = (st: ThenNowState): string => `<p class="tn-note" data-t="note" data-tone="${st.note.tone}">${kit.esc(st.note.text)}</p>`
 
     // 自己處理點擊(靜態互動,外層標 data-pressable):可以點的畫成按鈕;影片裡維持一般元素
     const tag = pressable ? 'button type="button"' : 'span'
@@ -452,39 +387,24 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
     }
     /** 畫面目前的狀態,點擊時依它決定做什麼 */
     let latest: ThenNowState | null = null
-    /** 學員按下去、演完要通知互動點的那一步 */
-    let learner: { mode: ThenNowState['mode']; n: number; turn?: ThenNowState['mode']; cue: string } | null = null
-
     return {
+      signals: () => signals,
+
       press(name) {
         const st = latest
         if (!st) return null
         const [what, arg] = name.split(':')
         // 自己寫(task: write)換時代走上方共通進度條,沒有自己的分頁按鈕
         if (what === 'tab') return arg === st.mode || st.task === 'write' ? null : [{ turn: arg }]
-        // 自己寫(互動模式):按「下一步」演下一段(以前、後來都一樣);自動播放不靠按鈕
-        if (st.task === 'write' && st.mode !== 'now') {
-          if (what !== 'write') return null
-          const list = chunksOf(c, eraOf(st.mode))
-          const cues = c.write!.cues
-          if (countOf(st) >= list.length) return null
-          if (st.mode === 'frame' && c.write!.viaAi?.includes(countOf(st) + 1)) return null
-          // 「以前」最後一段:打完自動接「後來」(沒有換時代的按鈕)
-          if (st.mode === 'then' && countOf(st) + 1 === list.length) {
-            learner = { mode: st.mode, n: 0, turn: 'frame', cue: cues?.turn.frame ?? '' }
-            return [{ handwrite: true }, { turn: 'frame' }, { replay: 1 }]
-          }
-          learner = { mode: st.mode, n: countOf(st) + 1, cue: cues?.[st.mode === 'then' ? 'then' : 'frame'][countOf(st)] ?? '' }
-          return [{ handwrite: true }]
-        }
+        // 自己寫(task: write)的「以前」「後來」沒有可以按的東西;「現在」的事在 ai-assistant
+        if (st.task === 'write') return null
         if (st.mode === 'then') {
           if (st.fixed) return null
           if (what === 'line') return [{ look: Number(arg) }]
           if (what === 'key' && st.found && c.fix!.keys[arg]) return [{ mend: c.fix!.keys[arg] }]
           return null
         }
-        const ask = what === 'ask' && st.task !== 'write' ? asks[Number(arg)] : undefined
-        return ask && !st.told ? [{ tell: ask.text }, { craft: true }] : null
+        return null
       },
 
       // 自己寫版是自動示範:時代由上方進度條選,選到的那一邊自己演下去
@@ -495,9 +415,7 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
           if (countOf(st) < chunksOf(c, eraOf(st.mode)).length) return [{ handwrite: true }]
           return props.tour ? [{ turn: st.mode === 'then' ? 'frame' : 'now' }, { replay: 1 }] : null
         }
-        if (st.made) return null
-        const ask = asks[0]
-        return st.told ? [{ craft: true }] : ask ? [{ tell: ask.text }, { craft: true }] : null
+        return null
       },
 
       render(f, ms) {
@@ -519,13 +437,8 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
         frame.dataset.fixed = st.fixed || st.mode === 'now' ? '1' : '0'
         // 目前這一邊寫好幾段(ai-assistant 的提示詞用 when 選擇器依它決定什麼時候列出)
         frame.dataset.done = String(countOf(st))
-        // 學員按的那一步演完了:通知播放器走到下一個互動點
-        if (learner && !view.ev && ((learner.turn && st.mode === learner.turn) || (!learner.turn && st.mode === learner.mode && countOf(st) >= learner.n))) {
-          const cue = learner.cue
-          learner = null
-          if (cue) setTimeout(() => root.dispatchEvent(new CustomEvent('bw:cue', { bubbles: true, detail: cue })))
-        }
-
+        // 「現在」說過了沒(AI 面板的建議句用 when 依它決定還列不列;說第二次會報錯)
+        frame.dataset.told = st.told ? '1' : '0'
         // 工作區
         let html: string
         // 正在打哪一段:打完才算寫好
@@ -534,40 +447,36 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
         const busy = kind === 'handwrite' && step.handwrite === true && local < T.writeLead + writeTyping(c, era, chunk, step)
         // write.editor 是 tool:以前手寫程式、後來貼上存檔打開的編輯器都由舞台上獨立的 editor 演員(VS Code)畫,這裡只留預覽;以前測試那幾段才用左邊的工作區
         const shownIdx = (busy ? chunk : countOf(st)) - 1
-        const solo = c.task === 'write' && c.write!.editor === 'tool' && (st.mode === 'frame' || (st.mode === 'then' && !(shownIdx >= 0 && chunksOf(c, 'then')[shownIdx]?.tests && !chunksOf(c, 'then')[shownIdx].tool)))
+        // 「現在」沒有自己的工作區內容(AI 面板在舞台上):一行提示,下面整塊給預覽
+        const solo = st.mode === 'now' || c.task === 'write' && c.write!.editor === 'tool' && (st.mode === 'frame' || (st.mode === 'then' && !(shownIdx >= 0 && chunksOf(c, 'then')[shownIdx]?.tests && !chunksOf(c, 'then')[shownIdx].tool)))
         frame.dataset.solo = solo ? '1' : '0'
         // 以前現在在第幾段(1 起算;腳本的工具面板用 show 選擇器依它決定什麼時候出現)
         frame.dataset.chunk = st.mode !== 'now' ? String(Math.max(1, shownIdx + 1)) : ''
         if (st.mode !== 'now' && st.task === 'write') {
           const all = busy ? kit.graphemes(chunkText(c, era, chunk)).length : 0
           const chars = busy ? Math.floor(all * kit.progress(local, T.writeLead, writeTyping(c, era, chunk, step))) : 0
-          // 互動模式(pressable)還是要有「下一步」按鈕,所以只留按鈕;播放時整個工作區收起(見 actor.css 的 data-solo)
-          html = solo ? nextBtn(st, busy ? { chunk } : null) : writeHtml(busy ? view.prev : st, busy ? { chunk, chars, cps: step.cps, pause: step.pause } : null, Math.max(0, local - T.writeLead))
+          // solo:整個工作區收起(見 actor.css 的 data-solo)
+          html = solo ? '' : writeHtml(busy ? view.prev : st, busy ? { chunk, chars, cps: step.cps, pause: step.pause } : null, Math.max(0, local - T.writeLead))
         } else if (st.mode === 'then') {
           // 正在補的符號:先出現在缺口,補錯的變色後拿掉
           const wrong = kind === 'mend' && step.mend !== c.fix?.right
           const mark = kind === 'mend' && !st.fixed && (!wrong || local < 1150) ? String(step.mend) : ''
           html = thenHtml(st, mark, wrong && local >= T.mendAt)
         } else {
-          const typing = kind === 'tell' ? kit.typewriter(final.told ?? '', local, { start: T.tellLead, cps: CPS }).text : null
-          const typed = typing ?? st.told ?? ''
-          const typedAt = T.tellLead + kit.typeDuration(final.told ?? '', CPS)
-          // 游標:打字時常亮,打完閃
-          const compose = kind === 'tell' && local < typedAt + T.sendAt ? { caret: local < typedAt || Math.floor((local - typedAt) / 250) % 2 === 0, pressed: local >= typedAt + T.pressAt } : null
-          const tickAt = st.task === 'write' ? agentT(props.agent).ticks : T.craftTicks
-          const ticks = kind === 'craft' ? tickAt.filter((t) => local >= t).length : st.made ? aiSteps(st, props.agent).length : 0
-          // craft 進行中:訊息列等做完才換
-          const shown = kind === 'craft' && local < tickAt[2] ? { ...st, note: view.prev.note } : st
-          html = nowHtml(shown, typed, ticks, kind === 'craft', compose)
+          // craft 進行中:訊息等做完才換
+          const noteAt = st.task === 'write' ? agentT(props.agent).total - 600 : T.craftNote
+          html = nowHtml(kind === 'craft' && local < noteAt ? { ...st, note: view.prev.note } : st)
         }
         kit.setIf(work, 'html', html)
         // 直式版面:現在主要在看的那一區放大(橫式不變)
-        // 手寫那一段只留預覽(互動模式有「下一步」按鈕時,按鈕一列、預覽撐滿剩下的)
-        if (solo) body.style.gridTemplateRows = html ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)'
+        // 只留預覽時撐滿(「現在」多一行提示)
+        if (external) body.style.gridTemplateRows = ''
+        // write 型的提示是藏起來的(actor.css),工作區不能佔一列:否則「現在」的預覽比前兩段矮一個 gap
+        else if (solo) body.style.gridTemplateRows = html && c.task !== 'write' ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)'
         else if (st.task === 'write' && isTall()) {
           /** 某一邊做完 n 個階段、停著時看哪裡 */
           const rest = (mode: ThenNowState['mode'], s: ThenNowState): Area =>
-            mode === 'now' ? (s.made ? 'view' : 'work') : mode === 'frame' ? (s.framed >= 2 ? 'view' : 'work') : s.written >= chunksOf(c, 'then').length ? 'view' : 'work'
+            mode === 'frame' ? (s.framed >= 2 ? 'view' : 'work') : s.written >= chunksOf(c, 'then').length ? 'view' : 'work'
           let zoom = rest(st.mode, busy ? view.prev : st) === 'view' ? 1 : 0
           const before = rest(view.prev.mode, view.prev) === 'view'
           if (busy) {
@@ -579,8 +488,7 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
               // 以前:打程式、單元測試看工作區;人工測試(在網頁上點)看預覽
               zoom = share(() => !!run.tests?.items.some((x) => x.at), local, before)
             }
-          } else if (kind === 'craft') zoom = share((x) => !!agentProbe(props.agent, x) || x >= agentT(props.agent).total - 300, local, false)
-          else if (kind === 'turn' && view.prev.mode !== final.mode) {
+          } else if (kind === 'turn' && view.prev.mode !== final.mode) {
             const p = kit.ease.inOutCubic(kit.progress(local, 0, T.turn))
             zoom = kit.lerp(before ? 1 : 0, rest(final.mode, final) === 'view' ? 1 : 0, p)
           }
@@ -656,11 +564,10 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
         const pageState = building ? { ...final, made: false } : kind === 'craft' ? final : busy ? { ...view.prev, mode: st.mode } : st
         // 「現在」一律從完整的網頁做起(不管程式修了沒);「以前」看不到 AI 做的東西
         const side = building ? st.mode : pageState.mode
-        const nowSide = side === 'now'
-        const total = c.preview.steps.length - 1
-        const shown = c.task === 'write' ? (nowSide ? total : side === 'frame' ? (chat?.opened ? total : previewParts(c, 'frame', pageState.framed)) : previewParts(c, 'then', pageState.written)) : nowSide || pageState.fixed ? total : 0
-        const site = siteOf(c, shown, nowSide && pageState.made ? pageState.want : null)
-        bw.render({ events: [], view: { state: { site, width: 'desktop', scroll: 'top', clicks: [], loads: 0 }, prev: { site, width: 'desktop', scroll: 'top', clicks: [], loads: 0 }, ev: null } } as never, ms)
+        const site = shownSite(c, pageState, side, !!chat?.opened)
+        // 準位訊號:由這一格的狀態推導,拖進度條也一樣
+        if (external) signals = { [PAGE_SIGNAL]: { site }, [PROBE_SIGNAL]: probe }
+        bw?.render({ events: [], view: { state: { site, width: 'desktop', scroll: 'top', clicks: [], loads: 0 }, prev: { site, width: 'desktop', scroll: 'top', clicks: [], loads: 0 }, ev: null } } as never, ms)
 
         // 右上角的計數
         const checked = st.looked.length + (st.found ? 1 : 0)
@@ -692,7 +599,7 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
       target(name) {
         if (name === 'window') return frame
         if (name === 'preview') return q('.tn-view')
-        if (name.startsWith('sel:') || name.startsWith('section:')) return bw.target?.(name, null) ?? null
+        if (name.startsWith('sel:') || name.startsWith('section:')) return bw?.target?.(name, null) ?? null
         if (name === 'meter') return meter
         if (name === 'tally') return tally.childElementCount ? tally : null
         return q(`[data-t="${name}"]`)

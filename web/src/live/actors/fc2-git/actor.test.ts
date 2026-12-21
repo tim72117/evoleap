@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import actor, { refusal, askTurn, changesNote, playStep, playUnignore, playWork, ruleFor, stateAfter, unignoreNote } from './actor'
+import actor, { usesAiDock, refusal, askTurn, changesNote, playStep, playUnignore, playWork, ruleFor, stateAfter, unignoreNote } from './actor'
 
 describe('fc2-git 練習面板', () => {
   it('add、commit、忽略;做不到的說明原因', () => {
@@ -176,5 +176,13 @@ describe('fc2-git AI 選項:擋掉不該存的檔再存', () => {
     expect(play('scan').commits).toHaveLength(0)
     const done = [{ ignore: '.env' }, { add: 'a.html' }, { add: '.gitignore' }, { commit: 'x' }]
     expect(askTurn({ say: 'x', run: 'protect' }, stateAfter(props, done)).at(-1)!.chat.say).toContain('不用存')
+  })
+})
+
+describe('fc2-git 內建 AI 膠囊(aiDock)', () => {
+  it('沒寫照舊掛上,只有 false 才不掛', () => {
+    expect(usesAiDock({})).toBe(true)
+    expect(usesAiDock({ aiDock: true })).toBe(true)
+    expect(usesAiDock({ aiDock: false })).toBe(false)
   })
 })

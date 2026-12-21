@@ -10,6 +10,8 @@
 
 演員只負責時間、動畫、狀態機與繪製。**程式碼、網頁、測試項目、對話、所有畫面字句都由腳本 props 傳入**(`content.ts`);缺必要欄位在載入(`init`)就丟錯並指出缺哪一個,沒有任何預設內容。
 
+**「現在」的說話畫面不在這個演員**:打字、送出、建議句、AI 的進度全部由舞台上的 `ai-assistant` 演與操作;腳本在它的 `asks.<代號>.result` 寫 `[{ "on": "<then-now 代號>", "tell": "…", "want": "…" }, { "on": "<代號>", "craft": true }]`,`when` 用 `.tn-frame[data-mode="now"][data-told="0"]`(`data-told` 1 = 已經說過,再派一次 `tell` 會報錯)。這時本演員只畫一行提示(`note`),下面整塊是預覽。
+
 ## 2. 使用概況
 
 本機資料庫(2026-12-17,約 500 份含草稿)用到 then-now 的腳本 3 份,已全部改成新介面:
@@ -20,16 +22,15 @@
 | 欄位 | 型別 | 預設 | 必填 | 狀態 | 語意 | 依據 |
 |---|---|---|---|---|---|---|
 | `task` | `"fix"｜"write"` | 無 | 是 | 實驗 | 玩法 | `content.ts` contentOf |
-| `asks` | `{text, want}[]` | 無 | 是(可空陣列) | 實驗 | 「現在」可說的話;`want` 必須是預覽 `wants` 的鍵;可帶其他鍵(例如 `say`、`run`,演員忽略) | `content.ts` |
-| `text` | `Record<string,string>` | 無 | 是 | 實驗 | 畫面字句。共通鍵:tabThen、tabNow、noteNow、noteMade、noteTold、sayFile、sayHint、send、agentName、blank、meterSay、timeMin、timeHour、timeHourMin。fix 另需:noteStart、noteFound、noteFixed、noteWrong、keysLabel、keyAria、next、meterCheck、meterTry、meterCode。write 另需:tabFrame、noteWrite、noteSay、noteFrame、noteDone、noteFail、noteFrameFail、fileTests、fileFix。`{n}`、`{c}`、`{name}`、`{next}`、`{file}`、`{m}`、`{h}` 是填空 | `content.ts` TEXT_KEYS 等 |
+| `text` | `Record<string,string>` | 無 | 是 | 實驗 | 畫面字句。共通鍵:tabThen、tabNow、noteMade、noteTold、blank、meterSay、timeMin、timeHour、timeHourMin。fix 另需:noteNow、noteStart、noteFound、noteFixed、noteWrong、keysLabel、keyAria、next、meterCheck、meterTry、meterCode。write 另需:tabFrame、noteWrite、noteSay、noteFrame、noteDone、noteFail、noteFrameFail、fileTests、fileFix。`{n}`、`{c}`、`{name}`、`{file}`、`{m}`、`{h}` 是填空 | `content.ts` TEXT_KEYS 等 |
 | `tally` | `{symbolChars, stepsLabel, stepsUnit, then, frame?, now}` | 無 | 是 | 實驗 | 對照表:每欄 `{title, rows:[{label, value: 字串｜{calc: time｜chars｜symbols｜said}, unit?}], steps[]}`;`symbolChars` 是算「要顧的符號」時算哪些字;`frame` 欄在後來時代做完才出現 | `actor.ts` tallyHtml |
-| `fix` | 物件 | 無 | task=fix 時必填 | 實驗 | `file`、`code`(行,每行 `[cls,text][]`)、`bugLine`、`right`、`keys{名稱:符號}`、`looks{行號:說明}`、`page`(預覽)、`aiSteps[]` | `content.ts` FixProps |
+| `fix` | 物件 | 無 | task=fix 時必填 | 實驗 | `file`、`code`(行,每行 `[cls,text][]`)、`bugLine`、`right`、`keys{名稱:符號}`、`looks{行號:說明}`、`page`(預覽) | `content.ts` FixProps |
 | `write` | 物件 | 無 | task=write 時必填 | 實驗 | `file`、`chunks[]`(第一段是整份程式,有 `tests` 的是測試)、`frame[5]`(後來五段名稱:問 AI、貼上存檔打開、手點測試、貼回去問、修正後再貼再點;各段 `handwrite` 一次,`minutes.frame`、`preview.reveal.frame` 也跟著 5 段)、`hand{missed,wrong,breaks}`(手寫橋段:漏掉補上、寫錯改掉、段落停頓點)、`preview`、`chat`(對話式 AI 的字句與程式標記 `guard`、手點測試 `tests`、`retest`、介面字 `ui`)、`minutes{then,frame,now}`(各階段示意分鐘) | `content.ts` WriteProps |
-| `write.editor` | `"tool"` | 無(自己畫編輯器) | 否 | 實驗 | `"tool"`:以前手寫程式那一段的編輯器不在 then-now 畫(也不畫「寫了 N 行」),由舞台上另一位頂層演員(`editor`,VS Code 風格)同步演:舞台沒有 `sync`,腳本在同一時間用 `on` 對 `editor` 寫它自己的動作(內容同過去 `sync` 寫的那份:`write`、`cps`、`pause`、`lead`、`tail`),`editor` 的 `draft` 放同一份程式與 `hand`。「後來」的貼上、存檔、打開、修正後再貼也一樣交給工具(`editor` 的 `play`,用 `sync` 清單依 `mode`、`framed` 挑)。這幾段只留預覽(撐滿),以前的測試那幾段(`tests`)才用左邊工作區;互動模式仍有「下一步」按鈕。畫面根元素 `.tn-frame` 帶 `data-solo`(1 = 現在只有預覽)、chunk 的 `tool: true`:這段測試在 VS Code 面板的終端機(editor `terminal`)裡跑,左邊不畫測試區也不畫「下一步」。換時代沒有按鈕(走上方進度條;「以前」最後一段打完自動接「後來」)。`data-chunk`(以前/後來現在第幾段,1 起算;給工具的 `show`/`panelShow` 選擇器用,例如 `.tn-frame[data-mode="then"][data-chunk="1"]` = 只在寫程式那一段) | `content.ts` WriteProps、`actor.ts` |
-| `write.viaAi`、`write.cues` | `number[]`、`{then:string[], frame:string[], turn:{frame?,now?}}` | 無 | 否 | 實驗 | 互動模式用:`viaAi` 是「後來」由 AI 面板推進的段(從 1 數起,不出現「下一步」按鈕);`cues` 是學員按完某一段(依序,空字串不通知)或按下換時代按鈕、演完後發給播放器的互動點代號(bw:cue)。畫面根元素 `.tn-frame` 帶 `data-mode`、`data-done`(這一邊寫好幾段),可給 ai-assistant 提示詞的 `when` 用 | `actor.ts` press/render |
+| `write.editor` | `"tool"` | 無(自己畫編輯器) | 否 | 實驗 | `"tool"`:以前手寫程式那一段的編輯器不在 then-now 畫(也不畫「寫了 N 行」),由舞台上另一位頂層演員(`editor`,VS Code 風格)同步演:舞台沒有 `sync`,腳本在同一時間用 `on` 對 `editor` 寫它自己的動作(內容同過去 `sync` 寫的那份:`write`、`cps`、`pause`、`lead`、`tail`),`editor` 的 `draft` 放同一份程式與 `hand`。「後來」的貼上、存檔、打開、修正後再貼也一樣交給工具(`editor` 的 `play`,用 `sync` 清單依 `mode`、`framed` 挑)。這幾段只留預覽(撐滿),以前的測試那幾段(`tests`)才用左邊工作區。「以前」「後來」沒有推進按鈕,互動模式靠腳本的互動點(`cue`、`resultCue`、`watch`)。畫面根元素 `.tn-frame` 帶 `data-solo`(1 = 現在只有預覽)、chunk 的 `tool: true`:這段測試在 VS Code 面板的終端機(editor `terminal`)裡跑,左邊不畫測試區。換時代沒有按鈕(走上方進度條;「以前」最後一段打完自動接「後來」)。`data-chunk`(以前/後來現在第幾段,1 起算;給工具的 `show`/`panelShow` 選擇器用,例如 `.tn-frame[data-mode="then"][data-chunk="1"]` = 只在寫程式那一段) | `content.ts` WriteProps、`actor.ts` |
 | `preview`(在 `fix.page` / `write.preview`;另有選填 `contentMaxWidth` = 預覽網頁內容欄最大寬度像素,交給 browser;選填 `maxWidth` = 預覽瀏覽器視窗外框最大寬度像素,超過靠左,交給 browser 的 `maxWidth`,須 > 0) | `{url, steps:[網頁版本代號], wants:{want:網頁版本代號}, reveal?}` | 無 | 是 | 實驗 | 預覽用共通 browser 演員(look: card)顯示網頁素材(`web/src/content/live/<課程>/site/<版本>/`)。`steps` 依「顯示到第幾個部分」挑版本;`wants` 是想要的東西做好後的版本;`reveal` 是寫到第 n 段顯示 `steps` 的第幾個(write 必填)。探針目標(`items[].at`、`chat.tests[].at`)是網頁裡 `data-v` 標的元素 | `sample.ts` siteOf、`actor.ts` |
-| `agent` | `{steps, first, again, t?}` | 無 | task=write 做 AI Agent 時 | 實驗 | `steps` 進度;`first`/`again` 是預覽上自測的第一輪與重跑(`items[].at` 是預覽 html 內 `data-v` 的名稱);`t` 節奏(毫秒) | `actor.ts` AgentProps |
+| `agent` | `{first, again, t?}` | 無 | task=write 做 AI Agent 時 | 實驗 | `first`/`again` 是預覽上自測的第一輪與重跑(`items[].at` 是預覽 html 內 `data-v` 的名稱);`t` 節奏(毫秒) | `actor.ts` AgentProps |
 | `tour` | boolean | false | 否 | 實驗 | 自動示範依 以前→後來→現在 接著演 | `actor.ts` auto |
+| `externalPreview` | boolean | false | 否 | 實驗 | `true`:不內嵌預覽的 browser 演員,工作區佔滿自己那一塊;每格用 `signals()` 回報 `then-now:page`(`{site}` = 現在該顯示的網頁版本)與 `then-now:probe`(`{at,state,part,who}` = 測試游標,沒在測試是 `null`)。預覽要是 cast 裡另一位 `browser` 演員(`props.followPreview: true`、`listens` 指到這位)、由舞台排位;版本與測試游標由它照訊號畫。此時 `preview`、`sel:*`、`section:*` 目標不存在,手機直式的工作區/預覽高度比不再隨時間調整 | `actor.ts` render |
 
 預覽網頁與樣式已移到 `web/src/content/live/l0/site/`(`ws-p0…p4`、`ws-w-*`、`bk-0`、`bk-1`、`bk-w-*`),`actor.css` 不再有 `ws-*`、`tn-page` 等課程樣式。then-now 的 `load` 沿用 browser 的 `load`(腳本任何地方出現網頁版本代號就先下載)。AI 做好時的淡入動畫(`tn-new`)已拿掉:預覽是 browser 演員,網頁版本直接換。
 
@@ -42,7 +43,7 @@
 | `look` | 行號 | 900 | task=fix、在「以前」 | 丟錯 | 實驗 |
 | `mend` | 符號(`fix.keys` 的值) | 1500 | 先 look 找到 | 丟錯 | 實驗 |
 | `turn` | `then｜frame｜now` | 1100 | frame 只有 write | 丟錯 | 實驗 |
-| `tell` | 句子;`want` | 打字長度 | 在「現在」、未說過;want 在 `wants` 內 | 丟錯 | 實驗 |
+| `tell` | 句子;`want` | 300 | 在「現在」、未說過;一定要寫 `want`(在 `wants` 內) | 丟錯 | 實驗 |
 | `craft` | `true` | write 用 `agent.t.total`(放慢 1.6 倍) | 先 tell | 丟錯 | 實驗 |
 | `tally` | `true` | 1400 | 先 craft | 丟錯 | 實驗 |
 
@@ -50,11 +51,11 @@
 
 ## 5. 目標(targets)
 
-`window`、`code`、`preview`、`note`、`meter`、`line:N`、`keys`、`key:名稱`、`next`(fix 修好後的繼續)、`prompt`、`ask:N`、`said`、`result`、`tally`、`tab:then|now`(fix;write 不顯示分頁)。
+`window`、`code`、`preview`、`note`、`meter`、`line:N`、`keys`、`key:名稱`、`next`(fix 修好後的繼續)、`tally`、`tab:then|now`(fix;write 不顯示分頁)。
 
 ## 6. 狀態與 init/apply
 
-`init` 驗證 props 並把整理後的內容放進 state(`state.c`),`apply` 純函式、只靠 state。`replay` 的上限依 `agent.steps`。
+`init` 驗證 props 並把整理後的內容放進 state(`state.c`),`apply` 純函式、只靠 state。「現在」的 `replay` 只有 1(回到還沒說)。
 
 ## 7. 最小範例
 
@@ -62,13 +63,14 @@
 
 ## 8. 隱性依賴與危險點
 
-1. 預覽 html 與 `data-v` 名稱要和 `asks`、`agent.*.items[].at`、`chat.tests[].at` 對得上;`write.chat` 只剩 `guard`(第一段程式裡漏掉的那一行的一部分)、`tests[3]`、`retest`、`ui`(編輯器字:file、save、saved、open、refresh、blankFile);對不上時只是游標框不出來,不報錯。
+1. 預覽 html 與 `data-v` 名稱要和 `agent.*.items[].at`、`chat.tests[].at` 對得上;`write.chat` 只剩 `guard`(第一段程式裡漏掉的那一行的一部分)、`tests[3]`、`retest`、`ui`(編輯器字:file、save、saved、open、refresh、blankFile);對不上時只是游標框不出來,不報錯。
 2. 預覽網頁版本要先存在於 `site/`,版本代號寫錯時 browser 載入會丟錯。
 3. `write.chat.guard` 必須是第一段程式某一行的一部分,否則載入丟錯。
 4. 工具只檢查頂層鍵,巢狀內容靠 `contentOf` 在載入時檢查。
 
 ## 9. 異動紀錄
 
+- 2026-12-21:拿掉「下一步」按鈕和相關 props(`write.viaAi`、`write.cues`、`text.pressNext`、`noteDone` 的 `{next}`)。`task: write` 的「以前」「後來」沒有可按的東西,互動模式靠腳本的互動點推進(AI 提示詞的 `cue`/`resultCue`,示範項目的 `cue` + `watch`)。畫面根元素仍帶 `data-mode`、`data-done`。
 - 2026-12-17:預覽改用共通 browser 演員(card);同日資料化——移出 SIGNUP_CODE、sample 內容、chatEra 對話字句、actor 常數(NOTE_*、AI_STEPS、STEPS_*、codeOf、tally 字句)與手寫橋段標記;移除左側按鈕;write 玩法計數放到進度條與預覽之間、預覽外不再包卡片框。
 
 ## 機器可讀規範(給 check-script-interface.mjs)
@@ -79,13 +81,13 @@
   "status": "experimental",
   "props": {
     "task": "experimental",
-    "asks": "experimental",
     "text": "experimental",
     "tally": "experimental",
     "fix": "experimental",
     "write": "experimental",
     "agent": "experimental",
-    "tour": "experimental"
+    "tour": "experimental",
+    "externalPreview": "experimental"
   },
   "propsOpen": false,
   "stepFields": ["cps", "pause", "want"],
@@ -99,7 +101,7 @@
     "craft": { "status": "experimental", "fields": [] },
     "tally": { "status": "experimental", "fields": [] }
   },
-  "targets": ["window", "code", "preview", "note", "meter", "keys", "next", "prompt", "said", "result", "tally", "line:*", "key:*", "ask:*", "tab:*"],
+  "targets": ["window", "code", "preview", "note", "meter", "keys", "next", "tally", "line:*", "key:*", "tab:*"],
   "targetsOpen": false
 }
 ```

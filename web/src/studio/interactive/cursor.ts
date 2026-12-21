@@ -12,7 +12,32 @@ const SETTLE = 450
 /** 點完之後游標還留多久 */
 const LINGER = 1600
 
-type Where = { sel: string; nth?: number; wantOpen?: boolean }
+/** send:點的是送出鈕,按下的時機跟著演員(打完字才按),不是跟著動作開始的時間 */
+type Where = { sel: string; nth?: number; wantOpen?: boolean; send?: boolean }
+/** 各展示員的送出鈕 */
+const SEND = '.cd-send, .gm-send'
+/** 送出鈕最多等多久(打字很長的提示詞) */
+const SEND_MAX = 15000
+/** 沒看到「等待中」(畫面已經送出、或演員不回報)時,點下去前等多久 */
+const SEND_BLIND = 600
+
+/**
+ * 游標停在送出鈕上時要不要按了:state 是送出鈕的 data-sending(wait 還在帶入提示詞、press 按鈕正在被按下),
+ * waited 是之前看過 wait 沒有,elapsed 是動作開始後多久。
+ */
+export function sendReady(state: string | null, waited: boolean, elapsed: number): boolean {
+  if (state === 'press' || elapsed > SEND_MAX) return true
+  if (state === 'wait') return false
+  return waited || elapsed >= SEND_BLIND
+}
+/**
+ * 到了時間、還沒按的送出,游標要不要去送出鈕:剛到時間(緊接上一個點擊、來不及先移過去也算),
+ * 或跳時間落在後面但演員還在送(wait、press),或本來就停在上面等。跳到早就送完的地方不補演。
+ */
+export function sendAims(aimed: boolean, elapsed: number, state: string | null): boolean {
+  if (elapsed < 0 || elapsed > SEND_MAX) return false
+  return aimed || elapsed < SETTLE || state === 'wait' || state === 'press'
+}
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
 /** 這個示範動作是點哪裡;不是點擊的(打字、捲動、AI 回話)回傳 null */
@@ -20,7 +45,7 @@ export function clickTarget(step: unknown): Where | null {
   const s = step as { click?: unknown; base?: Record<string, unknown>; ai?: Record<string, unknown>; aiOpen?: unknown; aiClose?: unknown; aiSend?: unknown; aiApply?: unknown }
   if (s.aiOpen) return { sel: '[data-t="af:open"]', wantOpen: true }
   if (s.aiClose) return { sel: '[data-t="af:close"]' }
-  if (s.aiSend !== undefined || str(s.ai?.user)) return { sel: '.cd-input' }
+  if (s.aiSend !== undefined || str(s.ai?.user)) return { sel: SEND, send: true }
   if (str(s.aiApply)) return { sel: '[data-t^="af:apply:"]' }
   if (typeof s.ai?.choose === 'number') return { sel: '.ask.pending [data-opt]', nth: s.ai.choose }
   const click = str(s.click) ?? str(s.base?.click)
@@ -104,10 +129,14 @@ export function createCursor(root: HTMLElement, scopes: () => ParentNode[]): { u
   let el: HTMLElement | null = null
   let aimed = ''
   let pressed = ''
+  /** 送出鈕:看過「等待中」的那一下、按下去的時間(游標從按下起再留一下) */
+  let waited = ''
+  let sentAt = 0
   const clear = (): void => {
     el?.remove()
     el = null
-    aimed = pressed = ''
+    aimed = pressed = waited = ''
+    sentAt = 0
   }
   const find = ({ sel, nth = 0 }: Where): HTMLElement | null => {
     const all: HTMLElement[] = []
@@ -124,13 +153,27 @@ export function createCursor(root: HTMLElement, scopes: () => ParentNode[]): { u
       if (!plan) return clear()
       const clicks = clicksOf(plan)
       // 還沒到的下一下(快到了才移過去);剛點完的那一下留著
-      const last = [...clicks].reverse().find((c) => c.at <= clock && clock - c.at <= LINGER)
-      const due = last && pressed !== last.key && clock - last.at < 400 ? last : null
+      const latest = [...clicks].reverse().find((c) => c.at <= clock)
+      // 送出鈕:游標停在上面等演員打完字,按鈕被按下的那一刻才點
+      const unsent = latest?.where.send && pressed !== latest.key ? latest : null
+      const state = unsent ? (find(unsent.where)?.getAttribute('data-sending') ?? null) : null
+      const sending = unsent && sendAims(aimed === unsent.key, clock - unsent.at, state) ? unsent : null
+      const since = latest ? clock - (latest.where.send && pressed === latest.key ? Math.max(latest.at, sentAt) : latest.at) : 0
+      const last = latest && (sending || (since >= 0 && since <= LINGER)) ? latest : undefined
+      let due = last && !last.where.send && pressed !== last.key && clock - last.at < 400 ? last : null
       // 上一下按完、畫面反應出來(面板打開)之後,才往下一個地方移
-      const next = last && clock - last.at < SETTLE ? undefined : clicks.find((c) => c.at > clock && c.at - clock <= LEAD)
-      const aim = due ?? next
+      const next = sending || (last && since < SETTLE) ? undefined : clicks.find((c) => c.at > clock && c.at - clock <= LEAD)
+      // 這一下才瞄過去的:先移游標,下一格再看要不要按
+      if (sending && aimed === sending.key) {
+        if (state === 'wait') waited = sending.key
+        if (sendReady(state, waited === sending.key, clock - sending.at)) {
+          due = sending
+          sentAt = clock
+        }
+      }
+      const aim = due ?? sending ?? next
       // 按下之前每次都重新對位:畫面可能還在捲、面板還在滑進來
-      if (aim && (aimed !== aim.key || aim === next)) {
+      if (aim && (aimed !== aim.key || pressed !== aim.key)) {
         const target = find(aim.where)
         // 腳本要打開的 view 學員已經先開了:游標跳過,不演也不把它點關
         const on = target ? (target.getAttribute('aria-expanded') ?? target.getAttribute('aria-selected') ?? target.getAttribute('aria-pressed')) : null

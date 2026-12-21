@@ -1,0 +1,32 @@
+/* 封面 software/1.2「準備工具:安裝 AI 程式助手並設定權限」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  top: 3cqw;
+  left: 16cqw;
+  width: 68cqw;
+  height: auto;
+  overflow: visible;
+}
+
+.shieldBody { fill: #ffd36b; }
+.ask { fill: none; stroke: #0e2b33; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.askDot { fill: #0e2b33; }
+.denyDot { fill: #d94f45; }
+.mark { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; }
+.deny { transform-box: fill-box; transform-origin: center; }
+.allowDot { fill: none; stroke: rgb(255 255 255 / 40%); stroke-width: 2.500; }
+.allowMark {
+  fill: none;
+  stroke: rgb(255 255 255 / 55%);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 動態:盾牌慢漂、拒絕鍵輕按;減少動態時全部靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .shield { animation: float 4.5s ease-in-out infinite; }
+  .deny { animation: press 3.6s ease-in-out infinite; }
+}
+@keyframes float { 50% { transform: translateY(-1.5px); } }
+@keyframes press { 0%, 40%, 70%, 100% { transform: scale(1); } 55% { transform: scale(1.1); } }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiPropsOf, applyStep, chatModeOf, claimApply, resultCueOf, dispatchOf, durationOf, initState, inlineAsk, phaseOf, triggersVisible, showsBaseAsk, unsent, type AiAssistantProps } from './model'
+import { aiPropsOf, applyStep, autoApplyOf, chatModeOf, claimApply, resultCueOf, dispatchOf, durationOf, initState, inlineAsk, phaseOf, triggersVisible, showsBaseAsk, unsent, type AiAssistantProps } from './model'
 
 const props = { asks: { hello: { prompt: '你好', reply: [{ say: '嗨' }] }, b: { prompt: 'B', reply: [{ say: 'b' }] } } }
 const withResult = (extra: object = {}): AiAssistantProps =>
@@ -11,7 +11,7 @@ const sent = (p: AiAssistantProps) => applyStep(initState(p), 'aiSend', { aiSend
 
 describe('ai-assistant model', () => {
   it('props.place 放行四個角落、錯值丟清楚錯誤', () => {
-    for (const place of ['right', 'center', 'bottom-left', 'bottom-right', 'top-left', 'top-right']) expect(() => initState({ ...props, place } as never)).not.toThrow()
+    for (const place of ['right', 'center', 'side', 'bottom-left', 'bottom-right', 'top-left', 'top-right']) expect(() => initState({ ...props, place } as never)).not.toThrow()
     expect(() => initState({ ...props, place: 'middle' } as never)).toThrow(/props\.place 要寫.*bottom-left.*middle/)
   })
   it('asksOn 限定可列清單', () => {
@@ -52,6 +52,20 @@ describe('ai-assistant model', () => {
       expect(auto.ready).toBeNull()
       expect(() => applyStep(auto, 'aiApply', { aiApply: 'fix' })).not.toThrow()
       expect(unsent(auto)).toEqual(['fix'])
+    })
+    it('autoApply:點建議句、按送出鈕(輸入框已帶入)都接著套用;沒寫 autoApply 不接', () => {
+      const auto = withResult({ autoApply: true })
+      expect(autoApplyOf({ aiSend: 'fix' }, sent(auto))).toBe('fix')
+      const opened = applyStep(initState(auto), 'aiOpen', { aiOpen: 'fix' })
+      expect(autoApplyOf({ aiSend: true }, applyStep(opened, 'aiSend', { aiSend: true, auto: true }))).toBe('fix')
+      expect(autoApplyOf({ aiSend: true }, sent(withResult()))).toBeNull()
+      expect(autoApplyOf({ aiOpen: true }, sent(auto))).toBeNull()
+    })
+    it('follow:要搭配 autoApply,只放 ai 與 aiClose', () => {
+      const follow = [{ ai: { say: '通過' } }, { aiClose: true }]
+      expect(() => initState(withResult({ autoApply: true, follow }))).not.toThrow()
+      expect(() => initState(withResult({ follow }))).toThrow(/autoApply/)
+      expect(() => initState(withResult({ autoApply: true, follow: [{ aiSend: 'fix' }] }))).toThrow(/follow/)
     })
     it('確認卡拒絕就沒有套用鈕', () => {
       const p = { asks: { a: { prompt: 'p', reply: [{ ask: '可以嗎', options: ['不要', '好'] }], result: [{ on: 'x', go: 1 }] } } } as never

@@ -612,6 +612,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     }
 
     let lastLog = ''
+    /** 送出鈕上的 data-sending 是不是這裡標的 */
+    let markedTyping = false
     let popHtml = ''
     // card:對話區的內容或高度一變就貼到最新(輸入框長高、建議按鈕出現、面板剛打開時,畫面不一定會重畫);
     // 學員自己往上捲著看就不拉,捲回底部或有新輸出時再跟上
@@ -830,6 +832,14 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         kit.setIf(el.placeholder, 'text', typed || draft ? '' : (view.hint ?? hintText))
         el.caret.className = `cd-caret${typing && kit.blink(ms) ? '' : ' off'}`
         el.send.classList.toggle('on', !!(typed || draft))
+        // 示範游標(studio/interactive/cursor.ts):字還在打時停在送出鈕上等。只動自己標的(ai-assistant 借這個畫面時標的不碰)
+        if (typing && typed) {
+          el.send.dataset.sending = 'wait'
+          markedTyping = true
+        } else if (markedTyping) {
+          delete el.send.dataset.sending
+          markedTyping = false
+        }
         const shown = view.mode ?? mode
         kit.setIf(el.modeName, 'text', MODES[shown] || shown)
         el.mode.className = `chip cd-mode ${shown}`

@@ -1,0 +1,39 @@
+/* 封面 software/1.1「為什麼不用學寫程式,也能做出軟體」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+/* 以前:亂線 */
+.knot, .strand { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.knot { stroke: #ff8f70; stroke-width: 0.550; opacity: 0.900; }
+.strand { stroke: #ff9f7d; stroke-width: 0.800; opacity: 0.750; }
+.shard { fill: #ffb27d; opacity: 0.850; }
+
+/* 現在:順線(漸層顏色寫在元件裡,id 每份不同) */
+.flow { fill: none; stroke-width: 0.900; stroke-linecap: round; }
+.pulse { fill: none; stroke: #fff; stroke-width: 1.200; stroke-linecap: round; stroke-dasharray: 6 194; opacity: 0; }
+.ring { fill: none; stroke: rgb(215 255 247 / 55%); stroke-width: 0.350; }
+.ringFar { fill: none; stroke: rgb(215 255 247 / 22%); stroke-width: 0.300; }
+.core { fill: #fffbea; }
+.mid { stroke: rgb(255 255 255 / 30%); stroke-width: 0.300; }
+
+.before, .now { font-size: 4.800px; font-weight: 800; letter-spacing: 0.200em; }
+.before { fill: #ffc4ae; }
+.now { fill: #b9f4ea; }
+
+.tangle, .heat, .aura { transform-box: fill-box; transform-origin: center; }
+
+/* 動態:亂線微顫、光點呼吸、弧線上有光流過;減少動態時全部靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .tangle { animation: jitter 2.4s ease-in-out infinite; }
+  .heat { animation: breathe 3s ease-in-out infinite; }
+  .aura { animation: breathe 5s ease-in-out infinite; }
+  .pulse { opacity: 0.9; animation: travel 4s ease-in-out infinite; }
+}
+@keyframes jitter { 25% { transform: rotate(1.2deg); } 75% { transform: rotate(-1.2deg); } }
+@keyframes breathe { 50% { transform: scale(1.07); } }
+@keyframes travel { from { stroke-dashoffset: 6; } to { stroke-dashoffset: -100; } }

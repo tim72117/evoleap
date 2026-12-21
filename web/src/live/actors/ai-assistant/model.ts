@@ -33,6 +33,11 @@ export interface Ask {
   look?: string
   /** true:學員送出、回覆演完後自動套用(不顯示套用鈕;要有 result;可重複問)。腳本自己寫 { "aiApply": "<代號>" } */
   autoApply?: boolean
+  /**
+   * 學員自己做的這一輪,自動套用之後接著演的對話:{ "ai": <一則> } 或 { "aiClose": true }(要有 autoApply)。
+   * 只在學員操作時接;腳本播放的那條路照樣由腳本自己寫 ai / aiClose。
+   */
+  follow?: ({ ai: ReplyStep } | { aiClose: true })[]
 }
 /** result 的一項:on 是目標演員代號,其餘欄位是那位演員的動作 */
 export type ResultItem = { on: string } & Record<string, unknown>
@@ -64,7 +69,7 @@ export function inlineAsk(from: string, d: BaseAsk, asks: Record<string, Ask> = 
 }
 
 /** 面板位置:right/center = 原本的靠右/置中;其餘四個 = 浮動小視窗貼該角落(無拖移,只由腳本指定) */
-export const AI_PLACES = ['right', 'center', 'bottom-left', 'bottom-right', 'top-left', 'top-right'] as const
+export const AI_PLACES = ['right', 'center', 'side', 'bottom-left', 'bottom-right', 'top-left', 'top-right'] as const
 export type AiPlace = (typeof AI_PLACES)[number]
 
 export interface AiAssistantProps {
@@ -151,6 +156,11 @@ export function initState(props: AiAssistantProps): AiState {
     for (const r of a.reply ?? []) if (!REPLY_KINDS.includes(chatKindOf(r) ?? '')) fail(`asks.${id}.reply 只能是 ${REPLY_KINDS.join('、')}`)
     if (a.result !== undefined) checkResult(id, a.result)
     if (a.autoApply && !a.result?.length) fail(`asks.${id}.autoApply 要有 result`)
+    if (a.follow !== undefined) {
+      if (!a.autoApply) fail(`asks.${id}.follow 要搭配 autoApply`)
+      const ok = (f: object): boolean => ('ai' in f ? REPLY_KINDS.includes(chatKindOf(f.ai as ReplyStep) ?? '') : 'aiClose' in f)
+      if (!Array.isArray(a.follow) || !a.follow.every((f) => !!f && typeof f === 'object' && ok(f))) fail(`asks.${id}.follow 每項要是 { "ai": <一則回覆> } 或 { "aiClose": true }`)
+    }
     if ((a.resultLabel !== undefined || a.resultCue !== undefined) && !a.result?.length) fail(`asks.${id} 寫了 resultLabel/resultCue 要有 result`)
     if (a.look !== undefined && !Object.hasOwn(looks ?? {}, a.look)) fail(`asks.${id}.look「${a.look}」不在 ai.looks 裡`)
   }
@@ -369,6 +379,16 @@ export function resultCueOf(st: AiState, told: number | null, applying: boolean)
   if (st.applySeq < told) return { seq: st.applySeq }
   if (st.applySeq === told || applying) return { seq: applying ? told : st.applySeq }
   return { seq: st.applySeq, cue: st.lastApply ? st.asks[st.lastApply]?.resultCue : undefined }
+}
+
+/**
+ * 學員做的這一步(送出或按確認卡)之後要不要接著自動套用:回要套用的提示詞代號,不用就是 null。
+ * after 是做完這一步的狀態。送出鈕送的是 aiSend: true(輸入框裡已帶入),代號看 after.flow。
+ */
+export function autoApplyOf(step: Step, after: AiState): string | null {
+  const flow = after.flow
+  const id = 'aiSend' in step ? (typeof step.aiSend === 'string' ? step.aiSend : flow) : 'aiChoose' in step ? flow : null
+  return id && flow === id && after.asks[id]?.autoApply && !asking(after) && !after.queue.length ? id : null
 }
 
 /** 連點套用:同一句在畫面還沒更新(applySeq 沒變)前只讓第一次通過;記下的超過 ttl 毫秒就當排隊失敗、放行 */

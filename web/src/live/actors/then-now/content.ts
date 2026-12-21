@@ -8,7 +8,7 @@ export type Seg = [cls: 't' | 'a' | 'p' | 's' | 'x', text: string]
 export type TestItem = { name: string; ok: boolean; why?: string; /** 沒寫的是不開畫面的測試 */ at?: string }
 export type TestFix = { file: string; how: string; before: readonly string[]; remove: string; add: readonly string[]; after: readonly string[]; done: string }
 export type TestRun = { how: string; items: readonly TestItem[]; summary: string; each: number; stopOnFail?: boolean; fix?: TestFix }
-export type Chunk = { name: string; lines: readonly string[]; tests?: TestRun; /** 這段測試在 VS Code 面板(editor 的 terminal)裡跑,左邊不畫測試區、也不畫「下一步」(按鈕在面板裡) */ tool?: boolean; ms?: number; edits?: boolean; chat?: ChatStage }
+export type Chunk = { name: string; lines: readonly string[]; tests?: TestRun; /** 這段測試在 VS Code 面板(editor 的 terminal)裡跑,左邊不畫測試區 */ tool?: boolean; ms?: number; edits?: boolean; chat?: ChatStage }
 
 /** 預覽:用共通的 browser 演員顯示網頁素材(src/content/live/<課程>/site/<版本>/),這裡只寫「什麼時候顯示哪一個版本」 */
 export interface PreviewProps {
@@ -44,10 +44,6 @@ export interface WriteProps {
   hand: HandProps
   /** "tool":以前手寫程式那一段的編輯器由舞台上獨立的 editor 演員(VS Code 風格)畫,這裡只留預覽;測試那幾段仍用左邊工作區。沒寫就自己畫編輯器(原本的樣子) */
   editor?: 'tool'
-  /** 互動模式(學員自己按):「後來」裡由 AI 面板推進的段(從 1 數起),這幾段不出現「下一步」按鈕 */
-  viaAi?: number[]
-  /** 互動模式的互動點代號:學員按完某一段(依序)或換時代之後,通知播放器往下一個互動點;空字串 = 不通知 */
-  cues?: { then: string[]; frame: string[]; turn: { frame?: string; now?: string } }
 }
 export interface FixProps {
   file: string
@@ -60,8 +56,6 @@ export interface FixProps {
   /** 沒寫錯的行被檢查時的說明(行號 → 字);bugLine 本身用 text.noteFound */
   looks: Record<number, string>
   page: PreviewProps
-  /** 「現在」AI 做的幾件事(進度列) */
-  aiSteps: string[]
 }
 /** 「後來」在 then-now 這一側(編輯器與預覽)要的資料;聊天內容本身由腳本的 ai 步驟與 ai-assistant 的展示員 claude-desktop(Chat 分頁)演出 */
 export interface ChatProps {
@@ -91,28 +85,27 @@ export interface TallyProps {
 }
 export interface ThenNowProps {
   task: 'fix' | 'write'
-  /** 登場設定:「現在」可以說的話;want 要在預覽的 wants 裡有 */
-  asks: { text: string; want: string }[]
   /** 畫面上的所有字句(鍵名見 INTERFACE.md) */
   text: Record<string, string>
   tour?: boolean
+  /** true:不內嵌預覽,網頁版本與測試游標改用訊號交給舞台上獨立的 browser 演員(見 INTERFACE.md) */
+  externalPreview?: boolean
   fix?: FixProps
   write?: WriteProps & { preview: PreviewProps; chat: ChatProps; minutes: { then: number[]; frame: number[]; now: number[] } }
   tally: TallyProps
   agent?: AgentProps
 }
 export interface AgentProps {
-  steps: string[]
   first: TestRun
   again: TestRun
-  t?: Partial<{ run1: number; fix: number; run2: number; ticks: number[]; total: number }>
+  t?: Partial<{ run1: number; fix: number; run2: number; total: number }>
 }
 
 const TEXT_KEYS = [
-  'tabThen', 'tabNow', 'noteNow', 'noteMade', 'noteTold', 'sayFile', 'sayHint', 'send', 'agentName', 'blank', 'meterSay', 'timeMin', 'timeHour', 'timeHourMin',
+  'tabThen', 'tabNow', 'noteMade', 'noteTold', 'blank', 'meterSay', 'timeMin', 'timeHour', 'timeHourMin',
 ] as const
-const FIX_KEYS = ['noteStart', 'noteFound', 'noteFixed', 'noteWrong', 'keysLabel', 'keyAria', 'next', 'meterCheck', 'meterTry', 'meterCode'] as const
-const WRITE_KEYS = ['tabFrame', 'noteWrite', 'noteSay', 'noteFrame', 'noteDone', 'noteFail', 'noteFrameFail', 'fileTests', 'fileFix', 'pressNext'] as const
+const FIX_KEYS = ['noteNow', 'noteStart', 'noteFound', 'noteFixed', 'noteWrong', 'keysLabel', 'keyAria', 'next', 'meterCheck', 'meterTry', 'meterCode'] as const
+const WRITE_KEYS = ['tabFrame', 'noteWrite', 'noteSay', 'noteFrame', 'noteDone', 'noteFail', 'noteFrameFail', 'fileTests', 'fileFix'] as const
 const CHAT_UI = ['file', 'save', 'saved', 'open', 'refresh', 'blankFile'] as const
 
 function need(cond: unknown, msg: string): asserts cond {
@@ -130,12 +123,11 @@ export function contentOf(props: ThenNowProps): Content {
   const keys = [...TEXT_KEYS, ...(props.task === 'fix' ? FIX_KEYS : WRITE_KEYS)]
   for (const k of keys) need(typeof props.text[k] === 'string', `text.${k} 缺少`)
   need(props.tally?.then && props.tally.now && typeof props.tally.symbolChars === 'string' && props.tally.stepsLabel && props.tally.stepsUnit, 'tally 要有 symbolChars、stepsLabel、stepsUnit、then、now')
-  need(Array.isArray(props.asks), 'asks 要寫(可以是空陣列)')
   let preview: PreviewProps
   let chunks: Record<Era, Chunk[]> = { then: [], frame: [] }
   if (props.task === 'fix') {
     const f = props.fix
-    need(f && f.code?.length && Number.isInteger(f.bugLine) && f.right && f.keys && f.looks && f.page && f.aiSteps && f.file, 'task 是 fix 要寫 fix(file、code、bugLine、right、keys、looks、page、aiSteps)')
+    need(f && f.code?.length && Number.isInteger(f.bugLine) && f.right && f.keys && f.looks && f.page && f.file, 'task 是 fix 要寫 fix(file、code、bugLine、right、keys、looks、page)')
     need(Object.values(f.keys).includes(f.right), 'fix.keys 裡要有 fix.right')
     preview = f.page
   } else {
@@ -152,6 +144,5 @@ export function contentOf(props: ThenNowProps): Content {
   need(preview.maxWidth === undefined || (typeof preview.maxWidth === 'number' && preview.maxWidth > 0), 'preview.maxWidth 要是大於 0 的數字(像素)')
   const wantNames = Object.keys(preview.wants)
   need(preview.url && preview.steps?.length && preview.wants, 'preview 要有 url、steps、wants')
-  for (const a of props.asks) need(a?.text && wantNames.includes(a.want), `asks 的每一項要寫 text 與 want(${wantNames.join('、')})`)
   return { ...props, chunks, wantNames, preview }
 }

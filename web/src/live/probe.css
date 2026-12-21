@@ -1,0 +1,19 @@
+/* 畫面測試的框與游標(probe.ts) */
+.lp-probe { position: absolute; z-index: 3; box-sizing: border-box; border: 2px dashed #4f6bed; border-radius: 0.5em; background: rgb(79 107 237 / 10%); pointer-events: none; }
+.lp-probe[hidden] { display: none; }
+.lp-probe[data-s="pass"] { border: 3px solid #2f8a45; background: rgb(47 138 69 / 12%); }
+.lp-probe[data-s="fail"] { border: 3px solid #c4372a; background: rgb(196 55 42 / 14%); }
+.lp-pointer { position: absolute; left: 62%; top: 50%; width: 1.4em; height: 1.6em; }
+.lp-arrow { position: absolute; inset: 0; background: #1f1e1b; clip-path: polygon(0 0, 0 82%, 24% 63%, 42% 100%, 58% 92%, 40% 57%, 72% 57%); filter: drop-shadow(0 0 2px #fff); }
+.lp-pointer em, .lp-ring { display: none; }
+/* 自動腳本(框架):沒有游標,只用框線指出測到哪裡,瞬間跳到下一個 */
+.lp-probe[data-who="script"] { border-width: 3px; border-radius: 0.25em; background: none; }
+.lp-probe[data-who="script"] .lp-pointer,
+.lp-probe[data-who="script"] .lp-verdict { display: none; }
+/* AI Agent 的測試:游標是一般箭頭(同上),點下去是灰色圓暈;不框選目標,改由 kit.spotlightLayer 蓋灰色半透明遮罩、目標處穿透 */
+.lp-probe[data-who="agent"], .lp-probe[data-who="agent"][data-s] { border: 0; background: none; }
+.lp-probe[data-who="agent"] .lp-verdict { display: none; }
+.lp-probe[data-who="agent"] .lp-ring { display: block; position: absolute; left: -0.9em; top: -0.9em; width: 1.8em; height: 1.8em; border-radius: 50%; background: rgb(0 0 0 / 18%); }
+.lp-verdict { position: absolute; right: -0.5em; top: -0.7em; display: grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; color: #fff; font-weight: 700; }
+.lp-probe[data-s="pass"] .lp-verdict { background: #2f8a45; }
+.lp-probe[data-s="fail"] .lp-verdict { background: #c4372a; }
