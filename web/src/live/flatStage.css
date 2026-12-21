@@ -172,5 +172,12 @@
 @container (max-height: 500px) {
   [data-slot="panel"][data-unit] { top: 0.4em; bottom: 0.4em; height: auto; }
 }
+/* 浮動小視窗(AI place: bottom-left/bottom-right/top-left/top-right;無拖移,只由腳本指定):貼角落、不蓋住另一半。
+   權重高於上面的抽屜/矮畫面規則,窄/寬畫面、影片/互動模式都一樣;右側貼 right 時照 panel 邊距,工具列 .st-bar 在安全區外側不被蓋 */
+[data-slot="panel"][data-unit="chat"][data-place*="-"] { --pw: min(85%, 22em); width: var(--pw); height: 48%; min-height: 0; top: auto; bottom: auto; left: auto; right: auto; border-radius: 1.2em; box-shadow: 0 0.3em 1.4em rgb(0 0 0 / 28%); }
+[data-slot="panel"][data-unit="chat"][data-place$="-left"] { left: var(--fs-gap-panel, 1em); }
+[data-slot="panel"][data-unit="chat"][data-place$="-right"] { right: var(--fs-gap-panel, 1em); }
+[data-slot="panel"][data-unit="chat"][data-place^="bottom-"] { bottom: 0.5em; }
+[data-slot="panel"][data-unit="chat"][data-place^="top-"] { top: 0.5em; }
 
 [data-layer] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }

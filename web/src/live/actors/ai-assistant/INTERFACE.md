@@ -14,7 +14,7 @@ AI 助手的「流程」:對話面板、建議提問、送出、回覆演到哪�
 | `presenter` | 展示員:`claude`(預設)、`gemini`,或用 `registerPresenter` 登記的自訂名稱(第 6 節) |
 | `ai` | `button` 是工具列按鈕的字;`looks` 是具名外觀 `{ 名稱: 覆蓋 ai 的 props }`(`chat: true` = 聊天模式);其餘交給展示員(claude:title、folder、branch、mode、model、dark、labels、cps…) |
 | `asks` | `{ 代號: { prompt, label?, reply?, when?, cue?, result?, resultLabel?, resultCue?, look?, autoApply? } }` 建議提問;`reply` 是共通回覆詞彙(thinking、say、tool、edit、todos、ask、choose、mode) |
-| `place` | `"right"`(預設)或 `"center"`:面板水平位置 |
+| `place` | `"right"`(預設)、`"center"`:面板水平位置;`"bottom-left"`、`"bottom-right"`、`"top-left"`、`"top-right"`:**浮動小視窗**貼該角落(寬 `min(85%, 22em)`、高約 48%,留 `--fs-gap-panel` 邊距,不蓋住另一半;手機與寬畫面都適用,影片與互動模式都生效)。只由腳本指定,**不能拖移**;不寫 = 行為不變(手機仍是底部抽屜)。例:`"props": { "place": "bottom-left" }` |
 
 `asks.<代號>` 的結果與外觀欄位:
 

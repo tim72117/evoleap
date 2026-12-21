@@ -1,14 +1,21 @@
-/* 段落進度(PhaseBar.tsx):一整排,中間一顆分段膠囊 */
-.row { position: absolute; top: var(--phase-top, 56px); left: 0; right: 0; z-index: 2; display: flex; justify-content: center; padding: 0 12px; }
-.capsule { display: flex; width: min(880px, 100%); margin: 0; box-sizing: border-box; height: var(--phase-h, 35.5px); padding: 2px; gap: 3px; list-style: none; border-radius: 999px; background: #fffefc; border: 1px solid #e2ddd0; box-shadow: 0 2px 10px rgb(0 0 0 / 10%); }
-.capsule li { flex: 1 1 0; min-width: 0; display: flex; }
-.capsule button { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #6f6c64; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+/* 段落進度(PhaseBar.tsx):浮在舞台上的一顆膠囊,只展開目前那一段,其餘縮成數字;hover/聚焦才全展開 */
+.row { pointer-events: none; position: absolute; top: var(--phase-top, 56px); left: 0; right: 0; z-index: 2; display: flex; justify-content: center; padding: 0 12px; }
+.capsule { pointer-events: auto; display: flex; width: auto; max-width: min(880px, 100%); margin: 0; box-sizing: border-box; height: var(--phase-h, 35.5px); padding: 2px; gap: 3px; list-style: none; border-radius: 999px; background: #fffefc; border: 1px solid #e2ddd0; box-shadow: 0 2px 10px rgb(0 0 0 / 10%); }
+.capsule li { flex: none; min-width: 0; display: flex; }
+.capsule li:has(button[aria-current]) { flex: 0 1 auto; min-width: 0; }
+.capsule button { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 6px; border: 0; border-radius: 999px; background: transparent; color: #6f6c64; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .capsule button:hover { background: #efebe0; }
 .capsule button:focus-visible { outline: 3px solid #2563c9; outline-offset: 1px; }
 .capsule button[aria-current] { background: #1f1e1b; color: #fffdf8; }
 .num { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; }
 .done .num { background: #d97757; border-color: #d97757; color: #fff; }
-.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0; opacity: 0; transition: max-width .2s ease, opacity .2s ease; }
+.capsule button[aria-current] .label,
+.capsule:hover .label,
+.capsule:focus-within .label { max-width: 16em; opacity: 1; }
+.capsule button[aria-current] { padding: 0 12px; }
+.capsule:hover button, .capsule:focus-within button { padding: 0 10px; }
+@media (prefers-reduced-motion: reduce) { .label { transition: none; } }
 @media (prefers-color-scheme: dark) {
   .capsule { background: #22211d; border-color: #45433c; }
   .capsule button { color: #c9c6ba; }

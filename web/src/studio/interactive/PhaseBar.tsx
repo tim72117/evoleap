@@ -1,4 +1,4 @@
-// 頂列下方的段落進度:腳本宣告 phases([{ label, from: 互動點 id }])的課才有。顯示目前在哪一段,點了跳到那一段的開頭。
+// 頂列下方的段落進度:腳本宣告 phases([{ label, from: 互動點 id }])的課才有。浮在舞台上,只展開目前那一段、其餘縮成數字;游標移上去或鍵盤聚焦才全部展開,點了跳到那一段的開頭。
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import styles from './PhaseBar.module.css'
 
@@ -9,7 +9,7 @@ export const phaseAt = (phases: readonly PhaseAt[], t: number): number => Math.m
 
 export function PhaseBar({ page, phases, now, onPick }: { page: RefObject<HTMLDivElement | null>; phases: readonly PhaseAt[]; now: number; onPick: (at: number) => void }) {
   const ref = useRef<HTMLElement>(null)
-  // 排在標題列與右上角按鈕下面(手機上右上角是上下排,高度不固定,所以用量的);舞台依 --phase-bottom 往下讓(InteractiveScenePage.module.css 的 .phased)
+  // 排在標題列與右上角按鈕下面(手機上右上角是上下排,高度不固定,所以用量的);浮動不佔版面:舞台只讓到標題列下緣(--phase-bottom),進度膠囊疊在舞台上方(InteractiveScenePage.module.css 的 .phased)
   useLayoutEffect(() => {
     const root = page.current
     const bar = ref.current
@@ -19,7 +19,7 @@ export function PhaseBar({ page, phases, now, onPick }: { page: RefObject<HTMLDi
       const from = root.getBoundingClientRect().top
       const top = Math.max(0, ...above.map((el) => el.getBoundingClientRect().bottom - from)) + 6
       root.style.setProperty('--phase-top', `${Math.round(top)}px`)
-      root.style.setProperty('--phase-bottom', `${Math.round(top + bar.offsetHeight + 4)}px`)
+      root.style.setProperty('--phase-bottom', `${Math.round(top - 2)}px`)
     }
     const observer = new ResizeObserver(place)
     for (const el of [root, bar, ...above]) observer.observe(el)
@@ -32,7 +32,7 @@ export function PhaseBar({ page, phases, now, onPick }: { page: RefObject<HTMLDi
       <ol className={styles.capsule}>
         {phases.map((p, i) => (
           <li key={p.label}>
-            <button type="button" className={i < current ? styles.done : undefined} aria-current={i === current ? 'step' : undefined} onClick={() => onPick(p.at)}>
+            <button type="button" className={i < current ? styles.done : undefined} title={p.label} aria-current={i === current ? 'step' : undefined} onClick={() => onPick(p.at)}>
               <span className={styles.num} aria-hidden="true">{i + 1}</span>
               <span className={styles.label}>{p.label}</span>
             </button>

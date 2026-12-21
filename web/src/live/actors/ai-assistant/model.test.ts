@@ -10,6 +10,10 @@ const withResult = (extra: object = {}): AiAssistantProps =>
 const sent = (p: AiAssistantProps) => applyStep(initState(p), 'aiSend', { aiSend: 'fix', auto: true })
 
 describe('ai-assistant model', () => {
+  it('props.place 放行四個角落、錯值丟清楚錯誤', () => {
+    for (const place of ['right', 'center', 'bottom-left', 'bottom-right', 'top-left', 'top-right']) expect(() => initState({ ...props, place } as never)).not.toThrow()
+    expect(() => initState({ ...props, place: 'middle' } as never)).toThrow(/props\.place 要寫.*bottom-left.*middle/)
+  })
   it('asksOn 限定可列清單', () => {
     const s1 = applyStep(initState(props as never), 'asksOn', { asksOn: ['hello'] } as never)
     expect(unsent(s1)).toEqual(['hello'])

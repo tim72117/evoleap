@@ -403,3 +403,5 @@ script.stage === 'scaled' → false
 **7. 基底保留區(`stageLayout.baseOverlay` + `computeSlots` 的 `overlay`)**:工具列沒佔保留條(腳本 `safeArea.reserve.tools:"none"`)、寬畫面、`layout.rail` 開著、工具列看得到時,它壓在安全區右緣內:`base`、`panel`、`dock` 版位少掉那一條(`slotsOf` 量出來),`rail` 版位就是那一條。工具列藏起來(`layout.toolbar` 為 false / `"used"` 沒用到 / 沒有按鈕)、`layout.rail:false`、窄畫面(rail 本來就浮在 base 上)一律是 0:基底拿到整個空間。**注意**:預設 `reserve.tools:"auto"` 時保留條仍照 7.5「藏起來仍佔位」保留(出現時畫面不縮窄),沒有因為工具列藏起來就把寬度還給基底(要還就寫 `layout.rail:false` 或 `reserve.tools:"none"`);這是對「或工具列隱藏時」的保守解讀,需要使用者確認。
 
 **尚未驗證**:以上全部沒有在瀏覽器裡看過(規則:不開瀏覽器、不做視覺測試)。需要人工看:互斥的淡出與按鈕狀態、窄畫面 AI 面板滑開的時機與手感、`data-st-away` 的 translate/filter 疊在 ai-assistant 面板上的效果、dock 字級過渡、✕ 位置與可點、env-tabs pane 按鈕與 `data-layer` 面板、`base:ask`/`ai:state` 轉發到真的 ai-assistant/env-tabs。
+
+**8. AI 浮動小視窗(`ai-assistant` 的 `props.place` 四個角落)**:`bottom-left`/`bottom-right`/`top-left`/`top-right` 讓聊天面板(`data-slot="panel" data-unit="chat"`,`data-place` 屬性)變成貼角落的小視窗,寬 `min(85%, 22em)`、高 48%、邊距 `--fs-gap-panel`,CSS 在 `flatStage.css` 抽屜/矮畫面規則之後(權重較高),窄畫面與寬畫面都套用,不蓋住另一半。放在 cast 的 props 而不是 `layout.place`,所以互動模式(`data-static`)不會被清掉。**無拖移**:位置只由腳本決定;不寫 `place` 時行為不變(手機底部抽屜、寬畫面靠右)。

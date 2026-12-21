@@ -63,14 +63,18 @@ export function inlineAsk(from: string, d: BaseAsk, asks: Record<string, Ask> = 
   }
 }
 
+/** 面板位置:right/center = 原本的靠右/置中;其餘四個 = 浮動小視窗貼該角落(無拖移,只由腳本指定) */
+export const AI_PLACES = ['right', 'center', 'bottom-left', 'bottom-right', 'top-left', 'top-right'] as const
+export type AiPlace = (typeof AI_PLACES)[number]
+
 export interface AiAssistantProps {
   /** 展示員:怎麼畫對話。沒寫 = claude(Claude 桌面版的卡片) */
   presenter?: string
   /** button 是浮動按鈕的字,其他交給展示員(claude:title、folder、branch、mode、model、dark、labels、cps…) */
   ai?: Record<string, unknown> & { button?: string; /** 具名外觀 { 名稱: 覆蓋 ai 的 props(chat:true 是聊天模式) },腳本用 aiLook 或 asks.<代號>.look 切換 */ looks?: Record<string, Record<string, unknown>> }
   asks?: Record<string, Ask>
-  /** 面板的水平位置:right(預設)靠右;center 水平置中。窄畫面(底部抽屜)不受影響 */
-  place?: 'right' | 'center'
+  /** 面板位置:right(預設)靠右;center 水平置中;四個角落 = 浮動小視窗。沒寫時窄畫面仍是底部抽屜 */
+  place?: AiPlace
 }
 
 export interface AiState {
@@ -138,7 +142,7 @@ function checkResult(id: string, result: unknown): void {
 }
 
 export function initState(props: AiAssistantProps): AiState {
-  if (props.place !== undefined && props.place !== 'right' && props.place !== 'center') fail('props.place 要寫 "right" 或 "center"')
+  if (props.place !== undefined && !(AI_PLACES as readonly string[]).includes(props.place)) fail(`props.place 要寫 ${AI_PLACES.map((p) => `"${p}"`).join('、')} 其中一個(收到 ${JSON.stringify(props.place)})`)
   const asks = props.asks ?? {}
   const looks = props.ai?.looks
   if (looks !== undefined && (!looks || typeof looks !== 'object' || Array.isArray(looks) || !Object.values(looks).every((l) => l && typeof l === 'object'))) fail('ai.looks 要是 { 外觀名稱: { 覆蓋 ai 的 props } }')

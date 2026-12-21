@@ -50,7 +50,7 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
     // 藏著的按鈕:觸發、網頁素材的 data-bw-press="af:ask:代號" 都點它,走一般的自由操作
     const hidden = ['af:send', ...Object.keys(asks).map((id) => `af:ask:${id}`)].map((n) => `<button type="button" hidden tabindex="-1" data-t="${esc(n)}"></button>`).join('')
     root.innerHTML = `${hidden}<div class="aa-wrap" data-slot="frame" data-open="false">
-      <section class="af-panel" data-slot="panel" data-unit="chat"${props.place === 'center' ? ' data-place="center"' : ''} aria-label="AI 對話" data-flow>
+      <section class="af-panel" data-slot="panel" data-unit="chat"${props.place && props.place !== 'right' ? ` data-place="${props.place}"` : ''} aria-label="AI 對話" data-flow>
         <div class="af-chat-host"></div>
         <button type="button" class="af-close" data-t="af:close" aria-label="收合">✕</button>
       </section>
