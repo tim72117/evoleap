@@ -1,6 +1,6 @@
 // 演員 device:薄外層,依「容器寬度」在 mac、ipad、iphone 三種裝置外框之間切換,裡面包覆一位內容演員(寫法與 phone-frame 一致)。
-// 裝置外框不在這裡重寫:iphone 用 phone-frame、ipad 用 ipad 演員,mac 因為現有的 macbook(3D 筆電,沒有放內容的位置)
-// 和 mac-screen(桌面畫面,視窗只放得下 browser 的網頁)都沒辦法包覆任意演員,所以這裡畫一個最小的 Mac 螢幕外框(只有螢幕與底座)。
+// 裝置外框不在這裡重寫:mac 用 mac-screen 的桌面(內容演員放在桌面中央的視窗)、iphone 用 iphone-screen(內容演員是開啟中的 App)、
+// ipad 用 ipad-screen(內容演員是開啟中的 App)。
 //
 // props(登場設定):
 //   actor        被包覆的演員名稱(必填,例如 "browser"、"chat")
@@ -20,6 +20,9 @@ import { ensureActors } from '../lazy'
 import { checkWrapProps, failAs, mountWrapped, wrapApply, wrapCursor, wrapDuration, wrapInit, wrapInterrupts, wrappedNamesOf, type WrapProps, type WrapState, type WrapStep } from '../../wrapActor'
 import { DEVICE_MODES, normalizeBreakpoints, pickDevice, type Breakpoints, type DeviceKind, type DeviceMode } from './layout'
 import { ORIENTATIONS, type IpadOrientation } from '../ipad/layout'
+import { openMacWindow } from '../mac-screen/actor'
+import { openPhoneApp } from '../iphone-screen/actor'
+import { openIpadApp } from '../ipad-screen/actor'
 import './actor.css'
 
 export interface DeviceProps extends WrapProps {
@@ -37,14 +40,22 @@ const WHO = 'device'
 /** 腳本裡所有 device 要包覆的演員 */
 export const wrappedNames = (script: unknown): string[] => wrappedNamesOf(script, WHO)
 
-const MAC_HTML = '<div class="dv-mac"><div class="dv-lid"><div class="dv-screen"><i class="dv-notch" aria-hidden="true"></i><div class="dv-content"></div></div></div><div class="dv-base" aria-hidden="true"><i></i></div></div>'
+/** 各裝置的外框:螢幕演員、它的內容插槽、frame 與 screen 目標的元素 */
+const SHELLS = {
+  mac: { actor: 'mac-screen', slot: openMacWindow, frame: '.ms-body', screen: '.ms-desk' },
+  ipad: { actor: 'ipad-screen', slot: openIpadApp, frame: '.ip-body', screen: '.ip-screen' },
+  iphone: { actor: 'iphone-screen', slot: openPhoneApp, frame: '.ms-body', screen: '.ms-desk' },
+} as const
 
 const actor = defineActor<Kind, DeviceStep, DeviceProps, DeviceState, Target>({
   name: WHO,
   kinds: ['inner'],
   page: true,
   // 三種外框用到的演員都要先載入(依寬度切換時不能等下載)
-  load: (script) => ensureActors([...wrappedNames(script), 'phone-frame', 'ipad'], script),
+  // 外框不給 script:mac-screen 的 load 會多下載 browser,這裡用不到
+  load: async (script) => {
+    await Promise.all([ensureActors(wrappedNames(script), script), ensureActors(['mac-screen', 'ipad-screen', 'iphone-screen'])])
+  },
   interrupts: (step) => wrapInterrupts(step),
   init(props) {
     checkWrapProps(WHO, props)
@@ -67,21 +78,25 @@ const actor = defineActor<Kind, DeviceStep, DeviceProps, DeviceState, Target>({
     const wrapProps: WrapProps = { actor: props.actor, ...(props.props ? { props: props.props } : {}) }
 
     const build = (kind: DeviceKind): ActorInstance<DeviceState> => {
-      // 前一個外框演員在 host 上加過類別與屬性(A-phone-frame、A-ipad、data-orientation),換外框前清乾淨
-      host.className = 'dv-host'
-      host.removeAttribute('data-orientation')
-      host.innerHTML = ''
+      // 外框演員掛在 host 裡新的一層,換裝置時整層丟掉
+      host.innerHTML = '<div class="dv-shell"></div>'
       root.dataset.device = kind
-      if (kind === 'mac') {
-        host.innerHTML = MAC_HTML
-        const lid = host.querySelector<HTMLElement>('.dv-lid')!
-        const screen = host.querySelector<HTMLElement>('.dv-screen')!
-        return mountWrapped(WHO, host.querySelector<HTMLElement>('.dv-content')!, wrapProps, (n) => (n === 'frame' ? lid : n === 'screen' ? screen : null))
+      const spec = SHELLS[kind]
+      const frame = ACTORS[spec.actor]
+      if (!frame) return failAs(WHO, `外框演員「${spec.actor}」還沒載入`)
+      const root2 = host.querySelector<HTMLElement>('.dv-shell')!
+      const shell = frame.mount(root2, kind === 'ipad' ? { ...(props.orientation ? { orientation: props.orientation } : {}), ...(props.homeBar !== undefined ? { homeBar: props.homeBar } : {}) } : {})
+      const inner = mountWrapped(WHO, spec.slot(root2), wrapProps, (n) =>
+        n === 'frame' ? root2.querySelector<HTMLElement>(spec.frame) : n === 'screen' ? root2.querySelector<HTMLElement>(spec.screen) : null,
+      )
+      return {
+        ...inner,
+        render(f, ms) {
+          // 外框沒有自己的動作,永遠畫起始狀態
+          shell.render({ events: [], view: null }, ms)
+          inner.render(f, ms)
+        },
       }
-      const frame = kind === 'ipad' ? ACTORS.ipad : ACTORS['phone-frame']
-      if (!frame) return failAs(WHO, `外框演員「${kind === 'ipad' ? 'ipad' : 'phone-frame'}」還沒載入`)
-      const frameProps = kind === 'ipad' ? { ...wrapProps, ...(props.orientation ? { orientation: props.orientation } : {}), ...(props.homeBar !== undefined ? { homeBar: props.homeBar } : {}) } : wrapProps
-      return frame.mount(host, frameProps) as ActorInstance<DeviceState>
     }
 
     // 量不到寬度(root 還沒掛上、display:none,clientWidth 為 0)時不猜:第一次先畫 mac,之後維持目前的裝置,等量得到再依寬度切換

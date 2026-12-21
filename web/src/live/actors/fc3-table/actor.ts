@@ -3,6 +3,7 @@
 // 規格見 ../../README.md「演員」(2A.1)、「動作要是操作」(2A.4)、「init/apply」(2A.5)。
 //
 // props(登場設定,只描述起始狀態):
+//   aligned  true:當比較表用(各列欄寬對齊、長字換行)
 //   title    左上角的標題(選用)
 //   tables   資料表(依序由左到右排):[{ "name": "members", "label": "會員", "key": "id", "cols": ["id", "name", "email"], "rows": [[1, "小安", "an@example.com"]] }]
 //            label 選用(表名旁的中文說明);key 是主鍵欄位(標 PK)
@@ -72,6 +73,8 @@ interface TableProps {
   title?: string
   tables?: { name: string; label?: string; key?: string; cols: string[]; rows?: Val[][] }[]
   links?: [string, string][]
+  /** true:當一般的比較表用——各列欄寬對齊、字可換行(不寫是原本的資料表樣子) */
+  aligned?: boolean
 }
 interface TableState {
   tables: Tbl[]
@@ -231,6 +234,7 @@ const actor = defineActor<TableKind, TableStep, TableProps, TableState, TableTar
 
   mount(root, props) {
     root.classList.add('A-fc3-table')
+    if (props.aligned) root.classList.add('aligned')
     root.innerHTML =
       `<div class="tb-board">${props.title ? `<div class="tb-title">${kit.esc(props.title)}</div>` : ''}` +
       `<div class="tb-sql"><span class="tb-sql-k">SQL</span><code></code></div>` +

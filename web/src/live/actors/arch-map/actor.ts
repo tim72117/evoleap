@@ -33,6 +33,9 @@
 //   舞台的 show / hide 也可以順便帶一個動作。
 //
 // 目標(腳本裡寫成「演員代號:目標」):window、node:<id>、link:<from>><to>、packet(正在送的封包;沒在送時量不到)
+//
+// 這個檔案的 diagram.mount 是全部架構圖共用的畫面:fc3-flow 把自己的狀態換成 DiagramState 交給它畫。
+// 線旁標籤、自訂圖示、狀態文字、紀錄欄、直線、虛線、剪線這些只有組合方用得到,不在 arch-map 的腳本介面裡。
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
 import './actor.css'
@@ -81,7 +84,8 @@ interface LinkDef {
   from: string
   to: string
   label?: string
-  route?: 'hv' | 'vh'
+  /** line:兩端直接拉直線(只給 mountDiagram 的呼叫端用) */
+  route?: 'hv' | 'vh' | 'line'
   hidden?: boolean
 }
 interface MapProps {
@@ -115,23 +119,68 @@ type MapStep = CommonStepFields & {
   payload?: Payload
 }
 
+/** 畫面上可用的色調:腳本寫得到的 Tone,加上流程圖的 req(請求)、key(金鑰)、data(資料) */
+export type PaintTone = Tone | 'req' | 'key' | 'data'
+// 以下標「選填」的欄位 arch-map 自己不會設,是給組合這張圖的演員(fc3-flow)用的
 interface NodeSt {
   shown: boolean
-  tone: Tone
+  tone: PaintTone
   badge: string
   sub: string
   screen: string
   mode: Mode
+  /** 選填:換掉節點名稱 */
+  label?: string
+  /** 選填:flat 卡片上的線條圖示(48×48 座標的 SVG 內容),取代 art 的圖示 */
+  icon?: string
+  /** 選填:名稱下方的狀態文字 */
+  status?: string
+  statusOp?: number
 }
 interface LinkSt {
   shown: boolean
   blocked: boolean
   label: string
+  /** 選填(flat):目前畫出的比例 0–1、正在剪斷(變紅)、虛線 */
+  draw?: number
+  cut?: boolean
+  dashed?: boolean
 }
-interface MapState {
+/** 線旁的標籤(送達後留下):放在行進方向的左手邊 */
+export interface DiagramTag {
+  key: string
+  from: string
+  to: string
+  label: string
+  tone: PaintTone
+  op: number
+}
+export interface DiagramState {
   zones: Record<string, { shown: boolean }>
   nodes: Record<string, NodeSt>
   links: Record<string, LinkSt>
+  /** 選填:節點、連線會增減時,每一格給目前的清單(沒給就用 props) */
+  defs?: NodeDef[]
+  linkDefs?: LinkDef[]
+  tags?: DiagramTag[]
+}
+type MapState = DiagramState
+export interface DiagramView {
+  ev: { kind: string; step: object; local: number } | null
+  state: DiagramState
+  prev: DiagramState
+}
+export type { MapProps as DiagramProps, NodeDef as DiagramNodeDef, LinkDef as DiagramLinkDef, MapStep as DiagramStep, Tint as DiagramTint, Art as DiagramArt }
+export interface DiagramOptions {
+  /** false:連線不畫箭頭 */
+  arrows?: boolean
+  /** 節點依內容留在畫布內,狀態文字與線旁標籤依間距換行 */
+  fit?: boolean
+  /** 右側(直式在下方)紀錄欄:內容由呼叫端填進回傳的 log 元素 */
+  log?: string
+  /** 標題與紀錄欄另外加上的 class(組合的演員用來對應自己的 parts) */
+  titleClass?: string
+  logClass?: string
 }
 type MapTarget = 'window' | 'packet' | `node:${string}` | `link:${string}`
 
@@ -159,7 +208,29 @@ const MAX_SCALE = 0.5
 /** 整張圖的最大寬高(CSS px),超過就置中留白 */
 const MAX_WIDTH = 960
 const MAX_HEIGHT = 600
-const COLOR: Record<Tone, string> = { idle: '#8a96a8', on: '#2f6fd6', ok: '#2e9a5b', bad: '#d2453a', warn: '#d99a1c', dim: '#c4c9d0' }
+const COLOR: Record<PaintTone, string> = { idle: '#8a96a8', on: '#2f6fd6', ok: '#2e9a5b', bad: '#d2453a', warn: '#d99a1c', dim: '#c4c9d0', req: '#2f6fd6', key: '#7c3aed', data: '#0d9488' }
+/** 估文字寬(設計單位):全形算一個字寬,其餘算 0.6 */
+const textW = (s: string, size: number): number => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? size : size * 0.6), 0)
+/** 依寬度換行:優先斷在空白或標點後,斷不了就逐字 */
+function wrap(s: string, size: number, max: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of s.match(/[^\s　-鿿＀-￯\/.?&=_-]+[\/.?&=_-]?|\s+|./gu) ?? []) {
+    if (textW(line + word, size) <= max) line += word
+    else {
+      if (line.trim()) lines.push(line.trim())
+      line = word
+      while (textW(line, size) > max && [...line].length > 1) {
+        let n = [...line].length - 1
+        while (n > 1 && textW([...line].slice(0, n).join(''), size) > max) n--
+        lines.push([...line].slice(0, n).join(''))
+        line = [...line].slice(n).join('')
+      }
+    }
+  }
+  if (line.trim()) lines.push(line.trim())
+  return lines
+}
 /** 各種圖的外框半徑(用來把連線停在節點外面、擺標籤) */
 const RADIUS: Record<Art, [number, number]> = { computer: [165, 140], phone: [95, 150], server: [120, 140], cloud: [190, 125] }
 
@@ -309,7 +380,7 @@ function cloudSvg(): string {
   )
 }
 
-function packetSvg(payload: Payload, tone: Tone): string {
+function packetSvg(payload: Payload, tone: PaintTone): string {
   const c = COLOR[tone]
   if (payload === 'page')
     return (
@@ -427,19 +498,22 @@ function iconSvg(art: Art): string {
   }
 }
 
-function cardSvg(art: Art, tint: Tint): string {
+function cardSvg(art: Art, tint: Tint, icon?: string, stroke?: string): string {
   const [hw, hh] = CARD[art]
   const [a, b] = TINT[tint]
+  const glyph = icon === undefined
+    ? `<g transform="scale(1.1)">${iconSvg(art)}</g>`
+    : `<g transform="scale(2) translate(-24 -24)" fill="none" stroke="${stroke ?? INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${icon}</g>`
   return (
-    `<rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" rx="30" fill="url(#am-tint-${tint})" stroke="${LINE}" stroke-width="3" filter="url(#am-card)"/>` +
+    `<rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" rx="30" fill="url(#am-tint-${tint})" stroke="${stroke ?? LINE}" stroke-width="${stroke ? 6 : 3}" filter="url(#am-card)"/>` +
     `<rect x="${-hw + 7}" y="${-hh + 7}" width="${hw * 2 - 14}" height="${hh * 2 - 14}" rx="24" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="2.5"/>` +
-    `<g transform="scale(1.1)">${iconSvg(art)}</g>` +
+    glyph +
     `<defs><linearGradient id="am-tint-${tint}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
   )
 }
 
 /** 平面風格的封包:帶光暈的圓點 / 小箱子 / 小文件 */
-function flatPacketSvg(payload: Payload, tone: Tone): string {
+function flatPacketSvg(payload: Payload, tone: PaintTone): string {
   const c = COLOR[tone]
   if (payload === 'page')
     return `<circle r="30" fill="${c}" opacity="0.18" filter="url(#am-glow)"/><rect x="-15" y="-19" width="30" height="38" rx="6" fill="#fffdf8" stroke="${c}" stroke-width="3"/><path d="M-7 -6 H7 M-7 3 H7 M-7 11 H1" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`
@@ -560,29 +634,68 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
     return false
   },
 
-  mount(root, props) {
+  mount: (root, props) => diagram.mount(root, props),
+})
+
+/** 共用的架構圖畫面:arch-map 自己用,fc3-flow 也組合它(各自把自己的狀態換成 DiagramState) */
+export const diagram = {
+  mount(root: HTMLElement, props: MapProps, opts: DiagramOptions = {}) {
     root.classList.add('A-arch-map')
     const flat = props.look === 'flat'
     if (flat) root.classList.add('is-flat')
+    if (opts.log !== undefined) root.classList.add('has-log')
     const zoneDefs = props.zones ?? []
-    const defs = props.nodes ?? []
-    const linkDefs = props.links ?? []
+    let defs = props.nodes ?? []
+    let linkDefs = props.links ?? []
     root.innerHTML =
-      `<div class="am-board"><svg class="am-svg" xmlns="http://www.w3.org/2000/svg"></svg>` +
-      `<div class="am-hit">${defs.map((n) => `<div class="am-t" data-node="${kit.esc(n.id)}"></div>`).join('')}` +
-      `${linkDefs.map((l) => `<div class="am-t" data-link="${kit.esc(`${l.from}>${l.to}`)}"></div>`).join('')}<div class="am-t" data-packet></div></div></div>`
+      `<div class="am-wrap"><div class="am-board"><svg class="am-svg" xmlns="http://www.w3.org/2000/svg"></svg>` +
+      `<div class="am-hit"><div class="am-t" data-packet></div></div></div>` +
+      (opts.log !== undefined ? `<div class="am-log ${opts.logClass ?? ''}"><div class="am-log-h">${kit.esc(opts.log)}</div><div class="am-rows"></div></div>` : '') +
+      `</div>`
     const board = root.querySelector<HTMLElement>('.am-board')!
     const svg = root.querySelector<SVGSVGElement>('.am-svg')!
+    const hit = root.querySelector<HTMLElement>('.am-hit')!
     const nodeT = new Map<string, HTMLElement>()
-    root.querySelectorAll<HTMLElement>('[data-node]').forEach((el) => nodeT.set(el.dataset.node!, el))
     const linkT = new Map<string, HTMLElement>()
-    root.querySelectorAll<HTMLElement>('[data-link]').forEach((el) => linkT.set(el.dataset.link!, el))
+    const tagT = new Map<string, HTMLElement>()
+    const hitEl = (map: Map<string, HTMLElement>, key: string): HTMLElement => {
+      let el = map.get(key)
+      if (!el) {
+        el = hit.appendChild(document.createElement('div'))
+        el.className = 'am-t'
+        map.set(key, el)
+      }
+      return el
+    }
+    // 一開始就建好 props 裡的目標
+    for (const n of defs) hitEl(nodeT, n.id).dataset.node = n.id
+    for (const l of linkDefs) hitEl(linkT, `${l.from}>${l.to}`).dataset.link = `${l.from}>${l.to}`
     const packetT = root.querySelector<HTMLElement>('[data-packet]')!
     const def = (id: string) => defs.find((n) => n.id === id)!
     // 畫布寬高(設計單位):物件大小固定(縮放有上下限),位置依百分比散開,所以視窗變大時只拉開間距、不放大物件
     let WD = W
     let HD = H
-    const center = (id: string) => ({ x: (def(id).x / 100) * WD, y: (def(id).y / 100) * HD })
+    /** fit:同一排最近的節點有多遠,決定文字多寬要換行 */
+    const textMax = (id: string): number => {
+      const d = def(id)
+      const gaps = defs.filter((o) => o.id !== id && Math.abs(o.y - d.y) < 25).map((o) => (Math.abs(o.x - d.x) / 100) * WD - 24)
+      return Math.max(170, Math.min(420, ...gaps))
+    }
+    /** fit:各節點名稱、小字、狀態換好行的結果(每一格重算) */
+    let texts: Record<string, { label: string[]; sub: string[]; status: string[] }> = {}
+    const textHeight = (id: string): number => {
+      const t = texts[id]
+      return t ? t.label.length * 38 + (t.sub.length + t.status.length) * 32 + 16 : 90
+    }
+    const center = (id: string) => {
+      const d = def(id)
+      const c = { x: (d.x / 100) * WD, y: (d.y / 100) * HD }
+      if (!opts.fit) return c
+      const [hw, hh] = CARD[d.art]
+      const t = texts[id]
+      const half = Math.max(hw, ...(t ? [...t.label.map((l) => textW(l, 32) / 2), ...t.sub.map((l) => textW(l, 24) / 2), ...t.status.map((l) => textW(l, 24) / 2)] : [])) + 12
+      return { x: kit.clamp(c.x, half, Math.max(half, WD - half)), y: kit.clamp(c.y, hh + 24, Math.max(hh + 24, HD - hh - textHeight(id) - 8)) }
+    }
     const radius = (id: string): [number, number] => {
       const d = def(id)
       const [rx, ry] = RADIUS[d.art]
@@ -613,6 +726,10 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
       const [ahw, ahh] = radius(l.from)
       const [bhw, bhh] = radius(l.to)
       const gap = 16
+      if (l.route === 'line') {
+        const g = segOf(l.from, l.to)
+        return [{ x: g.x1, y: g.y1 }, { x: g.x2, y: g.y2 }]
+      }
       const sx = Math.sign(B.x - A.x) || 1
       const sy = Math.sign(B.y - A.y) || 1
       if (Math.abs(B.y - A.y) < 24) return [{ x: A.x + sx * (ahw + gap), y: A.y }, { x: B.x - sx * (bhw + gap), y: A.y }]
@@ -622,7 +739,9 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
     }
 
     return {
-      render(frame, ms) {
+      /** 紀錄欄的列(opts.log 有給才有) */
+      rows: root.querySelector<HTMLElement>('.am-rows'),
+      render(frame: { view?: DiagramView | null }, ms: number) {
         const view = frame.view
         if (!view) return
         const evStep = view.ev ? (view.ev.step as MapStep) : null
@@ -631,6 +750,8 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
         const hiding = view.ev?.kind === 'hide'
         const st = hiding ? view.prev : view.state
         const prev = view.prev
+        defs = st.defs ?? props.nodes ?? []
+        linkDefs = st.linkDefs ?? props.links ?? []
 
         const canon = (id: string) => (st.nodes[id] ? id : linkKey(st.links, id)?.[0] ?? id)
         const appearList = k === 'appear' ? listOf(evStep!.appear).map(canon) : []
@@ -656,9 +777,17 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
         const oy = (bh - ah) / 2
         svg.setAttribute('viewBox', `0 0 ${bw} ${bh}`)
 
+        texts = {}
+        if (opts.fit)
+          for (const d of defs) {
+            const s = st.nodes[d.id]
+            const max = textMax(d.id)
+            texts[d.id] = { label: wrap(s.label ?? d.label, 32, max), sub: wrap(s.sub, 24, max), status: wrap(s.status ?? '', 24, max) }
+          }
+
         const sendKey = k === 'send' ? linkKey(st.links, evStep!.send ?? '') : null
         const out: string[] = [`<defs>${DEFS}</defs><g transform="translate(${f(ox)} ${f(oy)}) scale(${sc.toFixed(4)})">`]
-        if (props.title) out.push(`<text x="48" y="64" class="am-title">${kit.esc(props.title)}</text>`)
+        if (props.title) out.push(`<text x="48" y="64" class="am-title${opts.titleClass ? ` ${opts.titleClass}` : ''}">${kit.esc(props.title)}</text>`)
 
         // 區域(虛線菱形,在最後面)
         for (const z of zoneDefs) {
@@ -691,20 +820,21 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           if (flat) {
             const pts = pathOf(l)
             const active = sendKey?.[0] === key
-            const draw = appearList.includes(key) ? eop : 1
+            const draw = s.draw ?? (appearList.includes(key) ? eop : 1)
             let wallP = s.blocked ? 1 : 0
             if (k === 'block' && linkKey(st.links, evStep!.block ?? '')?.[0] === key) wallP = kit.ease.outCubic(kit.progress(local, 0, T.block))
             if (k === 'unblock' && linkKey(st.links, evStep!.unblock ?? '')?.[0] === key) wallP = 1 - kit.ease.inCubic(kit.progress(local, 0, T.unblock))
-            const tone: Tone = active ? evStep!.tone ?? 'on' : 'idle'
+            const tone: PaintTone = active ? evStep!.tone ?? 'on' : 'idle'
             const flow = active ? -(ms / 12) % 24 : 0
-            const col = active ? COLOR[tone] : s.blocked || wallP > 0.5 ? COLOR.bad : LINE
+            const col = active ? COLOR[tone] : s.cut || s.blocked || wallP > 0.5 ? COLOR.bad : LINE
+            const arrows = opts.arrows !== false
             const wf = wallFrac(pts)
             const wallAt = polyAt(pts, wf)
             const shown = polyHead(pts, draw)
             const last = shown[shown.length - 1]
             const prevPt = shown[shown.length - 2] ?? shown[0]
             const ang = Math.atan2(last.y - prevPt.y, last.x - prevPt.x)
-            const dash = active ? '12 10' : '10 10'
+            const dash = active ? '12 10' : arrows || s.dashed ? '10 10' : 'none'
             if (wallP > 0.01 && draw >= 1) {
               const a = polyHead(pts, wf)
               out.push(`<path d="${roundedPath(a)}" fill="none" stroke="${COLOR.bad}" stroke-width="${active ? 4.5 : 3.5}" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${f(flow)}" opacity="${eop.toFixed(3)}"/>`)
@@ -712,7 +842,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
               out.push(`<path d="${roundedPath(rest)}" fill="none" stroke="#a9b0be" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 11" opacity="${(eop * 0.6).toFixed(3)}"/>`)
             } else {
               out.push(`<path d="${roundedPath(shown)}" fill="none" stroke="${col}" stroke-width="${active ? 4.5 : 3}" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${f(flow)}" opacity="${eop.toFixed(3)}"/>`)
-              if (draw >= 0.98) out.push(`<path d="M${f(last.x)} ${f(last.y)} L${f(last.x - Math.cos(ang) * 24 - Math.sin(ang) * 11)} ${f(last.y - Math.sin(ang) * 24 + Math.cos(ang) * 11)} L${f(last.x - Math.cos(ang) * 24 + Math.sin(ang) * 11)} ${f(last.y - Math.sin(ang) * 24 - Math.cos(ang) * 11)} Z" fill="${col}" stroke="${col}" stroke-width="3" stroke-linejoin="round" opacity="${eop.toFixed(3)}"/>`)
+              if (arrows && draw >= 0.98) out.push(`<path d="M${f(last.x)} ${f(last.y)} L${f(last.x - Math.cos(ang) * 24 - Math.sin(ang) * 11)} ${f(last.y - Math.sin(ang) * 24 + Math.cos(ang) * 11)} L${f(last.x - Math.cos(ang) * 24 + Math.sin(ang) * 11)} ${f(last.y - Math.sin(ang) * 24 - Math.cos(ang) * 11)} Z" fill="${col}" stroke="${col}" stroke-width="3" stroke-linejoin="round" opacity="${eop.toFixed(3)}"/>`)
             }
             if (wallP > 0.01) {
               const hitL = active && s.blocked ? local - T.hit : -1
@@ -729,7 +859,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
                   `<text x="0" y="8" text-anchor="middle" class="am-link" fill="${bad ? COLOR.bad : INK}">${kit.esc(s.label)}</text></g>`,
               )
             }
-            kit.css(linkT.get(key)!, { left: `${f(ox + wallAt.x * sc)}px`, top: `${f(oy + wallAt.y * sc)}px`, width: `${f(60 * sc)}px`, height: `${f(60 * sc)}px` })
+            kit.css(hitEl(linkT, key), { left: `${f(ox + wallAt.x * sc)}px`, top: `${f(oy + wallAt.y * sc)}px`, width: `${f(60 * sc)}px`, height: `${f(60 * sc)}px` })
             continue
           }
           const g = segOf(l.from, l.to)
@@ -742,7 +872,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           let wallP = s.blocked ? 1 : 0
           if (k === 'block' && linkKey(st.links, evStep!.block ?? '')?.[0] === key) wallP = kit.ease.outCubic(kit.progress(local, 0, T.block))
           if (k === 'unblock' && linkKey(st.links, evStep!.unblock ?? '')?.[0] === key) wallP = 1 - kit.ease.inCubic(kit.progress(local, 0, T.unblock))
-          const tone: Tone = active ? evStep!.tone ?? 'on' : 'idle'
+          const tone: PaintTone = active ? evStep!.tone ?? 'on' : 'idle'
           const flow = active ? -(ms / 14) % 36 : 0
           const hx = (g.x2 - g.x1) / 2
           const hy = (g.y2 - g.y1) / 2
@@ -774,7 +904,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
                 `<text x="0" y="9" text-anchor="middle" class="am-link" fill="${s.blocked ? COLOR.bad : '#4b5668'}">${kit.esc(s.label)}</text></g>`,
             )
           }
-          kit.css(linkT.get(key)!, { left: `${f(ox + mx * sc)}px`, top: `${f(oy + my * sc)}px`, width: `${f(60 * sc)}px`, height: `${f(60 * sc)}px` })
+          kit.css(hitEl(linkT, key), { left: `${f(ox + mx * sc)}px`, top: `${f(oy + my * sc)}px`, width: `${f(60 * sc)}px`, height: `${f(60 * sc)}px` })
         }
         out.push(...wallParts, ...labelParts)
 
@@ -783,11 +913,13 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           const s = st.nodes[d.id]
           const p = prev.nodes[d.id]
           const op = nodeOp[d.id]
-          const t = nodeT.get(d.id)!
+          const t = hitEl(nodeT, d.id)
           const c = center(d.id)
           const sz = d.size ?? 1
           const [rx, ry] = radius(d.id)
           kit.css(t, { left: `${f(ox + c.x * sc)}px`, top: `${f(oy + c.y * sc)}px`, width: `${f(rx * 2 * sc)}px`, height: `${f(ry * 2 * sc)}px` })
+          // 會增減節點的組合方:看不到的節點也量不到
+          if (opts.fit) t.style.display = op > 0 ? '' : 'none'
           if (op <= 0) continue
           const ri = appearList.indexOf(d.id)
           const pop = ri >= 0 && !p.shown ? kit.lerp(0.72, 1, kit.ease.outBack(kit.progress(local, ri * T.appearGap, T.appear - 200))) : 1
@@ -801,7 +933,8 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           const ryu = ry / sz
           let g = `<g transform="translate(${f(c.x)} ${f(c.y)}) scale(${(sz * pop * bump).toFixed(4)})" opacity="${(op * tint).toFixed(3)}">`
           if (flat) {
-            g += cardSvg(d.art, d.tint ?? (d.art === 'phone' ? 'amber' : d.art === 'server' || d.art === 'cloud' ? 'green' : 'blue'))
+            const outline = opts.fit && s.tone !== 'idle' && s.tone !== 'dim' ? COLOR[s.tone] : undefined
+            g += cardSvg(d.art, d.tint ?? (d.art === 'phone' ? 'amber' : d.art === 'server' || d.art === 'cloud' ? 'green' : 'blue'), s.icon, outline)
           } else {
             const bodyArt = d.art === 'computer' ? computerSvg(d.id, s, p, mix) : d.art === 'phone' ? phoneSvg(d.id, s, p, mix) : d.art === 'server' ? rackSvg(s, ms, !!d.cloud) : cloudSvg()
             if (s.tone !== 'idle' && s.tone !== 'dim') g += `<ellipse rx="${f(rxu * 0.95)}" ry="${f(ryu * 0.95)}" fill="${COLOR[s.tone]}" opacity="0.16" filter="url(#am-glow)"/>`
@@ -822,7 +955,18 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           }
           // 名稱、小字、badge
           const top = d.labelAt === 'top'
-          if (flat) {
+          if (opts.fit) {
+            const tx = texts[d.id]
+            let y = ryu + 12
+            const line = (cls: string, text: string, h: number, extra = '') => {
+              y += h
+              g += `<text x="0" y="${f(y)}" text-anchor="middle" class="${cls}"${extra}>${kit.esc(text)}</text>`
+            }
+            for (const l of tx.label) line('am-label', l, 36)
+            for (const l of tx.sub) line('am-sub', l, 32)
+            const fill = s.tone === 'idle' || s.tone === 'dim' ? COLOR.on : COLOR[s.tone]
+            for (const l of tx.status) line('am-status', l, 32, ` fill="${fill}" opacity="${(s.statusOp ?? 1).toFixed(3)}"`)
+          } else if (flat) {
             const bwid = Math.max(90, [...s.badge].length * 20 + 40)
             const col = s.tone === 'bad' ? COLOR.bad : s.tone === 'ok' ? COLOR.ok : COLOR.on
             const ly = top ? -ryu - (s.sub ? 64 : 30) : ryu + 44
@@ -846,6 +990,35 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           out.push(g + '</g>')
         }
 
+        // 線旁的標籤:往右走的在線上方、往左走(回程)的在下方,來回兩則不會疊在一起
+        for (const [key, el] of tagT) el.style.display = (st.tags ?? []).some((t) => t.key === key) ? '' : 'none'
+        for (const t of st.tags ?? []) {
+          const a = center(t.from)
+          const b = center(t.to)
+          const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+          const nx = (b.y - a.y) / len
+          const ny = -(b.x - a.x) / len
+          const lines = wrap(t.label, 24, Math.max(200, textMax(t.from)))
+          const w = Math.max(70, ...lines.map((l) => textW(l, 24))) + 32
+          const h = lines.length * 30 + 12
+          const flatRun = Math.abs(ny) > 0.7
+          let x = (a.x + b.x) / 2 + (flatRun ? 0 : nx * (w / 2 + 24))
+          let y = (a.y + b.y) / 2 + (!flatRun ? ny * 34 : ny < 0 ? -(radius(t.from)[1] + h / 2 + 12) : radius(t.from)[1] + Math.max(textHeight(t.from), textHeight(t.to)) + h / 2 + 8)
+          x = kit.clamp(x, w / 2 + 8, Math.max(w / 2 + 8, WD - w / 2 - 8))
+          y = kit.clamp(y, h / 2 + 8, Math.max(h / 2 + 8, HD - h / 2 - 8))
+          const tone = t.tone === 'idle' ? 'on' : t.tone
+          if (t.op > 0)
+            out.push(
+              `<g transform="translate(${f(x)} ${f(y)})" opacity="${t.op.toFixed(3)}"><rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(Math.min(21, h / 2))}" fill="#fffdf8" stroke="${COLOR[tone]}" stroke-width="2.5"/>` +
+                lines.map((l, i) => `<text x="0" y="${f(-h / 2 + 30 + i * 30)}" text-anchor="middle" class="am-link" fill="${COLOR[tone]}">${kit.esc(l)}</text>`).join('') +
+                `</g>`,
+            )
+          const el = hitEl(tagT, t.key)
+          el.dataset.tag = t.key
+          el.style.display = ''
+          kit.css(el, { left: `${f(ox + x * sc)}px`, top: `${f(oy + y * sc)}px`, width: `${f(w * sc)}px`, height: `${f(h * sc)}px` })
+        }
+
         // 封包
         let packetOn = false
         if (sendKey && local < T.send) {
@@ -862,7 +1035,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
           let p = kit.ease.inOutCubic(kit.progress(local, T.fly[0], T.fly[1] - T.fly[0]))
           let op = Math.min(kit.progress(local, 0, 220), 1 - kit.progress(local, T.fly[1] + 100, 350))
           let sx = 1
-          let col: Tone = evStep!.tone ?? 'on'
+          let col: PaintTone = evStep!.tone ?? 'on'
           let back = false
           if (blocked) {
             p = hitAt * kit.ease.inQuad(kit.progress(local, T.fly[0], T.hit - T.fly[0]))
@@ -906,10 +1079,17 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
         kit.setIf(svg, 'html', out.join(''))
       },
 
-      target(name) {
-        if (name === 'window') return board
+      target(name: string): HTMLElement | null {
+        if (name === 'window') return opts.log !== undefined ? root : board
         if (name === 'packet') return packetT.style.display === 'none' ? null : packetT
-        if (name.startsWith('node:')) return nodeT.get(name.slice(5)) ?? null
+        if (name.startsWith('node:')) {
+          const el = nodeT.get(name.slice(5))
+          return el && el.style.display !== 'none' ? el : null
+        }
+        if (name.startsWith('tag:')) {
+          const el = tagT.get(name.slice(4))
+          return el && el.style.display !== 'none' ? el : null
+        }
         if (name.startsWith('link:')) {
           const ref = name.slice(5)
           const [a, b] = ref.split('>')
@@ -919,7 +1099,7 @@ const actor = defineActor<MapKind, MapStep, MapProps, MapState, MapTarget>({
       },
     }
   },
-})
+}
 
 export default actor
 

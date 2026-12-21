@@ -25,6 +25,7 @@
 // 目標:window、page(網頁正面)、stack(積木堆)、part:<標籤>(網頁上的東西)、block:<標籤>(積木)、stars、reload(重新整理鈕)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type KidKind = 'flip' | 'inspect' | 'check' | 'xray' | 'edit' | 'reload'
@@ -225,7 +226,6 @@ const actor = defineActor<KidKind, KidStep, KidProps, KidState, KidTarget>({
     root.innerHTML = `
       <div class="kw-scene">
         <div class="kw-pane kw-page-pane">
-          <div class="kw-bar"><span class="kw-lights"><i></i><i></i><i></i></span><span class="kw-reload">↻</span><span class="kw-url">${kit.esc(props.title ?? '我的網頁')}</span></div>
           <div class="kw-page">${blocks.map((b) => `<div class="kw-part" data-tag="${b.tag}">${partHtml(b)}<em class="kw-xtag">${TAGS[b.tag].name}</em></div>`).join('')}</div>
         </div>
         <div class="kw-pane kw-stack-pane">
@@ -235,9 +235,11 @@ const actor = defineActor<KidKind, KidStep, KidProps, KidState, KidTarget>({
       </div>
       <div class="kw-stars"></div>`
     const pagePane = root.querySelector<HTMLElement>('.kw-page-pane')!
+    // 網頁那一側的視窗外框是 browser 演員(外框模式)
+    const shell = openBrowserShell(pagePane, { url: kit.esc(props.title ?? '我的網頁'), reload: true, body: pagePane.innerHTML })
+    const reloadBtn = shell.reload!
     const stackPane = root.querySelector<HTMLElement>('.kw-stack-pane')!
     const stars = root.querySelector<HTMLElement>('.kw-stars')!
-    const reloadBtn = root.querySelector<HTMLElement>('.kw-reload')!
     const pageBody = root.querySelector<HTMLElement>('.kw-page')!
     // 外框比寬還高(直式舞台)時用上下排的版面;外框大小改變才重算(kit.tallWatch)
     const isTall = kit.tallWatch(root)
@@ -257,6 +259,7 @@ const actor = defineActor<KidKind, KidStep, KidProps, KidState, KidTarget>({
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as KidKind) ? view.ev : null

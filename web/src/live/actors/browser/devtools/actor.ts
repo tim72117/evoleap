@@ -60,6 +60,7 @@ import { chatKind, chatMs, mountAiPane, type Assistant } from '../../../aiPane'
 import { kit } from '../../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type CursorShape, type Hotspot } from '../../../types'
 import type { ClaudeStep } from '../../claude-desktop/actor'
+import { openBrowserShell } from '../actor'
 import './actor.css'
 
 // ---------- 型別 ----------
@@ -573,7 +574,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
   // 可以操作時(props.play)當一般網頁排版,點擊自己處理
   page: true,
   selfPress: true,
-  parts: { bar: '.dt-bar', address: '.dt-addr', styles: '.dt-styles' },
+  parts: { bar: '.bw-bar', address: '.bw-url, .bw-reload', styles: '.dt-styles' },
 
   hotspots(st) {
     const out: Hotspot<DevtoolsStep>[] = []
@@ -802,7 +803,6 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
     root.classList.toggle('is-play', playing)
     const assistant = playing ? props.assistant : undefined
     const url = props.url || 'https://shop.example/'
-    const title = props.title || '小森選物'
     const reqs0 = reqsOf(props)
 
     // 網頁:每個元素一個 .dt-e,data-el 是 id(head 裡的不畫)
@@ -818,8 +818,6 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
       `<div class="dt-frame" data-pane="screen">` +
       (assistant ? `<div class="dt-views" role="tablist" aria-label="切換 AI 助手或瀏覽器"><button type="button" role="tab" data-t="dt:pane:ai" aria-selected="false">AI 助手</button><button type="button" role="tab" data-t="dt:pane:screen" aria-selected="true">瀏覽器</button></div><div class="dt-ai" role="tabpanel" aria-label="AI 助手"><div class="dt-ai-host"></div></div>` : '') +
       `<div class="dt-window">` +
-      `<div class="dt-bar"><span class="dt-lights"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span></span><div class="dt-btab"><i class="dt-fav"></i><span class="dt-ttl">${kit.esc(title)}</span><b class="dt-x" aria-hidden="true">✕</b></div><span class="dt-newtab" aria-hidden="true">+</span></div>` +
-      `<div class="dt-addr"><span class="dt-nav">←</span><span class="dt-nav">→</span><span class="dt-reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg></span><div class="dt-url"><svg class="dt-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>${kit.esc(url)}</span></div>${playing ? '<button type="button" class="dt-f12" data-t="dt:open">開發者工具</button>' : ''}</div>` +
       `<div class="dt-body">` +
       `<div class="dt-page">${site}<div class="dt-ov"><div class="dt-ov-box"></div><div class="dt-ov-tip"></div></div><div class="dt-menu">${menu}</div><div class="dt-key">F12</div></div>` +
       `<div class="dt-panel">` +
@@ -833,6 +831,16 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
       (playing ? '<i class="dt-send" hidden></i>' : '') +
       `</div>`
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!
+    // 視窗外框是 browser 演員(外框模式):網址列、重新整理,練習面板多一顆開發者工具鈕
+    const winEl = $('.dt-window')
+    const shell = openBrowserShell(winEl, {
+      tab: `<i class="dt-fav"></i><span class="dt-ttl">${kit.esc(props.title || '小森選物')}</span>`,
+      url: kit.esc(url),
+      reload: true,
+      extra: playing ? '<button type="button" class="dt-f12" data-t="dt:open">開發者工具</button>' : '',
+      body: winEl.innerHTML,
+    })
+    shell.reload!.classList.add('dt-reload')
     const page = $('.dt-page')
     const siteEl = $('.dt-site')
     const ov = $('.dt-ov')
@@ -927,6 +935,7 @@ const actor = defineActor<DevtoolsKind, DevtoolsStep, DevtoolsProps, DevtoolsSta
 
     return {
       render(frame, ms) {
+        shell.fit()
         const v = frame.view
         if (!v || !v.state) return
         let ev = v.ev

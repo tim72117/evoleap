@@ -40,3 +40,32 @@
 .A-arch-map.is-flat .am-link { font-size: 24px; font-weight: 600; }
 .A-arch-map.is-flat .am-badge { font-size: 22px; font-weight: 700; }
 .A-arch-map .am-zone { font-size: 24px; font-weight: 700; letter-spacing: 0.08em; fill: #7a8497; }
+.A-arch-map .am-status { font-size: 24px; font-weight: 700; }
+
+/* 紀錄欄(組合方要求時才有):橫的放右側,窄或直的放下面 */
+.A-arch-map.has-log { container-type: size; }
+.A-arch-map .am-wrap { display: contents; }
+.A-arch-map.has-log .am-wrap { display: flex; width: 100%; height: 100%; }
+.A-arch-map.has-log .am-board { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.A-arch-map .am-log {
+  flex: none; width: 30%;
+  display: flex; flex-direction: column;
+  box-sizing: border-box; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #e2e8f0;
+  font-size: 15px; color: #0f172a;
+}
+.A-arch-map .am-log-h { padding: 14px 16px 8px; font-weight: 800; color: #334155; border-bottom: 1px solid #e2e8f0; }
+.A-arch-map .am-rows { flex: 1; min-height: 0; overflow: hidden; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.A-arch-map .am-row { display: flex; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f8fafc; border-left: 5px solid #2563eb; }
+.A-arch-map .am-row .n { font-weight: 800; color: #94a3b8; font-size: 0.85em; }
+.A-arch-map .am-row .who { font-size: 0.8em; color: #64748b; }
+.A-arch-map .am-row .what { font-family: ui-monospace, Menlo, monospace, "PingFang TC"; font-size: 0.85em; font-weight: 700; word-break: break-all; }
+.A-arch-map .am-row .note { font-size: 0.8em; color: #475569; }
+.A-arch-map .am-row[data-tone="ok"] { border-left-color: #2e9a5b; }
+.A-arch-map .am-row[data-tone="bad"] { border-left-color: #d2453a; }
+.A-arch-map .am-row[data-tone="warn"] { border-left-color: #d99a1c; }
+.A-arch-map .am-row[data-tone="key"] { border-left-color: #7c3aed; }
+.A-arch-map .am-row[data-tone="data"] { border-left-color: #0d9488; }
+@container (max-width: 640px) or (orientation: portrait) {
+  .A-arch-map.has-log .am-wrap { flex-direction: column; }
+  .A-arch-map .am-log { width: auto; height: 34%; font-size: 13px; }
+}

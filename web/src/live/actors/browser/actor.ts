@@ -27,6 +27,8 @@
 //                                         填完觸發 input、change 事件,頁面的 script.js 會照常反應。空字串清空欄位。
 //   表單送出(submit)一律不會真的離開頁面;要演「送出後頁面重新整理」就接著寫 reload。
 //   { "reload": true }                    重新整理:畫面閃一下,頁面回到剛載入的狀態(點擊造成的展開/收合還原)
+//   { "probe": { "items": [{ "at": "list", "ok": true }], "each": 900, "wait": 0, "who": "agent" } }
+//                                         畫面測試:游標依序到網頁裡 data-v="at" 的元素(at 是 "bar" = 網址列)打 ✓/✗,跑完停在第一個失敗處;who: "agent" 加遮罩。false 收掉
 //   操作對不上(版本不存在、寬度名稱錯誤…)時載入就報錯,並指出第幾步。
 //
 // 網頁可以在素材裡宣告「瀏覽器以外」的東西(只在 look: card 有作用):
@@ -47,7 +49,8 @@ import { defineActor, type ActorEvent, type ActorInstance, type AnyActor, type C
 import { composeRegions } from './regions'
 import { createStageCues, signalClicks } from './stageCues'
 import { createFollow } from './follow'
-import { createProbeLayer } from '../../probe'
+import { chromeHtml, mountShell, type Shell, type ShellSpec } from './shell'
+import { createProbeLayer, probeAt, type Probe, type ProbeRun } from '../../probe'
 import './actor.css'
 import { webSize } from '../../webSize'
 import { browserLoader, loadRemoteSites } from './siteModules'
@@ -242,6 +245,8 @@ export interface BrowserProps {
   stageCues?: boolean
   /** true:接別的演員(then-now 的 externalPreview)送來的網頁版本與測試游標(cast 同時寫 listens;follow.ts);沒寫完全沒有 */
   followPreview?: boolean
+  /** 外框模式:只給程式用(openBrowserShell),腳本不能寫。有寫時只畫瀏覽器外框,內容區放呼叫端給的 HTML,不載入網頁 */
+  shell?: ShellSpec
 }
 /** props.maxWidth 要是大於 0 的有限數字 */
 export const validMaxWidth = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
@@ -258,9 +263,26 @@ export interface BrowserState {
   clicks: (string | Fill)[]
   /** 重新整理的次數(改變就重新載入頁面) */
   loads: number
+  /** 目前(或剛跑完)的畫面測試;換頁、重新整理、點擊、填表單會收掉 */
+  probe?: PageProbe
 }
 
-const KINDS = ['site', 'width', 'scroll', 'go', 'click', 'fill', 'reload'] as const
+/** probe 動作:在網頁上依序點 items 的畫面測試(游標;who 是 agent 時加遮罩);wait 是開始前先停的毫秒 */
+export type PageProbe = ProbeRun & { who?: Probe['who']; wait?: number }
+
+const PROBE_EACH = 1000
+function probeOf(v: unknown): PageProbe {
+  const p = v as { items?: unknown; each?: unknown; wait?: unknown; who?: unknown; stopOnFail?: unknown }
+  const items = p?.items
+  if (!Array.isArray(items) || !items.length || items.some((x) => !x || typeof x.at !== 'string' || !x.at || typeof x.ok !== 'boolean'))
+    throw new Error('probe 要給 { "items": [{ "at": "data-v 名稱或 bar", "ok": true }] }(或 false 收掉)')
+  for (const k of ['each', 'wait'] as const) if (p[k] !== undefined && !(typeof p[k] === 'number' && (p[k] as number) >= (k === 'each' ? 1 : 0))) throw new Error(`probe 的 ${k} 要是毫秒數`)
+  if (p.who !== undefined && p.who !== 'agent' && p.who !== 'script') throw new Error('probe 的 who 只能是 "agent" 或 "script"')
+  return { items, each: (p.each as number) ?? PROBE_EACH, ...(p.wait ? { wait: p.wait as number } : {}), ...(p.who ? { who: p.who as Probe['who'] } : {}), ...(p.stopOnFail ? { stopOnFail: true } : {}) }
+}
+const probeMs = (p: PageProbe): number => (p.wait ?? 0) + p.items.length * p.each
+
+const KINDS = ['site', 'width', 'scroll', 'go', 'click', 'fill', 'reload', 'probe'] as const
 export type BrowserKind = (typeof KINDS)[number]
 export type BrowserStep = CommonStepFields &
   (
@@ -271,6 +293,7 @@ export type BrowserStep = CommonStepFields &
     | { click: string }
     | { fill: Fill }
     | { reload: true }
+    | { probe: PageProbe | false }
   )
 type StepOf<K extends BrowserKind> = Extract<BrowserStep, Record<K, unknown>>
 
@@ -303,6 +326,7 @@ const T = {
   go: 2100,
   click: 1300,
   reload: 1000,
+  probe: 300, // 只有 probe: false 用;跑測試的長度依項數算,見 probeMs
   fill: 0, // 依內容算,見 fillMs
   clickAt: 800, // 滑鼠 150 出發、800 到達並點下
   fillStart: 700, // fill:滑鼠到第一個欄位之後才開始打字
@@ -362,7 +386,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     switch (kind) {
       case 'site': {
         if (typeof v !== 'string' || !hasSite(v)) throw new Error(`site:找不到版本「${String(v)}」(有:${SITE_IDS.join('、')})`)
-        return { ...st, site: v, scroll: 'top', clicks: [], loads: st.loads + 1 }
+        return { ...st, site: v, scroll: 'top', clicks: [], loads: st.loads + 1, probe: undefined }
       }
       case 'width': {
         if (!isWidth(v)) throw new Error(`width 要是 phone、tablet 或 desktop(收到「${String(v)}」)`)
@@ -378,20 +402,26 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       }
       case 'click': {
         if (typeof v !== 'string' || !v.trim()) throw new Error('click 要給 CSS 選擇器')
-        return { ...st, clicks: [...st.clicks, v] }
+        return { ...st, clicks: [...st.clicks, v], probe: undefined }
       }
       case 'fill': {
         if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.keys(v).length || Object.values(v).some((x) => typeof x !== 'string'))
           throw new Error('fill 要給 { "選擇器": "值" },至少一個欄位,值都是字串')
-        return { ...st, clicks: [...st.clicks, v as Fill] }
+        return { ...st, clicks: [...st.clicks, v as Fill], probe: undefined }
       }
       case 'reload':
-        return { ...st, clicks: [], loads: st.loads + 1 }
+        return { ...st, clicks: [], loads: st.loads + 1, probe: undefined }
+      case 'probe':
+        return { ...st, probe: v === false ? undefined : probeOf(v) }
     }
     throw new Error(`browser 不會「${kind}」`)
   },
 
   duration(kind, step) {
+    if (kind === 'probe') {
+      const p = (step as StepOf<'probe'>).probe
+      return p && Array.isArray(p.items) ? probeMs({ ...p, each: p.each ?? PROBE_EACH }) : T.probe
+    }
     return kind === 'fill' ? fillMs((step as StepOf<'fill'>).fill) : T[kind]
   },
 
@@ -413,8 +443,17 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
   },
 
   mount(root, props) {
+    if (props.shell) {
+      const shell = mountShell(root, props.shell)
+      const only: ActorInstance<BrowserState> & { shell: Shell } = {
+        shell,
+        render: () => shell.fit(),
+        target: (name) => (name === 'window' ? shell.window : name === 'addressbar' ? shell.url : name === 'tab' ? shell.tab : name === 'content' || name === 'viewport' ? shell.view : null),
+      }
+      return only
+    }
     root.classList.add('A-browser')
-    root.innerHTML = `<div class="bw-window"><div class="bw-screen"><div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><div class="bw-tab"><span class="bw-tab-title"></span></div><div class="bw-url"></div></div><div class="bw-view"><div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div></div></div></div>`
+    root.innerHTML = chromeHtml({ tab: '<span class="bw-tab-title"></span>', body: '<div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div>' })
     const $ = <E extends HTMLElement>(s: string): E => root.querySelector<E>(s)!
     const win = $('.bw-window')
     const tab = $('.bw-tab')
@@ -723,13 +762,22 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         }
         scriptY = y
 
-        // 測試游標:框與遮罩疊在整個演員上(第一次用到才建立)
-        if (followed && (showProbe || followed.probe)) {
+        // 測試游標:框與遮罩疊在整個演員上(第一次用到才建立)。來源是跟著的演員的訊號,或自己的 probe 動作
+        let own: Probe | null = null
+        if (state.probe) {
+          const t = k === 'probe' ? local - (state.probe.wait ?? 0) : Infinity
+          // 還在 wait:留著上一輪跑完的樣子(停在失敗那一項)
+          const run = t < 0 ? prev.probe : state.probe
+          const p = run ? probeAt(run, t < 0 ? Infinity : t) : null
+          own = p && run?.who ? { ...p, who: run.who } : p
+        }
+        const probe = followed?.probe ?? own
+        if (showProbe || probe) {
           if (!showProbe) {
             root.style.position = 'relative'
             showProbe = createProbeLayer(root, { find: (at) => find(at), window: () => win })
           }
-          showProbe(followed.probe)
+          showProbe(probe)
         }
       },
 
@@ -782,6 +830,10 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
 })
 
 export default composeRegions(actor as unknown as AnyActor) as unknown as typeof actor
+
+/** 別的演員要畫瀏覽器時用:掛載本演員的外框模式,拿到外框各部位,內容自己放進 view(spec.body) */
+export const openBrowserShell = (host: HTMLElement, spec: ShellSpec): Shell => (actor.mount(host, { shell: spec }) as unknown as { shell: Shell }).shell
+export type { Shell, ShellSpec }
 
 // 開發時引擎的程式一改就整頁重新載入:舞台、外殼、演員是掛上去就一直在跑的物件,不是 React 元件,
 // 交給 LivePlayer 熱更新的話它的 effect 不會重跑,畫面仍是舊程式建出來的舊物件,看起來像沒有熱重載。

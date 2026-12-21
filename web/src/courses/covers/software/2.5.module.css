@@ -1,0 +1,37 @@
+/* 封面 software/2.5「瀏覽器開發者工具入門」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.page { fill: #fff; }
+.bar { fill: #dde5f0; }
+.line { fill: #c9d4e3; }
+.button { fill: #2f6fed; }
+.buttonText { fill: #fff; }
+.inspect { fill: rgb(90 170 255 / 18%); stroke: #1b8cff; stroke-width: 1; stroke-dasharray: 3 1.500; }
+.tag { fill: #1b8cff; }
+.tagText { fill: #fff; font-size: 4.500px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+
+.tools { fill: #1c2030; }
+.tab { fill: #fff; font-size: 6px; font-weight: 700; }
+.underline { stroke: #5aa9ff; stroke-width: 1.200; }
+.errorRow { fill: #5c1f2a; }
+.errorDot { fill: #ff5d5d; }
+.cross { stroke: #fff; stroke-width: 1.200; stroke-linecap: round; }
+.error { fill: #ffd3d3; font-size: 6.800px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+
+.link, .arrow { fill: none; stroke: #ffd36b; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round; }
+.say { fill: #fff; }
+.sayText { fill: #173a63; font-size: 8px; font-weight: 800; }
+
+/* 動態:錯誤點閃一下、AI 的話輕輕浮動;減少動態時全部靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .errorDot { animation: blink 2.4s ease-in-out infinite; }
+  .bubble { animation: float 4s ease-in-out infinite; }
+}
+@keyframes blink { 50% { opacity: 0.55; } }
+@keyframes float { 50% { transform: translateY(-1.500px); } }

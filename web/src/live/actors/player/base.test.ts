@@ -120,10 +120,10 @@ describe('假工具列的顯示動作與 controls', () => {
     expect(css).toMatch(/\.A-player \.pl-screen \{ position: absolute; inset: 0;/)
     expect(css).toMatch(/\.A-player \.pl-base \{ position: absolute; inset: 0;/)
     expect(css).toMatch(/\.A-player\[data-has-base\] \.pl-screen \{ border-radius: 0; \}/)
-    // device 的內容區也是 inset:0 鋪滿:兩邊的內層同一個盒子
-    const dv: string = readFileSync(new URL('../device/actor.css', import.meta.url), 'utf8')
-    expect(dv).toMatch(/\.dv-content \{ position: absolute; inset: 0;/)
-    expect(dv).toMatch(/\.dv-content > \* \{ position: absolute; inset: 0; \}/)
+    // device 的 Mac 外框(mac-screen 的視窗)內容區也是 inset:0 鋪滿:兩邊的內層同一個盒子
+    const mac: string = readFileSync(new URL('../mac-screen/actor.css', import.meta.url), 'utf8')
+    expect(mac).toMatch(/\.ms-appbody \{ position: absolute; inset: 0;/)
+    expect(mac).toMatch(/\.ms-appbody > \* \{ position: absolute; inset: 0; \}/)
   })
 })
 

@@ -65,10 +65,10 @@ describe('wrapInterrupts', () => {
 })
 
 describe('device 量不到寬度', () => {
-  type Fake = { className: string; innerHTML: string; dataset: Record<string, string>; classList: { add(): void }; removeAttribute(): void; querySelector(): Fake; clientWidth: number; isConnected: boolean }
-  const fake = (): Fake => ({ className: '', innerHTML: '', dataset: {}, classList: { add() {} }, removeAttribute() {}, querySelector: () => fake(), clientWidth: 0, isConnected: true })
+  type Fake = { className: string; innerHTML: string; dataset: Record<string, string>; classList: { add(): void }; removeAttribute(): void; insertAdjacentHTML(): void; querySelector(): Fake; clientWidth: number; isConnected: boolean }
+  const fake = (): Fake => ({ className: '', innerHTML: '', dataset: {}, classList: { add() {} }, removeAttribute() {}, insertAdjacentHTML() {}, querySelector: () => fake(), clientWidth: 0, isConnected: true })
   it('寬度 0 先畫 mac、之後維持目前裝置;量得到才切換;外層離開 document 就停止觀察', () => {
-    ACTORS['phone-frame'] = defineActor<'inner', { inner: object }, object, object>({ name: 'phone-frame', kinds: ['inner'], init: () => ({}), apply: (st) => st, duration: () => 0, mount: () => ({ render() {}, target: () => null }) }) as never
+    for (const name of ['mac-screen', 'iphone-screen']) ACTORS[name] = defineActor<'clock', { clock: string }, object, object>({ name, kinds: ['clock'], init: () => ({}), apply: (st) => st, duration: () => 0, mount: () => ({ render() {}, target: () => null }) }) as never
     let callback: () => void = () => {}
     let disconnected = 0
     const saved = (globalThis as { ResizeObserver?: unknown }).ResizeObserver
@@ -95,7 +95,8 @@ describe('device 量不到寬度', () => {
       expect(disconnected).toBe(1)
     } finally {
       ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = saved
-      delete ACTORS['phone-frame']
+      delete ACTORS['mac-screen']
+      delete ACTORS['iphone-screen']
     }
   })
 })
@@ -104,8 +105,8 @@ const deviceCss: string = readFileSync(new URL('./actor.css', import.meta.url), 
 const stageSrc: string = readFileSync(new URL('../../stage.ts', import.meta.url), 'utf8')
 
 describe('兩個 device 疊在同一個版位(交叉淡化)', () => {
-  it('Mac 外框的大小只看自己的容器,所以 device 包 player 與 device 包課程畫面在同一個 base 版位時外框完全重合', () => {
-    expect(deviceCss).toMatch(/\.dv-mac \{ --w: min\(100cqw, 100cqh \* 1\.44\);/)
+  it('Mac 外框鋪滿自己的容器,所以 device 包 player 與 device 包課程畫面在同一個 base 版位時外框完全重合', () => {
+    expect(deviceCss).toMatch(/\.A-device \.dv-host \{ position: absolute; inset: 0; \}/)
     expect(deviceCss).toMatch(/\.A-device \{ position: relative; width: 100%; height: 100%; container-type: size; \}/)
   })
   it('排位的 show 切換在 layout.ms > 0 連續播放時連 opacity、visibility 一起過渡(淡入淡出),演員與層相同', () => {

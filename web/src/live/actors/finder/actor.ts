@@ -9,6 +9,7 @@
 //   sidebar 選用:是否畫左側欄(最近項目、喜好項目、位置、標籤…,純裝飾);預設 true。容器太窄時自動收起。
 //           寫陣列 [{ label, icon?, path? }] = 自訂側欄:path 等於目前資料夾("" = 最上層)的那列反白;窄版不收起
 //   titles  選用:依資料夾給標題,例如 { "": "家目錄", "Downloads": "下載" };沒列到的照舊
+//   pathBar 選用:true = 視窗最下面畫路徑列(~ › 資料夾 › …),點到(select)檔案時後面再接檔名;可操作時點上層資料夾段就跳過去;預設 false
 //   view    選用:'list'(列表,預設)或 'icon'(圖示)
 //   theme   選用:'light'(預設)、'dark',或 'auto'(跟系統 prefers-color-scheme)
 //
@@ -29,7 +30,7 @@
 //   操作對不上目前的狀態(名稱已存在、項目不存在、open 一個檔案…)時載入就報錯,並指出第幾步。
 //
 // 目標(腳本裡寫成「演員代號:目標」):
-//   window、file:<名稱>(也可寫 item:<名稱>;名稱可以是目前資料夾裡的名稱或相對路徑)
+//   window、path(路徑列,要開 pathBar)、file:<名稱>(也可寫 item:<名稱>;名稱可以是目前資料夾裡的名稱或相對路徑)
 import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type ActorView, type CommonStepFields, type CursorPlan } from '../../types'
 import './actor.css'
@@ -57,6 +58,7 @@ export interface FinderProps {
   title?: string
   sidebar?: boolean | FinderSideItem[]
   titles?: Record<string, string>
+  pathBar?: boolean
   view?: 'list' | 'icon'
   theme?: 'light' | 'dark' | 'auto'
 }
@@ -99,7 +101,7 @@ export type FinderStep = CommonStepFields &
   )
 type StepOf<K extends FinderKind> = Extract<FinderStep, Record<K, unknown>>
 
-type FinderTarget = 'window' | `file:${string}` | `item:${string}`
+type FinderTarget = 'window' | 'path' | `crumb:${string}` | `file:${string}` | `item:${string}`
 
 // ---------- 路徑與目錄樹(全部是純函式,不改原本的物件) ----------
 
@@ -299,14 +301,23 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
   parts: { bar: '.fd-bar', lights: '.light', title: '.fd-title' },
 
   // 點檔案是選取;沒有選取時點資料夾是打開,選取之後點資料夾是拖過去,再點一次放開
-  hotspots(st) {
+  hotspots(st, props) {
     const { selected, dragTo } = st.temp
     if (dragTo) return [{ target: `file:${baseOf(dragTo)}`, label: `放進「${baseOf(dragTo)}」`, step: { drop: true } }]
-    return listOf(st.tree, st.cwd).map((e) => {
+    // 路徑列上目前資料夾以外的每一段:點了跳過去
+    const up = segs(st.cwd)
+    const ancestors = up.map((_, i) => up.slice(0, i).join('/')) // 由最上層到上一層
+    const crumbs = (props.pathBar ? ancestors : []).map((path) => ({
+      target: `crumb:${path}` as const,
+      label: path ? `回到「${baseOf(path)}」` : '回到最上層',
+      step: { open: `/${path}` },
+    }))
+    const rows = listOf(st.tree, st.cwd).map((e) => {
       if (!e.dir) return { target: `file:${e.name}`, label: `選取「${e.name}」`, step: { select: e.name } }
       if (selected && selected !== e.path) return { target: `file:${e.name}`, label: `拖到「${e.name}」`, step: { drag: e.name } }
       return { target: `file:${e.name}`, label: `打開「${e.name}」`, step: { open: e.name } }
     })
+    return [...rows, ...crumbs]
   },
 
   init(props) {
@@ -438,12 +449,14 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
       `<div class="fd-window"><div class="fd-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span>${TOOLBAR}<span class="fd-title"></span>${TOOLS_R(viewMode)}</div>` +
       `<div class="fd-main"><div class="fd-side">${custom ? customSide(custom) : SIDEBAR}</div><div class="fd-pane"><div class="fd-body">` +
       `<div class="fd-head"><span></span><span>名稱</span><span class="c-date">修改日期</span><span class="c-size">大小</span><span class="c-kind">種類</span></div>` +
-      `<div class="fd-list"></div><div class="fd-ghost" hidden></div></div></div></div></div>`
+      `<div class="fd-list"></div><div class="fd-ghost" hidden></div></div></div></div>${props.pathBar ? '<div class="fd-path"></div>' : ''}</div>`
     const title = root.querySelector<HTMLElement>('.fd-title')!
     const list = root.querySelector<HTMLElement>('.fd-list')!
     const ghost = root.querySelector<HTMLElement>('.fd-ghost')!
     const rowHtml = (r: Row): string =>
       `<div class="fd-row${r.dir ? ' is-dir' : ''}" data-path="${kit.esc(r.path)}" data-name="${kit.esc(r.name)}" data-st="${r.st}">${icon(r.name, r.dir)}<span class="fd-name">${kit.esc(r.name)}</span><span class="fd-c c-date">今天 上午 9:41</span><span class="fd-c c-size">${sizeLabel(r.name, r.dir)}</span><span class="fd-c c-kind">${kindLabel(r.name, r.dir)}</span></div>`
+    const pathEl = root.querySelector<HTMLElement>('.fd-path')
+    const crumb = (path: string, name: string): string => `<span class="fd-crumb" data-path="${kit.esc(path)}"><span class="fd-ico dir"></span>${kit.esc(name)}</span>`
     let shownCwd = ''
     const sideRows = custom ? [...root.querySelectorAll<HTMLElement>('.fd-side .fd-si')] : []
 
@@ -523,6 +536,15 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
                 : null
         const selected = k === 'drop' ? prev.temp.selected : sc.state.temp.selected
         const selWas = k === 'select' ? prev.temp.selected : null
+        if (pathEl) {
+          // 一直顯示目前資料夾;點下去的那一刻起,後面接上選到的項目
+          // drop 之後選取的那一項已經搬走,路徑列回到目前資料夾
+          const picked = k === 'drop' ? null : k === 'select' && local < T.selectAt ? selWas : selected
+          const parts = segs(picked || sc.cwd)
+          const dirs = [crumb('', '~'), ...(picked ? parts.slice(0, -1) : parts).map((p, i) => crumb(parts.slice(0, i + 1).join('/'), p))]
+          if (picked) dirs.push(`<span class="fd-crumb">${icon(baseOf(picked), isDir(nodeAt(sc.state.tree, picked)))}${kit.esc(baseOf(picked))}</span>`)
+          kit.setIf(pathEl, 'html', dirs.join('<i>›</i>'))
+        }
 
         for (const row of list.querySelectorAll<HTMLElement>('.fd-row')) {
           const path = row.dataset.path
@@ -610,6 +632,9 @@ const actor = defineActor<FinderKind, FinderStep, FinderProps, FinderState, Find
 
       target(name, view) {
         if (name === 'window') return root.querySelector<HTMLElement>('.fd-window')
+        if (name === 'path') return pathEl
+        if (name.startsWith('crumb:'))
+          return [...(pathEl?.querySelectorAll<HTMLElement>('.fd-crumb') ?? [])].find((c) => c.dataset.path === name.slice(6)) ?? null
         const m = /^(?:file|item):(.+)$/s.exec(name)
         if (!m) return null
         const cwd = view?.state ? shownCwd : ''

@@ -2,7 +2,6 @@
 // 這裡是純函式:依目前狀態判斷小任務做到沒、哪些步驟跟著播放位置走。
 import { stateAfter as devStateAfter } from '../live/actors/browser/devtools/actor'
 import { riskOf, stateAfter } from '../live/actors/fc2-git/actor'
-import { stateAfter as workspaceStateAfter } from '../live/actors/workspace/actor'
 
 export type GitState = ReturnType<typeof stateAfter>
 
@@ -59,7 +58,7 @@ export function reached(actor: string, until: GuideTask['until'], props: Record<
 /** 目前的狀態做不做得了這一步(腳本示範前先看,學員做過的就跳過) */
 export function canPerform(props: Record<string, unknown>, history: Record<string, unknown>[], step: Record<string, unknown>, actor = 'fc2-git'): boolean {
   try {
-    ;(actor === 'devtools' ? devStateAfter : actor === 'workspace' ? workspaceStateAfter : stateAfter)(props, [...history, step])
+    ;(actor === 'devtools' ? devStateAfter : stateAfter)(props, [...history, step])
     return true
   } catch {
     return false

@@ -48,6 +48,7 @@
 //       block:<id>(積木盒裡的積木)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type MagicKind = 'press' | 'snap' | 'edit' | 'fill' | 'reload' | 'guess' | 'check'
@@ -427,11 +428,6 @@ const actor = defineActor<MagicKind, MagicStep, MagicProps, MagicState, string>(
       <div class="mg-side mg-web">
         <p class="mg-label">🌐 網頁</p>
         <div class="mg-win">
-          <div class="mg-bar">
-            <span class="mg-lights"><i></i><i></i><i></i></span>
-            <span class="mg-reload">↻</span>
-            <span class="mg-tab">${kit.esc(props.title)}</span>
-          </div>
           <div class="mg-page">
             <h1 class="mg-title">${props.emoji ? `${kit.esc(props.emoji)} ` : ''}${kit.esc(props.title)}</h1>
             ${props.note ? `<p class="mg-note">${kit.esc(props.note)}</p>` : ''}
@@ -455,6 +451,9 @@ const actor = defineActor<MagicKind, MagicStep, MagicProps, MagicState, string>(
       <span class="mg-flyer"></span>
       <span class="mg-plus"></span>`
     const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)
+    // 視窗外框是 browser 演員(外框模式)
+    const win = $('.mg-win')!
+    const shell = openBrowserShell(win, { url: kit.esc(props.title), reload: true, body: win.innerHTML })
     const page = $('.mg-page')!
     const title = $('.mg-title')!
     const note = $('.mg-note')
@@ -462,7 +461,7 @@ const actor = defineActor<MagicKind, MagicStep, MagicProps, MagicState, string>(
     const rulesBox = $('.mg-rules')!
     const drawer = $('.mg-drawer')!
     const blocksBox = $('.mg-blocks')!
-    const reloadBtn = $('.mg-reload')!
+    const reloadBtn = shell.reload!
     const box = $('.mg-box')
     const boxname = $('.mg-boxname')
     const num = $('.mg-num')
@@ -539,6 +538,7 @@ const actor = defineActor<MagicKind, MagicStep, MagicProps, MagicState, string>(
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const tall = isTall()

@@ -27,6 +27,7 @@
 //       site:<id>(伺服器上的那封網頁)、part:<h1|img|p|button>(網頁上的東西)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type MailKind = 'type' | 'send' | 'reply' | 'open' | 'go' | 'edit' | 'reload' | 'check'
@@ -235,12 +236,6 @@ const actor = defineActor<MailKind, MailStep, MailProps, MailState, MailTarget>(
       <div class="km-pane km-browser">
         <p class="km-label">🧒 你的電腦</p>
         <div class="km-win">
-          <div class="km-bar">
-            <span class="km-lights"><i></i><i></i><i></i></span>
-            <span class="km-reload">↻</span>
-            <span class="km-url"><b></b><s></s></span>
-            <span class="km-go">前往 ➜</span>
-          </div>
           <div class="km-marks">${sites.map((x) => `<span class="km-mark" data-id="${kit.esc(x.id)}">${kit.esc(x.emoji)} ${kit.esc(x.name)}</span>`).join('')}</div>
           <div class="km-page">
             <p class="km-empty"></p>
@@ -259,14 +254,18 @@ const actor = defineActor<MailKind, MailStep, MailProps, MailState, MailTarget>(
       </div>
       <div class="km-letter"><span class="km-env">✉️</span><span class="km-note"></span></div>`
     const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!
+    // 視窗外框是 browser 演員(外框模式);網址列裡是打字中的網址與游標,「前往」接在右邊
+    const win = $('.km-win')
+    const shell = openBrowserShell(win, { url: '<b></b><s></s>', reload: true, extra: '<span class="km-go">前往 ➜</span>', body: win.innerHTML })
     const browser = $('.km-browser')
     const server = $('.km-server')
     const road = $('.km-road')
-    const urlBox = $('.km-url')
+    const urlBox = shell.url
+    urlBox.classList.add('km-url')
     const urlText = $('.km-url b')
     const caret = $('.km-url s')
     const goBtn = $('.km-go')
-    const reloadBtn = $('.km-reload')
+    const reloadBtn = shell.reload!
     const page = $('.km-page')
     const empty = $('.km-empty')
     const siteBox = $('.km-site')
@@ -283,6 +282,7 @@ const actor = defineActor<MailKind, MailStep, MailProps, MailState, MailTarget>(
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as MailKind) ? view.ev : null

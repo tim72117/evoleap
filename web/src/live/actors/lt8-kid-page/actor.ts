@@ -48,6 +48,7 @@
 //      tool:<種類或說明卡 id>、pool:<id>(積木盒裡還沒放的)、node:<頁>(網站地圖上的頁)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type Kind = 'turn' | 'pull' | 'swap' | 'add' | 'pick' | 'use' | 'write' | 'follow' | 'labels' | 'broken' | 'readout' | 'inspect' | 'mark'
@@ -393,7 +394,6 @@ const actor = defineActor<Kind, Step, Props, State, string>({
     root.innerHTML = `
       <div class="kp-scene">
         <div class="kp-win">
-          <div class="kp-bar"><span class="kp-lights"><i></i><i></i><i></i></span><span class="kp-url"></span></div>
           <div class="kp-page"></div>
           <div class="kp-readout"><b>🔊 電腦念給看不到的人聽</b><span></span></div>
         </div>
@@ -401,7 +401,9 @@ const actor = defineActor<Kind, Step, Props, State, string>({
       </div>
       <div class="kp-nag"></div>`
     const win = root.querySelector<HTMLElement>('.kp-win')!
-    const url = root.querySelector<HTMLElement>('.kp-url')!
+    // 視窗外框是 browser 演員(外框模式)
+    const shell = openBrowserShell(win, { body: win.innerHTML })
+    const url = shell.url
     const pageEl = root.querySelector<HTMLElement>('.kp-page')!
     const readout = root.querySelector<HTMLElement>('.kp-readout')!
     const readoutText = readout.querySelector<HTMLElement>('span')!
@@ -549,6 +551,7 @@ const actor = defineActor<Kind, Step, Props, State, string>({
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as Kind) ? view.ev : null

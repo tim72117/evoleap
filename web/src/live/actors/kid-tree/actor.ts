@@ -42,6 +42,7 @@
 //      open:<id>(節點上的開頭標籤)、text:<id>(節點上的內容)、close:<id>(結尾標籤,anatomy 拆開時才看得到)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type Kind = 'grow' | 'draw' | 'put' | 'inspect' | 'check' | 'anatomy' | 'wrap' | 'unwrap' | 'fade' | 'mark'
@@ -423,7 +424,6 @@ const actor = defineActor<Kind, Step, Props, TreeState, Target>({
     root.innerHTML = `
       <div class="kt-scene">
         <div class="kt-pane kt-page-pane">
-          <div class="kt-bar"><span class="kt-lights"><i></i><i></i><i></i></span><span class="kt-url">${kit.esc(props.title ?? (clean ? 'index.html' : '我的網頁'))}</span></div>
           <div class="kt-page"></div>
         </div>
         <div class="kt-pane kt-tree-pane">
@@ -433,6 +433,9 @@ const actor = defineActor<Kind, Step, Props, TreeState, Target>({
           ${goals.length ? `<ul class="kt-goals">${goals.map((g) => `<li data-goal="${kit.esc(g.id)}"><b></b>${kit.esc(g.label)}</li>`).join('')}</ul>` : ''}
         </div>
       </div>`
+    // 網頁那一側的視窗外框是 browser 演員(外框模式)
+    const paneEl = root.querySelector<HTMLElement>('.kt-page-pane')!
+    const shell = openBrowserShell(paneEl, { url: kit.esc(props.title ?? (clean ? 'index.html' : '我的網頁')), body: paneEl.innerHTML })
     const pageEl = root.querySelector<HTMLElement>('.kt-page')!
     const pagePane = root.querySelector<HTMLElement>('.kt-page-pane')!
     const treeEl = root.querySelector<HTMLElement>('.kt-tree')!
@@ -561,6 +564,7 @@ const actor = defineActor<Kind, Step, Props, TreeState, Target>({
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as Kind) ? view.ev : null

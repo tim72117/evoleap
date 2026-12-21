@@ -16,7 +16,6 @@ README 2A.5(init/apply)以它為範例。(`actor.ts:1`、`actor.ts:201`)
 - 動作出現次數(步驟數 / 用到的腳本數):`create` 14 / 11、`open` 11 / 11、`mkdir` 9 / 9、`highlight` 5 / 4、`rename` 3 / 2、`select`、`drag`、`drop`、`delete` 各 1 / 1(都只在示範腳本 `actors/finder.json`)。
 - 其中 `create`、`highlight`、`open`、`rename` 有不少是掛在 `show` 上(`{ "show": "finder", "create": "…" }`),`create.show` 8 次。
 - 目標:`file:hello.txt` 2、`item:…md` 1、`window` 1、整個演員(只寫代號)2。
-- 另有演員 `workspace` 內嵌 finder(`../workspace/actor.ts:20` 直接 import 它的型別與狀態),finder 的狀態形狀與動作也是 workspace 的介面。
 
 ## 3. props(登場設定)
 
@@ -29,6 +28,7 @@ README 2A.5(init/apply)以它為範例。(`actor.ts:1`、`actor.ts:201`)
 | `title` | 字串 | 目前資料夾名稱,最上層時 `Finder` | 否 | 實驗 | 固定的視窗標題。沒有任何腳本用 | `actor.ts:394`、`actor.ts:42` |
 | `sidebar` | 布林,或陣列 `[{label, icon?, path?}]` | `true` | 否 | 實驗 | 是否畫左側欄(最近項目、喜好項目、位置、標籤,純裝飾、不能操作)。`false` = 不畫;容器寬度不到約 34em(視窗內 em,19.2px)時不論設定都自動收起,44em 以下縮窄 | `actor.ts`(mount)、`actor.css` 窄版區塊 |
 | `titles` | 物件:鍵 = 資料夾路徑(`""` = 最上層),值 = 標題字串 | 無 | 否 | 實驗 | 依目前資料夾換標題;沒列到的照舊(資料夾名 / `Finder`)。`title` 有寫時以 `title` 為準 | `actor.ts`(init、render) |
+| `pathBar` | 布林 | `false` | 否 | 實驗 | 視窗最下面畫路徑列(`~ › 資料夾 › …`),點到(`select`)檔案時後面接檔名;可操作時點上層資料夾段就跳過去 | `actor.ts`(mount、render、hotspots) |
 | `view` | `"list"` \| `"icon"` | `"list"` | 否 | 實驗 | 檢視模式:列表(欄位標題、斑馬紋)或圖示(大圖示、名稱在下)。其餘值 → init 丟錯 | `actor.ts`(init、mount) |
 | `theme` | `"light"` \| `"dark"` \| `"auto"` | `"light"` | 否 | 實驗 | 淺色、深色,或跟系統 `prefers-color-scheme`。其餘值 → init 丟錯 | `actor.ts`(init、mount)、`actor.css` |
 
@@ -56,13 +56,14 @@ props 不是開放的:`init` 不檢查多餘的鍵(寫錯鍵名會被悄悄忽�
 - 時間由動作種類決定(`duration` 不看步驟內容與 props):`actor.ts:164-178`、`actor.ts:303-305`;未知種類 600(實際不會發生)。可用共同欄位 `ms` 覆寫。
 - `drag`、`select` 的虛擬滑鼠由 `cursor` 產生(`actor.ts:309-321`):`select` 滑鼠移到 `file:<名稱>` 並點下;`drag` 先移到被選項目再拖到目標。`drag` 兩段移動都帶 `shape: 'grab'`(抓取),`select` 不寫(箭頭,同 macOS Finder)。需要這些目標存在於畫面上,否則滑鼠位置待確認(見第 8 節「待確認」)。
 - 動作的值是步驟裡「動作名稱」那個鍵;沒有額外欄位(`fields` 全空)。`show`/`hide` 是舞台動作,不算 finder 的欄位,但可帶一個 finder 動作(一次只能一個,多個舞台會報錯:`../../stage.ts:426`)。
-- 動作名稱 `open`、`select`、`create`、`delete`、`rename`、`drop`、`drag`、`highlight` 可能與同腳本其他演員撞名(例如 `claude-desktop` 的 `select`/`choose`、`workspace` 內嵌 finder);撞名時舞台要求寫 `on`(`../../stage.ts:399`)。腳本現況 `open.on` 12 次、`mkdir.on` 8 次、`create.on` 5 次,都有寫。
+- 動作名稱 `open`、`select`、`create`、`delete`、`rename`、`drop`、`drag`、`highlight` 可能與同腳本其他演員撞名(例如 `claude-desktop` 的 `select`/`choose`);撞名時舞台要求寫 `on`(`../../stage.ts:399`)。腳本現況 `open.on` 12 次、`mkdir.on` 8 次、`create.on` 5 次,都有寫。
 
 ## 5. 目標(targets)
 
 | 目標 | 解析結果 | 何時存在 | 依據 |
 |---|---|---|---|
 | `window` | 整個視窗 `.fd-window` | 一直 | `actor.ts:494` |
+| `path`、`crumb:<路徑>` | 路徑列整排、其中一段(`crumb:` = 最上層) | 有開 `pathBar` | `actor.ts` |
 | `file:<名稱>` 或 `item:<名稱>` | 目前「畫面上顯示的」資料夾裡的那一列;名稱可以是相對路徑 | 該列存在於畫面(含正在淡出的 `gone` 列,找不到其他列時才回傳它) | `actor.ts:495-506` |
 
 - `file:`/`item:` 是同義詞。解析:先把名稱以「畫面上顯示的 cwd」解析成路徑(`shownCwd`,`actor.ts:393`、`actor.ts:497`),再用路徑比對 `data-path`,**或用名稱比對 `data-name`**(所以只寫名稱也比得到目前這一層的同名項目)。
@@ -124,7 +125,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 
 1. **`show` 帶動作時的長度是舞台的 `show`(700 ms),不是動作自己的時間**。`../../stage.ts:569`(`show` 固定 700)與 `../../stage.ts:576-577`(只有非舞台動作才問演員 `duration`)。例如 `{ "show": "finder", "create": "x" }` 的 `create` 動畫(螢光筆 450~950)在 700 ms 被截斷,除非旁白把 `show` 拉長(`../../stage.ts:466` `STRETCH_KINDS` 含 `show`)或寫 `ms`。腳本現況 `create.show` 8 次、`highlight.show` 2 次、`open.show`、`rename.show` 各 1 次,都靠旁白拉長才完整。`hide` 帶動作同理(400 ms,`../../stage.ts:570`)。
 2. **`open` 不清除螢光筆 `last`**(`actor.ts:242`),`open` 之後回到原資料夾,先前的標示仍在。檔頭註解(`actor.ts:22`)寫「下一個改變目錄或 highlight 的動作」才清,實際 `open` 與 `select`/`drag` 都不清;只有 `delete`、`drop` 與 `highlight: false` 清。
-3. **開頭 `/` = 從最上層算**(`actor.ts:97`)在檔頭說明裡沒寫(`workspace` 的說明有寫),腳本若寫 `"open": "/docs"` 會成立。
+3. **開頭 `/` = 從最上層算**(`actor.ts:97`)在檔頭說明裡沒寫,腳本若寫 `"open": "/docs"` 會成立。
 4. **畫面順序由演員決定**:資料夾在前,同類依 `Intl.Collator('zh-Hant', {numeric: true})` 排序(`actor.ts:154-161`),不是 `tree` 的鍵順序。`hotspots` 的順序也跟著它。
 5. **`props` 多餘的鍵被忽略,拼錯不報錯**(例如 `"opens"`、`"titel"`):`init` 只讀 `tree`、`open`(`actor.ts:217-229`),`title` 在 `mount` 才讀。檢查工具的 `unknown-prop` 可抓。
 6. **`tree` 的鍵沒有檢查空字串、`.`、`..`**(`actor.ts:220-226` 只擋 `/`),這種名稱之後用路徑解析會被當成「略過」或「上一層」,實際無法被動作指到(待確認是否要擋)。
@@ -133,7 +134,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 9. **`file:`/`item:` 用名稱比對 `data-name`**(`actor.ts:505`):目標寫名稱時只比目前這一層的列,不是整棵樹;資料夾 `open` 之後同一個目標指到的東西會換掉。
 10. **介面文字固定是中文**:空資料夾顯示「(空的)」(`actor.ts:395`)、`hotspots` 的標籤「打開/選取/拖到/放進…」(`actor.ts:207-214`)、錯誤訊息,沒有 `labels` props 可換語言;最上層標題 fallback 為 `Finder`(`actor.ts:394`)。
 11. **`ms` 只改整步長度,動畫階段用絕對毫秒門檻**(淡入、螢光筆:`actor.ts:417`、`461-463`),`ms` 比動畫短時動畫會被截斷,不報錯(實際截斷效果待確認)。
-12. 動作名稱撞名見 §4 最後一點;`drag`/`drop` 與 `claude-desktop`、`workspace` 同腳本時請寫 `on`。
+12. 動作名稱撞名見 §4 最後一點;`drag`/`drop` 與 `claude-desktop` 同腳本時請寫 `on`。
 13. 演員的名稱與程式沒有課程資訊:第 7 節檢查清單(`../INTERFACE-POLICY.md:190-199`)逐項檢查結果——沒有課程字串(`actor.ts` 全文無店名、人名、課程文字,檔頭範例的「文件/工作報告.docx」只在註解);預設是空目錄樹;沒有依 cast 代號分支;名稱不含課程編號。通過。
 
 ### 待確認
@@ -149,6 +150,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 | 2026-12-17 | — | 初版規範:依 `actor.ts` 現況整理,未改程式 |
 | 2026-12-21 | — | 字級上限:flat 舞台 15px(其餘舞台維持 19.2px);窄版斷點由 em 改成等值的 px,版面行為不變 |
 | 2026-12-21 | — | `sidebar` 可寫陣列(自訂側欄)、新增 `titles`;都是 opt-in,沒寫的腳本不變 |
+| 2026-12-21 | — | 新增 `pathBar`(路徑列)與目標 `path`、`crumb:`;opt-in,沒寫的腳本不變 |
 | 2026-12-18 | — | 外觀改為擬真 macOS Finder(側欄、工具列、列表欄位與斑馬紋、依類型的檔案圖示、交通燈、淺/深色);新增選用 props `sidebar`、`view`、`theme`(都有預設值,舊腳本不變);動作、目標、狀態與 DOM 類別(`.fd-window`、`.fd-body`、`.fd-row`、`.fd-ico`、`.fd-title`)不變。列表多了「修改日期」「大小」「種類」欄:日期固定顯示「今天 上午 9:41」,大小由名稱算出的假數字,純裝飾 |
 
 ## 機器可讀規範(給 check-script-interface.mjs)
@@ -157,7 +159,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
 {
   "actor": "finder",
   "status": "stable",
-  "props": { "tree": "stable", "open": "stable", "title": "experimental", "sidebar": "experimental", "titles": "experimental", "view": "experimental", "theme": "experimental" },
+  "props": { "tree": "stable", "open": "stable", "title": "experimental", "sidebar": "experimental", "titles": "experimental", "view": "experimental", "theme": "experimental", "pathBar": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {
@@ -171,7 +173,7 @@ apply 純函式、不改傳入物件,操作對不上狀態時丟錯,舞台補上
     "drop": { "status": "experimental", "fields": [] },
     "highlight": { "status": "stable", "fields": [] }
   },
-  "targets": ["window", "file:*", "item:*"],
+  "targets": ["window", "path", "file:*", "item:*", "crumb:*"],
   "targetsOpen": false
 }
 ```

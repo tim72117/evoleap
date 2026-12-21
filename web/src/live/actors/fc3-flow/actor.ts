@@ -2,6 +2,7 @@
 // 一則訊息(請求、回應、金鑰、事件)沿著線從一個節點跑到另一個,抵達後在線旁留下標籤;可選的右側紀錄欄逐筆列出。
 // 用來畫「資料怎麼在系統之間跑」:HTTP 請求與回應、登入流程、OAuth 轉址、金流的 webhook…
 // 規格見 ../../README.md「演員」(2A.1)、「動作要是操作」(2A.4)、「init/apply」(2A.5)。
+// 畫面是共用的架構圖(../arch-map/actor.ts 的 diagram);這裡只管流程圖的腳本介面與狀態。紀錄欄在直式時排到下方。
 //
 // props(登場設定,只描述起始狀態):
 //   title   左上角的標題(選用)
@@ -31,6 +32,7 @@
 //   log(紀錄欄)、log:last(最後一列)
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { diagram, type DiagramLinkDef, type DiagramNodeDef, type DiagramState, type DiagramTint, type DiagramView } from '../arch-map/actor'
 import './actor.css'
 
 type FlowKind = 'send' | 'pulse' | 'spawn' | 'vanish' | 'wire' | 'tidy'
@@ -63,12 +65,12 @@ interface FlowNode {
   y: number
   text?: string
   tone?: Tone
-  /** look: "soft" 時節點圖示的底色:blue、green、amber、violet、rose、slate */
+  /** 節點卡片底色:blue、green、amber、violet、rose、slate */
   tint?: string
 }
 interface FlowProps {
   title?: string
-  /** soft:精緻版面(大卡片、彩色圖示底、柔和連線與標籤);沒寫是原本的樣式 */
+  /** 相容舊腳本:收下但畫面相同(統一用架構圖的 flat 風格) */
   look?: 'soft'
   nodes?: Record<string, FlowNode>
   links?: [string, string][]
@@ -240,168 +242,40 @@ const actor = defineActor<FlowKind, FlowStep, FlowProps, FlowState, FlowTarget>(
 
   mount(root, props) {
     root.classList.add('A-fc3-flow')
-    if (props.look === 'soft') root.dataset.look = 'soft'
-    root.innerHTML =
-      `<div class="fl-board${props.log ? ' has-log' : ''}">` +
-      (props.title ? `<div class="fl-title">${kit.esc(props.title)}</div>` : '') +
-      `<div class="fl-area"><svg class="fl-wires" preserveAspectRatio="none"></svg><div class="fl-tags"></div><div class="fl-nodes"></div><div class="fl-packet"><span></span></div></div>` +
-      (props.log ? `<div class="fl-log"><div class="fl-log-h">${kit.esc(props.log)}</div><div class="fl-rows"></div></div>` : '') +
-      `</div>`
-    const $ = <E extends Element>(s: string): E => root.querySelector<E>(s)!
-    const area = $<HTMLElement>('.fl-area')
-    const wires = $<SVGSVGElement>('.fl-wires')
-    const tagsEl = $<HTMLElement>('.fl-tags')
-    const nodesEl = $<HTMLElement>('.fl-nodes')
-    const packet = $<HTMLElement>('.fl-packet')
-    const rows = props.log ? $<HTMLElement>('.fl-rows') : null
-
-    const nodeHtml = (id: string, n: FlowNode): string =>
-      `<div class="fl-node" data-id="${kit.esc(id)}" data-tone="${n.tone ?? 'none'}"${n.tint ? ` data-tint="${kit.esc(n.tint)}"` : ''}><div class="fl-ring"></div>` +
-      `<div class="fl-ic">${n.icon ? `<svg viewBox="0 0 48 48">${ICONS[n.icon]}</svg>` : ''}</div>` +
-      `<div class="fl-lb">${kit.esc(n.label)}</div>${n.sub ? `<div class="fl-sub">${kit.esc(n.sub)}</div>` : ''}` +
-      `<div class="fl-st">${n.text ? kit.esc(n.text) : ''}</div></div>`
+    // 畫面是共用的架構圖(flat 卡片),這裡只把流程圖的狀態與動作換成它看得懂的樣子
+    const map = diagram.mount(
+      root,
+      { title: props.title, look: 'flat', minScale: 0.46, maxScale: 0.72, maxWidth: 1200, maxHeight: 720 },
+      { arrows: false, fit: true, log: props.log || undefined, titleClass: 'fl-title', logClass: 'fl-log' },
+    )
+    const rows = map.rows
 
     return {
-      render(frame) {
+      render(frame, ms) {
         const view = frame.view
         if (!view) return
         const ev = (view.ev && KINDS.includes(view.ev.kind as FlowKind) ? view.ev : null) as Ev | null
         const hiding = view.ev?.kind === 'hide'
-        // 移除類的動作(vanish、wire cut)進行中畫動作前的樣子再淡出;其他動作畫動作後的樣子再淡入
-        const leaving = ev && (ev.kind === 'vanish' || (ev.kind === 'wire' && ev.step.cut))
-        const st = hiding || leaving ? view.prev : view.state
-        const W = area.clientWidth || 1
-        const H = area.clientHeight || 1
-        const P = (n: FlowNode): [number, number] => [(n.x / 100) * W, (n.y / 100) * H]
+        const cur = hiding ? view.prev : view.state
+        const prev = view.prev
+        map.render({ view: diagramView(ev, prev, cur) }, ms)
 
-        // 節點
-        kit.setIf(nodesEl, 'html', st.order.map((id) => nodeHtml(id, st.nodes[id])).join(''))
-        for (const el of [...nodesEl.children] as HTMLElement[]) {
-          const id = el.dataset.id!
-          const n = st.nodes[id]
-          let op = 1
-          let sc = 1
-          if (ev?.kind === 'spawn' && ev.step.spawn === id) {
-            op = kit.progress(ev.local, 0, 250)
-            sc = kit.lerp(0.5, 1, kit.ease.outBack(kit.progress(ev.local, 0, 600)))
-          }
-          if (ev?.kind === 'vanish' && ev.step.vanish === id) {
-            op = 1 - kit.progress(ev.local, 0, 600)
-            sc = kit.lerp(1, 0.8, kit.progress(ev.local, 0, 600))
-          }
-          let ring = 0
-          let ringSc = 1
-          if (ev?.kind === 'pulse' && ev.step.pulse === id) {
-            const q = kit.progress(ev.local, 0, 1000)
-            ring = (1 - q) * 0.9
-            ringSc = kit.lerp(1, 1.6, kit.ease.outCubic(q))
-            sc = 1 + 0.06 * Math.sin(Math.PI * kit.progress(ev.local, 0, 500))
-          }
-          if (ev?.kind === 'send' && ev.step.send?.[1] === id) {
-            const q = kit.progress(ev.local, ev.dur * 0.68, 500)
-            sc = 1 + 0.05 * Math.sin(Math.PI * q)
-          }
-          kit.css(el, { left: `${(n.x).toFixed(2)}%`, top: `${(n.y).toFixed(2)}%`, opacity: op.toFixed(3), transform: `translate(-50%, -50%) scale(${sc.toFixed(3)})` })
-          const r = el.querySelector<HTMLElement>('.fl-ring')!
-          kit.css(r, { opacity: ring.toFixed(3), transform: `scale(${ringSc.toFixed(3)})` })
-          const stEl = el.querySelector<HTMLElement>('.fl-st')!
-          const changing = ev?.kind === 'pulse' && ev.step.pulse === id && ev.step.text !== undefined
-          kit.css(stEl, { opacity: changing ? kit.progress(ev!.local, 200, 400).toFixed(3) : '1' })
-        }
-
-        // 線
-        const linkSvg = st.links
-          .filter((l) => st.nodes[l.a] && st.nodes[l.b])
-          .map((l) => {
-            const [x1, y1] = P(st.nodes[l.a])
-            const [x2, y2] = P(st.nodes[l.b])
-            return `<line data-k="${kit.esc(l.a)}|${kit.esc(l.b)}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" pathLength="1"${l.dashed ? ' class="dash"' : ''}/>`
-          })
-          .join('')
-        wires.setAttribute('viewBox', `0 0 ${W} ${H}`)
-        kit.setIf(wires as unknown as HTMLElement, 'html', linkSvg + '<line class="flow" pathLength="1"/>')
-        for (const line of [...wires.querySelectorAll<SVGLineElement>('line[data-k]')]) {
-          const [a, b] = line.dataset.k!.split('|')
-          let draw = 1
-          let op = 1
-          let cutting = false
-          if (ev?.kind === 'wire' && ev.step.wire && ((ev.step.wire[0] === a && ev.step.wire[1] === b) || (ev.step.wire[0] === b && ev.step.wire[1] === a))) {
-            if (ev.step.cut) {
-              cutting = true
-              op = 1 - kit.progress(ev.local, 500, 500)
-            } else draw = kit.ease.outCubic(kit.progress(ev.local, 0, 800))
-          }
-          if (ev?.kind === 'send' && view.prev && !hasLink(view.prev.links, a, b) && ev.step.send && ev.step.send.includes(a) && ev.step.send.includes(b)) draw = kit.progress(ev.local, 0, 400)
-          if ((ev?.kind === 'vanish' && (a === ev.step.vanish || b === ev.step.vanish))) op = 1 - kit.progress(ev.local, 0, 600)
-          if (ev?.kind === 'spawn' && b === ev.step.spawn) draw = kit.progress(ev.local, 300, 500)
-          line.classList.toggle('cut', cutting)
-          const dashed = line.classList.contains('dash')
-          kit.css(line, dashed ? { opacity: (op * draw).toFixed(3) } : { strokeDasharray: '1', strokeDashoffset: (1 - draw).toFixed(3), opacity: op.toFixed(3) })
-        }
-        // 傳送中:線上有一段流動的亮線
-        const flow = wires.querySelector<SVGLineElement>('line.flow')!
-        if (ev?.kind === 'send' && ev.step.send && st.nodes[ev.step.send[0]] && st.nodes[ev.step.send[1]]) {
-          const [x1, y1] = P(st.nodes[ev.step.send[0]])
-          const [x2, y2] = P(st.nodes[ev.step.send[1]])
-          flow.setAttribute('x1', x1.toFixed(1))
-          flow.setAttribute('y1', y1.toFixed(1))
-          flow.setAttribute('x2', x2.toFixed(1))
-          flow.setAttribute('y2', y2.toFixed(1))
-          flow.setAttribute('data-tone', ev.step.tone ?? 'req')
-          const q = kit.progress(ev.local, 0, ev.dur * 0.7)
-          kit.css(flow, { strokeDasharray: '0.18 1', strokeDashoffset: (0.18 - q * 1.18).toFixed(3), opacity: q > 0 && q < 1 ? '0.9' : '0' })
-        } else kit.css(flow, { opacity: '0' })
-
-        // 線旁的標籤(送達之後才出現)
-        const tags = Object.entries(st.tags).filter(([k]) => {
-          const [a, b] = k.split('>')
-          return st.nodes[a] && st.nodes[b]
-        })
-        kit.setIf(tagsEl, 'html', tags.map(([k, t]) => `<div class="fl-tag" data-k="${kit.esc(k)}" data-tone="${t.tone}">${kit.esc(t.label)}</div>`).join(''))
-        for (const el of [...tagsEl.children] as HTMLElement[]) {
-          const [a, b] = el.dataset.k!.split('>')
-          const [x1, y1] = P(st.nodes[a])
-          const [x2, y2] = P(st.nodes[b])
-          const len = Math.hypot(x2 - x1, y2 - y1) || 1
-          // 標籤放在行進方向的左手邊:往右走的在線上方、往左走(回程)的在線下方,來回兩則不會疊在一起
-          const nx = (y2 - y1) / len
-          const ny = -(x2 - x1) / len
-          const mx = (x1 + x2) / 2 + nx * 34
-          const my = (y1 + y2) / 2 + ny * 34
-          let op = 1
-          if (ev?.kind === 'send' && ev.step.send && tagKey(ev.step.send[0], ev.step.send[1]) === el.dataset.k) op = kit.progress(ev.local, ev.dur * 0.7, 300)
-          if (ev?.kind === 'vanish' && (a === ev.step.vanish || b === ev.step.vanish)) op = 1 - kit.progress(ev.local, 0, 400)
-          kit.css(el, { left: `${mx.toFixed(1)}px`, top: `${my.toFixed(1)}px`, opacity: op.toFixed(3) })
-        }
-
-        // 跑動中的訊息
-        if (ev?.kind === 'send' && ev.step.send && st.nodes[ev.step.send[0]] && st.nodes[ev.step.send[1]]) {
-          const [x1, y1] = P(st.nodes[ev.step.send[0]])
-          const [x2, y2] = P(st.nodes[ev.step.send[1]])
-          const travel = ev.dur * 0.7
-          const q = kit.ease.inOutCubic(kit.progress(ev.local, 150, travel - 150))
-          const op = Math.min(kit.progress(ev.local, 0, 200), 1 - kit.progress(ev.local, travel, 250))
-          packet.dataset.tone = ev.step.tone ?? 'req'
-          kit.setIf(packet.firstElementChild as HTMLElement, 'text', ev.step.label ?? '')
-          kit.css(packet, { left: `${kit.lerp(x1, x2, q).toFixed(1)}px`, top: `${kit.lerp(y1, y2, q).toFixed(1)}px`, opacity: op.toFixed(3), display: op > 0 ? 'flex' : 'none' })
-        } else kit.css(packet, { display: 'none', opacity: '0' })
-
-        // 紀錄欄
+        // 紀錄欄(剪線、移除節點時不增列,畫目前的即可)
         if (rows) {
-          const name = (id: string): string => st.nodes[id]?.label ?? view.prev.nodes[id]?.label ?? id
+          const name = (id: string): string => cur.nodes[id]?.label ?? prev.nodes[id]?.label ?? id
           kit.setIf(
             rows,
             'html',
-            st.log
+            cur.log
               .map(
                 (r, i) =>
-                  `<div class="fl-row" data-tone="${r.tone}" data-i="${i}"><span class="n">${i + 1}</span><div><div class="who">${kit.esc(name(r.from))} → ${kit.esc(name(r.to))}</div><div class="what">${kit.esc(r.label)}</div>${r.note ? `<div class="note">${kit.esc(r.note)}</div>` : ''}</div></div>`,
+                  `<div class="am-row" data-tone="${r.tone}" data-i="${i}"><span class="n">${i + 1}</span><div><div class="who">${kit.esc(name(r.from))} → ${kit.esc(name(r.to))}</div><div class="what">${kit.esc(r.label)}</div>${r.note ? `<div class="note">${kit.esc(r.note)}</div>` : ''}</div></div>`,
               )
               .join(''),
           )
           const all = [...rows.children] as HTMLElement[]
           all.forEach((el, i) => {
-            const isNew = ev?.kind === 'send' && i === st.log.length - 1
+            const isNew = ev?.kind === 'send' && i === cur.log.length - 1
             kit.css(el, kit.enter(isNew ? kit.progress(ev!.local, 200, 400) : 1, { dist: '0.6em' }))
           })
           // 太多列時貼齊底部
@@ -411,19 +285,96 @@ const actor = defineActor<FlowKind, FlowStep, FlowProps, FlowState, FlowTarget>(
       },
 
       target(name) {
-        if (name === 'window') return root.querySelector<HTMLElement>('.fl-board')
-        if (name === 'packet') return packet.style.display === 'none' ? null : packet
         if (name === 'log') return root.querySelector<HTMLElement>('.fl-log')
         if (name === 'log:last') return (rows?.lastElementChild as HTMLElement | null) ?? null
-        const m = /^(node|tag):(.+)$/.exec(name)
-        if (!m) return null
-        const box = m[1] === 'node' ? nodesEl : tagsEl
-        const attr = m[1] === 'node' ? 'id' : 'k'
-        return ([...box.children] as HTMLElement[]).find((el) => el.dataset[attr] === m[2]) ?? null
+        if (name === 'window' || name === 'packet' || name.startsWith('node:') || name.startsWith('tag:')) return map.target(name)
+        return null
       },
     }
   },
 })
+
+/** 流程圖的節點底色名稱 → 架構圖卡片底色;沒寫就照圖示給 */
+const TINT: Record<string, DiagramTint> = { blue: 'blue', green: 'green', amber: 'amber', violet: 'purple', rose: 'rose', slate: 'gray' }
+const tintOf = (n: FlowNode): DiagramTint => TINT[n.tint ?? ''] ?? (n.icon === 'phone' ? 'amber' : n.icon === 'server' || n.icon === 'db' || n.icon === 'cloud' ? 'green' : 'blue')
+const paint = (t: Tone | undefined) => (!t || t === 'none' ? 'idle' : t)
+
+/** 把「動作前、動作後、進行到哪」換成架構圖的一格:節點與線取兩邊的聯集,出現與消失由 shown 的差異表現 */
+function diagramView(ev: Ev | null, prev: FlowState, cur: FlowState): DiagramView {
+  const s = ev?.step
+  const local = ev?.local ?? Infinity
+  const ids = [...cur.order, ...prev.order.filter((id) => !cur.nodes[id])]
+  const pairs = [...cur.links, ...prev.links.filter((l) => !hasLink(cur.links, l.a, l.b))]
+  const defs = ids.map((id): DiagramNodeDef => {
+    const n = cur.nodes[id] ?? prev.nodes[id]
+    return { id, label: n.label, art: 'computer', x: n.x, y: n.y, tint: tintOf(n) }
+  })
+  const linkDefs = pairs.map((l): DiagramLinkDef => ({ from: l.a, to: l.b, route: 'line' }))
+
+  const side = (st: FlowState, now: boolean): DiagramState => ({
+    zones: {},
+    defs,
+    linkDefs,
+    nodes: Object.fromEntries(
+      ids.map((id) => {
+        const n = st.nodes[id] ?? (cur.nodes[id] ?? prev.nodes[id])
+        const changing = now && ev?.kind === 'pulse' && s?.pulse === id && s.text !== undefined
+        return [id, {
+          shown: !!st.nodes[id], tone: paint(n.tone), badge: '', sub: n.sub ?? '', screen: '', mode: 'blank' as const,
+          label: n.label, icon: n.icon ? ICONS[n.icon] : '', status: n.text ?? '', statusOp: changing ? kit.progress(local, 200, 400) : 1,
+        }]
+      }),
+    ),
+    links: Object.fromEntries(
+      pairs.map((l) => {
+        const is = (pair: readonly string[] | undefined) => !!pair && ((pair[0] === l.a && pair[1] === l.b) || (pair[0] === l.b && pair[1] === l.a))
+        let draw: number | undefined
+        if (ev?.kind === 'wire' && !s?.cut && is(s?.wire)) draw = kit.ease.outCubic(kit.progress(local, 0, 800))
+        if (ev?.kind === 'send' && !hasLink(prev.links, l.a, l.b) && is(s?.send)) draw = kit.progress(local, 0, 400)
+        if (ev?.kind === 'spawn' && l.b === s?.spawn) draw = kit.progress(local, 300, 500)
+        return [tagKey(l.a, l.b), { shown: hasLink(st.links, l.a, l.b), blocked: false, label: '', dashed: l.dashed, cut: ev?.kind === 'wire' && !!s?.cut && is(s.wire), draw }]
+      }),
+    ),
+  })
+
+  // 線旁的標籤:送達之後才出現;連到被移除節點的跟著淡出
+  const tags: NonNullable<DiagramState['tags']> = []
+  const gone = ev?.kind === 'vanish' ? s!.vanish : undefined
+  const all = gone ? { ...prev.tags, ...cur.tags } : cur.tags
+  for (const [key, t] of Object.entries(all)) {
+    const [from, to] = key.split('>')
+    if (!ids.includes(from) || !ids.includes(to)) continue
+    let op = 1
+    if (ev?.kind === 'send' && s?.send && tagKey(s.send[0], s.send[1]) === key) op = kit.progress(local, ev.dur * 0.7, 300)
+    if (gone && (from === gone || to === gone)) op = 1 - kit.progress(local, 0, 400)
+    tags.push({ key, from, to, label: t.label, tone: paint(t.tone), op })
+  }
+
+  // 架構圖的動作時間是固定毫秒;腳本用 ms 拉長或縮短時,照比例換算
+  const scaled = (dflt: number) => (ev && ev.dur > 0 ? (local * dflt) / ev.dur : local)
+  let mapped: DiagramView['ev'] = null
+  switch (ev?.kind) {
+    case 'send':
+      mapped = { kind: 'send', step: { send: tagKey(s!.send![0], s!.send![1]), label: s!.label ?? '', tone: s!.tone === 'none' ? 'idle' : (s!.tone ?? 'req') }, local: scaled(1900) }
+      break
+    case 'pulse':
+      mapped = { kind: 'light', step: { light: s!.pulse }, local: scaled(1300) }
+      break
+    case 'spawn':
+      mapped = { kind: 'appear', step: { appear: s!.spawn }, local: scaled(900) }
+      break
+    case 'vanish':
+      mapped = { kind: 'fade', step: { fade: s!.vanish }, local: scaled(700) }
+      break
+    case 'wire':
+      // 剪線:先紅 500ms 再淡出
+      if (s!.cut) mapped = { kind: 'fade', step: { fade: pairs.filter((l) => !hasLink(cur.links, l.a, l.b)).map((l) => tagKey(l.a, l.b)) }, local: Math.max(0, scaled(1100) - 500) }
+      break
+  }
+  const now = side(cur, true)
+  now.tags = tags
+  return { ev: mapped, state: now, prev: side(prev, false) }
+}
 
 export default actor
 

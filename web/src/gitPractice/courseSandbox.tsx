@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/AuthContext'
-import { loginHref } from '../auth/paths'
-import { MCP_ICON } from '../courses/mcpLessons'
+import { useStageElement } from '../studio/interactive/useStageElement'
 import { remoteNote, stateAfter } from '../live/actors/fc2-git/actor'
 import type { Stage } from '../live/stage'
 import type { ScriptStep } from '../live/types'
-import { useCopy } from '../site/useCopy'
 import styles from './courseSandbox.module.css'
 import { operatorText, useOperator, type Operator } from './useOperator'
 
@@ -208,76 +206,31 @@ export function useCourseSandbox(options: Options): { press: (steps: ScriptStep[
     press,
     run,
     live: conn === 'live' || conn === 'retrying',
-    bar: scene && mcpUrl ? <Bar url={mcpUrl} email={user?.email} conn={conn} operator={conn === 'live' ? operator : null} onReset={reset} /> : null,
+    bar: scene && mcpUrl && user ? <Bar conn={conn} operator={conn === 'live' ? operator : null} onReset={reset} /> : null,
   }
 }
 
 const CONN_TEXT: Record<Conn, string> = { off: '連線中…', connecting: '連線中…', live: '已連線', retrying: '連線中斷,重新連線中…', failed: '連不上練習場,這裡先用點按練習' }
 
-/** 膠囊裡的 MCP 圖示(插頭) */
-function McpIcon() {
-  return (
-    <svg className={styles.mcp} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={MCP_ICON} />
-    </svg>
-  )
-}
-
-function Bar({ url, email, conn, operator, onReset }: { url: string; email: string | undefined; conn: Conn; operator: string | null; onReset: () => void }) {
-  const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
-  const { state, copy } = useCopy()
-  const command = `claude mcp add --transport http evoleap ${url}`
-  if (!email)
-    return (
-      <div className={styles.bar} data-testid="git-link">
-        <Link className={styles.login} to={loginHref(pathname)}>
-          <McpIcon />
-          登入後也可以用你的 Claude 操作
-        </Link>
-      </div>
-    )
-  return (
+/** 練習場的狀態列:放進 MCP 視窗(McpStatusButton 的 data-mcp-more),連接步驟由視窗自己寫 */
+function Bar({ conn, operator, onReset }: { conn: Conn; operator: string | null; onReset: () => void }) {
+  const slot = useStageElement('[data-mcp-more]')
+  if (!slot) return null
+  return createPortal(
     <div className={styles.bar} data-testid="git-link">
       <span className={styles.status} role="status">
         <i className={conn === 'live' ? styles.on : styles.dot} aria-hidden="true" />
         {CONN_TEXT[conn]}
-        {conn === 'live' && <b>{email}</b>}
       </span>
       <span role="status" className={operator === null ? undefined : styles.operator}>
         {operator !== null && operatorText(operator)}
       </span>
-      {conn !== 'failed' && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <McpIcon />
-          也可以用你的 Claude 操作 {open ? '▴' : '▾'}
-        </button>
-      )}
       {conn === 'live' && (
         <button type="button" onClick={onReset}>
           重置
         </button>
       )}
-      {open && (
-        <div className={styles.how}>
-          <ol>
-            <li>
-              在終端機執行,幫 Claude Code 加上連接器:
-              <code>{command}</code>
-              <button type="button" onClick={() => copy(command)} aria-live="polite">
-                {state === 'copied' ? '已複製' : state === 'failed' ? '複製失敗' : '複製'}
-              </button>
-            </li>
-            <li>
-              在 Claude Code 輸入 <kbd>/mcp</kbd>,選 evoleap 授權,用 {email} 登入並按「同意」。
-            </li>
-            <li>停在這個互動區,跟 Claude 說:「先看 current_lesson,再用 Git 練習場看 git status,只把該存的檔 commit。」</li>
-          </ol>
-          <p>其他支援遠端 MCP(HTTP)的工具,網址填 {url}。claude.ai 網頁版連不到這個網址。</p>
-          <p>Git 工具只在停在這裡(或 Git 練習頁)時出現;Claude 的清單沒跟著更新時,輸入 /mcp 重新連線。</p>
-          <p>同時開著多個課程或練習分頁時,以最後開啟、切回或點按的那一頁為準。</p>
-        </div>
-      )}
-    </div>
+    </div>,
+    slot,
   )
 }

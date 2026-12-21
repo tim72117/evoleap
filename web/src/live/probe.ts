@@ -5,9 +5,29 @@ import './probe.css'
 /** 畫面上正在測哪裡:游標移到 at(網頁裡 data-v 的名稱,或 "bar" = 網址列),state 是移動中、通過、失敗 */
 export type Probe = { at: string; state: 'move' | 'pass' | 'fail'; part: number; /** agent:發光的游標,掛名牌;script:自動腳本,沒有游標只框住目標 */ who?: 'agent' | 'script' }
 
-/** 預覽交給獨立 browser 演員時的訊號(then-now 回報、browser 接收):要顯示的網頁版本 {site}、測試游標(Probe 或 null) */
-export const PAGE_SIGNAL = 'then-now:page'
-export const PROBE_SIGNAL = 'then-now:probe'
+/** 預覽交給獨立 browser 演員時的訊號(editor、then-now 回報,browser 接收):要顯示的網頁版本 {site}、測試游標(Probe 或 null) */
+export const PAGE_SIGNAL = 'preview:page'
+export const PROBE_SIGNAL = 'preview:probe'
+
+/** 一輪畫面測試:依序在網頁上點 items(at 是 data-v 名稱;沒寫 at 的項目網頁上沒有東西可框),每項 each 毫秒 */
+export interface ProbeRun {
+  items: readonly { at?: string; ok: boolean }[]
+  each: number
+  /** true:停在第一個失敗那一項 */
+  stopOnFail?: boolean
+}
+
+/** 跑一輪測試、從開始過了 t 毫秒時的游標;跑完停在失敗的地方(全過就收掉) */
+export function probeAt(run: ProbeRun, t: number): Probe | null {
+  if (t < 0) return null
+  const failed = run.items.findIndex((x) => !x.ok)
+  const last = run.stopOnFail && failed >= 0 ? failed : run.items.length - 1
+  const i = Math.floor(t / run.each)
+  if (i > last) return failed >= 0 && run.items[failed].at ? { at: run.items[failed].at!, state: 'fail', part: 1 } : null
+  const part = (t - i * run.each) / run.each
+  const at = run.items[i].at
+  return at ? { at, state: part < 0.6 ? 'move' : run.items[i].ok ? 'pass' : 'fail', part } : null
+}
 
 export interface ProbeLayerOptions {
   /** 目標元素(要在 host 裡、是 host 的 offsetParent 後代);找不到回 null */

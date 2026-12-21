@@ -52,6 +52,7 @@
 //       tpl:<id>(範本按鈕)、tool:<kind>(畫筆)、stars
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type Kind = 'ask' | 'pick' | 'unpick' | 'clear' | 'send' | 'make' | 'reply' | 'deal' | 'mark' | 'compare' | 'check' | 'sketch' | 'draw' | 'split' | 'press' | 'cheer'
@@ -570,7 +571,6 @@ const actor = defineActor<Kind, Step, Props, HelperState, string>({
         <p class="lh-score"></p>
       </section>
       <section class="lh-web">
-        <div class="lh-bar"><span class="lh-lights"><i></i><i></i><i></i></span><span class="lh-title">小幫手做的網頁</span></div>
         <div class="lh-page"></div>
       </section>
       <section class="lh-side">
@@ -602,6 +602,9 @@ const actor = defineActor<Kind, Step, Props, HelperState, string>({
     const paper = $('.lh-paper')
     const sheet = $('.lh-sheet')
     const score = $('.lh-score')
+    // 網頁的視窗外框是 browser 演員(外框模式)
+    const web = $('.lh-web')!
+    const shell = openBrowserShell(web, { url: '小幫手做的網頁', body: web.innerHTML })
     const pageEl = $('.lh-page')
     const bot = $('.lh-bot')
     const eyes = root.querySelector<SVGGElement>('.lh-eyes')!
@@ -643,6 +646,7 @@ const actor = defineActor<Kind, Step, Props, HelperState, string>({
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as Kind) ? view.ev : null

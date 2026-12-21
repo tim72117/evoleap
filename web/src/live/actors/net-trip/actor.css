@@ -26,33 +26,10 @@
 .A-net-trip .tr-path.on span { color: #2563eb; }
 
 /* ---------- 瀏覽器 ---------- */
-.A-net-trip .tr-browser {
-  position: absolute; left: 0; top: 22%; width: 40%; height: 64%;
-  display: flex; flex-direction: column;
-  background: #fff; border-radius: 0.6em; overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12), 0 1.2em 2.6em rgba(15, 23, 42, 0.16);
-}
-.A-net-trip .tr-bar { display: flex; align-items: flex-end; gap: 0.35em; height: 2.2em; padding: 0 0.7em; background: #e8ecf1; }
-.A-net-trip .tr-light { width: 0.55em; height: 0.55em; margin-bottom: 0.75em; border-radius: 50%; background: #c4cbd4; }
-.A-net-trip .tr-light:nth-child(1) { background: #f26d5b; }
-.A-net-trip .tr-light:nth-child(2) { background: #f5bf4f; }
-.A-net-trip .tr-light:nth-child(3) { background: #5ec26a; }
-.A-net-trip .tr-tab {
-  display: flex; align-items: center; gap: 0.4em;
-  max-width: 62%; height: 1.7em; margin-left: 0.6em; padding: 0 0.8em;
-  background: #fff; border-radius: 0.45em 0.45em 0 0;
-  font-size: 0.72em; color: #3e4c59; white-space: nowrap; overflow: hidden;
-}
+.A-net-trip .tr-browser { position: absolute; left: 0; top: 22%; width: 40%; height: 64%; }
 .A-net-trip .tr-tab-title { overflow: hidden; text-overflow: ellipsis; }
 .A-net-trip .tr-spin { flex: none; width: 0.9em; height: 0.9em; border-radius: 50%; border: 0.15em solid #cbd2d9; border-top-color: #3b82f6; }
-.A-net-trip .tr-toolbar { position: relative; display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.7em; border-bottom: 1px solid #e4e7eb; }
-.A-net-trip .tr-url {
-  position: relative; flex: 1; display: flex; align-items: center;
-  height: 1.8em; padding: 0 0.8em;
-  background: #f1f4f8; border-radius: 0.9em; border: 2px solid transparent;
-  font-size: 0.8em; font-family: "SF Mono", Menlo, Consolas, monospace; color: #1f2933;
-  white-space: nowrap; overflow: hidden;
-}
+.A-net-trip .tr-url { position: relative; display: flex; align-items: center; border: 2px solid transparent; }
 .A-net-trip .tr-url.on { background: #fff; border-color: #3b82f6; }
 .A-net-trip .tr-caret { width: 2px; height: 1.1em; margin-left: 1px; background: #1f2933; }
 .A-net-trip .tr-placeholder { color: #9aa5b1; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
@@ -183,12 +160,10 @@
 
 /* ---------- look: card —— 瀏覽器、DNS、伺服器由上到下;字級是網頁大小(webSize.ts),小字不低於 0.75em ---------- */
 .A-net-trip.card .tr-inner { max-width: 40em; margin: 0 auto; }
-.A-net-trip.card .tr-browser { left: 0; top: 0; width: 100%; height: 40%; border-radius: 1.375em; }
+.A-net-trip.card .tr-browser { left: 0; top: 0; width: 100%; height: 40%; }
 .A-net-trip.card .tr-tag { display: none; }
-.A-net-trip.card .tr-tab { font-size: 0.75em; }
 .A-net-trip.card .tr-ipchip { font-size: 0.75em; }
 .A-net-trip.card .tr-enter, .A-net-trip.card .tr-drawing { font-size: 0.75em; }
-.A-net-trip.card .tr-url { font-size: 0.9em; }
 .A-net-trip.card .tr-site { padding: 0.5em 1em; }
 .A-net-trip.card .tr-site-nav, .A-net-trip.card .tr-site-hero p, .A-net-trip.card .tr-error p { font-size: 0.8em; }
 .A-net-trip.card .tr-site-hero { padding: 0.5em 0 0.4em; }

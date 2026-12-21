@@ -39,6 +39,7 @@ import { kit } from '../../kit'
 import { defineActor } from '../../types'
 import { webSize } from '../../webSize'
 import '../browser/actor.css'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 import {
   AGES, BIDS, BUDGETS, CONVS, DAYS, DESCS, GEOS, GOALS, HEADLINES, HEADLINE_C, INTERESTS, KEYWORDS, KINDS, STEPS, TYPES,
@@ -227,9 +228,11 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
       <header class="ad-top" data-t="top"><span class="ad-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>廣告後台</b><span class="ad-account">${e(account)}</span><span class="ad-sim">教學模擬</span></header>
       <div class="ad-body"><nav class="ad-nav" data-t="nav" aria-label="後台導覽">${nav.map((n) => `<span class="${n === '廣告活動' ? 'is-on' : ''}">${n}</span>`).join('')}</nav>
         <div class="ad-main" data-t="main"></div></div></div>`
-    root.innerHTML = url
-      ? `<div class="ad-chrome A-browser card"><div class="bw-window"><div class="bw-bar"><span class="light red"></span><span class="light yellow"></span><span class="light green"></span><span class="bw-url">${e(url)}</span></div>${page}</div></div>`
-      : page
+    let shell: ReturnType<typeof openBrowserShell> | null = null
+    if (url) {
+      root.innerHTML = '<div class="ad-chrome"></div>'
+      shell = openBrowserShell(root.querySelector<HTMLElement>('.ad-chrome')!, { url: e(url), body: page })
+    } else root.innerHTML = page
     const q = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E
     const main = q('.ad-main')
     const app = q('.ad-app')
@@ -285,6 +288,7 @@ export default defineActor<Kind, Step, Record<string, unknown>, AdsState, string
     return {
       render(frame) {
         fit?.()
+        shell?.fit()
         const view = frame.view
         if (!view) return
         latest = view.state

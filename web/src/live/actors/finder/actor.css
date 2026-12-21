@@ -145,6 +145,13 @@
 .A-finder .fd-pane { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding-top: var(--fd-pull); background: var(--fd-bg); }
 .A-finder .fd-body { position: relative; flex: 1 1 auto; min-height: calc(var(--fd-row) * 2 + 1em); overflow: auto; }
 
+/* 路徑列(props.pathBar):視窗最下面一排,每一段前面是小資料夾圖示 */
+.A-finder .fd-path { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 0.2em; padding: 0.45em 0.8em; font-size: 0.82em; color: var(--fd-dim); background: var(--fd-bar); border-top: 1px solid var(--fd-line); }
+.A-finder .fd-path i { font-style: normal; opacity: 0.55; padding: 0 0.1em; }
+.A-finder .fd-crumb { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.45em; border-radius: 0.5em; }
+.A-finder .fd-crumb .fd-ico { width: 1em; height: 0.8em; margin-top: 0; }
+.A-finder .fd-crumb:last-child { color: var(--fd-text); font-weight: 600; }
+
 /* 列表檢視:欄位標題、斑馬紋、選取列 */
 .A-finder {
   --fd-cols: 1.5em minmax(0, 1fr) 10.5em 5.2em 9em;

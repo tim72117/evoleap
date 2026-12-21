@@ -18,27 +18,8 @@
 .A-devtools [hidden] { display: none !important; }
 .A-devtools svg { display: block; }
 
-/* ---------- 視窗 ---------- */
-.A-devtools .dt-window {
-  height: 100%; display: flex; flex-direction: column;
-  background: #fff; border: 1px solid var(--dt-line); border-radius: 0.7em; overflow: hidden;
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.06), 0 0.9em 2.2em -0.6em rgba(40, 32, 20, 0.22);
-}
-.A-devtools .dt-bar { flex: none; display: flex; align-items: flex-end; gap: 0.45em; height: 2.2em; padding: 0 0.8em; background: #dee1e6; }
-.A-devtools .light { flex: none; width: 0.7em; height: 0.7em; border-radius: 50%; align-self: center; }
-.A-devtools .light.red { background: #ff5f57; }
-.A-devtools .light.yellow { background: #febc2e; }
-.A-devtools .light.green { background: #28c840; }
-.A-devtools .dt-btab {
-  display: flex; align-items: center; gap: 0.5em; margin-left: 0.9em; padding: 0.3em 1.2em 0.35em;
-  min-width: 9em; background: #fff; border-radius: 0.5em 0.5em 0 0; font-size: 0.82em;
-}
-.A-devtools .dt-fav { width: 0.85em; height: 0.85em; border-radius: 0.2em; background: #2f4a3a; }
-.A-devtools .dt-addr { flex: none; display: flex; align-items: center; gap: 0.7em; padding: 0.35em 0.9em; border-bottom: 1px solid var(--dt-line); }
-.A-devtools .dt-nav { color: #9aa0a6; font-size: 0.95em; }
-.A-devtools .dt-reload { width: 1.05em; height: 1.05em; color: #5f6368; }
-.A-devtools .dt-reload svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.A-devtools .dt-url { flex: 1; min-width: 0; padding: 0.22em 0.9em; background: #f1f3f4; border-radius: 1em; font-size: 0.82em; color: #3c4043; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---------- 視窗:.dt-window 是放 browser 演員外框的元素,框本身的樣子在 browser/actor.css ---------- */
+.A-devtools .dt-window { height: 100%; display: flex; flex-direction: column; }
 
 .A-devtools .dt-body { flex: 1; min-height: 0; display: flex; }
 @container dt (max-width: 1100px) {
@@ -227,29 +208,13 @@
   .A-devtools.is-play .dt-frame:has(.dt-ai) > .dt-window { display: flex; grid-column: 2; grid-row: 1; }
 }
 
-/* ---------- 瀏覽器外框:分頁列、網址列、陰影與間距 ---------- */
-.A-devtools .dt-window { border-radius: 0.9em; border-color: rgba(40, 32, 20, 0.1); }
-.A-devtools .dt-bar { gap: 0.2em; height: 2.7em; padding: 0.4em 1em 0; background: #e9e7e1; border-bottom: 1px solid rgba(40, 32, 20, 0.07); }
-.A-devtools .dt-lights { display: flex; align-items: center; gap: 0.5em; align-self: center; padding-right: 0.5em; }
-.A-devtools .light { width: 0.8em; height: 0.8em; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
-.A-devtools .dt-btab { position: relative; flex: 0 1 15em; min-width: 7em; margin-left: 0.6em; padding: 0.45em 0.8em 0.5em 1em; gap: 0.55em; border-radius: 0.7em 0.7em 0 0; font-size: 0.82em; box-shadow: none; }
-.A-devtools .dt-ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.A-devtools .dt-x { flex: none; font-size: 0.7em; font-weight: 400; color: #80868b; }
-.A-devtools .dt-newtab { align-self: center; margin-left: 0.4em; width: 1.5em; height: 1.5em; line-height: 1.4em; text-align: center; border-radius: 50%; font-size: 1em; color: #5f6368; }
-.A-devtools .dt-fav { width: 1em; height: 1em; border-radius: 0.28em; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
-.A-devtools .dt-addr { gap: 0.8em; padding: 0.55em 1.1em; background: #fff; border-bottom: 1px solid #e3e5e8; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02); }
-.A-devtools .dt-nav { width: 1.6em; height: 1.6em; line-height: 1.5em; text-align: center; border-radius: 50%; }
-.A-devtools .dt-url { display: flex; align-items: center; gap: 0.6em; padding: 0.38em 1.1em; background: #f1f3f4; border: 1px solid transparent; border-radius: 999px; }
-.A-devtools .dt-url span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.A-devtools .dt-lock { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: #5f6368; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* ---------- 練習面板的間距(瀏覽器外框由 browser 演員畫) ---------- */
 .A-devtools.is-play .dt-frame { padding: 0.2em 0.5em 1.4em; gap: 1em; }
-.A-devtools.is-play .dt-window { box-shadow: 0 1px 2px rgba(40, 32, 20, 0.05), 0 0.8em 1.6em -0.7em rgba(40, 32, 20, 0.2); }
 .A-devtools.is-play .dt-f12 { display: inline-flex; align-items: center; gap: 0.4em; box-shadow: none; }
 .A-devtools.is-play .dt-f12::before { content: '</>'; font: 700 0.9em ui-monospace, Menlo, monospace; color: #1a73e8; }
 
-/* 手機橫拿:高度很小,收起網址列以外的外框,開發者工具和網頁並排,分頁壓低 */
+/* 手機橫拿:高度很小,開發者工具和網頁並排,分頁壓低 */
 @media (max-height: 500px) and (orientation: landscape) {
-  .A-devtools.is-play .dt-bar { display: none; }
   .A-devtools.is-play .dt-views button { min-height: 2em; }
   .A-devtools.is-play .dt-frame { padding: 0 0.2em 0.3em; gap: 0.4em; }
   .A-devtools.is-play .dt-body { flex-direction: row; }
@@ -266,10 +231,13 @@
 
 /* ---------- 只有面板(props.look: "panel"):給舞台 panel 版位的工具面板,沒有瀏覽器視窗與網頁,面板填滿 ---------- */
 .A-devtools.is-panel { font-size: 16px; }
-.A-devtools.is-panel .dt-bar, .A-devtools.is-panel .dt-addr, .A-devtools.is-panel .dt-page { display: none; }
+.A-devtools.is-panel .dt-window > .bw-window > .bw-screen > .bw-bar, .A-devtools.is-panel .dt-page { display: none; }
+.A-devtools.is-panel .dt-window > .bw-window { border: 0; border-radius: 0; box-shadow: none; }
 .A-devtools.is-panel .dt-body { flex-direction: column; }
 .A-devtools.is-panel .dt-panel { border: 0 !important; font-size: 0.9em; }
 /* 右上角留給舞台工具面板的收合鈕,不畫自己的 ✕ */
 .A-devtools.is-panel .dt-close { visibility: hidden; width: 2.8em; }
 .A-devtools.is-panel .dt-picker, .A-devtools.is-panel .dt-device, .A-devtools.is-panel .dt-sep { display: none; }
 .A-devtools.is-panel .dt-styles { max-height: 42%; }
+/* 分頁標籤裡的色塊(標籤本身是 browser 的 .bw-tab) */
+.A-devtools .dt-fav { flex: none; width: 1em; height: 1em; border-radius: 0.28em; background: #2f5d46; }

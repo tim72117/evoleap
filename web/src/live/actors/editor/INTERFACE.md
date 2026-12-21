@@ -37,6 +37,15 @@
 
 學員的操作(按列上的小按鈕、「✓ 提交」、活動列、終端機裡會改狀態的指令)都走 `press`(`data-t` 為 `git:<動作>:<參數>` 與 `ed:view:<視圖>`),editor 判斷做得了才回傳動作,做不了在側欄的提示列顯示原因(例如「暫存區是空的,先 add」);add 不該存的檔照做、但提示列提醒。動作直接回給這位演員(舞台補 `on`)。固定介面文字(「原始檔控制」「變更」「已暫存的變更」「還原」「提交」「檔案總管」「Git 圖表」「終端機」)寫死中文。
 
+### 3.2 找錯(props.bug,實驗,2026-12-21)
+
+程式少一個符號,學員逐行檢查、挑符號補上。`bug`:`{ file?, line, after, right, choices: {名稱: 符號}, hints?: {行號: 說明}, text: { start, found, fixed, wrong, keys, keyAria? }, site?: { broken, fixed } }`。`files`/`draft` 裡放**正確**的程式,畫面自己把第 `line` 行裡緊接在 `after` 後面的 `right` 拿掉;`right` 是引號時,從開引號起與之後各行都上成字串色。`{c}` = 選的符號。字句全部由腳本給。
+
+- 動作:`{ "look": 行號 }`(900ms)、`{ "mend": "符號" }`(1500ms;要先 look 到那一行)。
+- 學員:點程式行 = `look`,點符號鈕 = `mend`(`data-t` = `line:N`、`key:名稱`);目標 `note`、`keys`、`line:N`、`key:名稱`。狀態列可用 `{looks}`、`{tries}`。
+- `site`:editor 回報 `preview:page` 訊號(沒修好 `broken`、修好 `fixed`);預覽是 cast 裡另一位 `browser`(`followPreview: true`、`listens` 指到這位 editor)。
+- 不能和 `git` 一起用。
+
 ## 4. 動作(kinds / steps)
 
 | 動作 | 欄位 | 時間(ms) | 前置條件 | 錯誤行為 | 狀態 |
@@ -115,7 +124,8 @@
     "plays": "experimental",
     "terminal": "experimental",
     "buttons": "experimental",
-    "git": "experimental"
+    "git": "experimental",
+    "bug": "experimental"
   },
   "propsOpen": false,
   "stepFields": ["cps", "pause", "lead", "tail"],
@@ -128,6 +138,8 @@
     "write": { "status": "experimental", "fields": [] },
     "play": { "status": "experimental", "fields": [] },
     "run": { "status": "experimental", "fields": [] },
+    "look": { "status": "experimental", "fields": [] },
+    "mend": { "status": "experimental", "fields": [] },
     "change": { "status": "experimental", "fields": [] },
     "create": { "status": "experimental", "fields": [] },
     "remove": { "status": "experimental", "fields": [] },
@@ -144,7 +156,7 @@
     "view": { "status": "experimental", "fields": [] },
     "term": { "status": "experimental", "fields": [] }
   },
-  "targets": ["window", "code", "caret", "ghost", "status", "tab:*", "scm", "graph", "term", "msg", "submit", "file:*", "commit:*", "view:*"],
+  "targets": ["window", "code", "caret", "ghost", "status", "tab:*", "scm", "graph", "term", "msg", "submit", "file:*", "commit:*", "view:*", "note", "keys", "line:*", "key:*"],
   "targetsOpen": false
 }
 ```

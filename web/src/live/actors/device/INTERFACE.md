@@ -3,10 +3,10 @@
 > 狀態:實驗(新演員,2026-12-19)    規範依據:actor.ts、layout.ts、../../wrapActor.ts
 
 ## 1. 用途
-薄外層:依「容器寬度」在 mac、ipad、iphone 三種裝置外框之間切換,裡面包覆一位內容演員。iPhone 外框用 `phone-frame`、iPad 用 `ipad` 演員;Mac 因為現有的 `macbook`(3D 筆電,沒有放內容的位置)與 `mac-screen`(桌面畫面,視窗只放得下 browser 的網頁)都不能包覆任意演員,所以由本演員畫最小的 Mac 螢幕外框(螢幕、瀏海、底座)。
+薄外層:依「容器寬度」在 mac、ipad、iphone 三種裝置外框之間切換,裡面包覆一位內容演員。Mac 外框是 `mac-screen` 的桌面(內容演員放在桌面中央的視窗)、iPhone 外框是 `iphone-screen`(狀態列、動態島、Home 指示條,內容演員是開啟中的 App)、iPad 用 `ipad-screen`(機身同 `ipad` 演員,內容演員是開啟中的 App)。
 
 ## 2. 使用概況
-新演員,尚無腳本使用(統計日 2026-12-19)。
+正式機草稿 `guide/1`(怎麼上互動課)用了兩個:`device` 包 `arch-map`、`device` 包 `player`(2026-12-21)。
 
 ## 3. props(登場設定)
 | 欄位 | 型別 | 預設 | 必填 | 狀態 | 語意 | 依據 |
@@ -40,13 +40,15 @@ props 不是開放的:多餘的鍵被悄悄忽略。
 ## 8. 隱性依賴與危險點
 - 換裝置(`device: auto` 且容器寬度跨過斷點)時,會重新掛上新的外框與被包覆的演員,再用最後一次的畫面重畫:狀態會回到同一個,但捲動位置、被包覆演員自己暫存在畫面上的東西不保證保留。
 - 寬度取演員所在容器的版面寬度(`clientWidth`),不是視窗寬度、也不含 CSS 縮放;`page` 演員的容器會跟著視窗,所以視窗變窄時會自動換外框。
-- `load` 會把 `phone-frame`、`ipad` 與被包覆的演員一起載入。
-- Mac 外框沒有選單列與 Dock(要完整 macOS 桌面請直接用 `mac-screen`)。
+- `load` 會把 `mac-screen`、`iphone-screen`、`ipad-screen` 與被包覆的演員一起載入。
+- Mac、iPhone 外框固定用起始狀態(預設桌布與時間),沒有改它們的 props 或動作。
 
 ## 9. 異動紀錄
 | 日期 | 版本 | 異動 |
 |---|---|---|
 | 2026-12-19 | — | 新增 |
+| 2026-12-21 | — | Mac 外框改用 `mac-screen`、iPhone 外框改用 `iphone-screen`(不再用 `phone-frame` 與自畫的 Mac 螢幕) |
+| 2026-12-21 | — | iPad 外框改用 `ipad-screen` |
 
 ## 機器可讀規範(給 check-script-interface.mjs)
 ```interface-spec

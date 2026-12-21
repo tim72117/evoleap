@@ -38,6 +38,14 @@ export const wrappedNames = (script: unknown): string[] => wrappedNamesOf(script
 const STATUS =
   '<div class="ip-status" aria-hidden="true"><b>9:41</b><span class="ip-sys"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="17" height="9" rx="2"/><rect x="25" y="4.5" width="1.5" height="4" rx="0.75"/></svg></span></div>'
 
+/** 把 iPad 機身畫進 root(機身、前鏡頭、狀態列、Home 指示條),回傳機身、螢幕與放內容的元素(ipad-screen 也用這一份) */
+export function mountIpadFrame(root: HTMLElement, props: { orientation?: IpadOrientation; homeBar?: boolean }): { body: HTMLElement; screen: HTMLElement; content: HTMLElement } {
+  root.classList.add('A-ipad')
+  root.dataset.orientation = props.orientation ?? 'landscape'
+  root.innerHTML = `<div class="ip-body"><div class="ip-screen"><i class="ip-cam" aria-hidden="true"></i>${STATUS}<div class="ip-content"></div>${props.homeBar === false ? '' : '<i class="ip-home" aria-hidden="true"></i>'}</div></div>`
+  return { body: root.querySelector<HTMLElement>('.ip-body')!, screen: root.querySelector<HTMLElement>('.ip-screen')!, content: root.querySelector<HTMLElement>('.ip-content')! }
+}
+
 const actor = defineActor<Kind, IpadStep, IpadProps, IpadState, Target>({
   name: WHO,
   kinds: ['inner'],
@@ -55,13 +63,8 @@ const actor = defineActor<Kind, IpadStep, IpadProps, IpadState, Target>({
   autoFocus: () => undefined,
   cursor: (_kind, step, prev): CursorPlan | null => wrapCursor(WHO, step, prev),
   mount(root, props) {
-    root.classList.add('A-ipad')
-    root.dataset.orientation = props.orientation ?? 'landscape'
-    root.innerHTML = `<div class="ip-body"><div class="ip-screen"><i class="ip-cam" aria-hidden="true"></i>${STATUS}<div class="ip-content"></div>${props.homeBar === false ? '' : '<i class="ip-home" aria-hidden="true"></i>'}</div></div>`
-    const body = root.querySelector<HTMLElement>('.ip-body')!
-    const screen = root.querySelector<HTMLElement>('.ip-screen')!
-    const host = root.querySelector<HTMLElement>('.ip-content')!
-    return mountWrapped(WHO, host, props, (name) => (name === 'frame' ? body : name === 'screen' ? screen : null)) as ActorInstance<IpadState>
+    const { body, screen, content } = mountIpadFrame(root, props)
+    return mountWrapped(WHO, content, props, (name) => (name === 'frame' ? body : name === 'screen' ? screen : null)) as ActorInstance<IpadState>
   },
 })
 

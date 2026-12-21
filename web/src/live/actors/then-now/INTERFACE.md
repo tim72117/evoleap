@@ -30,7 +30,7 @@
 | `preview`(在 `fix.page` / `write.preview`;另有選填 `contentMaxWidth` = 預覽網頁內容欄最大寬度像素,交給 browser;選填 `maxWidth` = 預覽瀏覽器視窗外框最大寬度像素,超過靠左,交給 browser 的 `maxWidth`,須 > 0) | `{url, steps:[網頁版本代號], wants:{want:網頁版本代號}, reveal?}` | 無 | 是 | 實驗 | 預覽用共通 browser 演員(look: card)顯示網頁素材(`web/src/content/live/<課程>/site/<版本>/`)。`steps` 依「顯示到第幾個部分」挑版本;`wants` 是想要的東西做好後的版本;`reveal` 是寫到第 n 段顯示 `steps` 的第幾個(write 必填)。探針目標(`items[].at`、`chat.tests[].at`)是網頁裡 `data-v` 標的元素 | `sample.ts` siteOf、`actor.ts` |
 | `agent` | `{first, again, t?}` | 無 | task=write 做 AI Agent 時 | 實驗 | `first`/`again` 是預覽上自測的第一輪與重跑(`items[].at` 是預覽 html 內 `data-v` 的名稱);`t` 節奏(毫秒) | `actor.ts` AgentProps |
 | `tour` | boolean | false | 否 | 實驗 | 自動示範依 以前→後來→現在 接著演 | `actor.ts` auto |
-| `externalPreview` | boolean | false | 否 | 實驗 | `true`:不內嵌預覽的 browser 演員,工作區佔滿自己那一塊;每格用 `signals()` 回報 `then-now:page`(`{site}` = 現在該顯示的網頁版本)與 `then-now:probe`(`{at,state,part,who}` = 測試游標,沒在測試是 `null`)。預覽要是 cast 裡另一位 `browser` 演員(`props.followPreview: true`、`listens` 指到這位)、由舞台排位;版本與測試游標由它照訊號畫。此時 `preview`、`sel:*`、`section:*` 目標不存在,手機直式的工作區/預覽高度比不再隨時間調整 | `actor.ts` render |
+| `externalPreview` | boolean | false | 否 | 實驗 | `true`:不內嵌預覽的 browser 演員,工作區佔滿自己那一塊;每格用 `signals()` 回報 `preview:page`(`{site}` = 現在該顯示的網頁版本)與 `preview:probe`(`{at,state,part,who}` = 測試游標,沒在測試是 `null`)。預覽要是 cast 裡另一位 `browser` 演員(`props.followPreview: true`、`listens` 指到這位)、由舞台排位;版本與測試游標由它照訊號畫。此時 `preview`、`sel:*`、`section:*` 目標不存在,手機直式的工作區/預覽高度比不再隨時間調整 | `actor.ts` render |
 
 預覽網頁與樣式已移到 `web/src/content/live/l0/site/`(`ws-p0…p4`、`ws-w-*`、`bk-0`、`bk-1`、`bk-w-*`),`actor.css` 不再有 `ws-*`、`tn-page` 等課程樣式。then-now 的 `load` 沿用 browser 的 `load`(腳本任何地方出現網頁版本代號就先下載)。AI 做好時的淡入動畫(`tn-new`)已拿掉:預覽是 browser 演員,網頁版本直接換。
 

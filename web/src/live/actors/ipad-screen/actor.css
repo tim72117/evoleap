@@ -1,0 +1,5 @@
+/* 演員 ipad-screen:只有主畫面的排法;機身在 ipad/actor.css,桌布與圖示在 iphone-screen/screen.css */
+.A-ipad-screen .ms-wall { position: absolute; inset: 0; overflow: hidden; font-size: min(1em, var(--ms-font-max)); line-height: 1.3; }
+.A-ipad-screen .ms-pgrid { position: relative; grid-template-columns: repeat(6, 1fr); padding: 2.4em 3em 0; }
+.A-ipad-screen[data-orientation='portrait'] .ms-pgrid { grid-template-columns: repeat(4, 1fr); }
+.A-ipad-screen .ms-pdock { left: 50%; right: auto; bottom: 0.8em; translate: -50% 0; gap: 1.2em; padding: 0.8em 1em; }

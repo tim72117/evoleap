@@ -2,6 +2,32 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.102.0] - 2026-12-22
+
+瀏覽器外框與架構圖改用共用元件、MCP 說明併到浮動工具列、software 2.5 新封面。**有不相容變更**(見下);沒有資料庫結構變更。部署後要接著發布對應的腳本草稿。
+
+### 不相容變更
+
+- 移除 `workspace` 演員,改用 `finder`。正式站已發布的 software 1.4 還在用它,部署後要立刻發布 1.4 的草稿。
+- 新草稿用到的新欄位與素材(`finder` 的 `pathBar`、`editor` 的 `bug`、`fc3-table` 的 `aligned`、網頁素材 `fs26-3a-fb`),舊版程式不認得:先部署、再發布(software 1.1、profit 1.6)。
+
+### 新增
+
+- `browser`:外框模式 `openBrowserShell`,有瀏覽器視窗的演員共用;動作 `probe`。
+- 架構圖:`fc3-flow` 組合 `arch-map` 的共用畫面(`launch` 1.3、1.4 外觀改變,腳本不用改)。
+- `finder` 常駐路徑列 `pathBar`;`editor` 找錯玩法 `props.bug`;`fc3-table` 的 `aligned`。
+- 新演員 `iphone-screen`、`ipad-screen`;`device` 的 Mac、iPhone、iPad 外框改用它們與 `mac-screen`。
+- 網頁素材 `fs26-3a-fb`(擬真粉絲專頁與開發者後台)。
+- software 2.5 封面;封面共用的吉祥物 `coverArt/SkillBuddy`。
+
+### 變更
+
+- MCP 圖示在有浮動工具列時併入工具列;各課點開是同一個說明視窗,練習場狀態與重置也放在裡面。
+
+### 修正
+
+- 互動場景的播放鈕在舞台尚未掛上時不再造成頁面卡住。
+
 ## [0.101.0] - 2026-12-21
 
 舞台排版規則、元件拆成頂層演員、software 1.1 / 1.2 封面。**有不相容變更**(見下);沒有資料庫結構變更。部署後要接著發布對應的腳本草稿。

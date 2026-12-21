@@ -737,7 +737,8 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
     let playHome: HTMLElement | null = null
     const attach = () => {
       const play = realQuery(box, '.vp-row .vp-play')
-      if (!play || host?.isConnected) return
+      // 返回時整頁先移出文件、清理還沒跑:host.isConnected 永遠是 false,不擋下來會一直重包、觸發自己成無窮迴圈
+      if (!box.isConnected || !play || host?.isConnected) return
       // 播放鍵搬進膠囊:膠囊 = 播放/暫停 + 自動播放/互動(shell 的事件綁在按鈕本身,搬動不影響)
       host = document.createElement('span')
       host.className = styles.modeHost

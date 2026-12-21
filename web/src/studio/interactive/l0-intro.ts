@@ -15,6 +15,8 @@ const SKIP = { label: '先看示範', steps: [] as ScriptStep[] }
 
 export function withL0IntroMoments(base: StageScript): StageScript {
   const steps = base.steps as Loose[]
+  // 腳本自己已經帶互動點(新版序章):不再加前端的
+  if (steps.some((s) => 'checkpoint' in s)) return base
   const find = stepFinder(steps, 'l0-intro.ts')
   const beforeWait = find('「以前」的最後一步(累了)', (s) => s.slump === true)
   const chatEnd = find('聊天式 AI 的總結', (s) => typeof s.card === 'string' && s.card.startsWith('複製 → 貼上'), beforeWait)

@@ -43,10 +43,10 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 
 ### 3.2 followPreview(opt-in,實驗)
 
-`"followPreview": true` 加上 `"listens": "<then-now 代號>"`(那位 `then-now` 要寫 `externalPreview: true`):browser 當它的預覽,由舞台另外排位(`follow.ts`)。
+`"followPreview": true` 加上 `"listens": "<來源代號>"`(來源是寫了 `bug.site` 的 `editor`,或寫了 `externalPreview: true` 的 `then-now`):browser 當它的預覽,由舞台另外排位(`follow.ts`)。
 
-- `then-now:page`(`{site}`)→ 顯示的版本以它為準,蓋過自己的 `site` 狀態(版本不存在就維持原本的)。
-- `then-now:probe`(`{at,state,part,who}` 或 `null`)→ 在自己上面畫測試游標、遮罩、✓/✗(共用 `live/probe.ts`、`probe.css`);`at` 是網頁裡 `data-v` 的名稱,`"bar"` 是網址列。
+- `preview:page`(`{site}`)→ 顯示的版本以它為準,蓋過自己的 `site` 狀態(版本不存在就維持原本的)。
+- `preview:probe`(`{at,state,part,who}` 或 `null`)→ 在自己上面畫測試游標、遮罩、✓/✗(共用 `live/probe.ts`、`probe.css`);`at` 是網頁裡 `data-v` 的名稱,`"bar"` 是網址列。
 - 收到訊號後晚一拍重畫(不在舞台轉發的當下改畫面),拖進度條或匯出影片時可能慢一格。
 - 可和 `stageCues` 並用(這兩種訊號以外的照舊交給 stageCues)。沒寫時沒有多出 `hear`,行為不變。
 
@@ -85,6 +85,16 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 - 整合:動作時間、滑鼠(cursor)、鏡頭建議(autoFocus/cues)、互動點(hotspots)、interrupts、pressClass、press 全部轉給該區域的演員;狀態是各區域狀態的合集。
 - 限制:`tabs`、`console` 本身是整個畫面(含自己的視窗外框),和 `page` 並排會有兩層視窗,目前建議只把 `page` + `devtools` 並用;其餘組合可用但版面沒調過。DOM 的根類別是 `A-browser-regions`(不是 `A-browser`),各區域格子裡才是各演員自己的 `A-<演員名>`。
 
+## 3C. 外框模式:別的演員掛 browser 當視窗外框(2026-12-21)
+
+畫面上有瀏覽器視窗的演員不自己畫標題列,改呼叫 `openBrowserShell(元素, 規格)`(`actor.ts`,等於 `mount` 給只在程式裡用的 `props.shell`;腳本不能寫),自己的內容放進內容區。標記與字級在 `shell.ts`,樣式在 `actor.css`(`.A-browser.card.shell`)。
+
+- 規格:`body`(內容 HTML)、`url`、`tab`(沒寫就沒有分頁標籤)、`reload`(重新整理鈕)、`extra`(列右邊的按鈕)。
+- 回傳 `window`、`bar`、`view`、`url`、`tab`、`reload` 與 `fit()`(每次 render 呼叫,外框列在舞台上維持網頁大小字級)。
+- 內容區的底色用 `--bw-page`;字型、顏色沿用呼叫端,外框列用 browser 自己的。
+- 使用中:`devtools`、`ads-console`、`mac-screen`(分頁帶色塊)、`net-trip`(分頁轉圈、打字網址)、`kid-web`、`kid-tree`、`kid-mail`、`lt8-kid-page`、`lt9-wear`、`lt10-magic`、`lt11-helper`。`env-tabs`、`then-now` 本來就掛完整的 browser 演員。
+- 不是瀏覽器、沒有改的:`editor`、`finder`、`claude-desktop`、`fc1-terminal`(各是桌面程式)、`desk`(資料夾視窗)、`agent-studio`(網頁製作工具的介面,網址列屬於它的預覽區)。
+
 ## 4. 動作(kinds / steps)
 
 值的型別即動作的鍵。狀態都是穩定。對不上(版本不存在、寬度名稱錯誤、型別錯)時 `apply` 丟錯,載入時就指出第幾步。
@@ -98,6 +108,8 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 | `click` | CSS 選擇器 | 1300(滑鼠 150 出發、800 點下,點下才生效) | 無 | 空字串 → 丟錯;**選擇器找不到只 `console.warn` 並略過**;取第一個符合的元素 | 穩定 | `actor.ts:358-361`、`:384`、`:624-629` |
 | `fill` | `{ "選擇器": "值" }`(值皆字串,至少一欄) | 依內容:700 + 每欄(字數×90 + 350) 到最後再 +300(下拉選單、日期算 1 字) | 無 | 型別不對或空物件 → 丟錯;欄位找不到只 `console.warn` 略過;填完觸發 `input`、`change` | 穩定 | `actor.ts:362-366`、`:299-312`、`:630-641` |
 | `reload` | `true` | 1000(蓋白 350ms 時還原頁面) | 無 | 回到剛載入的狀態:清點擊、`loads+1`(捲動位置 `scroll` 不重設) | 穩定 | `actor.ts:367-368`、`:574`、`:606` |
+
+**`probe`(實驗,2026-12-21)**:在網頁上演一輪畫面測試。`{ "probe": { "items": [{ "at": "list", "ok": true }], "each": 900, "wait": 0, "who": "agent", "stopOnFail": false } }`:游標依序移到 `data-v="at"` 的元素(`"bar"` = 網址列),打 ✓/✗;時間 = `wait` + 項數 × `each`(預設 1000)。`who: "agent"` 加灰色遮罩。跑完停在第一個失敗那一項(全過就收掉),直到下一次 `probe`、`site`、`reload`、`click`、`fill`;下一輪的 `wait` 期間仍顯示上一輪的結果;`{ "probe": false }` 收掉。`items` 空、缺 `at`/`ok` → 丟錯;`at` 在網頁裡找不到只是不畫游標。
 
 表單送出(submit)與頁內以外的連結一律不會離開頁面(`actor.ts:423-436`);要演「送出後重新整理」接著寫 `reload`。
 
@@ -193,7 +205,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 {
   "actor": "browser",
   "status": "stable",
-  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "fill": "experimental", "contentMaxWidth": "experimental", "chrome": "experimental", "stageCues": "experimental", "followPreview": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "fill": "experimental", "contentMaxWidth": "experimental", "maxWidth": "experimental", "chrome": "experimental", "stageCues": "experimental", "followPreview": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {
@@ -204,6 +216,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
     "click": { "status": "stable", "fields": [] },
     "fill": { "status": "stable", "fields": [] },
     "reload": { "status": "stable", "fields": [] },
+    "probe": { "status": "experimental", "fields": [] },
     "in": { "status": "experimental", "fields": ["do"] }
   },
   "targets": ["window", "tab", "addressbar", "content", "viewport", "section:*", "sel:*", "devtools/*", "tabs/*", "console/*"],

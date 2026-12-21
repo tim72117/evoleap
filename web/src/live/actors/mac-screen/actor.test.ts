@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import actor, { DEFAULT_TIME } from './actor'
+import actor from './actor'
+import { DEFAULT_TIME } from '../iphone-screen/screen'
 
 describe('mac-screen', () => {
   it('預設值', () => {

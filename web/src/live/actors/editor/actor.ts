@@ -22,6 +22,8 @@
 //   status    { left?, right? }:look: vscode 的狀態列字句,可用 {lines}(目前行數)、{ln}(游標第幾行)、{col}(第幾欄);沒寫就不畫狀態列
 //   empty     還沒打開檔案時的提示字(預設「打開一個檔案開始寫程式」)
 //
+//   bug       找錯玩法(見 bug.ts、INTERFACE.md 第 3.2 節):動作 { "look": 行號 }、{ "mend": "符號" };status 可用 {looks}、{tries}
+//
 //   git       { commits?, work?, ignore?, view?, name? }(要 look: vscode):VS Code 的 Git 畫面——活動列切三個視圖:檔案總管(files)、原始檔控制(scm:訊息框與「✓ 提交」、
 //             已暫存的變更與變更兩組,每列有「忽略」「＋」「－」)、Git 圖表(graph:左邊線與點、右邊訊息、分支與標籤);底部是終端機(可以打 git status、add、commit、log…)。
 //             狀態與操作和 fc2-git 共用同一份邏輯(../fc2-git/core.ts)。commits、work(M、U、D)、ignore 同 fc2-git 的 props;view 是一開始的視圖(預設 scm);name 是專案資料夾名
@@ -39,14 +41,16 @@ import { fixStart, passed, rerunStart, testLength } from '../then-now/sample'
 import { applyCore, emptyCore, hashOf, initCore, riskNote, type CoreKind, type GitCore, type Status } from '../fc2-git/core'
 import { historyStep, runTerminal } from '../../../gitPractice/terminal'
 import { filesHtml, graphHtml, GIT_VIEWS, scmHtml, termLogHtml, type GitView, type ScmLabels, type TermEntry } from './git'
+import { bugLineParts, initBug, look as lookBug, mend as mendBug, type BugProps, type BugState } from './bug'
+import { PAGE_SIGNAL } from '../../probe'
 import './actor.css'
 
 /** Git 畫面(props.git)可以做的操作:和 fc2-git 共用 ../fc2-git/core.ts */
 const GIT_KINDS = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'branch', 'switch', 'merge', 'tag'] as const satisfies readonly CoreKind[]
 type GitKind = (typeof GIT_KINDS)[number]
 const isGitKind = (k: string): k is GitKind => (GIT_KINDS as readonly string[]).includes(k)
-type EditorKind = 'open' | 'type' | 'paste' | 'suggest' | 'accept' | 'write' | 'play' | 'run' | 'view' | 'term' | GitKind
-type EditorStep = CommonStepFields & Partial<Record<GitKind, string>> & { view?: GitView; term?: string; run?: string; play?: string; open?: string; type?: string; paste?: string; suggest?: string; accept?: boolean; write?: boolean; cps?: number; pause?: number; lead?: number; tail?: number }
+type EditorKind = 'open' | 'type' | 'paste' | 'suggest' | 'accept' | 'write' | 'play' | 'run' | 'look' | 'mend' | 'view' | 'term' | GitKind
+type EditorStep = CommonStepFields & Partial<Record<GitKind, string>> & { look?: number; mend?: string; view?: GitView; term?: string; run?: string; play?: string; open?: string; type?: string; paste?: string; suggest?: string; accept?: boolean; write?: boolean; cps?: number; pause?: number; lead?: number; tail?: number }
 interface Draft {
   file: string
   lines: string[]
@@ -99,8 +103,11 @@ interface EditorProps {
   draft?: Draft
   status?: { left?: string; right?: string }
   empty?: string
+  /** 找錯玩法(bug.ts) */
+  bug?: BugProps
 }
 interface EditorState {
+  bug: BugState | null
   files: Record<string, string>
   tabs: string[]
   active: string | null
@@ -122,9 +129,11 @@ interface EditorState {
   view: GitView
   termLog: TermEntry[]
 }
-type EditorTarget = 'window' | 'code' | 'caret' | 'ghost' | 'status' | 'scm' | 'graph' | 'term' | 'msg' | 'submit' | `tab:${string}` | `file:${string}` | `commit:${string}` | `view:${string}`
+type EditorTarget = 'window' | 'code' | 'caret' | 'ghost' | 'status' | 'scm' | 'graph' | 'term' | 'msg' | 'submit' | `tab:${string}` | `file:${string}` | `commit:${string}` | `view:${string}` | 'note' | 'keys' | `line:${number}` | `key:${string}`
 
-const KINDS: readonly EditorKind[] = ['open', 'type', 'paste', 'suggest', 'accept', 'write', 'play', 'run', 'view', 'term', ...GIT_KINDS]
+const KINDS: readonly EditorKind[] = ['open', 'type', 'paste', 'suggest', 'accept', 'write', 'play', 'run', 'look', 'mend', 'view', 'term', ...GIT_KINDS]
+/** look、mend:動作長度,與畫面換成結果的時間點(毫秒) */
+const BUG_T = { look: 900, lookAt: 320, mend: 1500, mendAt: 520, wrongGone: 1150 }
 
 /** 終端機輸出:測試跑到 t 毫秒的樣子(有 fix 的:失敗後停一下、改程式、重跑) */
 function termHtml(run: TestRun, t: number): string {
@@ -225,7 +234,8 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
 
   hotspots(st) {
     const tabs = st.tabs.filter((f) => f !== st.active).map((f) => ({ target: `tab:${f}`, label: `切換到 ${f}`, step: { open: f } }))
-    if (st.git) return tabs
+    // 找錯進行中:可以點的是程式行與符號按鈕(press),不提供打字
+    if (st.git || (st.bug && !st.bug.fixed)) return tabs
     if (!st.active) return tabs
     if (st.ghost) return [...tabs, { target: 'ghost', label: '按 Tab 接受建議', step: { accept: true } }]
     return [...tabs, { target: 'code', label: '輸入程式碼', input: { placeholder: '打一行程式碼', step: (text: string) => ({ type: `${text}\n` }) } }]
@@ -250,10 +260,18 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
       files['.gitignore'] ??= ''
     }
     const tabs = Object.keys(files)
-    return { files, tabs, active: draft?.file ?? (git ? '.gitignore' : tabs.at(-1) ?? null), ghost: null, draft, written: false, terminal: props.terminal ?? null, plays: props.plays ?? {}, ran: null, saved: false, opened: false, mark: null, git, view: props.git?.view ?? 'scm', termLog: [] }
+    const active = draft?.file ?? (git ? '.gitignore' : tabs.at(-1) ?? null)
+    if (props.bug && git) throw new Error('editor props.bug 不能和 git 一起用')
+    return { bug: props.bug ? initBug(props.bug, files, active) : null, files, tabs, active, ghost: null, draft, written: false, terminal: props.terminal ?? null, plays: props.plays ?? {}, ran: null, saved: false, opened: false, mark: null, git, view: props.git?.view ?? 'scm', termLog: [] }
   },
 
   apply(st, kind, s) {
+    if (kind === 'look' || kind === 'mend') {
+      if (!st.bug) throw new Error(`${kind}:props 要寫 bug`)
+      const rows = st.files[st.bug.spec.file].split('\n')
+      const bug = kind === 'look' ? lookBug(st.bug, rows, s.look) : mendBug(st.bug, s.mend)
+      return { ...st, bug, active: st.bug.spec.file }
+    }
     if (isGitKind(kind)) {
       if (!st.git) throw new Error(`${kind}:props 要寫 git`)
       return { ...st, git: applyCore(st.git, kind, s as Record<string, unknown>), termLog: st.termLog.map((t) => (t.stale ? t : { ...t, stale: true })) }
@@ -310,6 +328,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
   },
 
   duration(kind, step, props) {
+    if (kind === 'look' || kind === 'mend') return BUG_T[kind]
     if (kind === 'view' || kind === 'term' || isGitKind(kind)) return GIT_MS[kind]
     if (kind === 'run') {
       const r = props.terminal?.runs[step.run ?? '']
@@ -399,6 +418,20 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     }
     const ptr = vs ? document.createElement('div') : null
     if (ptr) code.appendChild(ptr)
+
+    // 找錯(props.bug):訊息在程式碼上面、可以按的符號緊接在下面
+    const bugNote = props.bug ? document.createElement('p') : null
+    const bugKeys = props.bug ? document.createElement('div') : null
+    if (bugNote && bugKeys) {
+      bugNote.className = 'ed-note'
+      bugNote.dataset.t = 'note'
+      bugKeys.className = 'ed-keys'
+      bugKeys.dataset.t = 'keys'
+      code.before(bugNote)
+      code.after(bugKeys)
+    }
+    /** 預覽要顯示哪一版(bug.site):畫面換到結果時一起換,交給跟著的 browser */
+    let signals: Record<string, unknown> = {}
 
     // ---------- Git 畫面(props.git):原始檔控制、檔案總管、Git 圖表、終端機 ----------
     if (props.git) root.classList.add('ed-git')
@@ -498,6 +531,8 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
     }
 
     return {
+      ...(props.bug?.site ? { signals: () => signals } : {}),
+
       render(frame, ms) {
         const v = frame.view
         if (!v) return
@@ -584,7 +619,35 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
         const firstAdded = added ? v.prev.files[active!]?.split('\n').length ?? 1 : 0
         // 游標:輸入中一直亮著,停下來時閃爍
         const caretOn = !blink && (typing || Math.floor(ms / 530) % 2 === 0)
-        const caretHtml = `<span class="ed-caret"${caretOn ? '' : ' data-off'}></span>${mouse ? `<i class="ed-mouse${mouse.press ? ' press' : ''}" style="--away:${mouse.away.toFixed(3)}"></i>` : ''}`
+        // 找錯:過了切換點才換成結果;正在補的符號先出現在缺口,補錯的變色後拿掉
+        const flip = ev?.kind === 'look' ? BUG_T.lookAt : ev?.kind === 'mend' ? BUG_T.mendAt : 0
+        const bug = ev && ev.local < flip ? v.prev.bug : st.bug
+        const puzzle = bug && bug.spec.file === active ? bug : null
+        const trying = ev?.kind === 'mend' ? String((ev.step as EditorStep).mend) : ''
+        const wrong = !!trying && trying !== bug?.spec.right
+        const slot = trying && !puzzle?.fixed && (!wrong || ev!.local < BUG_T.wrongGone) ? trying : ''
+        const source = puzzle ? st.files[puzzle.spec.file].split('\n') : []
+        const bugBody = (i: number): string | null => {
+          const parts = puzzle && bugLineParts(puzzle, source, i + 1)
+          return parts
+            ? parts.map((p) => (p.kind === 'slot' ? `<b class="ed-slot${wrong && ev!.local >= BUG_T.mendAt ? ' bad' : ''}">${kit.esc(slot)}</b>` : p.kind === 'str' ? span('str', p.text) : highlight(p.text, active!))).join('')
+            : null
+        }
+        if (bugNote && bugKeys && bug) {
+          const c = bug.spec
+          kit.setIf(bugNote, 'text', bug.note.text)
+          bugNote.dataset.tone = bug.note.tone
+          bugKeys.hidden = !bug.found || bug.fixed
+          kit.setIf(
+            bugKeys,
+            'html',
+            bugKeys.hidden
+              ? ''
+              : `<span>${kit.esc(c.text.keys)}</span>${Object.entries(c.choices).map(([name, ch]) => `<button type="button" class="ed-key${bug.tried.includes(ch) ? ' tried' : ''}" data-t="key:${kit.esc(name)}" aria-label="${kit.esc((c.text.keyAria ?? '{c}').split('{c}').join(ch))}">${kit.esc(ch)}</button>`).join('')}`,
+          )
+          if (c.site) signals = { [PAGE_SIGNAL]: { site: bug.fixed ? c.site.fixed : c.site.broken } }
+        }
+        const caretHtml = puzzle && !puzzle.fixed ? '' : `<span class="ed-caret"${caretOn ? '' : ' data-off'}></span>${mouse ? `<i class="ed-mouse${mouse.press ? ' press' : ''}" style="--away:${mouse.away.toFixed(3)}"></i>` : ''}`
         kit.setIf(
           lines,
           'html',
@@ -594,9 +657,14 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
               const last = i === rows.length - 1
               const lit = flash > 0 && i + 1 >= firstAdded && i < rows.length - (added.endsWith('\n') ? 1 : 0)
               const g = last && ghostRows.length ? `<span class="ed-ghost" style="opacity:${ghostOp.toFixed(3)}">${kit.esc(ghostRows[0])}</span>` : ''
-              const body = cur && caretCol < r.length ? `${highlight(r.slice(0, caretCol), active!)}${caretHtml}${highlight(r.slice(caretCol), active!)}` : `${highlight(r, active!)}${cur ? caretHtml : ''}`
+              const body = bugBody(i) ?? (cur && caretCol < r.length ? `${highlight(r.slice(0, caretCol), active!)}${caretHtml}${highlight(r.slice(caretCol), active!)}` : `${highlight(r, active!)}${cur ? caretHtml : ''}`)
               const marked = !!mark && r.includes(mark)
-              return `<div class="ed-row${cur ? ' cur' : ''}${marked ? ' ed-mark' : ''}"${lit ? ` style="background:rgba(120,180,255,${(0.22 * flash).toFixed(3)})"` : ''}><span class="ed-num">${i + 1}</span><span class="ed-src">${body}${g}</span></div>`
+              const n = i + 1
+              const state = !puzzle ? '' : puzzle.fixed ? (n === puzzle.spec.line ? 'fixed' : '') : n === puzzle.spec.line && puzzle.found ? 'found' : puzzle.looked.includes(n) ? 'ok' : ''
+              const tag = puzzle && !puzzle.fixed ? 'button' : 'div'
+              const scan = ev?.kind === 'look' && (ev.step as EditorStep).look === n ? `box-shadow:inset 0 0 0 99em rgba(120,180,255,${(0.25 * (1 - kit.progress(ev.local, 0, BUG_T.look))).toFixed(3)});` : ''
+              const style = `${lit ? `background:rgba(120,180,255,${(0.22 * flash).toFixed(3)});` : ''}${scan}`
+              return `<${tag}${tag === 'button' ? ' type="button"' : ''} class="ed-row${puzzle ? ' ed-line' : ''}${cur && !puzzle ? ' cur' : ''}${marked ? ' ed-mark' : ''}"${puzzle ? ` data-t="line:${n}" data-s="${state}"` : ''}${style ? ` style="${style}"` : ''}><span class="ed-num">${n}</span><span class="ed-src">${body}${g}</span></${tag}>`
             })
             .concat(
               ghostRows.slice(1).filter((r, i, a) => r || i < a.length - 1).map(
@@ -607,7 +675,7 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
         )
         // 狀態列(look: vscode):字句由腳本的 props.status 決定
         if (status && props.status) {
-          const vars = { lines: active ? rows.length : 0, ln: caretLine + 1, col: Math.min(caretCol, rows[caretLine]?.length ?? 0) + 1, branch: st.git?.head ?? '', changes: st.git ? st.git.work.length + st.git.stage.length : 0 }
+          const vars = { lines: active ? rows.length : 0, ln: caretLine + 1, col: Math.min(caretCol, rows[caretLine]?.length ?? 0) + 1, branch: st.git?.head ?? '', changes: st.git ? st.git.work.length + st.git.stage.length : 0, looks: bug ? bug.looked.length + (bug.found ? 1 : 0) : 0, tries: bug ? bug.tried.length + (bug.fixed ? 1 : 0) : 0 }
           kit.setIf($('.ed-st-l'), 'text', fillText(props.status.left ?? '', vars))
           kit.setIf($('.ed-st-r'), 'text', fillText(props.status.right ?? '', vars))
         }
@@ -654,6 +722,13 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
       },
 
       press(name) {
+        const bug = latest?.bug
+        if (bug) {
+          const [what, arg] = name.split(':')
+          if (bug.fixed) return null
+          if (what === 'line') return [{ look: Number(arg) }] as unknown as ScriptStep[]
+          if (what === 'key' && bug.found && bug.spec.choices[arg]) return [{ mend: bug.spec.choices[arg] }] as unknown as ScriptStep[]
+        }
         const gs = latest?.git
         if (!g || !gs) return null
         if (name.startsWith('ed:view:')) {
@@ -694,6 +769,9 @@ const actor = defineActor<EditorKind, EditorStep, EditorProps, EditorState, Edit
           const rows = [...root.querySelectorAll<HTMLElement>('.ed-gr[data-commit]')]
           return name === 'commit:last' ? rows[0] ?? null : rows.find((el) => el.dataset.commit === name.slice(7)) ?? null
         }
+        if (name === 'note') return bugNote
+        if (name === 'keys') return bugKeys && !bugKeys.hidden ? bugKeys : null
+        if (name.startsWith('line:') || name.startsWith('key:')) return root.querySelector<HTMLElement>(`[data-t="${CSS.escape(name)}"]`)
         if (name === 'window') return $('.ed-window')
         if (name === 'code') return code
         if (name === 'caret') return lines.querySelector<HTMLElement>('.ed-row.cur')

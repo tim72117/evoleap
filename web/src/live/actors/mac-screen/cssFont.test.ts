@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 
-const css: string = readFileSync(new URL('./actor.css', import.meta.url), 'utf8')
+// 依載入順序接起來:共用的 screen.css 在前,mac-screen 自己的在後
+const css: string = ['../iphone-screen/screen.css', './actor.css'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n')
 
 describe('mac-screen 字級上限', () => {
   it('每個 font-size 都有上限:用 min()、clamp() 或 --ms-*-max 變數', () => {
     const bad = [...css.matchAll(/font-size:\s*([^;}]+)[;}]/g)].map((m) => m[1].trim()).filter((v) => !/^(min|clamp)\(/.test(v))
     expect(bad).toEqual([])
   })
-  it('上限變數集中定義在 .A-mac-screen', () => {
+  it('上限變數都有定義', () => {
     for (const v of ['--ms-font-max', '--ms-menu-max', '--ms-label-max', '--ms-ui-max', '--ms-page-max']) expect(css).toMatch(new RegExp(`${v}:\\s*\\d+px`))
   })
   it('視窗裡的網頁(browser 行內字級)也被 --ms-page-max 限制', () => {

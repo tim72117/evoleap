@@ -36,6 +36,7 @@ import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
 import { markLive, watchSurface } from '../../liveSurface'
 import { webSize } from '../../webSize'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 // ---------- 型別 ----------
@@ -390,10 +391,7 @@ const actor = defineActor<NetKind, NetStep, NetTripProps, NetState, NetTarget>({
       `<path class="tr-line tr-line-dns" d="M${paths.dns[0].join(' ')} Q${paths.dns[1].join(' ')} ${paths.dns[2].join(' ')}"/>` +
       `<path class="tr-line tr-line-main" d="M${paths.main[0].join(' ')} L${paths.main[1].join(' ')}"/></svg>` +
       `<div class="tr-path"><span>網際網路</span></div>` +
-      `<div class="tr-browser"><div class="tr-bar"><span class="tr-light"></span><span class="tr-light"></span><span class="tr-light"></span>` +
-      `<div class="tr-tab"><span class="tr-spin"></span><span class="tr-tab-title"></span></div></div>` +
-      `<div class="tr-toolbar"><div class="tr-url"><span class="tr-url-text"></span><span class="tr-caret"></span><span class="tr-placeholder">輸入網址</span></div><span class="tr-enter">Enter ↵</span><span class="tr-send" data-t="send">送出</span></div>` +
-      `<div class="tr-ipchip"></div><div class="tr-view"><div class="tr-page"></div><div class="tr-drawing">依收到的檔案畫出畫面</div></div><div class="tr-step"></div></div>` +
+      `<div class="tr-browser"></div>` +
       `<div class="tr-tag tr-tag-browser">瀏覽器</div>` +
       `<div class="tr-dns"><div class="tr-head"><b>DNS</b><small>網域的電話簿</small></div>` +
       `<div class="tr-book"><div class="tr-row"><span class="tr-row-name"></span><span class="tr-row-ip"></span></div><div class="tr-row tr-row-more"><span>⋯</span><span>⋯</span></div></div>` +
@@ -404,9 +402,17 @@ const actor = defineActor<NetKind, NetStep, NetTripProps, NetState, NetTarget>({
       `<div class="tr-packet"><div class="tr-env">${ENVELOPE}</div><div class="tr-plabel"></div></div></div>`
     const $ = <E extends Element = HTMLElement>(s: string): E => root.querySelector<E>(s)!
     const browser = $('.tr-browser')
+    // 瀏覽器的視窗外框是 browser 演員(外框模式):分頁帶載入轉圈,網址列可打字,card 的送出鈕接在右邊
+    const shell = openBrowserShell(browser, {
+      tab: '<span class="tr-spin"></span><span class="tr-tab-title"></span>',
+      url: '<span class="tr-url-text"></span><span class="tr-caret"></span><span class="tr-placeholder">輸入網址</span>',
+      extra: '<span class="tr-enter">Enter ↵</span><span class="tr-send" data-t="send">送出</span>',
+      body: '<div class="tr-ipchip"></div><div class="tr-view"><div class="tr-page"></div><div class="tr-drawing">依收到的檔案畫出畫面</div></div><div class="tr-step"></div>',
+    })
     const tabTitle = $('.tr-tab-title')
     const spin = $('.tr-spin')
-    const url = $('.tr-url')
+    const url = shell.url
+    url.classList.add('tr-url')
     const urlText = $('.tr-url-text')
     const caret = $('.tr-caret')
     const placeholder = $('.tr-placeholder')
@@ -452,6 +458,7 @@ const actor = defineActor<NetKind, NetStep, NetTripProps, NetState, NetTarget>({
     return {
       render(frame, ms) {
         fit?.()
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev

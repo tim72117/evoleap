@@ -41,6 +41,7 @@
 // 目標:window、page(網頁)、panel(衣櫃)、goals(任務)、meter、note、part:<部位>、row:<部位>:<欄位>、tool:<部位>:<欄位>:<值>、mini:<第幾張,從 0 開始>
 import { kit } from '../../kit'
 import { defineActor, type CommonStepFields, type Hotspot } from '../../types'
+import { openBrowserShell } from '../browser/actor'
 import './actor.css'
 
 type WearKind = 'pick' | 'wear' | 'outfit' | 'reset' | 'boxes' | 'note'
@@ -475,7 +476,6 @@ const actor = defineActor<WearKind, WearStep, WearProps, WearState, WearTarget>(
     root.innerHTML = `
       <div class="lw-scene">
         <div class="lw-pane lw-page-pane">
-          <div class="lw-bar"><span class="lw-lights"><i></i><i></i><i></i></span><span class="lw-url">${kit.esc(props.title ?? '我的寵物名片')}</span></div>
           <div class="lw-page">
             <div class="lw-m" data-part="card"><div class="lw-b"><div class="lw-c">${parts.map(partHtml).join('')}</div></div><span class="lw-tag">${PART_NAME.card}</span><span class="lw-lab lw-lab-m">外面留白</span><span class="lw-lab lw-lab-p">裡面留白</span></div>
           </div>
@@ -491,6 +491,8 @@ const actor = defineActor<WearKind, WearStep, WearProps, WearState, WearTarget>(
       </div>`
     const scene = root.querySelector<HTMLElement>('.lw-scene')!
     const pagePane = root.querySelector<HTMLElement>('.lw-page-pane')!
+    // 視窗外框是 browser 演員(外框模式)
+    const shell = openBrowserShell(pagePane, { url: kit.esc(props.title ?? '我的寵物名片'), body: pagePane.innerHTML })
     const panel = root.querySelector<HTMLElement>('.lw-panel')!
     const badge = root.querySelector<HTMLElement>('.lw-badge')!
     const meter = root.querySelector<HTMLElement>('.lw-meter')!
@@ -521,6 +523,7 @@ const actor = defineActor<WearKind, WearStep, WearProps, WearState, WearTarget>(
 
     return {
       render(frame) {
+        shell.fit()
         const view = frame.view
         if (!view) return
         const ev = view.ev && KINDS.includes(view.ev.kind as WearKind) ? view.ev : null

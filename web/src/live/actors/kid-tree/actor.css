@@ -24,12 +24,6 @@
 
 /* ── 左:卡通網頁 ── */
 .A-kid-tree .kt-page-pane { background: #fffaf0; }
-.A-kid-tree .kt-bar { display: flex; align-items: center; gap: calc(20 * var(--px)); padding: calc(16 * var(--px)) calc(24 * var(--px)); background: #ffe7c2; border-bottom: 6px solid #2b2620; }
-.A-kid-tree .kt-lights { display: flex; gap: calc(10 * var(--px)); }
-.A-kid-tree .kt-lights i { width: calc(22 * var(--px)); height: calc(22 * var(--px)); border-radius: 50%; border: 4px solid #2b2620; background: #f26b5b; }
-.A-kid-tree .kt-lights i:nth-child(2) { background: #f7c548; }
-.A-kid-tree .kt-lights i:nth-child(3) { background: #5cc477; }
-.A-kid-tree .kt-url { flex: 1; background: #fff; border: 4px solid #2b2620; border-radius: calc(999 * var(--px)); padding: calc(2 * var(--px)) calc(24 * var(--px)); font-size: calc(26 * var(--px)); }
 .A-kid-tree .kt-page { display: flex; flex-direction: column; align-items: center; gap: calc(22 * var(--px)); padding: calc(36 * var(--px)) calc(28 * var(--px)) calc(40 * var(--px)); }
 .A-kid-tree .kt-part {
   --on: 0; --dim: 0; --bad: 0;
@@ -150,11 +144,6 @@
 
 /* 左:網頁(像一般網站的咖啡店頁面) */
 .A-kid-tree[data-look='clean'] .kt-page-pane { background: #f7f1e8; }
-.A-kid-tree[data-look='clean'] .kt-bar { gap: calc(16 * var(--px)); padding: calc(12 * var(--px)) calc(20 * var(--px)); background: #eceae4; border-bottom: 1px solid #d6d3cb; }
-.A-kid-tree[data-look='clean'] .kt-lights i { width: calc(16 * var(--px)); height: calc(16 * var(--px)); border: 0; background: #ff5f57; }
-.A-kid-tree[data-look='clean'] .kt-lights i:nth-child(2) { background: #febc2e; }
-.A-kid-tree[data-look='clean'] .kt-lights i:nth-child(3) { background: #28c840; }
-.A-kid-tree[data-look='clean'] .kt-url { border: 0; padding: calc(4 * var(--px)) calc(18 * var(--px)); font-size: calc(20 * var(--px)); color: #4b5563; }
 .A-kid-tree[data-look='clean'] .kt-page { align-items: stretch; gap: calc(16 * var(--px)); padding: calc(28 * var(--px)) calc(32 * var(--px)) calc(32 * var(--px)); }
 .A-kid-tree[data-look='clean'] .kt-part {
   padding: calc(4 * var(--px)) calc(8 * var(--px));
@@ -251,13 +240,12 @@
 .A-kid-tree[data-only='tree'] .kt-tree { margin-left: 0; }
 .A-kid-tree[data-only='tree'] { --indent: calc(64 * var(--px)); }
 
-/* only: "page":只顯示網頁,佔滿整個演員;外框和瀏覽器演員一樣 */
+/* only: "page":只顯示網頁,佔滿整個演員 */
 .A-kid-tree[data-only='page'] .kt-tree-pane { display: none; }
 .A-kid-tree[data-only='page'] .kt-scene { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-.A-kid-tree[data-only='page'] .kt-pane.kt-page-pane {
-  border: 1px solid #d9d7cf;
-  border-radius: calc(13.44 * var(--px));
-  box-shadow: 0 calc(19.2 * var(--px)) calc(48 * var(--px)) rgba(0, 0, 0, 0.22);
-}
 /* 只顯示樹時(側欄卡片),任務清單放右上角:下緣常被浮動的播放控制列蓋住 */
 .A-kid-tree[data-only='tree'] .kt-goals { top: calc(20 * var(--px)); bottom: auto; }
+
+/* 網頁那一側:框是 browser 演員畫的(蓋過兩種樣式與 only: "page"),這裡只留版面位置 */
+.A-kid-tree .kt-scene > .kt-pane.kt-page-pane { border: 0; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; --bw-page: #fffaf0; }
+.A-kid-tree[data-look='clean'] .kt-scene > .kt-pane.kt-page-pane { --bw-page: #f7f1e8; }

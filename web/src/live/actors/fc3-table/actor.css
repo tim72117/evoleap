@@ -70,3 +70,8 @@
 .A-fc3-table .th i { font-style: normal; font-size: 0.7em; padding: 1px 6px; border-radius: 6px; font-family: -apple-system, sans-serif; }
 .A-fc3-table .th i.pk { background: #fde68a; color: #78350f; }
 .A-fc3-table .th i.fk { background: #ddd6fe; color: #4c1d95; }
+/* props.aligned:當比較表用,欄寬跨列對齊、長字換行 */
+.A-fc3-table.aligned .grid { display: grid; grid-template-columns: repeat(var(--n), auto); }
+.A-fc3-table.aligned .tr { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.A-fc3-table.aligned .th, .A-fc3-table.aligned .td { white-space: normal; }
+.A-fc3-table.aligned .tb { max-width: 100%; }

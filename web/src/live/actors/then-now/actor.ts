@@ -22,11 +22,11 @@
 //
 // 目標:window、code、preview、note、meter、line:N、keys、key:名稱、next、tally、tab:then|frame|now
 import { kit } from '../../kit'
-import { createProbeLayer, PAGE_SIGNAL, PROBE_SIGNAL, type Probe } from '../../probe'
+import { createProbeLayer, probeAt, PAGE_SIGNAL, PROBE_SIGNAL, type Probe } from '../../probe'
 import { defineActor, type CommonStepFields } from '../../types'
 import './actor.css'
 import { chatFrame } from './chatEra'
-import { contentOf, fill, type AgentProps, type Content, type Seg, type TestItem, type TestRun, type ThenNowProps } from './content'
+import { contentOf, fill, type AgentProps, type Content, type Seg, type TestRun, type ThenNowProps } from './content'
 import { chatArea, share, type Area } from './focus'
 import { handMs } from './handEdit'
 import browser from '../browser/actor'
@@ -67,24 +67,12 @@ const plain = (line: Seg[]): string => line.map((s) => s[1]).join('')
 /** AI Agent 測試的時間點(毫秒,從 craft 開始):第一次跑、修正、再跑(演出節奏,不含課程內容;腳本的 props.agent.t 可以改) */
 const AGENT_T_DEFAULT = { run1: 1600, fix: 4500, run2: 7600, total: 9800 }
 type AgentTiming = typeof AGENT_T_DEFAULT
-/** 跑一輪測試、從開始過了 t 毫秒時的游標;跑完停在失敗的地方(全過就收掉) */
-function probeOf(run: TestRun, t: number): Probe | null {
-  if (t < 0) return null
-  const failed = run.items.findIndex((x: TestItem) => !x.ok)
-  const last = run.stopOnFail && failed >= 0 ? failed : run.items.length - 1
-  const i = Math.floor(t / run.each)
-  // 不開畫面的測試(沒有 at)網頁上沒有東西可框
-  if (i > last) return failed >= 0 && run.items[failed].at ? { at: run.items[failed].at, state: 'fail', part: 1 } : null
-  const part = (t - i * run.each) / run.each
-  const at = run.items[i].at
-  return at ? { at, state: part < 0.6 ? 'move' : run.items[i].ok ? 'pass' : 'fail', part } : null
-}
 const agentT = (agent: AgentProps | undefined): AgentTiming => ({ ...AGENT_T_DEFAULT, ...agent?.t })
 function agentProbe(agent: AgentProps | undefined, t: number): Probe | null {
   if (!agent) return null
   const T = agentT(agent)
   const again = t >= T.run2
-  const probe = probeOf(again ? agent.again : agent.first, t - (again ? T.run2 : T.run1))
+  const probe = probeAt(again ? agent.again : agent.first, t - (again ? T.run2 : T.run1))
   return probe && { ...probe, who: 'agent' }
 }
 const noteDone = (c: Content, era: Era, n: number, last: string): ThenNowState['note'] => {
@@ -545,7 +533,7 @@ const actor = defineActor<Kind, ThenNowStep, ThenNowProps, ThenNowState, Target>
         let probe: Probe | null = null
         if (st.task === 'write' && st.mode !== 'now') {
           const testing = busy ? chunksOf(c, era)[chunk - 1]?.tests : chunksOf(c, eraOf(st.mode))[countOf(st) - 1]?.tests
-          if (testing) probe = probeOf(testing, busy ? local - T.writeLead : testLength(testing))
+          if (testing) probe = probeAt(testing, busy ? local - T.writeLead : testLength(testing))
           if (chat) probe = chat.probe
         } else if (st.task === 'write' && st.made && kind === 'craft') probe = agentProbe(props.agent, local)
         showProbe(probe)
