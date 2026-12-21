@@ -104,8 +104,8 @@ type gitScene struct {
 	place mcpPlace              // 這一頁在 MCP 眼中的位置(mcplocation.go)
 	label string                // 加在回給 AI 的狀態最前面;空字串不加
 	repo  func() *gitRepo       // Git 練習場;瀏覽器練習場是 nil
-	props func() map[string]any // 演員的起始 props(Git 練習場是 fc2-git,瀏覽器練習場是 devtools)
-	// browser 不是 nil 的是瀏覽器練習場(browsersandbox.go):演員 devtools,工具是 browser_*
+	props func() map[string]any // 演員的起始 props(Git 練習場是 fc2-git,瀏覽器練習場是 browser 演員的 devtools 區域)
+	// browser 不是 nil 的是瀏覽器練習場(browsersandbox.go):browser 演員的 devtools 區域(region:"devtools"),工具是 browser_*
 	browser func() *browserPage
 }
 

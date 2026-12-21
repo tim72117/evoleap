@@ -177,7 +177,6 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
     }
     /** 送出鈕按下的效果(q:0–1;null 沒在按)。縮一下再彈回、外圈波紋;減少動態時只變暗 */
     const pressSend = (v: number | null): void => {
-      send.classList.toggle('af-pressing', v !== null)
       if (v === null) send.style.transform = send.style.boxShadow = send.style.filter = ''
       else if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) send.style.filter = 'brightness(0.75)'
       else {

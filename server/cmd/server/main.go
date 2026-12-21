@@ -26,6 +26,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8190", "HTTP 監聽位址(本機預設 8190,避開其他專案常用的 8080-8082)")
 	dbPath := flag.String("db", "", "只給測試:DATABASE_URL 未設定時改用這個 SQLite 檔案;沒指定就不啟動(本機開發用 Postgres)")
 	distDir := flag.String("dist", "", "從磁碟目錄提供前端 build(例如 ../web/dist);留空使用內嵌的 build")
+	openMe := flag.Bool("open-me", false, "搭配 -open-studio:沒登入時 /api/me 也回本機管理員,前端才會顯示草稿與未公開的課;E2E 要測訪客與登入流程,不加這個旗標")
 	openStudio := flag.Bool("open-studio", false, "不檢查內部頁(研發基地)與管理後台的權限,只給本機與 E2E 測試用;Cloud Run 上會拒絕啟動")
 	mcpURL := flag.String("mcp-public-url", "", "遠端 MCP 另外接受的對外 https 網址(例如 tailscale serve 給的),不能和 -open-studio 一起用")
 	seed := flag.String("seed", "", "只給測試:含範例腳本 live/ 的目錄,啟動時用內建的測試假資料初始化資料庫(正式與本機開發用 gcs.mjs init)")
@@ -72,6 +73,8 @@ func main() {
 		AdminEmails:    os.Getenv("ADMIN_BOOTSTRAP_EMAIL"),
 		// -open-studio 時管理後台也不檢查權限(研發基地與 /admin 一起開放,只給本機開發用)
 		OpenAdmin: *openStudio,
+		// 只有 -open-studio 同時加 -open-me 才讓 /api/me 在未登入時回本機管理員
+		OpenMe: *openStudio && *openMe,
 		// 遠端 MCP(/mcp + OAuth)目前只做本機版
 		LocalMCP: !onCloudRun,
 	}

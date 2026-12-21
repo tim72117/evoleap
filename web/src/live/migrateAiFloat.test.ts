@@ -141,13 +141,29 @@ describe('migrateScript', () => {
       const s3 = { ...basic(), sessions: [] }
       expect(codes(s3)).toContain('script-sessions')
     })
-    it('頂層步驟的 tool 動作需要補 layout → 拒絕', () => {
+    it('頂層步驟的 tool 動作:補 ms:0 的 layout 步驟,旁白與其餘步驟不變', () => {
       const s = basic(); s.cast.ws.props.tools[0].dock = false as never
-      s.steps.splice(1, 0, { tool: { code: { view: 'scm' } } } as never)
-      expect(codes(s)).toContain('tool-action-top-level')
+      s.steps.splice(1, 0, { tool: { code: { view: 'scm' } }, narration: '講' } as never)
+      const r = run(s)
+      expect(r.status).toBe('migrated')
+      const out = r.script.steps as Array<Record<string, unknown>>
+      const i = out.findIndex((x) => x.on === 'code' && x.narration === '講')
+      expect(out[i - 1]).toEqual({ layout: { place: { code: { slot: 'panel', show: true } } }, ms: 0 })
+      expect(out.filter((x) => x.narration).map((x) => x.narration)).toEqual(s.steps.map((x) => (x as { narration?: string }).narration).filter(Boolean))
     })
-    it('沒有互動點可放 layout → 拒絕', () => {
-      expect(codes({ cast: { ws: { actor: 'ai-float', props: {} } }, steps: [{ show: 'ws' }, { aiOpen: true }] })).toContain('no-layout-spot')
+    it('沒有互動點:基底出場後補一個 ms:0 的頂層 layout 步驟', () => {
+      const r = run({ cast: { ws: { actor: 'ai-float', hidden: true, props: {} } }, steps: [{ wait: 100 }, { show: 'ws' }, { aiOpen: true }] })
+      expect(r.status).toBe('migrated')
+      const out = r.script.steps as Array<Record<string, unknown>>
+      expect(out).toHaveLength(4)
+      expect(out[2]).toEqual({ layout: { place: { ws: { slot: 'base', z: 0 }, as: { show: true, z: 20 } } }, ms: 0 })
+      expect(JSON.stringify(r.notes)).not.toContain('沒有 AI 按鈕')
+    })
+    it('頂層 toolOpen/toolClose 換成 layout 時補 ms:400,時間軸長度不變', () => {
+      const s = basic(); s.cast.ws.props.tools[0].dock = false as never
+      s.steps.splice(1, 0, { toolOpen: 'code' } as never, { toolClose: true } as never)
+      const out = run(s).script.steps as Array<Record<string, unknown>>
+      expect(out.filter((x) => x.layout && x.ms === 400)).toHaveLength(2)
     })
     it('舊 spot/shell 動作、沒有 actor 的工具目標 → 拒絕', () => {
       const s = basic(); (s.steps[1] as { demo: { do: unknown[] }[] }).demo[0].do.push({ spot: 'x' } as never)

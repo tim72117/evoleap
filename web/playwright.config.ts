@@ -18,6 +18,9 @@ const server = (port: number, flags: string, db: string) => ({
   url: `http://127.0.0.1:${port}/api/health`,
   reuseExistingServer: false,
   timeout: 120_000,
+  // server 的日誌(api: 錯誤、SQL 錯誤)接出來,測試失敗時才查得到原因
+  stdout: 'pipe' as const,
+  stderr: 'pipe' as const,
 })
 
 export default defineConfig({

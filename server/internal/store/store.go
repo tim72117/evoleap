@@ -171,7 +171,21 @@ func dialector(dsn string) gorm.Dialector {
 	if isPostgres(dsn) {
 		return postgres.Open(dsn)
 	}
-	return sqlite.Open(dsn)
+	return sqlite.Open(withBusyTimeout(dsn))
+}
+
+// withBusyTimeout 讓 SQLite 遇到別的連線正在寫入時等一下再試(最多 5 秒),
+// 不要馬上回 SQLITE_BUSY(database is locked);交易一開始就拿寫鎖(_txlock=immediate),
+// 避免「先讀後寫」的交易在升級寫鎖時被別的寫入搶先而立刻失敗(busy_timeout 對這種情況無效)。記憶體資料庫與已指定的不動。
+func withBusyTimeout(dsn string) string {
+	if dsn == "" || strings.Contains(dsn, ":memory:") || strings.Contains(dsn, "mode=memory") || strings.Contains(dsn, "busy_timeout") {
+		return dsn
+	}
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
+	return dsn + sep + "_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
 // Ping 確認資料庫連線,供健康檢查使用。

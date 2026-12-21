@@ -30,6 +30,8 @@ type Config struct {
 	AuthRateLimit int
 	// OpenAdmin 為 true 時管理後台 API(/api/admin/*)不檢查登入與白名單(-open-studio,只給本機開發用;Cloud Run 上 main 會拒絕啟動)。
 	OpenAdmin bool
+	// OpenMe 為 true 時(-open-studio -open-me)未登入的 /api/me 回一個本機管理員,前端才會顯示草稿;沒有建立登入 cookie。E2E 不開,才測得到訪客狀態。
+	OpenMe bool
 	// LocalMCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go);目前只做本機版,Cloud Run 上不開。
 	LocalMCP bool
 	// LocalImport 不是 nil 時開放 /api/admin/local-import(整份換掉課程資料,見 localimport.go);

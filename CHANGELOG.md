@@ -2,6 +2,21 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.100.1] - 2026-12-21
+
+修正 v0.100.0 部署的 e2e 失敗與刪課 500;沒有破壞性變更、沒有資料庫結構變更。
+
+### 修正
+
+- 本機管理員旗標:`-open-studio` 啟動時 `/api/me` 不再把訪客當管理員,要同時加 `-open-me` 才會(修正 v0.100.0 e2e 因訪客被當管理員全數失敗)。
+- SQLite 並行寫入 `database is locked`(造成刪課回 500):連線加 `busy_timeout(5000)` 與 `_txlock=immediate`。
+- 轉換工具 `migrateAiFloat`:支援頂層影片段(補 `ms:0` layout 步驟),`toolOpen`/`toolClose` 補 `ms:400`。
+- 清理殘留:移除 `af-pressing` 死碼、伺服器註解更新;e2e 的 webServer 日誌接出,失敗時查得到原因。
+
+### 開發者注意
+
+- 本機用 `-open-studio` 要看草稿/未公開的課時,需同時加 `-open-me`(`.claude/launch.json` 已調整)。
+
 ## [0.100.0] - 2026-12-21
 
 **ai-float 演員整個移除**(破壞性)。顯示歸舞台、單演員動作直達、流程歸 `ai-assistant`、展示員可換。沒有資料庫結構變更。

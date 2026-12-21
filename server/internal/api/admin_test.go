@@ -278,3 +278,17 @@ func TestAdminSince(t *testing.T) {
 		}
 	}
 }
+
+// -open-studio 本身不改訪客狀態(E2E 要測登入流程);加 -open-me 才讓未登入的 /api/me 回本機管理員
+func TestMeGuestOnlyWithOpenMe(t *testing.T) {
+	st := openTestStore(t)
+	signer := auth.NewSigner("test-secret", time.Hour)
+	plain := New(Config{Store: st, Signer: signer, OpenAdmin: true}).Routes()
+	if rec := call(plain, http.MethodGet, "/api/me", "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"user":null`) {
+		t.Errorf("-open-studio 沒登入應該還是訪客: %d %s", rec.Code, rec.Body)
+	}
+	me := New(Config{Store: st, Signer: signer, OpenAdmin: true, OpenMe: true}).Routes()
+	if rec := call(me, http.MethodGet, "/api/me", "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "open-studio@localhost") {
+		t.Errorf("-open-me 沒登入應該回本機管理員: %d %s", rec.Code, rec.Body)
+	}
+}

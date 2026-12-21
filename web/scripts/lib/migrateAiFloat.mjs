@@ -80,6 +80,7 @@ export function migrateScript(input, opts = {}) {
 
   const script = clone(input)
   const dt = { n: 0 }
+  const inserted = new WeakSet()   // 頂層新補的 layout 步驟(ms:0,不佔時間軸、不帶旁白)
 
   if (!oldCodes.length) {
     script.cast = fixDevtools(script.cast, dt)
@@ -291,8 +292,11 @@ export function migrateScript(input, opts = {}) {
       }
       return o
     }
-    const needLayoutTop = (what) => gap('tool-action-top-level', where, `${what}需要補 layout 步驟,但在頂層步驟(不能新增頂層步驟)`)
-    const layoutStep = (place, extra) => ({ layout: { ...(extra ?? {}), place }, ...at })
+    const layoutStep = (place, extra) => {
+      // 頂層(影片段)補的 layout 步驟:ms:0 不佔時間軸,旁白/音檔對齊不受影響
+      if (ctx.top) { const o = { layout: { ...(extra ?? {}), place }, ms: 0 }; inserted.add(o); return o }
+      return { layout: { ...(extra ?? {}), place }, ...at }
+    }
     const ownRest = (o) => o
     void ownRest
     if (AI_KINDS.includes(ak)) {
@@ -315,7 +319,6 @@ export function migrateScript(input, opts = {}) {
       if (!code) return [el]
       const needPre = !(m.docked.has(code) || (track && m.panel === code))
       if (needPre) {
-        if (ctx.top) { needLayoutTop(`tool 動作(${code})`); return [el] }
         out.push(layoutStep({ [code]: { slot: 'panel', show: true } }))
         stats.actions.toolLayout++
       }
@@ -326,7 +329,8 @@ export function migrateScript(input, opts = {}) {
     }
     // toolOpen / toolClose / toolDock / toolFloat → 取代原步驟為 layout 步驟(外層其餘欄位保留)
     const keep = { ...rest }
-    const mk = (layout) => ({ layout, ...keep })
+    // 頂層:舊 toolOpen/toolClose 固定 400ms(TOGGLE_MS),layout 只佔 1ms,補 ms 讓時間軸長度不變(旁白對齊)
+    const mk = (layout) => ({ layout, ...(ctx.top && !('ms' in keep) && (ak === 'toolOpen' || ak === 'toolClose') ? { ms: 400 } : {}), ...keep })
     stats.actions.toolOpenClose++
     if (ak === 'toolOpen') {
       const code = tcode(el.toolOpen, 'toolOpen 的工具'); if (!code) return [el]
@@ -439,20 +443,36 @@ export function migrateScript(input, opts = {}) {
     placed++
     stats.actions.layoutAdded++
   })
-  if (!placed) gap('no-layout-spot', 'steps', '沒有互動點(含 demo 的 checkpoint)可以放 layout 步驟(不能新增頂層步驟)')
+  let topInserted = false
+  if (!placed) {
+    // 沒有互動點可放:在頂層補一個 ms:0 的 layout 步驟(基底出場後立刻排位;不佔時間軸)
+    const first = {}
+    const lay = { ...(bits.toolbar ? { toolbar: bits.toolbar } : {}), place: { ...bits.place } }
+    const step = { layout: lay, ms: 0 }
+    void first
+    inserted.add(step)
+    const showAt = newScript.steps.findIndex((st) => isObj(st) && typeof st.show === 'string' && oldCodes.includes(st.show))
+    newScript.steps.splice(showAt >= 0 ? showAt + 1 : 0, 0, step)
+    topInserted = true
+    stats.actions.layoutAdded++
+    note('steps', '沒有互動點,在頂層補了 ms:0 的 layout 步驟(基底/AI 排位;不佔時間軸)')
+  }
   // 頂層(影片段)出現 AI 動作、但 AI 助手本來是 hidden:影片段沒有版面步驟能讓它出場(不能新增頂層步驟),列進報告
   newScript.steps.forEach((st, i) => {
     if (!isObj(st) || !isObj(newCast)) return
     for (const oc of oldCodes) {
       const ai = info[oc].ai
-      if (newCast[ai]?.hidden && st.on === ai && ['aiOpen', 'aiSend', 'aiClose', 'ai'].some((k) => k in st)) note(`steps[${i}]`, `頂層 AI 動作作用在 hidden 的「${ai}」,影片段沒有版面步驟讓它出場,這段沒有 AI 按鈕(請手動處理:不要 hidden 或改用互動點)`)
+      if (!topInserted && newCast[ai]?.hidden && st.on === ai && ['aiOpen', 'aiSend', 'aiClose', 'ai'].some((k) => k in st)) note(`steps[${i}]`, `頂層 AI 動作作用在 hidden 的「${ai}」,影片段沒有版面步驟讓它出場,這段沒有 AI 按鈕(請手動處理:不要 hidden 或改用互動點)`)
     }
   })
   if (gaps.length) return reject()
 
   // ---------- 4. 自我檢查 ----------
-  if (newScript.steps.length !== script.steps.length) gap('internal', 'steps', '頂層步驟數改變')
-  script.steps.forEach((st, i) => { if (isObj(st) && st.narration !== newScript.steps[i]?.narration) gap('internal', `steps[${i}]`, '旁白改變') })
+  const kept = newScript.steps.filter((st) => !(isObj(st) && inserted.has(st)))
+  if (kept.length !== script.steps.length) gap('internal', 'steps', '頂層步驟數改變(除了補的 ms:0 layout 步驟)')
+  script.steps.forEach((st, i) => { if (isObj(st) && st.narration !== kept[i]?.narration) gap('internal', `steps[${i}]`, '旁白改變') })
+  const addedMs = newScript.steps.filter((st) => isObj(st) && inserted.has(st) && (st.ms !== 0 || st.narration !== undefined))
+  if (addedMs.length) gap('internal', 'steps', '補的頂層步驟必須是 ms:0 且不帶旁白')
   const ta = collectTexts(script.steps).sort(), tb = collectTexts(newScript.steps).sort()
   if (JSON.stringify(ta) !== JSON.stringify(tb)) gap('internal', 'steps', '文字內容(narration/say/line)改變')
   const residual = []

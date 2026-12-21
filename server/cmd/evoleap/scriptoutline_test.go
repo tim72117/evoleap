@@ -8,7 +8,7 @@ import (
 
 func TestBuildOutline(t *testing.T) {
 	src := `{"title":"T","lesson":"1.1","stage":"flat",
-	"cast":{"ws":{"actor":"ai-float","hidden":true},"arch":{"actor":"arch-map"}},
+	"cast":{"ws":{"actor":"browser","hidden":true},"arch":{"actor":"arch-map"}},
 	"phases":[{"label":"甲","from":"p"},{"label":"乙","from":"p/i2"}],
 	"steps":[
 	 {"show":"arch","narration":"這是一段很長很長很長很長很長很長很長很長很長很長的旁白文字"},
@@ -40,7 +40,7 @@ func TestBuildOutline(t *testing.T) {
 		t.Errorf("demo = %+v", d)
 	}
 	text := o.text()
-	for _, want := range []string{"# T | lesson 1.1 | stage=flat | 3 步", "ws(ai-float,hidden) arch(arch-map)", "甲→p | 乙→p/i2", "2 #p", "2.1 #i1"} {
+	for _, want := range []string{"# T | lesson 1.1 | stage=flat | 3 步", "ws(browser,hidden) arch(arch-map)", "甲→p | 乙→p/i2", "2 #p", "2.1 #i1"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("文字大綱缺 %q:\n%s", want, text)
 		}
