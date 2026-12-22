@@ -66,7 +66,7 @@ import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, t
 import './actor.css'
 import './chat.css'
 import './meeting.css'
-import { MEET_FOCUS, ADD_PICK, SIDE_ITEMS, SIDE_PICK, ANSWER_PICK, DEFAULT_PEOPLE, meetCase, meetCtx, meetDuration, meetingHtml, MEET_KINDS, PICK_ONLY, reduceMeeting, type MeetingProps, type MeetingUi, type MeetKind, type MeetStep } from './meeting'
+import { MEET_FOCUS, ADD_PICK, SIDE_ITEMS, SIDE_PICK, ANSWER_PICK, DEFAULT_PEOPLE, isMeetKind, meetCtx, meetDuration, meetingHtml, MEET_KINDS, PICK_ONLY, reduceMeeting, type MeetingProps, type MeetingUi, type MeetKind, type MeetStep } from './meeting'
 import { attachTry, checkTry, cardMain, NO_ANSWER, PICK, popupHtml, scriptView, type TryProps, type View } from './try'
 import { webSize } from '../../webSize'
 import { isNarrowSafe, isWideSafe } from '../../flatStage'
@@ -777,7 +777,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           const log = ev.step.in ? logOf(ev.step.in) : active
           const { blocks, asks } = log
           if (kind === 'meet') meetOn = !!(ev.step as StepOf<'meet'>).meet
-          if (meetCase(kind, true) && kind !== 'say') continue
+          if (isMeetKind(kind)) continue
           switch (kind) {
             case 'user': {
               // 可操作時:上一個任務停在確認就送了新的,舊的確認不能再按
