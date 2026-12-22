@@ -1,0 +1,51 @@
+/* 演員 elephant-trunk:大象鼻子肌肉模擬。選擇器都以 .A-elephant-trunk 開頭,不放全域規則。
+   版面照容器大小:寬的位置四塊面板排在四周;窄的位置說明收起、面板縮小並可捲動,不溢出舞台。 */
+.A-elephant-trunk {
+  position: relative; width: 100%; height: 100%; min-height: 260px; overflow: hidden;
+  background: #0e1117; color: #e8ecf2; container-type: size;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.A-elephant-trunk *, .A-elephant-trunk *::before, .A-elephant-trunk *::after { box-sizing: border-box; }
+.A-elephant-trunk .tr-host { position: absolute; inset: 0; }
+.A-elephant-trunk .tr-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.A-elephant-trunk .tr-panel { position: absolute; background: #141a24ee; border: 1px solid #2c374a; border-radius: 12px; padding: 12px; z-index: 5; font-size: 13px; overflow: auto; }
+.A-elephant-trunk .tr-ctl { left: 10px; bottom: 10px; width: 300px; max-height: calc(100% - 70px); }
+.A-elephant-trunk .tr-info { right: 10px; top: 10px; width: 290px; font-size: 12.5px; max-height: calc(100% - 290px); line-height: 1.55; }
+.A-elephant-trunk .tr-sec { right: 10px; bottom: 10px; width: 230px; padding: 8px; }
+.A-elephant-trunk .tr-top { position: absolute; top: 10px; left: 10px; right: 330px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 5; max-height: 40%; overflow-y: auto; }
+.A-elephant-trunk button { background: #1d2431; color: #e8ecf2; border: 1px solid #394255; border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.A-elephant-trunk button:hover { background: #273046; }
+.A-elephant-trunk button.on { background: #2f6fed; border-color: #5b92ff; }
+.A-elephant-trunk .row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.A-elephant-trunk .row span { width: 92px; color: #b9c2d3; flex: none; }
+.A-elephant-trunk .row input { flex: 1; min-width: 0; }
+.A-elephant-trunk .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+.A-elephant-trunk h3 { margin: 0 0 6px; font-size: 14px; }
+.A-elephant-trunk h4 { margin: 10px 0 3px; font-size: 13px; color: #8fb4ff; }
+.A-elephant-trunk .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+.A-elephant-trunk p { margin: 3px 0; color: #cdd5e3; }
+.A-elephant-trunk .note { color: #8892a6; font-size: 12px; }
+.A-elephant-trunk .tr-xs { width: 100%; max-width: 214px; aspect-ratio: 1; height: auto; display: block; }
+.A-elephant-trunk .tr-info-btn { display: none; }
+.A-elephant-trunk .tr-tip { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font-size: 15px; background: #0e1117; z-index: 20; }
+/* 中等寬度:說明面板縮小 */
+@container (max-width: 900px) {
+  .A-elephant-trunk .tr-info { width: 230px; max-height: calc(100% - 250px); }
+  .A-elephant-trunk .tr-top { right: 260px; }
+}
+/* 窄:說明收起(按「說明」展開蓋在畫面上),控制面板與橫切面縮小 */
+@container (max-width: 640px) {
+  .A-elephant-trunk .tr-top { right: 10px; max-height: 32%; }
+  .A-elephant-trunk button { padding: 4px 8px; font-size: 12px; }
+  .A-elephant-trunk .tr-info-btn { display: inline-block; }
+  .A-elephant-trunk .tr-info { display: none; left: 10px; right: 10px; top: 40px; width: auto; max-height: calc(100% - 60px); z-index: 8; }
+  .A-elephant-trunk.info-open .tr-info, .A-elephant-trunk .info-open .tr-info { display: block; }
+  .A-elephant-trunk .tr-ctl { width: min(240px, calc(100% - 140px)); max-height: 46%; padding: 8px; }
+  .A-elephant-trunk .row span { width: 70px; }
+  .A-elephant-trunk .tr-sec { width: 120px; padding: 4px; }
+  .A-elephant-trunk .tr-sec h3 { font-size: 11px; }
+}
+@container (max-height: 420px) {
+  .A-elephant-trunk .tr-sec { display: none; }
+  .A-elephant-trunk .tr-ctl { max-height: 55%; }
+}

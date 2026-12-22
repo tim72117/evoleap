@@ -1,0 +1,38 @@
+/* 封面 profit/1.6-ai「自動更新粉絲專頁（用 AI 完成）」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.card { fill: #fff; }
+.avatar { fill: #ff9d6b; }
+.line { fill: #cdd3e4; }
+.draftTag { fill: #ffd36b; }
+.draftText { fill: #4a3300; font-size: 5.800px; font-weight: 800; }
+.photo { fill: #ffe9c4; }
+.bread { fill: #e59a3c; stroke: #9a5a17; stroke-width: 1; stroke-linejoin: round; }
+.crust { fill: none; stroke: #9a5a17; stroke-width: 1; stroke-linecap: round; }
+
+.flow { fill: none; stroke: #ffd36b; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
+
+.buttonShadow { fill: #12764a; }
+.button { fill: #2fbf71; }
+.tick { fill: none; stroke: #fff; stroke-width: 2.600; stroke-linecap: round; stroke-linejoin: round; }
+.buttonText { fill: #fff; font-size: 10px; font-weight: 900; }
+.tap { stroke: #fff; stroke-width: 1.400; stroke-linecap: round; }
+.skin { fill: #ffcfa8; stroke: #5a3320; stroke-width: 1; stroke-linejoin: round; }
+.sleeve { fill: #6fa8ff; stroke: #1c2d66; stroke-width: 1; }
+
+.clock { fill: #fff; stroke: #8fb4ff; stroke-width: 2; }
+.clockHand { fill: none; stroke: #2b2a6b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.done { fill: #2fbf71; }
+.doneText { fill: #fff; font-size: 7.200px; font-weight: 800; }
+
+/* 動態:手指輕按按鈕;減少動態時靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .hand { animation: press 2.4s ease-in-out infinite; }
+}
+@keyframes press { 50% { transform: translateY(1.800px); } }

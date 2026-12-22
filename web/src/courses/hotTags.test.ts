@@ -15,10 +15,16 @@ describe('hotTags', () => {
   })
 
   it('依課數由多到少排,少於 2 堂課的不列', () => {
-    const cards = [{ title: 'AI 入門' }, { title: 'AI 進階' }, { title: '網頁 與 AI' }, { title: '網頁基礎' }, { title: '部署' }]
+    const cards = [{ title: 'DNS 入門' }, { title: 'DNS 進階' }, { title: 'HTTPS 與 DNS' }, { title: 'HTTPS基礎' }, { title: '終端機' }, { title: '用 AI 做網頁' }]
     expect(hotTags(cards)).toEqual([
-      { tag: 'AI', count: 3 },
-      { tag: '網頁', count: 2 },
+      { tag: 'DNS', count: 3 },
+      { tag: 'HTTPS', count: 2 },
     ])
+  })
+
+  it('意圖標籤:比對關鍵字、一堂就列、排在工具標籤前面', () => {
+    const cards = [{ title: '自動更新粉絲專頁' }, { title: '網域 一' }, { title: '終端機' }, { title: '終端機 二' }]
+    expect(cardHasTag(cards[0], '自動化發文')).toBe(true)
+    expect(hotTags(cards).map((x) => x.tag)).toEqual(['自動化發文', '換成自己的網址', '終端機'])
   })
 })
