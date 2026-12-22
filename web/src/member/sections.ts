@@ -11,11 +11,14 @@ export interface MemberSection {
   path: string
   /** SEO 的 description(noindex,但分享或書籤時仍會用到) */
   description: string
+  /** 整頁全螢幕的工具(不放進會員空間的窄版外框),自己處理登入檢查 */
+  fullscreen?: boolean
 }
 
 export const MEMBER_SECTIONS: MemberSection[] = [
   { id: 'account', label: '帳號', path: MEMBER_PATH, description: '管理你的 evoleap.io 帳號與個人資料（需要登入）。' },
   { id: 'courses', label: '課程', path: `${MEMBER_PATH}/courses`, description: '你在 evoleap.io 的課程（需要登入）。' },
+  { id: 'editor', label: '影片編輯', path: `${MEMBER_PATH}/editor`, description: '用介面與 MCP 製作自己的影片腳本（需要登入）。', fullscreen: true },
   { id: 'kids', label: '兒童', path: `${MEMBER_PATH}/kids`, description: '替孩子排上課時間、開啟兒童模式（需要登入）。' },
 ]
 

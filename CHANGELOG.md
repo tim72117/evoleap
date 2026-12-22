@@ -2,6 +2,35 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.103.0] - 2026-12-22
+
+影片編輯器原型(會員空間,僅管理員)、`svg` 演員、MCP 即時腳本工具擴充、氣炸鍋 3D 演員改版、科技新知 1.2 封面。**沒有不相容變更**;**有資料庫結構變更**(新增 `studio_blobs` 表,伺服器啟動時自動建立,沒有手寫 migration)。部署後要接著發布對應的腳本草稿(科技新知 1.2)。
+
+### 新增
+
+- 影片編輯器 `/member/editor`(登入、懶載入;後端目前只開給管理員,一般會員看到「尚未開放」,分頁列也不顯示):預覽播放器、圖層時間軸(章節軌、旁白軌、場景軌、拖曳重排、調長度、右鍵選單、快捷鍵)、角色預覽(演員清單、動作編輯、載回編輯)、場景與異動頁籤、腳本錯誤白話提示;素材庫、旁白、轉場、AI·MCP、匯出五個介面是模擬,預設隱藏。
+- `svg` 演員:白名單形狀、受限 CSS、`define`/`draw`/`undraw`、`onClick`;有運算預算、保留名稱、parent 成環、`transition` 等檢查。
+- MCP 即時腳本工具:`get_live_timeline`、`seek_live`、`play_live`、`pause_live`、`select_live_step`、`move_live_step`、`duplicate_live_step`、`set_live_step_ms`、`list_actors`、`list_live_scenes`、`get_live_scene`、`add_live_scene`、`set_live_scene`;`screenshot_live` 多了 `scope`(目前只支援 `svg`)。對應 API 在 `/api/live-script/…`,場景局部讀寫有內容雜湊防覆蓋。
+- 研發基地:omixor 題材時間軸頁;資料不放進公開 repo,改由 `GET/PUT /api/studio/omixor-topics`(僅管理員)載入,新表 `studio_blobs`,上傳指令 `evoleap omixor-topics push`(不加 `-api` 會寫到正式機)。
+- 氣炸鍋 3D 演員:剖面可看內襯與側邊風道、5 條彎肋條的海星底盤與氣旋、兩種底盤食物同高(平底改成較厚的平盤)、熱氣路徑依粗略氣流模擬調整;氣流粒子只在剖面開啟時更新;`page`/`bare` 讓課程用全互動一個場景。
+- 科技新知 1.2 封面。
+
+### 變更
+
+- 即時腳本的空腳本預設改成一塊空白的 `svg` 畫板(原本是空白瀏覽器)。
+- `liveScript.ts` 從 `studio/live/` 搬到 `live/`。
+
+### 修正
+
+- 即時腳本推播通道:control、capture 與腳本版本不再互相擠掉;頁面回報的時間表另存,不再塞進每個回應;複製互動點時 id 會改成 `<id>-copy`。
+- 載入失敗時 `get_live_timeline` 立刻回傳載入錯誤。
+
+### 已知問題
+
+- `set_live_asset` 的 `js` 會在管理員同源頁面執行,目前只有警語,尚未改成沙盒或拒絕。
+- 影片編輯器的畫面、時間軸互動、氣炸鍋新幾何與粒子動態都沒有做視覺驗證。
+- 在 Windows 上跑測試有既有失敗,與本版異動無關(已用乾淨的 HEAD 對照):`go test ./...` 因 SQLite 暫存檔無法刪除(清理階段);vitest 的 `LessonRoute`、`lazy` 因動態載入超過 5 秒預設逾時,`migrateAiFloat` 的 `--json` 因 `new URL(...).pathname` 在 Windows 得到 `/C:/...`。
+
 ## [0.102.0] - 2026-12-22
 
 瀏覽器外框與架構圖改用共用元件、MCP 說明併到浮動工具列、software 2.5 新封面。**有不相容變更**(見下);沒有資料庫結構變更。部署後要接著發布對應的腳本草稿。

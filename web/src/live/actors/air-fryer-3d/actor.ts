@@ -22,6 +22,9 @@ export default defineActor<never, object, AirFryerProps, undefined, 'window'>({
   name: 'air-fryer-3d',
   kinds: [],
   duration: () => 0,
+  // 自帶互動:課頁用靜態互動(沒有播放控制),演員整個撐滿安全區,點擊由演員內的 DOM 自己處理
+  page: true,
+  bare: true,
 
   // 排時間之前先預載:場景模組(含 three)與模型
   async load(script) {

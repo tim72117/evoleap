@@ -154,6 +154,9 @@ var resources = []resource{
 		{verb: "list", usage: "evoleap token list", run: cmdTokenList},
 		{verb: "revoke", usage: "evoleap token revoke -id ID", run: cmdTokenRevoke},
 	}},
+	{name: "omixor-topics", commands: []command{
+		{verb: "push", usage: "evoleap [-api URL] omixor-topics push -file 檔案(不加 -api 會寫到正式機)", run: cmdOmixorTopicsPush},
+	}},
 	{name: "schema", commands: []command{
 		{verb: "check", usage: "evoleap schema check", run: cmdSchemaCheck},
 	}},

@@ -1,0 +1,8 @@
+/* 演員 svg:資料驅動的向量畫板。選擇器都以 .A-svg 開頭。
+   動畫一律由 actor.ts 依時間設定,這裡不用 animation/transition(SPEC 第 1 節)。 */
+.A-svg { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+/* 寬畫面不無限放大:畫板最寬 1280px(viewBox 1600 寬時文字最多放大到 0.8 倍),超過的部分留白置中 */
+.A-svg .sv-board { display: block; width: 100%; height: 100%; max-width: 1280px; }
+.A-svg .sv-board * { transform-box: fill-box; }
+.A-svg text { font-family: "Noto Sans TC", "PingFang TC", -apple-system, sans-serif; }
+.A-svg [data-click] { cursor: pointer; }

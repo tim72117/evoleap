@@ -46,6 +46,7 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/studio/scenes', '場景'],
     ['/studio/live-script', '即時腳本'],
     ['/studio/git-sandbox', 'Git 練習場'],
+    ['/studio/omixor-timeline', '開發實戰:omixor 開發進展'],
     ['/studio/actor-interaction/scene', '互動教學場景'],
     ['/studio/actor-interaction/push', '互動場景：把演員推到主畫面'],
     ['/studio/actor-interaction/static', '互動場景：靜態演員'],

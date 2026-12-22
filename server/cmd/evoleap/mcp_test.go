@@ -102,7 +102,8 @@ func TestMCPProtocol(t *testing.T) {
 	for _, x := range tools {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,wait_live_report,"+
+	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,move_live_step,duplicate_live_step,set_live_step_ms,"+
+		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,list_actors,wait_live_report,"+
 		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)
@@ -236,5 +237,254 @@ func TestMCPBrowserTools(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("送到後端的請求:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// 場景局部讀寫的工具:每個工具送出對應的 HTTP 請求(互動點與場景 id 要做路徑跳脫)
+func TestMCPSceneTools(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, strings.TrimSpace(r.Method+" "+r.URL.EscapedPath()+" "+string(b)))
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/nope") {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"error":"invalid_script","message":"這個互動點沒有場景「nope」"}`))
+			return
+		}
+		w.Write([]byte(`{"version":4,"scene":{"id":"sc1"},"demo":[],"hash":"abc"}`))
+	}))
+	defer srv.Close()
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	var lines []string
+	for i, x := range []string{
+		`"name":"list_live_scenes"`,
+		`"name":"get_live_scene","arguments":{"checkpoint":"cp1","scene":"sc1"}`,
+		`"name":"get_live_scene","arguments":{"checkpoint":"2","scene":"a b"}`,
+		`"name":"get_live_scene","arguments":{"checkpoint":"cp1"}`,
+		`"name":"set_live_scene","arguments":{"checkpoint":"cp1","scene":"sc1","set":{"title":"x","old":null},"demo":[{"id":"d1"}],"hash":"abc"}`,
+		`"name":"set_live_scene","arguments":{"checkpoint":"cp1","scene":"nope","set":{"title":"x"}}`,
+		`"name":"add_live_scene","arguments":{"checkpoint":"cp1","id":"sc9","title":"九","interact":true,"after":"sc1"}`,
+		`"name":"add_live_scene","arguments":{"id":"sc9"}`,
+	} {
+		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{%s}}`, i+1, x))
+	}
+	res := runLines(t, c, lines...)
+	for id, want := range map[string]struct {
+		text  string
+		isErr bool
+	}{
+		"1": {`"version":4`, false},
+		"4": {"要寫 checkpoint", true},
+		"6": {"沒有場景", true},
+		"7": {`"hash":"abc"`, false},
+		"8": {"要寫 checkpoint", true},
+	} {
+		if text, isErr := textOf(t, res[id]); isErr != want.isErr || !strings.Contains(text, want.text) {
+			t.Errorf("第 %s 則: %q isError=%v", id, text, isErr)
+		}
+	}
+	want := []string{
+		`GET /api/live-script/scenes`,
+		`GET /api/live-script/scenes/cp1/sc1`,
+		`GET /api/live-script/scenes/2/a%20b`,
+		`PUT /api/live-script/scenes/cp1/sc1 {"demo":[{"id":"d1"}],"hash":"abc","scene":{"old":null,"title":"x"}}`,
+		`PUT /api/live-script/scenes/cp1/nope {"scene":{"title":"x"}}`,
+		`POST /api/live-script/scenes/cp1 {"after":"sc1","id":"sc9","interact":true,"title":"九"}`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("送到後端的請求:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// 時間表的假伺服器:依序回 responses(用完就一直回最後一個),並記下請求次數
+func fakeTimelineAPI(t *testing.T, responses ...string) (*client, *int) {
+	t.Helper()
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		i := min(n, len(responses)-1)
+		n++
+		if strings.HasPrefix(responses[i], "!") { // "!504 訊息" = 非 2xx
+			var code int
+			var msg string
+			fmt.Sscanf(responses[i], "!%d %s", &code, &msg)
+			w.WriteHeader(code)
+			w.Write([]byte(`{"error":"x","message":"` + msg + `"}`))
+			return
+		}
+		w.Write([]byte(responses[i]))
+	}))
+	t.Cleanup(srv.Close)
+	return &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}, &n
+}
+
+func callTool(t *testing.T, c *client, name, args string) (string, bool) {
+	t.Helper()
+	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+name+`","arguments":`+args+`}}`)
+	return textOf(t, res["1"])
+}
+
+func TestMCPTimeline(t *testing.T) {
+	ok := `{"version":3,"reportVersion":3,"stale":false,"duration":4000.4,"timeline":{"blocks":[{"index":0,"kind":"show","actor":"b","start":0,"dur":1500.6,"label":"出場"}],"narrations":[{"start":10,"text":"哈囉"}],"chapters":[{"at":0,"label":"開場"}]}}`
+	c, _ := fakeTimelineAPI(t, ok)
+	text, isErr := callTool(t, c, "get_live_timeline", `{}`)
+	if isErr || !strings.Contains(text, `"step":1`) || !strings.Contains(text, `"dur_ms":1501`) || !strings.Contains(text, `"duration_ms":4000`) || !strings.Contains(text, "哈囉") || !strings.Contains(text, "開場") {
+		t.Errorf("時間表: %q isError=%v", text, isErr)
+	}
+
+	// 頁面已回報這一版載入失敗:立刻回錯誤,不空等
+	old := timelineWait
+	timelineWait = 5 * time.Second
+	defer func() { timelineWait = old }()
+	c, n := fakeTimelineAPI(t, `{"version":4,"reportVersion":4,"stale":true,"error":"第 2 步:演員表裡沒有「x」"}`)
+	start := time.Now()
+	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
+	if !isErr || !strings.Contains(text, "這一版腳本載入失敗") || !strings.Contains(text, "演員表裡沒有") {
+		t.Errorf("載入失敗: %q isError=%v", text, isErr)
+	}
+	if time.Since(start) > 2*time.Second || *n != 1 {
+		t.Errorf("載入失敗不該空等:%v,請求 %d 次", time.Since(start), *n)
+	}
+
+	// 頁面回報的是舊版(沒有 error):等到逾時才回錯誤,並說明最新回報是哪一版
+	timelineWait = 700 * time.Millisecond
+	c, _ = fakeTimelineAPI(t, `{"version":5,"reportVersion":4,"stale":true,"error":"舊版的錯"}`)
+	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
+	if !isErr || !strings.Contains(text, "還沒有第 5 版") || !strings.Contains(text, "第 4 版") {
+		t.Errorf("逾時: %q isError=%v", text, isErr)
+	}
+
+	// 先過期、之後頁面回報成功:等得到
+	c, _ = fakeTimelineAPI(t, `{"version":3,"reportVersion":2,"stale":true}`, ok)
+	if text, isErr = callTool(t, c, "get_live_timeline", `{}`); isErr || !strings.Contains(text, `"step":1`) {
+		t.Errorf("等到新版: %q isError=%v", text, isErr)
+	}
+
+	// 非 2xx:伺服器訊息原樣交給 AI
+	c, _ = fakeTimelineAPI(t, `!502 頁面錯誤`)
+	if text, isErr = callTool(t, c, "get_live_timeline", `{}`); !isErr || !strings.Contains(text, "頁面錯誤") || !strings.Contains(text, "502") {
+		t.Errorf("非 2xx: %q isError=%v", text, isErr)
+	}
+}
+
+func TestFormatTimelineEmpty(t *testing.T) {
+	out := formatTimeline(timelineResp{Version: 2, Error: "壞了"})
+	if !strings.Contains(out, `"steps":[]`) || !strings.Contains(out, `"narrations":[]`) || !strings.Contains(out, `"load_error":"壞了"`) {
+		t.Errorf("沒有時間表時 steps 等要是空陣列: %s", out)
+	}
+}
+
+func TestMCPScreenshot(t *testing.T) {
+	// 回圖片:附成 image 內容,文字說明不帶 base64
+	c, _ := fakeTimelineAPI(t, `{"image":"aGVsbG8=","at":1200,"scope":"stage","truncated":false}`)
+	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"screenshot_live","arguments":{"at_ms":1200,"scope":"stage"}}}`)
+	result := res["1"]["result"].(map[string]any)
+	content := result["content"].([]any)
+	if len(content) != 2 || result["isError"] == true {
+		t.Fatalf("要有文字說明加一張圖: %v", result)
+	}
+	note := content[0].(map[string]any)["text"].(string)
+	img := content[1].(map[string]any)
+	if strings.Contains(note, "aGVsbG8") || !strings.Contains(note, `"scope":"stage"`) || img["type"] != "image" || img["data"] != "aGVsbG8=" || img["mimeType"] != "image/png" {
+		t.Errorf("image 內容: note=%q img=%v", note, img)
+	}
+
+	// 沒有 image 欄位(或欄位不存在):維持純文字、不當成錯誤
+	c, _ = fakeTimelineAPI(t, `{"ok":true}`)
+	if text, isErr := callTool(t, c, "screenshot_live", `{}`); isErr || !strings.Contains(text, `"ok":true`) {
+		t.Errorf("無圖: %q isError=%v", text, isErr)
+	}
+
+	// 逾時 504 / 頁面錯誤 502 / 舊頁面不支援 409:訊息原樣回、isError
+	for code, msg := range map[int]string{504: "頁面逾時沒有回應", 502: "頁面截圖失敗", 409: "舊頁面不支援"} {
+		c, _ = fakeTimelineAPI(t, fmt.Sprintf(`!%d %s`, code, msg))
+		text, isErr := callTool(t, c, "screenshot_live", `{"scope":"actor:b"}`)
+		if !isErr || !strings.Contains(text, msg) || !strings.Contains(text, fmt.Sprintf("HTTP %d", code)) {
+			t.Errorf("%d: %q isError=%v", code, text, isErr)
+		}
+	}
+	// 非 2xx 且沒有 message:至少有狀態碼
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(504) }))
+	defer srv.Close()
+	c = &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	if text, isErr := callTool(t, c, "screenshot_live", `{}`); !isErr || !strings.Contains(text, "504") {
+		t.Errorf("無訊息: %q isError=%v", text, isErr)
+	}
+}
+
+func TestMCPAssetName(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path)
+		w.Write([]byte(`{"version":1}`))
+	}))
+	defer srv.Close()
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	for _, call := range [][2]string{
+		{"set_live_asset", `{"html":"<p>x</p>"}`},
+		{"set_live_asset", `{"name":"  ","html":"<p>x</p>"}`},
+		{"remove_live_asset", `{}`},
+		{"remove_live_asset", `{"name":""}`},
+	} {
+		if text, isErr := callTool(t, c, call[0], call[1]); !isErr || !strings.Contains(text, "要寫 name") {
+			t.Errorf("%s %s: %q isError=%v", call[0], call[1], text, isErr)
+		}
+	}
+	if len(got) != 0 {
+		t.Errorf("沒給 name 不該打到後端: %v", got)
+	}
+	if _, isErr := callTool(t, c, "set_live_asset", `{"name":"v1","html":"<p>x</p>"}`); isErr {
+		t.Error("有 name 要成功")
+	}
+	if _, isErr := callTool(t, c, "remove_live_asset", `{"name":"v1"}`); isErr {
+		t.Error("有 name 要成功")
+	}
+	if strings.Join(got, ",") != "PUT /api/live-script/assets/v1,DELETE /api/live-script/assets/v1" {
+		t.Errorf("請求: %v", got)
+	}
+	// 工具說明有 js 的警語
+	for _, tool := range liveTools() {
+		if tool.Name == "set_live_asset" && !strings.Contains(tool.Description, "js 會在使用者瀏覽器的同源頁面") {
+			t.Error("set_live_asset 說明要有 js 同源頁面執行的警語")
+		}
+	}
+}
+
+func TestMCPSelectStep(t *testing.T) {
+	var got []string
+	msg := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, string(b))
+		w.Header().Set("Content-Type", "application/json")
+		if msg != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"error":"invalid_script","message":"` + msg + `"}`))
+			return
+		}
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	if text, isErr := callTool(t, c, "select_live_step", `{"step":3}`); isErr || !strings.Contains(text, `"ok":true`) || got[0] != `{"op":"select","step":2}` {
+		t.Errorf("1 起算轉 0 起算: %q %v", text, got)
+	}
+	if text, isErr := callTool(t, c, "select_live_step", `{"step":0}`); !isErr || !strings.Contains(text, "從 1 算起") {
+		t.Errorf("step 0: %q", text)
+	}
+	msg = "step 要在 0 到 -1 之間(目前共 0 步)"
+	text, isErr := callTool(t, c, "select_live_step", `{"step":1}`)
+	if !isErr || strings.Contains(text, "-1") || !strings.Contains(text, "沒有任何步驟") {
+		t.Errorf("空腳本: %q", text)
+	}
+	msg = "step 要在 0 到 1 之間(目前共 2 步)"
+	text, isErr = callTool(t, c, "select_live_step", `{"step":5}`)
+	if !isErr || !strings.Contains(text, "1 到 2") || !strings.Contains(text, "第 5 步") {
+		t.Errorf("超出範圍: %q", text)
+	}
+	msg = "沒有開著的編輯器頁面"
+	if text, isErr = callTool(t, c, "select_live_step", `{"step":1}`); !isErr || !strings.Contains(text, "沒有開著的編輯器頁面") {
+		t.Errorf("其他錯誤原樣回: %q", text)
 	}
 }

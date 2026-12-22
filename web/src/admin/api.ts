@@ -149,6 +149,8 @@ export interface SchemaReport {
 
 export const adminApi = {
   schemaCheck: () => get<SchemaReport>('/api/admin/schema-check'),
+  /** 研發基地「開發實戰:omixor」的題材資料(GET /api/studio/omixor-topics,只存在資料庫,管理員才讀得到;還沒上傳回 404) */
+  omixorTopics: () => get<unknown>('/api/studio/omixor-topics'),
   me: () => get<{ user: User }>('/api/admin/me').then((r) => r.user),
   overview: (range: AdminRange = '') => get<AdminOverview>(`/api/admin/overview${rangeQuery(range)}`),
   users: (range: AdminRange = '') => get<{ total: number; users: AdminUser[] }>(`/api/admin/users${rangeQuery(range)}`).then((r) => r.users),

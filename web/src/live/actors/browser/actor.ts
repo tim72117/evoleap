@@ -79,7 +79,7 @@ async function loadSites(script: unknown): Promise<void> {
   const used = new Set<string>()
   const walk = (v: unknown): void => {
     if (typeof v === 'string') {
-      if (LOADERS.has(v)) used.add(v)
+      if (LOADERS.has(v) || LIVE_IDS.has(v)) used.add(v)
     } else if (v && typeof v === 'object') Object.values(v).forEach(walk)
   }
   walk(script)
@@ -88,6 +88,7 @@ async function loadSites(script: unknown): Promise<void> {
   const remote = loader ? await loadRemoteSites([...used], (script as { modules?: Record<string, string> } | null)?.modules ?? {}, loader) : null
   await Promise.all(
     [...used].map(async (id) => {
+      if (LIVE_IDS.has(id)) return // 即時腳本的素材:setLiveSites 已經放進 SITES
       const found = remote?.get(id)
       if (found) {
         if (SITES[id]?.remote === found.url) return
@@ -137,6 +138,31 @@ function addSites(raw: Record<string, string>): void {
 }
 function addModules(modules: Record<string, SiteModule>): void {
   for (const [path, m] of Object.entries(modules)) SITES[siteName(path)] = { html: '', css: m.css ?? '', js: m.js ?? '', component: m.default, title: m.title }
+}
+/** 即時腳本(研發基地 /studio/live-script)由 MCP 新增的網頁素材:名稱 → 內容。只放記憶體,和打包內建的版本同名時優先 */
+export interface LiveAsset {
+  title?: string
+  html: string
+  css?: string
+  js?: string
+}
+const LIVE_IDS = new Set<string>()
+export function setLiveSites(assets: Record<string, LiveAsset> | undefined): void {
+  const next = assets ?? {}
+  for (const id of [...LIVE_IDS]) {
+    if (id in next) continue
+    LIVE_IDS.delete(id)
+    delete SITES[id]
+    prepared.delete(id)
+  }
+  for (const [id, a] of Object.entries(next)) {
+    const f: SiteFiles = { html: a.html, css: a.css ?? '', js: a.js ?? '', title: a.title ?? '', remote: 'live' }
+    const old = SITES[id]
+    if (LIVE_IDS.has(id) && old && old.html === f.html && old.css === f.css && old.js === f.js && old.title === f.title) continue
+    LIVE_IDS.add(id)
+    SITES[id] = f
+    prepared.delete(id)
+  }
 }
 const hasSite = (id: string): boolean => !!(SITES[id]?.html || SITES[id]?.component)
 
@@ -230,6 +256,8 @@ const cssAt = (p: Prepared, width: number): string => p.parts.filter((x) => widt
 export type BrowserWidth = 'phone' | 'tablet' | 'desktop'
 export interface BrowserProps {
   site?: string
+  /** true = 學員可以真的操作網頁(按鈕、滑桿、輸入框);預設擋住滑鼠,網頁只由時間演出 */
+  interactive?: boolean
   width?: BrowserWidth
   url?: string
   look?: 'card' | 'board'
@@ -453,6 +481,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
       return only
     }
     root.classList.add('A-browser')
+    if (props.interactive) root.classList.add('bw-interactive')
     root.innerHTML = chromeHtml({ tab: '<span class="bw-tab-title"></span>', body: '<div class="bw-frame"></div><div class="bw-flash"></div><div class="bw-proxies"></div>' })
     const $ = <E extends HTMLElement>(s: string): E => root.querySelector<E>(s)!
     const win = $('.bw-window')

@@ -1,0 +1,37 @@
+/* 封面 tech-news/1.2「Claude Meetings」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.win { fill: #1f2022; stroke: #4a4b4d; stroke-width: 0.800; }
+.tile { fill: #3c4043; }
+.tileClaude { fill: #4a3128; stroke: #d97757; stroke-width: 0.800; }
+.a1 { fill: #e8710a; }
+.a2 { fill: #1a73e8; }
+.a3 { fill: #188038; }
+.a4 { fill: #d97757; }
+.spark { fill: #fff; }
+.bar { fill: #17181a; }
+.ctl { fill: #6b6d70; }
+.hang { fill: #ea4335; }
+
+.flow { fill: none; stroke: #e8946f; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
+
+.note { fill: #faf9f5; }
+.noteTitle { fill: #262624; font-size: 5.200px; font-weight: 800; }
+.todoTitle { fill: #c6613f; font-size: 4.600px; font-weight: 800; }
+.line { fill: #d6d3c8; }
+.divider { fill: #e6e3d8; }
+.box { fill: #2fbf71; }
+.boxOpen { fill: none; stroke: #b5b2a6; stroke-width: 0.900; }
+.tick { fill: none; stroke: #fff; stroke-width: 1.100; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 動態:Claude 那格的星形微微閃動;減少動態時靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+}
+@keyframes twinkle { 50% { transform: scale(1.250); } }

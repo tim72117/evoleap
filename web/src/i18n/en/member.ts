@@ -2,7 +2,7 @@ import type { Messages } from '../zh'
 
 export const member: Messages['member'] = {
   title: 'Member area',
-  sections: { account: 'Account', courses: 'Courses', kids: 'Kids' },
+  sections: { account: 'Account', courses: 'Courses', editor: 'Video editor', kids: 'Kids' },
   sectionTitle: (label: string) => `${label} | Member area`,
   unsureTitle: 'Couldn’t check your sign-in status',
   unsureText: 'Your connection may be unstable. Please refresh and try again.',
@@ -13,6 +13,15 @@ export const member: Messages['member'] = {
   disabledText: 'All public courses are open without an account, so you can start learning right away.',
   toCourseMap: 'Go to the course map',
   networkError: "Couldn't connect. Check your internet connection and try again.",
+  editorGate: {
+    loading: 'Loading…',
+    loadingEditor: 'Loading the editor…',
+    closedTitle: 'Video editor isn’t available yet',
+    closedText: 'This feature is still experimental and is currently admin-only.',
+    backToMember: 'Back to member area',
+    serverErrorTitle: 'Can’t reach the server right now',
+    retry: 'Retry',
+  },
   profile: {
     title: 'Account & profile',
     nameRequired: 'Please enter a name',

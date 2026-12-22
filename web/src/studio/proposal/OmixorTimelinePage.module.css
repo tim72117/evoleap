@@ -1,0 +1,29 @@
+.note { background: #fff7e6; border: 1px solid #f1d9a6; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 10px; }
+.filters button { border: 1px solid #d8d5cc; border-radius: 999px; padding: 5px 14px; font-size: 13px; cursor: pointer; background: transparent; }
+.filters button[aria-pressed='true'] { background: #1f2328; color: #fff; border-color: #1f2328; }
+.chk { font-size: 13px; margin-left: 8px; display: inline-flex; gap: 4px; align-items: center; }
+.search { width: 100%; max-width: 360px; padding: 6px 10px; border: 1px solid #d8d5cc; border-radius: 8px; font-size: 14px; }
+.src { font-size: 12px; color: #6b7280; margin: 8px 0; }
+.A { --c: #2563eb; }
+.B { --c: #059669; }
+.C { --c: #d97706; }
+.tl { margin-left: 12px; border-left: 2px solid #d8d5cc; padding-left: 22px; }
+.sec { margin: 24px 0 10px; font-size: 16px; }
+.sec small { font-weight: 400; color: #6b7280; margin-left: 8px; font-size: 12px; }
+.ev { position: relative; border: 1px solid #d8d5cc; border-left: 4px solid var(--c); border-radius: 8px; padding: 8px 12px; margin: 0 0 8px; }
+.ev::before { content: ''; position: absolute; left: -31px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.meta { font-size: 12px; color: #6b7280; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 3px; }
+.tag { display: inline-block; font-size: 11px; padding: 0 8px; border-radius: 999px; border: 1px solid #d8d5cc; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.req { font-weight: 600; font-size: 14px; margin-bottom: 2px; color: var(--c); }
+.list { list-style: none; margin: 4px 0 0; padding: 0; }
+.list li { display: flex; gap: 10px; padding: 3px 0; border-top: 1px dashed rgba(127, 127, 127, 0.25); }
+.list li:first-child { border-top: 0; }
+.list .meta { flex: none; width: 92px; margin: 0; display: block; }
+.list .text { flex: 1; }
+.full { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; background: rgba(127, 127, 127, 0.08); border-radius: 6px; padding: 8px 10px; margin-top: 4px; }
+.actions { margin-top: 4px; }
+.actions button { font-size: 12px; border: 1px solid #d8d5cc; border-radius: 999px; padding: 2px 12px; background: transparent; cursor: pointer; }
+.parts { margin-top: 6px; font-size: 13px; }
+.parts summary { cursor: pointer; color: #6b7280; }

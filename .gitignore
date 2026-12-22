@@ -56,3 +56,6 @@ web/recordings/
 .claude/launch.json
 # 本機試做的旁白音檔
 web/public/voice-local/
+
+# 使用者原始對話提示詞(含第三方名稱),repo 為公開,不可提交
+web/src/studio/proposal/omixorPrompts.json

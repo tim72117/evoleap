@@ -1,11 +1,17 @@
 // 即時腳本(研發基地 /studio/live-script):後端的臨時腳本由 MCP(evoleap mcp)修改,這一頁用 SSE 訂閱,
 // 每次收到新版本就重新載入舞台,並把載入結果回報給後端(AI 用 wait_live_report 看)。API 見 server/internal/api/livescript.go。
-import type { StageScript } from '../../live/stage'
+import type { StageScript } from './stage'
 
 /** 後端推來的一版 */
 export type LiveSnapshot = {
   version: number
   script: StageScript
+  /** MCP 要頁面截一張圖(不是腳本內容,不改版本、不重新載入):at 是影片時間(毫秒),沒有就是目前位置;scope 見 member/editor/contract.ts(沒有就是 svg) */
+  capture?: { id: string; at?: number; scope?: string }
+  /** MCP 要頁面操控播放(seek、play、pause、select):不改版本、不重新載入 */
+  control?: { id: string; op: 'seek' | 'play' | 'pause' | 'select'; at?: number; step?: number }
+  /** AI 新增的網頁素材(名稱 → 內容),載入腳本前註冊成 browser 演員的網頁版本 */
+  assets?: Record<string, { title?: string; html: string; css?: string; js?: string }>
   report: { version: number; error?: string; duration?: number } | null
 }
 
@@ -25,14 +31,21 @@ export function parseSnapshot(data: string): LiveSnapshot | null {
 /** 新版本載入後從哪裡播:原本的位置還在新長度裡就停在原處(小改旁白、節奏時不用從頭看),超出就回到開頭 */
 export const resumeAt = (prevTime: number, nextDuration: number): number => (prevTime >= 0 && prevTime < nextDuration ? prevTime : 0)
 
+/** 載入成功時一起回報的時間表摘要(MCP 的 get_timeline 讀這個):每一步排到哪個時間、多長 */
+export type ReportedTimeline = {
+  blocks: { index: number; kind: string; actor: string | null; start: number; dur: number; label: string }[]
+  narrations: { start: number; text: string }[]
+  chapters: { at: number; label: string }[]
+}
+
 /** 回報載入結果;回報失敗(例如已經有更新的版本)不影響播放 */
-export async function reportLoad(version: number, result: { duration: number } | { error: string }): Promise<void> {
+export async function reportLoad(version: number, result: { duration: number; timeline?: ReportedTimeline } | { error: string }): Promise<void> {
   try {
     await fetch('/api/live-script/report', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version, ...('duration' in result ? { duration: Math.round(result.duration) } : result) }),
+      body: JSON.stringify({ version, ...('duration' in result ? { duration: Math.round(result.duration), ...(result.timeline ? { timeline: result.timeline } : {}) } : result) }),
     })
   } catch {
     // 網路錯誤:下一版再回報

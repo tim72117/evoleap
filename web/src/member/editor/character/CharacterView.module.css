@@ -1,0 +1,31 @@
+.root { display: flex; flex-direction: column; gap: 6px; padding: 8px; width: 100%; height: 100%; overflow-y: auto; background: #1a1b20; color: #d8d9de; font-size: 12px; box-sizing: border-box; }
+.root * { box-sizing: border-box; }
+.empty { padding: 20px 14px; text-align: center; color: #777a86; }
+.list { display: flex; flex-direction: column; gap: 4px; max-height: 190px; min-height: 60px; overflow-y: auto; flex: none; border: 1px solid #2a2c34; border-radius: 6px; padding: 3px; }
+.card { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: inherit; cursor: pointer; }
+.card:hover { background: #262830; }
+.cardOn { background: #2f3350; }
+.name { font-weight: 600; }
+.sub { color: #8a8d99; font-size: 11px; }
+.head { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; font-size: 14px; }
+.dimRow { margin-left: auto; color: #8a8d99; font-size: 11px; display: flex; align-items: center; gap: 4px; }
+.dim { color: #8a8d99; font-size: 11px; line-height: 1.5; }
+.frame { position: relative; width: 100%; aspect-ratio: 16 / 9; flex: none; overflow: hidden; border-radius: 6px; background: #000; }
+.stageHost { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(var(--s, 0.17)); transform-origin: 0 0; }
+.section { margin-top: 6px; font-size: 11px; color: #9a9db0; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { padding: 2px 7px; border-radius: 10px; background: #262830; border: 1px solid #34363f; color: #c4c7d4; font-size: 11px; }
+.pick { padding: 2px 8px; border-radius: 10px; background: #262830; border: 1px solid #34363f; color: #c4c7d4; font-size: 11px; cursor: pointer; }
+.pickOn { background: #2f3350; border-color: #5865c8; }
+.bar { display: flex; align-items: center; gap: 6px; }
+.range { flex: 1; min-width: 0; }
+.time { flex: none; color: #8a8d99; font-variant-numeric: tabular-nums; font-size: 11px; }
+.btn { border: 1px solid #3a3d48; border-radius: 6px; background: #2a2c34; color: inherit; cursor: pointer; padding: 5px 9px; font-size: 12px; }
+.btn:hover:not(:disabled) { background: #343743; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.tabs { display: flex; gap: 4px; padding: 6px 8px 0; background: #1a1b20; flex: none; }
+.tab, .tabOn { padding: 4px 12px; border: 1px solid #34363f; border-radius: 12px; background: #23242b; color: #9a9db0; font-size: 12px; cursor: pointer; }
+.tabOn { background: #2f3350; border-color: #5865c8; color: #fff; }
+.wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #1a1b20; }
+.body { flex: 1; min-height: 0; }
+.hidden { display: none; }

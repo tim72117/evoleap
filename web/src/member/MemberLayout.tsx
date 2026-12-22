@@ -22,6 +22,9 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
   const wasUser = useRef(false)
   if (status === 'user') wasUser.current = true
   const here = location.pathname + location.search
+  // 分頁列:全螢幕工具(fullscreen,如影片編輯,後端目前只開管理員)只對管理員顯示,一般會員看不到;
+  // 「只有一個分頁就不顯示分頁列」也以過濾後的清單為準
+  const tabSections = MEMBER_SECTIONS.filter((s) => !s.fullscreen || user?.isAdmin)
 
   // 啟動時確認登入狀態失敗(網路或 API 暫時錯誤):不確定是不是真的沒登入,先不導頁,讓人重試
   const unsure = status === 'guest' && checkFailed && !wasUser.current
@@ -66,9 +69,9 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
             </div>
           </header>
 
-          {MEMBER_SECTIONS.length > 1 ? (
+          {tabSections.length > 1 ? (
             <nav className={styles.tabs} aria-label={m.title}>
-              {MEMBER_SECTIONS.map((s) => (
+              {tabSections.map((s) => (
                 <NavLink key={s.id} to={s.path} end className={({ isActive }) => (isActive ? `${styles.tab} ${styles.tabActive}` : styles.tab)}>
                   {memberSectionLabel(s, t)}
                 </NavLink>

@@ -1,0 +1,36 @@
+/* 影片編輯器頁面:整頁固定視窗高度,四個區域用 grid 排:左面板 | 預覽 | 右面板,下方整排時間軸 */
+.page { position: fixed; inset: 0; display: flex; flex-direction: column; background: #16171b; color: #e6e7ea; font-size: 13px; }
+.top { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; background: #1f2026; border-bottom: 1px solid #2c2d35; flex: none; }
+.top button { background: #2c2e38; color: #e6e7ea; border: 1px solid #3a3c48; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+.top button:hover:not(:disabled) { background: #383a47; }
+.top button[aria-pressed='true'] { border-color: #7a82ff; }
+.top button:disabled { opacity: 0.4; cursor: default; }
+.back { color: #9aa0ff; text-decoration: none; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #3a3320; color: #f0c060; }
+.status { display: flex; align-items: center; gap: 6px; color: #9a9ca6; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #777; }
+.open { background: #4cc38a; }
+.connecting { background: #e0b040; }
+.retrying { background: #e06060; }
+.err { color: #ff8a8a; }
+.top .errBtn, .errBtn { border: 0; background: none; padding: 0 2px; margin-left: 2px; color: #ff8a8a; font: inherit; font-weight: 600; }
+.errBtn:hover { background: rgba(255, 107, 107, 0.15); border-radius: 4px; }
+.spacer { flex: 1; }
+.main { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr) 300px; grid-template-areas: 'left preview right' 'timeline timeline timeline'; }
+.left { grid-area: left; }
+.preview { grid-area: preview; min-width: 0; min-height: 0; background: #0e0f12; }
+.right { grid-area: right; }
+.timeline { grid-area: timeline; min-width: 0; min-height: 0; border-top: 1px solid #2c2d35; background: #1a1b20; }
+.left, .right { display: flex; flex-direction: column; min-height: 0; background: #1a1b20; border: 0 solid #2c2d35; }
+.left { border-right-width: 1px; }
+.right { border-left-width: 1px; }
+.tabs { display: flex; flex: none; border-bottom: 1px solid #2c2d35; overflow-x: auto; }
+.tab, .tabOn { flex: none; padding: 9px 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: #9a9ca6; cursor: pointer; font-size: 13px; }
+.tabOn { color: #fff; border-bottom-color: #7a82ff; }
+.mock { margin-left: 5px; font-style: normal; font-size: 10px; padding: 0 4px; border-radius: 3px; background: #2f2f3a; color: #8f93a6; }
+.panel { flex: 1; min-height: 0; overflow: auto; }
+@media (max-width: 1100px) { .main { grid-template-columns: 220px minmax(0, 1fr) 280px; } }
+
+/* 編輯角色:右邊角色窗格放大、中間影片窗格縮小 */
+.mainWide { grid-template-columns: 220px minmax(300px, 0.9fr) minmax(0, 1.1fr); }
+@media (max-width: 1100px) { .mainWide { grid-template-columns: 200px minmax(0, 0.6fr) minmax(0, 1.4fr); } }

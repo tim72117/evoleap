@@ -28,6 +28,7 @@ const DEV: Tab[] = [
   { to: '/studio/scenes', label: '場景' },
   { to: '/studio/live-script', label: '即時腳本' },
   { to: '/studio/git-sandbox', label: 'Git 練習場' },
+  { to: '/studio/omixor-timeline', label: '開發實戰:omixor' },
 ]
 
 /** 文件清單與每一份文件。 */

@@ -1,0 +1,4 @@
+.note { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1a1b20; color: #d4d6dd; font-size: 14px; text-align: center; padding: 24px; }
+.note h1 { font-size: 20px; margin: 0; }
+.note p { margin: 0; color: #9a9eab; }
+.note a, .note button { padding: 8px 16px; border-radius: 6px; border: 1px solid #3a3d48; background: #23252c; color: inherit; font: inherit; cursor: pointer; text-decoration: none; }

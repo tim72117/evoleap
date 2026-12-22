@@ -1,0 +1,65 @@
+.root { height: 100%; display: flex; flex-direction: column; background: #1a1b20; color: #d4d6dd; font-size: 12px; user-select: none; outline: none; position: relative; }
+.bar { flex: none; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid #2c2e36; background: #202127; }
+.bar button { background: #2c2e36; color: #d4d6dd; border: 1px solid #3a3d47; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.bar button:hover { background: #363944; }
+.bar input[type='range'] { width: 110px; }
+.bar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.spacer { flex: 1; }
+.clock { font-variant-numeric: tabular-nums; color: #e8eaf0; }
+.clock i { font-style: normal; color: #7b7f8c; }
+.hint { color: #6d717e; }
+
+.scroller { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.inner { position: relative; min-height: 100%; }
+.row { display: flex; position: relative; }
+.head { position: sticky; left: 0; z-index: 7; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #202127; border-right: 1px solid #2c2e36; border-bottom: 1px solid #2a2c33; box-sizing: border-box; overflow: hidden; }
+.headOn { background: #2a2d3a; }
+.headTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.headTitle small { color: #7b7f8c; margin-left: 4px; }
+.headFixed { color: #9aa0b0; }
+.eye { background: none; border: 0; color: #d4d6dd; cursor: pointer; padding: 0 2px; font-size: 13px; }
+.eyeOff { opacity: 0.3; }
+.lane { position: relative; flex: none; border-bottom: 1px solid #2a2c33; box-sizing: border-box; }
+.laneAlt { background: #1d1e24; }
+.laneOn { background: #232638; }
+.laneMuted { opacity: 0.45; }
+
+.stickyRow { position: sticky; z-index: 4; }
+.corner { z-index: 8; }
+.ruler { background: #23252c; cursor: col-resize; }
+.tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid #4a4d5a; padding-left: 4px; color: #9aa0b0; font-size: 10px; line-height: 14px; pointer-events: none; white-space: nowrap; }
+.chapterLane { background: #1f2026; cursor: col-resize; }
+.chapter { position: absolute; top: 2px; height: 16px; max-width: 220px; padding: 0 6px; background: #5a4a1e; border: 1px solid #b8923a; border-radius: 3px; color: #ffe2a0; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+.sceneLane { background: #1f2026; cursor: col-resize; }
+.scene { position: absolute; top: 2px; height: 18px; padding: 0 6px; background: #1f4a3a; border: 1px solid #3a9a78; border-radius: 3px; color: #bff0dc; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+.sceneInteract { background: #4a2a5a; border-color: #a06ac8; color: #ecd2fa; }
+.sceneSel { outline: 1px solid #fff; outline-offset: -2px; }
+.narr { position: absolute; top: 4px; height: 20px; padding: 0 6px; background: #2b3a4a; border: 1px solid #4a6a8a; border-radius: 3px; color: #cfe3f5; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+
+.block { position: absolute; top: 4px; height: 22px; border: 1px solid; border-radius: 3px; padding: 0 8px 0 6px; color: #f2f3f7; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: grab; box-sizing: border-box; }
+.block:active { cursor: grabbing; }
+.block, .grip, .lane, .ruler, .chapterLane, .sceneLane { touch-action: none; }
+.blockRO { cursor: default; opacity: 0.75; color: #aeb2be; }
+.blockSel { box-shadow: 0 0 0 2px #fff; z-index: 2; }
+.blockMoving { opacity: 0.7; z-index: 5; pointer-events: none; }
+.grip { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28)); }
+
+.playhead { position: absolute; top: 0; bottom: 0; width: 0; z-index: 6; pointer-events: none; border-left: 1px solid #ff4d4d; }
+.playhead::before { content: ''; position: absolute; top: 0; left: -6px; border: 6px solid transparent; border-top: 9px solid #ff4d4d; border-bottom: 0; }
+.insertLine { position: absolute; top: 0; bottom: 0; width: 0; z-index: 6; pointer-events: none; border-left: 2px dashed #5ec8ff; }
+
+.menu { position: fixed; z-index: 1000; min-width: 180px; background: #2a2c34; border: 1px solid #454856; border-radius: 6px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #e0e2e9; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; }
+.menu button:hover:not(:disabled) { background: #3d4152; }
+.menu button:disabled { color: #6d717e; cursor: default; }
+.menu .danger { color: #ff8a8a; }
+.menu hr { border: 0; border-top: 1px solid #3a3d47; margin: 4px 0; }
+.empty { position: absolute; left: 190px; top: 60px; color: #6d717e; pointer-events: none; }
+
+/* 窄區塊:不放字,只留色塊;極窄的縮成細標記 */
+.blockNarrow { padding: 0; }
+.blockTiny { border-radius: 1px; min-width: 3px; }
+
+/* 場景剛被異動:呼吸燈 */
+@keyframes scenePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 102, 0); filter: brightness(1); } 50% { box-shadow: 0 0 10px 3px rgba(255, 214, 102, 0.85); filter: brightness(1.45); } }
+.scenePulse { animation: scenePulse 1.4s ease-in-out infinite; z-index: 3; border-color: #ffd666; }

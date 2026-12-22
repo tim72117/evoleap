@@ -22,7 +22,7 @@ func models() []any {
 		&scriptRow{}, &scriptVersionRow{}, &scriptTrackRow{}, &lessonScriptRow{}, &collectionRow{}, &collectionScriptRow{}, &scriptAliasRow{},
 		&oauthClientRow{}, &oauthCodeRow{}, &oauthGrantRow{},
 		&childRow{}, &childProgressRow{}, &childLessonRow{},
-		&i18nSourceRow{}, &i18nTranslationRow{}, &i18nHistoryRow{}, &i18nLanguageRow{},
+		&i18nSourceRow{}, &i18nTranslationRow{}, &i18nHistoryRow{}, &i18nLanguageRow{}, &studioBlobRow{},
 	}
 }
 

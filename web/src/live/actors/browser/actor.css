@@ -29,6 +29,7 @@
 .A-browser .bw-view { position: relative; flex: 1; min-height: 0; background: #d8d5cc; overflow: hidden; }
 /* 網頁畫面:實際尺寸(390/768/1280 寬)再用 transform 縮放到視窗裡;網頁本身在 Shadow DOM 裡 */
 .A-browser .bw-frame { position: absolute; transform-origin: 0 0; background: #fff; box-shadow: 0 0.3em 1.2em rgba(0, 0, 0, 0.25); overflow: hidden; pointer-events: none; }
+.A-browser.bw-interactive .bw-frame { pointer-events: auto; }
 .A-browser .bw-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .A-browser .bw-proxies { position: absolute; inset: 0; pointer-events: none; }
 .A-browser .bw-proxy { position: absolute; visibility: hidden; }
