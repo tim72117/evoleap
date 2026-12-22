@@ -38,27 +38,43 @@ export interface SitemapPageEntry {
   loc: string
   priority?: number
   lesson?: { course: string; id: string }
-  /** 一門課的單課頁(loc 是課程網址),server 依資料庫展開 */
+  /** 一門課的單課頁(loc 是課程網址),server 依資料庫展開;build 的清單已不含(課程相關頁面由資料庫決定) */
   lessonsOf?: { course: string; staged?: boolean }
 }
 export function distSitemapPages(): SitemapPageEntry[] {
   return JSON.parse(readDist('sitemap-pages.json')) as SitemapPageEntry[]
 }
 
-/** 收集測試時(server 還沒啟動)從磁碟讀固定網址的可收錄頁面路徑(單課頁在資料庫,見 databaseLessonPages) */
+/** 收集測試時(server 還沒啟動)從磁碟讀固定網址的可收錄頁面路徑(主題頁、課程總覽、單課頁在資料庫,見 databaseCoursePages、databaseLessonPages) */
 export function distSitemapPaths(): string[] {
   return distSitemapPages().filter((p) => !p.lessonsOf).map((p) => (p.loc.startsWith(ORIGIN) ? p.loc.slice(ORIGIN.length) || '/' : p.loc))
+}
+
+/** 資料庫裡有自己總覽頁的課(管理員看得到全部,含未發布主題的課;沒有主題的課不是公開頁) */
+async function databaseCourses(request: APIRequestContext): Promise<string[]> {
+  const res = await request.get('/api/courses')
+  expect(res.status()).toBe(200)
+  const { courses } = (await res.json()) as { courses: { id: string; topicId?: string; overview?: boolean }[] }
+  return courses.filter((c) => c.topicId && c.overview !== false).map((c) => c.id)
+}
+
+/** 資料庫裡的主題頁(/topics/<主題>)與課程總覽:有哪些頁由資料庫決定,不在 dist 裡 */
+export async function databaseCoursePages(request: APIRequestContext): Promise<string[]> {
+  const res = await request.get('/api/topics')
+  expect(res.status()).toBe(200)
+  const { topics } = (await res.json()) as { topics: { id: string; path?: string }[] }
+  const topicPages = topics.map((t) => t.path || `/topics/${t.id}`).filter((p) => p.startsWith('/topics/'))
+  return [...topicPages, ...(await databaseCourses(request)).map((id) => `/courses/${id}`)]
 }
 
 /** 資料庫裡每一課的單課網址(網址規則同 src/content/catalog.ts 的 lessonUrl) */
 export async function databaseLessonPages(request: APIRequestContext): Promise<{ path: string; course: string; lesson: MapLesson }[]> {
   const out: { path: string; course: string; lesson: MapLesson }[] = []
-  for (const p of distSitemapPages()) {
-    if (!p.lessonsOf) continue
-    const { course, staged } = p.lessonsOf
+  for (const course of await databaseCourses(request)) {
+    const staged = course === 'software'
     for (const lesson of await mapLessons(request, course)) {
       const num = staged && lesson.id.startsWith('0.') ? lesson.id.slice(2) : lesson.id
-      out.push({ path: `${p.loc.slice(ORIGIN.length)}/${num.split('.').join('-')}`, course, lesson })
+      out.push({ path: `/courses/${course}/${num.split('.').join('-')}`, course, lesson })
     }
   }
   return out

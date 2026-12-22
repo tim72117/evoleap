@@ -17,7 +17,8 @@ import { lazyPage } from '../site/lazyPage'
 import { isInternalPath } from '../site/internalPaths'
 import { TableRedirect } from '../site/TableRedirect'
 import { NotFoundPage } from '../site/NotFoundPage'
-import { CourseGate } from '../site/PublishGate'
+import { CourseGate, TopicGate } from '../site/PublishGate'
+import { TopicPage } from '../home/TopicPage'
 import { SiteLayout } from '../site/SiteLayout'
 import { LessonListStatus } from './LessonGroup'
 import { LessonLoading } from './LessonLoading'
@@ -141,19 +142,41 @@ export const legacyCourseRoutes: { path: string; element: JSX.Element }[] = REDI
 
 
 /**
- * 資料庫有、catalog 沒有的課(例如隱藏課程「研發素材」dev-assets):只有管理員進得去,逐堂預覽草稿用;其他人一律找不到頁面。
- * 不是公開頁,所以不放進 courseRoutes(不進 sitemap、沒有 SEO 資料;App.tsx 另外掛上)。固定網址的課(catalog)的路由比這裡優先。
+ * 資料庫有、catalog 沒有的課(例如新增的 tech-news):課程總覽、單課都照資料庫的課程地圖畫(版型同 claude-code 的一般單課頁),
+ * 新增一門課只要寫資料庫,不用改程式。沒有主題的課(例如隱藏課程「研發素材」dev-assets)只有管理員進得去,逐堂預覽草稿用;
+ * 所屬主題未發布的課由 CourseGate 擋(和 server 的 404 一致)。固定網址的課(catalog)的路由比這裡優先。
+ * 不放進 courseRoutes:SEO 資料由 server 看資料庫(courseseo.go),不需要在 seo/ 登記。
  */
 function DbCoursePage({ lesson }: { lesson?: boolean }) {
   const slug = useParams().course!
   const { status, user } = useAuth()
+  const state = useCourseMap(slug)
   const admin = !!user?.isAdmin
   if (status === 'loading') return <LessonInfoStatus state="loading" />
-  if (!admin) return <NotFoundPage />
+  // 地圖讀到了但沒有主題:只有管理員看得到
+  if (!admin && state.status === 'ready' && !state.map.topicId) return <NotFoundPage />
   const course: Course = { slug, lessonPages: true, planned: [] }
-  return lesson ? <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> : <CourseOverviewPage course={course} />
+  return (
+    <CourseGate course={slug}>
+      {lesson ? <LessonRoute course={course} render={(id) => <CourseLessonGate course={course} id={id} />} /> : <CourseOverviewPage course={course} />}
+    </CourseGate>
+  )
 }
-export const adminCourseRoutes: { path: string; element: JSX.Element }[] = [
+
+/** 資料庫有、前端沒有固定網址的主題(例如新增的 tech-news):主題頁的內容照資料庫(useTopicPage),未發布由 TopicGate 擋 */
+function DbTopicPage() {
+  const id = useParams().topic!
+  return (
+    <TopicGate topic={id}>
+      <PageView>
+        <TopicPage id={id} path={`/topics/${id}`} />
+      </PageView>
+    </TopicGate>
+  )
+}
+
+export const dbCourseRoutes: { path: string; element: JSX.Element }[] = [
+  { path: '/topics/:topic', element: <DbTopicPage /> },
   { path: '/courses/:course', element: <DbCoursePage /> },
   { path: '/courses/:course/:lesson', element: <DbCoursePage lesson /> },
 ]

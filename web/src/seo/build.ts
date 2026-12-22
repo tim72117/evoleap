@@ -1,14 +1,14 @@
 // build 時把 pages.ts、coursePages.ts 的資料轉成檔案內容(只有字串處理,檔案讀寫在 scripts/seo.mjs)。
 import { COURSE_LIST } from '../content/topics'
 import { SITE_NAME, SITE_ORIGIN } from '../site/siteInfo'
-import { COURSE_PAGES, EN_COURSE_PAGES, LESSON_ROUTES, type CoursePageEntry, type LessonRouteEntry } from './coursePages'
 import { INTERNAL_PAGES } from './internalPages'
-import { EN_PAGES } from './enPages'
+import { EN_PAGES, EN_PREFIX } from './enPages'
 import { absoluteUrl, headTags, languageAlternates, NOT_FOUND, PAGES as PUBLIC_PAGES, type HeadTag, type PageMeta } from './pages'
 
-export { COURSE_PAGES, EN_COURSE_PAGES, EN_PAGES, LESSON_ROUTES, NOT_FOUND }
+export { isCoursePage } from './coursePages'
+export { EN_PAGES, NOT_FOUND }
 
-/** 內容在 build 就決定的頁面(公開頁 + 內部頁);課程相關頁面另在 COURSE_PAGES */
+/** 內容在 build 就決定的頁面(公開頁 + 內部頁);課程相關頁面由 server 看資料庫(COURSE_SHELLS 是它們的 HTML 樣板) */
 export const PAGES: PageMeta[] = [...PUBLIC_PAGES, ...INTERNAL_PAGES]
 
 const escapeHtml = (s: string) =>
@@ -35,27 +35,38 @@ const TITLE_SLOT = '%SEO_TITLE%'
 const DESCRIPTION_SLOT = '%SEO_DESCRIPTION%'
 const ROBOTS_SLOT = '<!--seo:robots-->'
 const JSONLD_SLOT = '<!--seo:jsonld-->'
+// 網址(canonical、og:url、hreflang)與 og:type 的空位:網址是這一頁的中文網址(英文總覽的 /en 前綴已寫在樣板裡)
+const PATH_SLOT = '%SEO_PATH%'
+const OGTYPE_SLOT = '%SEO_OGTYPE%'
 
-/** 課程相關頁面的 HTML:固定的標籤(canonical、og:image…)在這裡產生,課程資料的部分留空位,不寫任何課程內容 */
-export function renderCourseShell(template: string, entry: Pick<CoursePageEntry, 'path' | 'ogType' | 'noindex' | 'lang'>): string {
-  const out = renderPage(template, { path: entry.path, title: TITLE_SLOT, description: DESCRIPTION_SLOT, ogType: entry.ogType, noindex: entry.noindex, lang: entry.lang })
+/** 課程相關頁面的 HTML 樣板種類:每一種所有頁共用一份(哪些頁存在由 server 看資料庫,新增課、主題不用重新 build) */
+export const COURSE_SHELLS = [
+  { kind: 'topic', file: 'course-shells/topic.html', path: PATH_SLOT },
+  { kind: 'overview', file: 'course-shells/overview.html', path: PATH_SLOT, alternates: true },
+  { kind: 'overview-en', file: 'course-shells/overview-en.html', path: `${EN_PREFIX}${PATH_SLOT}`, lang: 'en', alternates: true },
+  { kind: 'lesson', file: 'course-shells/lesson.html', path: PATH_SLOT },
+] as const satisfies readonly { kind: string; file: string; path: string; lang?: 'en'; alternates?: boolean }[]
+
+type CourseShell = (typeof COURSE_SHELLS)[number]
+
+/** 課程相關頁面的 HTML:固定的標籤(og:image…)在這裡產生,網址與課程資料的部分留空位,不寫任何課程內容 */
+export function renderCourseShell(template: string, shell: CourseShell): string {
+  const lang = 'lang' in shell ? shell.lang : undefined
+  let out = renderPage(template, { path: shell.path, title: TITLE_SLOT, description: DESCRIPTION_SLOT, ogType: OGTYPE_SLOT as 'website', lang })
+  if ('alternates' in shell) {
+    const links = [
+      { lang: 'zh-Hant', path: PATH_SLOT },
+      { lang: 'en', path: `${EN_PREFIX}${PATH_SLOT}` },
+      { lang: 'x-default', path: PATH_SLOT },
+    ].map((a) => renderTag({ tag: 'link', attrs: { rel: 'alternate', hreflang: a.lang, href: absoluteUrl(a.path) } }))
+    out = out.replace(/<link rel="canonical"[^>]*>/, (m) => [m, ...links].join('\n    '))
+  }
   return out.replace(/<meta name="description"[^>]*>/, (m) => `${m}${ROBOTS_SLOT}`).replace('</head>', () => `${JSONLD_SLOT}</head>`)
 }
 
-// 單課網址最後一段的空位(canonical、og:url),和 server 的 courseseo.go 一致
-const SLUG_SLOT = '%SEO_SLUG%'
-
-/** 一門課所有單課頁共用的 HTML */
-export function renderLessonShell(template: string, route: LessonRouteEntry): string {
-  return renderCourseShell(template, { path: `${route.coursePath}/${SLUG_SLOT}`, ogType: route.ogType, noindex: route.noindex })
-}
-
-/** 單課頁 HTML 在 dist 內的位置(不叫 index.html:不是固定網址的頁,server 也不直接對外提供) */
-export const lessonShellFile = (route: LessonRouteEntry): string => `lesson-shells/${route.course}.html`
-
-/** dist/course-pages.json:server 依它知道哪些網址是課程相關頁面、要讀哪一課 */
+/** dist/course-pages.json:server 組課程頁用的站名與網址(沒有課程或主題清單) */
 export function courseManifest() {
-  return { site: SITE_NAME, origin: SITE_ORIGIN, courseList: { name: COURSE_LIST.name, path: COURSE_LIST.path }, pages: [...COURSE_PAGES, ...EN_COURSE_PAGES], lessons: LESSON_ROUTES }
+  return { site: SITE_NAME, origin: SITE_ORIGIN, courseList: { name: COURSE_LIST.name, path: COURSE_LIST.path } }
 }
 
 /** dist 內的輸出路徑:/ → index.html、/courses/software → courses/software/index.html */
@@ -78,24 +89,17 @@ export interface SitemapPage {
   lessonsOf?: { course: string; staged?: boolean }
 }
 
-/** 可收錄的頁面(不含內部頁、noindex 的頁);單課頁只列「哪些課要展開」,有哪些課、收不收由 server 依資料庫決定(開放、且單元沒有先不公開,server/cmd/server/sitemap.go) */
+/** 可收錄的靜態頁面(不含內部頁、noindex 的頁);課程相關頁面(主題頁、課程總覽與英文版、單課)不在這裡,由 server 依資料庫列出(server/cmd/server/sitemap.go) */
 export function sitemapPages(): SitemapPage[] {
-  const entry = (p: PageMeta | CoursePageEntry): SitemapPage => {
-    const alternates = languageAlternates(p.path, 'lang' in p ? p.lang : undefined)
+  const entry = (p: PageMeta): SitemapPage => {
+    const alternates = languageAlternates(p.path, p.lang)
     return {
       loc: absoluteUrl(p.path),
       ...(alternates.length ? { alternates: alternates.map((a) => ({ lang: a.lang, loc: absoluteUrl(a.path) })) } : {}),
       ...(p.sitemapPriority === undefined ? {} : { priority: p.sitemapPriority }),
-      ...('kind' in p && p.kind === 'overview' ? { english: p.course, ...(p.lang === 'en' && { englishOnly: true }) } : {}),
-      ...('lesson' in p && p.lesson ? { lesson: { course: p.course, id: p.lesson } } : {}),
     }
   }
-  const lessons: SitemapPage[] = LESSON_ROUTES.filter((r) => !r.noindex).map((r) => ({
-    loc: absoluteUrl(r.coursePath),
-    ...(r.sitemapPriority === undefined ? {} : { priority: r.sitemapPriority }),
-    lessonsOf: { course: r.course, ...(r.style === 'staged' && { staged: true }) },
-  }))
-  return [...[...PAGES, ...COURSE_PAGES, ...EN_PAGES, ...EN_COURSE_PAGES].filter((p) => !p.noindex).map(entry), ...lessons]
+  return [...PAGES, ...EN_PAGES].filter((p) => !p.noindex).map(entry)
 }
 
 export function robotsTxt(): string {

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { adminRoutes } from './admin/routes'
 import { authRoutes } from './auth/routes'
 import { gitPracticeRoutes } from './gitPractice/routes'
-import { adminCourseRoutes, courseRoutes, legacyCourseRoutes } from './courses/routes'
+import { dbCourseRoutes, courseRoutes, legacyCourseRoutes } from './courses/routes'
 import { homeRoutes } from './home/routes'
 import { isKidsModePath, KIDS_MODE_HOME, useKidsMode } from './kidsMode/KidsModeContext'
 import { legalRoutes } from './legal/routes'
@@ -65,7 +65,7 @@ export function App() {
       {legacyCourseRoutes.map((r) => (
         <Route key={r.path} path={r.path} element={r.element} />
       ))}
-      {adminCourseRoutes.map((r) => (
+      {dbCourseRoutes.map((r) => (
         <Route key={r.path} path={r.path} element={r.element} />
       ))}
       <Route path="*" element={<Fallback />} />

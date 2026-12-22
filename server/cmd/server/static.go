@@ -149,14 +149,15 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 			}
 			// route 是實際提供內容的路由(沒有英文版的 /en/... 頁是對應的中文頁)
 			route := name
-			// 固定網址的頁是 build 產生的檔案;單課網址用該課程的樣板,那一課存不存在下面看資料庫
+			// 固定網址的頁是 build 產生的檔案;課程相關網址(主題頁、課程總覽、單課…)用各種頁面共用的樣板,
+			// 這個頁面存不存在下面看資料庫(courseseo.go)
 			lookup := func(p string) *page {
 				if pg := pages[p]; pg != nil {
 					return pg
 				}
-				return courses.lessonShell(p)
+				return courses.shell(p)
 			}
-			// 結尾斜線等:導到標準網址;單課網址要資料庫有這一課才導(不存在的直接 404)
+			// 結尾斜線等:導到標準網址;課程相關網址要資料庫有這一頁才導(不存在的直接 404)
 			canonical := func(route string) {
 				if pages[route] == nil {
 					if _, _, err := courses.meta(r.Context(), route); errors.Is(err, errNoSuchPage) {
@@ -197,7 +198,7 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 				// 這門課沒有英文版:和其他沒有英文版的頁一樣,回中文頁並 noindex
 				if errors.Is(err, errNoEnglish) {
 					zh := strings.TrimPrefix(route, "/en")
-					if base := pages[zh]; base != nil {
+					if base := lookup(zh); base != nil {
 						w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 						out, err = courses.render(r.Context(), zh, base)
 					}
@@ -222,13 +223,13 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 			if serveRedirect(w, r, redirects, courses, dir, notFound) {
 				return
 			}
-			if pages[dir] != nil || courses.lessonShell(dir) != nil {
+			if pages[dir] != nil || courses.shell(dir) != nil {
 				redirect(w, r, dir)
 				return
 			}
 		}
-		// 建置產物裡只給 server 讀的清單(sitemap 與課程頁,含還沒開放的課):不公開
-		if name == "/"+sitemapPagesFile || name == "/"+coursePagesFile || name == "/"+redirectsFile || strings.HasPrefix(name, "/"+lessonShellDir+"/") {
+		// 建置產物裡只給 server 讀的清單與樣板(sitemap、課程頁):不公開
+		if name == "/"+sitemapPagesFile || name == "/"+coursePagesFile || name == "/"+redirectsFile || strings.HasPrefix(name, "/"+courseShellDir+"/") {
 			http.NotFound(w, r)
 			return
 		}

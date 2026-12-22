@@ -1,7 +1,7 @@
 // SEO 與 server 回應的回歸測試:sitemap 每一頁的 <head>、內部頁 noindex、robots.txt、
 // 404/301、快取標頭。全部是 HTTP 請求(不開瀏覽器頁面),只在 desktop project 跑一次。
 import { expect, test } from '@playwright/test'
-import { databaseLessonPages, desktopOnly, distPagePaths, distSitemapPages, isInternal, mapLessons, ORIGIN, parseHead, sitemapPaths, GATED, unpublished } from './support'
+import { databaseCoursePages, databaseLessonPages, desktopOnly, distPagePaths, distSitemapPages, isInternal, mapLessons, ORIGIN, parseHead, sitemapPaths, GATED, unpublished } from './support'
 
 test.beforeEach(({}, testInfo) => {
   test.skip(desktopOnly(testInfo), 'HTTP 檢查只在 desktop project 跑')
@@ -71,7 +71,7 @@ const LESSON_PAGE = /^\/(courses|topics)\/[^/]+\/[^/]+$/
 
 test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,就是 noindex', async ({ request }) => {
   const sitemap = new Set(sitemapPaths(await (await request.get('/sitemap.xml')).text()))
-  const pages = [...distPagePaths(), ...(await databaseLessonPages(request)).map((p) => p.path)]
+  const pages = [...distPagePaths(), ...(await databaseCoursePages(request)), ...(await databaseLessonPages(request)).map((p) => p.path)]
   for (const p of ['/login', '/admin', '/docs/live', '/studio', '/materials', '/materials/cover-designer', '/record']) {
     expect(pages, `dist 應有內部頁 ${p}`).toContain(p)
   }

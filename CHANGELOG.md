@@ -2,6 +2,26 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.104.0] - 2026-12-22
+
+課程頁、主題頁、單課頁是否存在,改由資料庫決定(請求時讀資料庫,沿用 1 分鐘快取):新增課程或主題只寫資料庫,不用改程式、不用重新部署。修正新課程 `tech-news` 已發布卻整門 404(科技新知 1.2、氣炸鍋 2.1 打不開)。**沒有資料庫結構變更**;build 產物有變(見下)。
+
+### 變更
+
+- `/topics/<主題>`、`/courses/<課>`、`/en/courses/<課>`、`/courses/<課>/<課號>` 只看網址形狀,由 server 問資料庫;沒有主題的課、未發布主題、`overview=false` 的課、不存在的單課一律 404。網址形狀不符(亂碼、過長)不查資料庫;快取與已知課數上限 512。
+- 主題頁的課程清單改讀資料庫;`overview=false` 的課自動附 Course 結構化資料(取代寫死的 `courseLd`)。章節頁 `/courses/<課>/topic-<單元>` 改成通用,只在該單元沒有單課時存在。
+- sitemap 的主題頁、課程總覽(含英文)、單課由資料庫產生(`sitemapCatalog`),草稿主題照舊排除。
+- 少數特例(單課版型 staged/kids/launch、sitemap 優先度)集中在 `courseTraitsByID`,沒列的課用 topic 版型。
+- 資料庫讀不到時:舊網址轉址只有讀過、確定存在的課才回 503,其餘照轉址表暫時轉址。
+- build(`seo.mjs`、`build.ts`)不再逐課產頁,只輸出 4 份通用樣板(`dist/course-shells/` 的 topic、overview、overview-en、lesson)與站名網址;`coursePages.ts` 只剩網址形狀判斷,`COURSE_PAGES`、`LESSON_ROUTES` 等靜態清單移除。
+- 前端新增 `dbCourseRoutes`:`/topics/:topic`、`/courses/:course`、`/courses/:course/:lesson`(排在固定路由之後);沒有主題的課仍只有管理員進得去。
+- 測試:改寫 `courseseo_test.go`、`drafttopics_test.go`、`pages.test.ts`、e2e 的 `support.ts`/`seo.spec.ts`/`navigation.spec.ts`;新增「資料庫新增主題與課即有頁面且進 sitemap」「快取上限」測試。
+
+### 已知限制
+
+- 規劃中章節(只有 `advanced`)的前端路由仍寫在 `catalog.ts`。
+- 整門課想 noindex 但主題已發布,目前沒有標記方式;`profit` 主題已發布,頁面會公開。
+
 ## [0.103.2] - 2026-12-22
 
 修正端對端測試:「全部課程:側欄主題與熱門標籤」在 CI 的暫存資料課程太少、熱門標籤一顆也沒有時會等不到按鈕而逾時,擋住部署;現在沒有標籤時略過標籤那一段。只改測試,沒有程式與資料庫變更。v0.103.0、v0.103.1 都沒有部署成功,內容以本版為準。

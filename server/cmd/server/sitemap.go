@@ -16,9 +16,9 @@ import (
 	"github.com/tim72117/evoleap/internal/store"
 )
 
-// sitemap.xml 由資料庫決定哪些課頁要收錄:前端 build 只輸出「可收錄的頁面清單」(dist/sitemap-pages.json,
-// 見 web/scripts/seo.mjs)。單課頁不逐課列,只列「哪些課要展開」(lessonsOf);這裡依資料庫展開成已開放(open)的課,
-// 草稿、規劃中與先不公開單元的不列。規劃中章節頁標著它是哪一課(lesson),同樣開放才收錄。
+// sitemap.xml 由資料庫決定哪些頁要收錄:前端 build 只輸出靜態頁的清單(dist/sitemap-pages.json,見 web/scripts/seo.mjs),
+// 主題頁、課程總覽(含英文版)與單課頁都由資料庫產生(catalogPages):單課只列已開放(open)的,
+// 草稿、規劃中與先不公開單元的不列。
 // 英文版課程總覽同樣看資料庫:沒有英文版的課不列英文網址,中文網址也不放 hreflang。
 // 沒有種子備援:沒接資料庫時只列非課頁(也沒有英文課程頁)。
 
@@ -86,8 +86,100 @@ func isDraftURL(loc string, hidden map[string]bool) bool {
 	return hidden[p]
 }
 
-// sitemapHandler 回傳 /sitemap.xml 的處理;dist 裡沒有 sitemap-pages.json(例如只有佔位的 embed)時回 nil。
+// 課程相關頁面(主題頁、課程總覽與英文版、單課)不在 sitemap-pages.json:有哪些由資料庫決定(catalog,見 sitemapCatalog),
+// 新增一門課或一個主題不用改程式或重新 build。catalog 的 key:"topic:<主題頁網址>"、"course:<課程 id>"(有自己總覽頁的課)。
+const (
+	catalogTopicPrefix  = "topic:"
+	catalogCoursePrefix = "course:"
+)
+
+// sitemapCatalog 讀出資料庫裡有哪些公開的主題頁與課程總覽:已發布的主題(網址是 /topics/<主題>;主題頁就是課程總覽的不列),
+// 與有自己總覽頁而且有主題的課(未發布主題的課另由 drafts 擋)。
+func sitemapCatalog(ctx context.Context, st *store.Store) (map[string]bool, error) {
+	topics, err := st.ListTopics(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, t := range topics {
+		if t.Draft {
+			continue
+		}
+		if p := firstNonEmpty(t.Path, "/topics/"+t.ID); strings.HasPrefix(p, "/topics/") {
+			out[catalogTopicPrefix+p] = true
+		}
+	}
+	// 包含單元全部先不公開的課(它的總覽頁照常收錄,和先前一樣);沒有主題的課不是公開頁
+	courses, err := st.ListCoursesFor(ctx, true, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range courses {
+		if c.TopicID != "" && (c.Overview == nil || *c.Overview) {
+			out[catalogCoursePrefix+c.ID] = true
+		}
+	}
+	return out, nil
+}
+
+// catalogPages 把資料庫的主題與課展開成 sitemap 的頁面(和 sitemap-pages.json 的格式相同,後面照同一套規則處理:
+// 英文版看譯文、單課只列已開放的、未發布主題的網址不列);origin 取自清單裡第一個網址
+func catalogPages(catalog map[string]bool, pages []sitemapPage) []sitemapPage {
+	if len(catalog) == 0 || len(pages) == 0 {
+		return nil
+	}
+	u, err := url.Parse(pages[0].Loc)
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	origin := u.Scheme + "://" + u.Host
+	prio := func(v float64) *float64 {
+		if v == 0 {
+			return nil
+		}
+		return &v
+	}
+	keys := make([]string, 0, len(catalog))
+	for k := range catalog {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var out []sitemapPage
+	for _, k := range keys {
+		if p, ok := strings.CutPrefix(k, catalogTopicPrefix); ok {
+			out = append(out, sitemapPage{Loc: origin + p, Priority: prio(topicPagePriority)})
+			continue
+		}
+		id, ok := strings.CutPrefix(k, catalogCoursePrefix)
+		if !ok {
+			continue
+		}
+		traits := courseTraitsByID[id]
+		zh, en := origin+"/courses/"+id, origin+"/en/courses/"+id
+		alternates := []struct {
+			Lang string `json:"lang"`
+			Loc  string `json:"loc"`
+		}{{"zh-Hant", zh}, {"en", en}, {"x-default", zh}}
+		out = append(out,
+			sitemapPage{Loc: zh, Priority: prio(traits.overviewPriority), Alternates: alternates, English: id},
+			sitemapPage{Loc: en, Priority: prio(0.8), Alternates: alternates, English: id, EnglishOnly: true},
+			sitemapPage{Loc: zh, Priority: prio(traits.lessonPriority), LessonsOf: &struct {
+				Course string `json:"course"`
+				Staged bool   `json:"staged,omitempty"`
+			}{Course: id, Staged: traits.style == "staged"}},
+		)
+	}
+	return out
+}
+
+// sitemapHandler 回傳 /sitemap.xml 的處理(沒有資料庫裡的主題與課程清單,只列 sitemap-pages.json 的頁面)。
 func sitemapHandler(dist fs.FS, open, english, drafts openLessons) http.Handler {
+	return sitemapHandlerWithCatalog(dist, open, english, drafts, nil)
+}
+
+// sitemapHandlerWithCatalog 回傳 /sitemap.xml 的處理;dist 裡沒有 sitemap-pages.json(例如只有佔位的 embed)時回 nil。
+// catalog 是資料庫裡的主題與課程總覽(sitemapCatalog):課程相關頁面只列這裡有的;沒接資料庫時為 nil。
+func sitemapHandlerWithCatalog(dist fs.FS, open, english, drafts, catalog openLessons) http.Handler {
 	body, err := fs.ReadFile(dist, sitemapPagesFile)
 	if err != nil {
 		return nil
@@ -99,7 +191,7 @@ func sitemapHandler(dist fs.FS, open, english, drafts openLessons) http.Handler 
 	// 公開端點:已開放的課的查詢由呼叫端包快取(cachedOpenLessons);組好的 XML 依已開放的課(mapID)記著,沒變就不重組
 	var mu sync.Mutex
 	var cachedXML string
-	var cachedID, cachedEnglishID, cachedDraftID uintptr
+	var cachedID, cachedEnglishID, cachedDraftID, cachedCatalogID uintptr
 	var haveXML bool
 	render := func(ctx context.Context) (string, error) {
 		var opened, translated map[string]bool
@@ -123,11 +215,19 @@ func sitemapHandler(dist fs.FS, open, english, drafts openLessons) http.Handler 
 				return "", err
 			}
 		}
-		id, englishID, draftID := mapID(opened), mapID(translated), mapID(hidden)
+		var listed map[string]bool
+		if catalog != nil {
+			// 讀不到就整份失敗:沒有主題與課的清單,課程頁會整批消失
+			if listed, err = catalog(ctx); err != nil {
+				return "", err
+			}
+		}
+		id, englishID, draftID, catalogID := mapID(opened), mapID(translated), mapID(hidden), mapID(listed)
 		mu.Lock()
 		defer mu.Unlock()
-		if !haveXML || cachedID != id || cachedEnglishID != englishID || cachedDraftID != draftID {
-			cachedXML, cachedID, cachedEnglishID, cachedDraftID, haveXML = sitemapXML(pages, opened, translated, hidden), id, englishID, draftID, true
+		if !haveXML || cachedID != id || cachedEnglishID != englishID || cachedDraftID != draftID || cachedCatalogID != catalogID {
+			all := append(slices.Clone(pages), catalogPages(listed, pages)...)
+			cachedXML, cachedID, cachedEnglishID, cachedDraftID, cachedCatalogID, haveXML = sitemapXML(all, opened, translated, hidden), id, englishID, draftID, catalogID, true
 		}
 		return cachedXML, nil
 	}

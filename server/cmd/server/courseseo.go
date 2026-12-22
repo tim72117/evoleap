@@ -1,11 +1,12 @@
 package main
 
 // 課程相關頁面(課程總覽、單課、規劃中章節、主題頁、全部課程)的 <title>、description、noindex 與結構化資料:請求時讀資料庫組出來,
-// 組法只寫在這裡(瀏覽器端換頁讀 GET /api/seo/page 拿同一份)。前端 build(web/src/seo/coursePages.ts、build.ts)
-// 只輸出網址清單與單課網址樣式(dist/course-pages.json)和留好空位的 HTML,不含任何課程內容,也沒有備援。
-// 單課頁 /courses/<課程>/<課號> 不逐課產生:一門課一份 HTML(dist/lesson-shells/),哪些課存在看資料庫,新增課不用重新 build。
+// 組法只寫在這裡(瀏覽器端換頁讀 GET /api/seo/page 拿同一份)。前端 build(web/src/seo/build.ts)
+// 只輸出站名與網址(dist/course-pages.json)和每種頁面一份留好空位的 HTML(dist/course-shells/),沒有課程或主題清單,也沒有備援。
+// 有哪些頁完全由資料庫決定:/topics/<主題>、/courses/<課程>、/en/courses/<課程>、/courses/<課程>/<課號> 都是請求時才問資料庫,
+// 新增一門課或一個主題只要寫資料庫,不用改程式、不用重新 build 或部署(讀資料庫的結果在程序內記 courseSEOTTL)。
 //   - 資料庫讀不到(或沒接資料庫):503 + Retry-After
-//   - 資料庫沒有這門課或這一課:404
+//   - 資料庫沒有這個主題、這門課或這一課(含未發布主題的課、沒有主題的課):404
 // 英文版只有課程總覽(/en/courses/<課程>):課名有已發布的英文譯文才有;沒有的回中文頁並 noindex(static.go),中文頁也不放 hreflang。
 // 沒翻的個別欄位保留中文(和 ?lang=en 的 API、瀏覽器畫面一致)。譯文只從資料庫讀,讀不到同樣回 503。
 // 只用公開的課程地圖(草稿當成規劃中),和 GET /api/courses/{id}/map 給訪客的內容相同。
@@ -18,7 +19,6 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	// coursePagesFile 是前端 build 輸出的課程頁清單(只給 server 讀,不對外提供)
+	// coursePagesFile 是前端 build 輸出的站名與網址(只給 server 讀,不對外提供)
 	coursePagesFile = "course-pages.json"
 	courseSEOTTL    = time.Minute
 	// courseLoadTimeout:資料庫卡住時不讓頁面一直等,當作讀不到
@@ -44,11 +44,37 @@ const (
 	descriptionSlot = "%SEO_DESCRIPTION%"
 	robotsSlot      = "<!--seo:robots-->"
 	jsonLDSlot      = "<!--seo:jsonld-->"
-	slugSlot        = "%SEO_SLUG%" // 單課頁 canonical、og:url 的網址最後一段
+	pathSlot        = "%SEO_PATH%"   // canonical、og:url、hreflang 的網址(中文網址;英文總覽的 /en 前綴已寫在樣板裡)
+	ogTypeSlot      = "%SEO_OGTYPE%" // og:type
 )
 
-// lessonShellDir 是單課頁 HTML 在 dist 裡的資料夾(只給 server 用,不直接對外提供)
-const lessonShellDir = "lesson-shells"
+// courseShellDir 是課程相關頁面的 HTML 樣板在 dist 裡的資料夾(只給 server 用,不直接對外提供):每種頁面一份
+const courseShellDir = "course-shells"
+
+// 樣板種類(檔名 <種類>.html,和 web/src/seo/build.ts 的 COURSE_SHELLS 一致)
+var courseShellKinds = []string{"topic", "overview", "overview-en", "lesson"}
+
+// courseTraits 是少數課程的例外設定(資料庫沒有對應欄位);沒列的課是預設:單課頁版型 topic、sitemap 不給優先度。
+// 新增一般的課不用改這裡。
+type courseTraits struct {
+	style string // 單課頁版型(標題、描述、麵包屑的組法):staged 分階段的軟體課、kids 兒童課、launch 從做好到上線;預設 topic
+	// sitemap 的 <priority>;0 不輸出
+	overviewPriority, lessonPriority float64
+}
+
+var courseTraitsByID = map[string]courseTraits{
+	"software":    {style: "staged"},
+	"web":         {overviewPriority: 0.8},
+	"launch":      {style: "launch", overviewPriority: 0.3, lessonPriority: 0.2},
+	"claude-code": {overviewPriority: 0.9},
+	"kids":        {style: "kids", overviewPriority: 0.8},
+}
+
+// topicPagePriority 是所有主題頁(/topics/<主題>)在 sitemap 的優先度
+const topicPagePriority = 0.9
+
+// chapterSlugPrefix 是規劃中章節頁(還沒有單課的單元)的網址前綴:/courses/<課程>/topic-<單元 id>
+const chapterSlugPrefix = "topic-"
 
 // 不收錄的頁面沒有 hreflang(和 web/src/seo/pages.ts 的 headTags 一致)
 var alternateLink = regexp.MustCompile(`\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*" data-seo>`)
@@ -66,42 +92,27 @@ type courseManifest struct {
 		Name string `json:"name"`
 		Path string `json:"path"`
 	} `json:"courseList"`
-	Pages []courseEntry `json:"pages"`
-	// Lessons:一門課一筆單課網址樣式 <coursePath>/<課號>
-	Lessons []courseEntry `json:"lessons"`
 }
 
+// courseEntry 是一個課程相關網址的解析結果(網址形狀決定,存不存在要看資料庫)
 type courseEntry struct {
-	Path       string `json:"path"`
-	Course     string `json:"course"`
-	CoursePath string `json:"coursePath"`
-	// Kind:overview、chapter(規劃中章節:資料庫只有單元)、topic(主題頁);單課頁由樣式組出,是 lesson
-	Kind string `json:"kind"`
-	// Slug:單課網址的最後一段(請求時填入)
-	Slug        string `json:"-"`
-	Style       string `json:"style"`
-	ListLessons bool   `json:"listLessons"`
+	Path       string
+	Course     string
+	CoursePath string
+	// Kind:overview(課程總覽,Lang 是 en 時為英文版)、chapter(規劃中章節:資料庫只有單元)、topic(主題頁)、lesson(單課頁)
+	Kind string
+	// Slug:單課網址的最後一段
+	Slug  string
+	Style string
+	// ListLessons:總覽頁的結構化資料列出每一課(不分階段的課)
+	ListLessons bool
 	// Chapter:規劃中章節對到的單元(單元 id)與章節編號(「主題 1」),名稱讀資料庫
-	Chapter *struct {
-		Unit  string `json:"unit"`
-		Label string `json:"label"`
-	} `json:"chapter"`
-	// Topic:主題頁讀哪一個主題(資料庫的 topics)
-	Topic string `json:"topic"`
-	// Items:主題頁的結構化資料列哪些課(課名讀資料庫)與各自的網址
-	Items []struct {
-		Course string `json:"course"`
-		Path   string `json:"path"`
-	} `json:"items"`
-	// CourseLD:主題頁另外附一門課的結構化資料(AI Agent 中階課沒有自己的頁面);描述讀資料庫的課程 description(沒有就用簡介)
-	CourseLD *struct {
-		Course string `json:"course"`
-	} `json:"courseLd"`
+	Chapter *struct{ Unit, Label string }
+	// Topic:主題頁讀哪一個主題(網址 /topics/<主題 id>)
+	Topic string
 	// Lang:英文版課程總覽(/en/courses/<課程>)是 "en",其餘空的
-	Lang string `json:"lang"`
-	// Noindex:整門課先不公開(前端的設定);先不公開的單元依資料庫
-	Noindex bool   `json:"noindex"`
-	OgType  string `json:"ogType"`
+	Lang   string
+	OgType string
 }
 
 // pageMeta 和前端的 PageMeta(web/src/seo/pages.ts)同一個形狀
@@ -123,11 +134,14 @@ type courseLoader func(ctx context.Context, id string) (zh store.CourseMap, en *
 // topicLoader 讀一個主題;不存在回 store.ErrTopicNotFound
 type topicLoader func(ctx context.Context, id string) (store.Topic, error)
 
-// courseSnapshot 是某一刻讀到的課程地圖(nil 代表資料庫沒有這門課);主題頁用 topic、names
+// topicCoursesLoader 讀一個主題底下公開的課(依順序);主題頁的結構化資料用
+type topicCoursesLoader func(ctx context.Context, topicID string) ([]store.ListedCourse, error)
+
+// courseSnapshot 是某一刻讀到的課程地圖(nil 代表資料庫沒有這門課);主題頁用 topic、courses、descs
 type courseSnapshot struct {
-	topic *store.Topic      // nil:資料庫沒有這個主題
-	names map[string]string // 課程 id → 課名(資料庫沒有的課不在裡面)
-	descs map[string]string // 課程 id → 描述(沒有描述用簡介)
+	topic   *store.Topic         // nil:資料庫沒有這個主題(或還沒發布)
+	courses []store.ListedCourse // 主題底下的課
+	descs   map[string]string    // 沒有自己總覽頁的課 id → 描述(沒有描述用簡介)
 
 	// enUnavailable:譯文這次讀不到(en 是 nil,但不代表沒有英文版)
 	enUnavailable bool
@@ -143,12 +157,12 @@ type renderedPage struct {
 
 type courseSEO struct {
 	manifest courseManifest
-	entries  map[string]courseEntry
-	lessons  map[string]courseEntry // 單課樣式,key 是 coursePath
-	shells   map[string]*page       // 單課頁 HTML,key 是 coursePath
-	load     courseLoader           // nil:沒接資料庫
+	shells   map[string]*page // 課程相關頁面的 HTML 樣板,key 是樣板種類(courseShellKinds)
+	load     courseLoader     // nil:沒接資料庫
 	// loadTopic:主題頁用;nil 時主題頁回 503
 	loadTopic topicLoader
+	// loadTopicCourses:主題頁列出主題底下的課;nil 時不列
+	loadTopicCourses topicCoursesLoader
 	// history 查單課網址的改號、刪課紀錄(store.LessonURLRedirect);nil 時不查
 	history func(ctx context.Context, courseID, slug string) (newSlug string, gone bool, err error)
 	// historySince 查 since 之後的紀錄,給轉址表的目的地用(store.LessonURLMovedSince);nil 時不查
@@ -156,36 +170,34 @@ type courseSEO struct {
 	ttl          time.Duration
 	now          func() time.Time
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// known:讀過資料庫的課程 id → 資料庫有沒有這門課(不過期;資料庫讀不到時,轉址表的舊網址靠它判斷要不要等資料庫,見 knownLesson)
+	known    map[string]bool
 	courses  map[string]*courseSnapshot
 	rendered map[string]renderedPage
 }
 
-// newCourseSEO 讀 dist 的課程頁清單;沒有清單(例如只有佔位的 embed)時回 nil。
+// newCourseSEO 讀 dist 的站名網址與 HTML 樣板;沒有清單(例如只有佔位的 embed)時回 nil。
 func newCourseSEO(dist fs.FS, load courseLoader) *courseSEO {
 	body, err := fs.ReadFile(dist, coursePagesFile)
 	if err != nil {
 		return nil
 	}
-	c := &courseSEO{load: load, ttl: courseSEOTTL, now: time.Now, entries: map[string]courseEntry{}, lessons: map[string]courseEntry{}, shells: map[string]*page{}, courses: map[string]*courseSnapshot{}, rendered: map[string]renderedPage{}}
+	c := &courseSEO{load: load, ttl: courseSEOTTL, now: time.Now, shells: map[string]*page{}, known: map[string]bool{}, courses: map[string]*courseSnapshot{}, rendered: map[string]renderedPage{}}
 	if err := json.Unmarshal(body, &c.manifest); err != nil {
 		panic(coursePagesFile + ": " + err.Error())
 	}
-	for _, e := range c.manifest.Pages {
-		c.entries[e.Path] = e
-	}
-	for _, t := range c.manifest.Lessons {
-		shell, err := fs.ReadFile(dist, lessonShellDir+"/"+t.Course+".html")
+	for _, kind := range courseShellKinds {
+		shell, err := fs.ReadFile(dist, courseShellDir+"/"+kind+".html")
 		if err != nil {
 			panic(coursePagesFile + ": " + err.Error())
 		}
-		c.lessons[t.CoursePath] = t
-		c.shells[t.CoursePath] = newPage(shell, false)
+		c.shells[kind] = newPage(shell, false)
 	}
 	return c
 }
 
-// lessonSlugPattern:單課網址的 slug(長度同 lesson_url_history.old_slug)
+// lessonSlugPattern:網址裡的課程 id、課號(長度同 lesson_url_history.old_slug)
 var lessonSlugPattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 
 // badLessonSlug 回報 p 是某門課底下的網址,但最後一段不可能是課號(固定網址的頁除外)
@@ -193,29 +205,63 @@ func (c *courseSEO) badLessonSlug(p string) bool {
 	if c == nil {
 		return false
 	}
-	if _, ok := c.entries[p]; ok {
+	rest, ok := strings.CutPrefix(p, "/courses/")
+	if !ok {
 		return false
 	}
-	dir, slug := path.Split(p)
-	_, ok := c.lessons[strings.TrimSuffix(dir, "/")]
-	return ok && !lessonSlugPattern.MatchString(slug)
+	course, slug, ok := strings.Cut(rest, "/")
+	return ok && lessonSlugPattern.MatchString(course) && !lessonSlugPattern.MatchString(slug)
 }
 
-// entry 回傳這個路徑的課程頁設定:固定網址的頁,或某門課的單課網址(那一課存不存在要看資料庫)
+// entry 依網址的形狀回傳課程頁設定(哪一門課、主題頁、單課;存不存在要看資料庫,不在這裡判斷):
+//
+//	/topics/<主題>、/courses/<課程>、/en/courses/<課程>、/courses/<課程>/<課號>
+//
+// 不像課程 id、課號的(亂碼、過長)當成不是課程頁:一般 404,不會拿去查資料庫。
 func (c *courseSEO) entry(p string) (courseEntry, bool) {
 	if c == nil {
 		return courseEntry{}, false
 	}
-	if e, ok := c.entries[p]; ok {
-		return e, true
+	if id, ok := strings.CutPrefix(p, "/topics/"); ok {
+		if !lessonSlugPattern.MatchString(id) {
+			return courseEntry{}, false
+		}
+		return courseEntry{Path: p, Kind: "topic", Topic: id}, true
 	}
-	dir, slug := path.Split(p)
-	e, ok := c.lessons[strings.TrimSuffix(dir, "/")]
-	// 不像課號的(亂碼、過長)當成不是單課網址:一般 404,不會拿去查資料庫
-	if !ok || !lessonSlugPattern.MatchString(slug) {
+	lang := ""
+	rest, ok := strings.CutPrefix(p, "/courses/")
+	if !ok {
+		if rest, ok = strings.CutPrefix(p, "/en/courses/"); !ok {
+			return courseEntry{}, false
+		}
+		lang = "en"
+	}
+	id, slug, hasSlug := strings.Cut(rest, "/")
+	if !lessonSlugPattern.MatchString(id) {
 		return courseEntry{}, false
 	}
-	e.Path, e.Kind, e.Slug = p, "lesson", slug
+	traits := courseTraitsByID[id]
+	style := firstNonEmpty(traits.style, "topic")
+	e := courseEntry{Path: p, Course: id, CoursePath: "/courses/" + id, Style: style}
+	if !hasSlug {
+		e.Kind, e.Lang, e.ListLessons = "overview", lang, style != "staged"
+		if lang == "en" {
+			e.CoursePath = "/en/courses/" + id
+		}
+		return e, true
+	}
+	// 英文版只有總覽;英文的單課網址由 static.go 改用對應的中文頁
+	if lang != "" || !lessonSlugPattern.MatchString(slug) {
+		return courseEntry{}, false
+	}
+	if unit, ok := strings.CutPrefix(slug, chapterSlugPrefix); ok && unit != "" {
+		e.Kind, e.Chapter, e.OgType = "chapter", &struct{ Unit, Label string }{unit, "主題 " + unit}, "article"
+		return e, true
+	}
+	e.Kind, e.Slug = "lesson", slug
+	if style == "staged" {
+		e.OgType = "article"
+	}
 	return e, true
 }
 
@@ -225,13 +271,33 @@ func (c *courseSEO) has(path string) bool {
 	return ok
 }
 
+// shell 回傳這個網址用的 HTML 樣板(還沒填資料);不是課程相關網址時回 nil。這個頁面存不存在要看資料庫。
+func (c *courseSEO) shell(p string) *page {
+	e, ok := c.entry(p)
+	if !ok {
+		return nil
+	}
+	switch {
+	case e.Kind == "topic":
+		return c.shells["topic"]
+	case e.Kind == "overview" && e.Lang == "en":
+		return c.shells["overview-en"]
+	case e.Kind == "overview":
+		return c.shells["overview"]
+	}
+	return c.shells["lesson"]
+}
+
 // lessonShell 回傳單課網址用的 HTML(還沒填資料);不是單課網址時回 nil
 func (c *courseSEO) lessonShell(p string) *page {
 	if e, ok := c.entry(p); ok && e.Kind == "lesson" {
-		return c.shells[e.CoursePath]
+		return c.shells["lesson"]
 	}
 	return nil
 }
+
+// maxSnapshots 是程序內最多記幾份讀資料庫的結果:網址可以是任何字串,不存在的課也會記(負面結果),不設上限會被亂掃網址撐大記憶體
+const maxSnapshots = 512
 
 func (c *courseSEO) snapshot(ctx context.Context, id string) (*courseSnapshot, error) {
 	c.mu.Lock()
@@ -259,13 +325,48 @@ func (c *courseSEO) snapshot(ctx context.Context, id string) (*courseSnapshot, e
 		log.Printf("讀取課程 %s 失敗:%v", id, err)
 		return nil, errUnavailable
 	}
+	c.remember(id, fresh)
 	c.mu.Lock()
-	c.courses[id] = fresh
+	if c.known == nil {
+		c.known = map[string]bool{}
+	}
+	if _, ok := c.known[id]; ok || len(c.known) < maxSnapshots {
+		c.known[id] = fresh.m != nil
+	}
 	c.mu.Unlock()
 	return fresh, nil
 }
 
-// pageSnapshot 是主題頁要用的資料(主題與各課的課名),一頁記一份;最舊的來源過期就整份重讀
+// knownLesson 回報 p 是不是單課網址,而且這門課讀過資料庫、確定存在。資料庫讀不到時,轉址表的舊網址只有這種才要等資料庫(回 503);
+// 其他(已經沒有的課、還沒讀過的課)照表暫時轉過去,不因資料庫故障讓整批舊網址都 503。
+func (c *courseSEO) knownLesson(p string) bool {
+	e, ok := c.entry(p)
+	if !ok || e.Kind != "lesson" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.known[e.Course]
+}
+
+// remember 記下讀到的結果;超過上限先丟掉過期的,還是滿的就這次不記(下次再讀資料庫)
+func (c *courseSEO) remember(key string, snap *courseSnapshot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.courses[key]; !ok && len(c.courses) >= maxSnapshots {
+		for k, v := range c.courses {
+			if c.now().Sub(v.at) >= c.ttl {
+				delete(c.courses, k)
+			}
+		}
+		if len(c.courses) >= maxSnapshots {
+			return
+		}
+	}
+	c.courses[key] = snap
+}
+
+// pageSnapshot 是主題頁要用的資料(主題與它底下各課的課名),一頁記一份;最舊的來源過期就整份重讀
 func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSnapshot, error) {
 	key := "page:" + e.Path
 	c.mu.Lock()
@@ -274,54 +375,51 @@ func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSna
 	if snap != nil && c.now().Sub(snap.at) < c.ttl {
 		return snap, nil
 	}
-	fresh := &courseSnapshot{at: c.now(), names: map[string]string{}, descs: map[string]string{}}
-	if e.Topic != "" {
-		if c.loadTopic == nil {
+	fresh := &courseSnapshot{at: c.now(), descs: map[string]string{}}
+	if c.loadTopic == nil {
+		return nil, errUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, courseLoadTimeout)
+	defer cancel()
+	t, err := c.loadTopic(ctx, e.Topic)
+	switch {
+	case err == nil:
+		// 未發佈的主題當成沒有這一頁(404,不透露標題與描述);主題的網址不是這個(例如主題頁就是課程總覽)也沒有這一頁
+		if !t.Draft && (t.Path == "" || t.Path == e.Path) {
+			fresh.topic = &t
+		}
+	case !errors.Is(err, store.ErrTopicNotFound):
+		log.Printf("讀取主題 %s 失敗:%v", e.Topic, err)
+		return nil, errUnavailable
+	}
+	if fresh.topic != nil && c.loadTopicCourses != nil {
+		if fresh.courses, err = c.loadTopicCourses(ctx, t.ID); err != nil {
+			log.Printf("讀取主題 %s 的課失敗:%v", e.Topic, err)
 			return nil, errUnavailable
 		}
-		ctx, cancel := context.WithTimeout(ctx, courseLoadTimeout)
-		defer cancel()
-		t, err := c.loadTopic(ctx, e.Topic)
-		switch {
-		case err == nil:
-			// 未發佈的主題當成沒有這一頁(404,不透露標題與描述)
-			if !t.Draft {
-				fresh.topic = &t
+		// 沒有自己的總覽頁的課(例如中階課):課程資訊併進主題頁的結構化資料,描述讀課程地圖
+		for _, lc := range fresh.courses {
+			if lc.Overview != nil && !*lc.Overview {
+				s, err := c.snapshot(ctx, lc.ID)
+				if err != nil {
+					return nil, err
+				}
+				if s.at.Before(fresh.at) {
+					fresh.at = s.at
+				}
+				if s.m != nil {
+					fresh.descs[lc.ID] = firstNonEmpty(s.m.Description, s.m.Summary)
+				}
 			}
-		case !errors.Is(err, store.ErrTopicNotFound):
-			log.Printf("讀取主題 %s 失敗:%v", e.Topic, err)
-			return nil, errUnavailable
 		}
 	}
-	ids := []string{}
-	for _, it := range e.Items {
-		ids = append(ids, it.Course)
-	}
-	if e.CourseLD != nil {
-		ids = append(ids, e.CourseLD.Course)
-	}
-	for _, id := range ids {
-		s, err := c.snapshot(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if s.at.Before(fresh.at) {
-			fresh.at = s.at
-		}
-		if s.m != nil {
-			fresh.names[id] = s.m.Title
-			fresh.descs[id] = firstNonEmpty(s.m.Description, s.m.Summary)
-		}
-	}
-	c.mu.Lock()
-	c.courses[key] = fresh
-	c.mu.Unlock()
+	c.remember(key, fresh)
 	return fresh, nil
 }
 
 // composePage 組出主題頁的 SEO 資料;資料庫沒有這個主題時回 false。
 func (c *courseSEO) composePage(e courseEntry, snap *courseSnapshot) (pageMeta, bool) {
-	out := pageMeta{Path: e.Path, Noindex: e.Noindex, OgType: e.OgType}
+	out := pageMeta{Path: e.Path, OgType: e.OgType}
 	t := snap.topic
 	if t == nil {
 		return pageMeta{}, false
@@ -330,20 +428,20 @@ func (c *courseSEO) composePage(e courseEntry, snap *courseSnapshot) (pageMeta, 
 	out.Title = title + " · " + c.manifest.Site
 	out.Description = description
 	var items []ldElement
-	for _, it := range e.Items {
-		if n, ok := snap.names[it.Course]; ok {
-			items = append(items, ldElement{Type: "ListItem", Position: len(items) + 1, Name: n, URL: c.manifest.Origin + it.Path})
+	var courseLDs []any
+	for _, lc := range snap.courses {
+		itemPath := "/courses/" + lc.ID
+		if lc.Overview != nil && !*lc.Overview {
+			itemPath = e.Path
+			courseLDs = append(courseLDs, c.courseLD(lc.Title, snap.descs[lc.ID], e.Path))
 		}
+		items = append(items, ldElement{Type: "ListItem", Position: len(items) + 1, Name: lc.Title, URL: c.manifest.Origin + itemPath})
 	}
 	out.JSONLD = []any{c.breadcrumb(crumb{name, e.Path})}
 	if len(items) > 0 {
 		out.JSONLD = append(out.JSONLD, ldList{Context: schemaOrg, Type: "ItemList", Name: name, Items: items})
 	}
-	if e.CourseLD != nil {
-		if n, ok := snap.names[e.CourseLD.Course]; ok {
-			out.JSONLD = append(out.JSONLD, c.courseLD(n, snap.descs[e.CourseLD.Course], e.Path))
-		}
-	}
+	out.JSONLD = append(out.JSONLD, courseLDs...)
 	return out, true
 }
 
@@ -369,7 +467,8 @@ func (c *courseSEO) meta(ctx context.Context, path string) (pageMeta, *courseSna
 	if err != nil {
 		return pageMeta{}, nil, err
 	}
-	if snap.m == nil {
+	// 沒有主題的課(例如研發素材)不是公開頁;沒有自己總覽頁的課(中階課)的總覽、章節網址也沒有頁面
+	if snap.m == nil || snap.m.Topic == "" || (e.Kind != "lesson" && snap.m.Overview != nil && !*snap.m.Overview) {
 		return pageMeta{}, nil, errNoSuchPage
 	}
 	course := snap.m
@@ -476,7 +575,7 @@ func (c *courseSEO) compose(e courseEntry, m *store.CourseMap) (pageMeta, bool) 
 		topic = overview
 	}
 	description := firstNonEmpty(m.Description, m.Summary, m.Title)
-	out := pageMeta{Path: e.Path, Noindex: e.Noindex, OgType: e.OgType, Lang: e.Lang}
+	out := pageMeta{Path: e.Path, OgType: e.OgType, Lang: e.Lang}
 	// 英文版(只有總覽):麵包屑接英文的課程清單(主題頁沒有英文版);課頁沒有英文版,清單不附網址
 	english := e.Lang == "en"
 
@@ -517,7 +616,8 @@ func (c *courseSEO) compose(e courseEntry, m *store.CourseMap) (pageMeta, bool) 
 			return pageMeta{}, false
 		}
 		for _, u := range m.Units {
-			if u.ID != e.Chapter.Unit {
+			// 單元已經有單課就不是規劃中章節(課在 /courses/<課程>/<課號>)
+			if u.ID != e.Chapter.Unit || len(u.Lessons) > 0 {
 				continue
 			}
 			name := e.Chapter.Label + " " + u.Title
@@ -607,10 +707,11 @@ func fillShell(shell []byte, e courseEntry, m pageMeta) ([]byte, error) {
 		html = alternateLink.ReplaceAllString(html, "")
 	}
 	if m.Noindex {
-		if !e.Noindex { // 整門先不公開的課,build 的 HTML 已經帶了 robots
-			robots = noindexMarker + `, nofollow" data-seo>`
-		}
+		robots = noindexMarker + `, nofollow" data-seo>`
 	}
+	// 樣板的網址空位是中文網址(英文總覽的 /en 已寫在樣板裡)
+	zhPath := strings.TrimPrefix(e.Path, "/en")
+	ogType := firstNonEmpty(m.OgType, "website")
 	var ld strings.Builder
 	for _, data := range m.JSONLD {
 		// json.Marshal 預設把 < > & 跳脫成 < 等,不會提早結束 script 元素
@@ -628,7 +729,8 @@ func fillShell(shell []byte, e courseEntry, m pageMeta) ([]byte, error) {
 		descriptionSlot, htmlEscaper.Replace(m.Description),
 		robotsSlot, robots,
 		jsonLDSlot, ld.String(),
-		slugSlot, htmlEscaper.Replace(e.Slug),
+		pathSlot, htmlEscaper.Replace(zhPath),
+		ogTypeSlot, ogType,
 	).Replace(html)), nil
 }
 

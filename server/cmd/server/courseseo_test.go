@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,33 +17,19 @@ import (
 	"github.com/tim72117/evoleap/internal/store/storetest"
 )
 
-const testManifest = `{"site":"evoleap","origin":"https://evoleap.io","courseList":{"name":"全部課程","path":"/"},"pages":[
-{"path":"/courses/software","course":"software","coursePath":"/courses/software","kind":"overview"},
-{"path":"/courses/web","course":"web","coursePath":"/courses/web","kind":"overview","listLessons":true},
-{"path":"/courses/gone","course":"gone","coursePath":"/courses/gone","kind":"overview"},
-{"path":"/en/courses/web","course":"web","coursePath":"/en/courses/web","kind":"overview","lang":"en","listLessons":true},
-{"path":"/en/courses/gone","course":"gone","coursePath":"/en/courses/gone","kind":"overview","lang":"en"},
-{"path":"/topics/ai-apps","kind":"topic","topic":"ai-apps","items":[{"course":"ai-agent","path":"/topics/ai-apps"},{"course":"gone","path":"/courses/gone"},{"course":"advanced","path":"/courses/advanced"}],"courseLd":{"course":"ai-agent"}},
-{"path":"/topics/gone","kind":"topic","topic":"gone","items":[]},
-{"path":"/courses/advanced/topic-1","course":"advanced","coursePath":"/courses/advanced","kind":"chapter","chapter":{"unit":"1","label":"主題 1"}},
-{"path":"/courses/advanced/topic-9","course":"advanced","coursePath":"/courses/advanced","kind":"chapter","chapter":{"unit":"9","label":"主題 9"}}],"lessons":[
-{"course":"software","coursePath":"/courses/software","style":"staged","ogType":"article"},
-{"course":"web","coursePath":"/courses/web","style":"topic"},
-{"course":"gone","coursePath":"/courses/gone","style":"topic"}]}`
+const testManifest = `{"site":"evoleap","origin":"https://evoleap.io","courseList":{"name":"全部課程","path":"/"}}`
 
+// courseDist 是只有首頁、404 與課程頁樣板的 dist:課程頁有哪些完全看資料庫
 func courseDist() fstest.MapFS {
-	shell := &fstest.MapFile{Data: []byte(`<head><title>%SEO_TITLE%</title><meta name="description" content="%SEO_DESCRIPTION%" data-seo><!--seo:robots--><link rel="canonical" href="https://evoleap.io/c/%SEO_SLUG%" data-seo>
-    <link rel="alternate" hreflang="en" href="https://evoleap.io/en/x" data-seo><!--seo:jsonld--></head>`)}
+	shell := &fstest.MapFile{Data: []byte(`<head><title>%SEO_TITLE%</title><meta name="description" content="%SEO_DESCRIPTION%" data-seo><!--seo:robots--><link rel="canonical" href="https://evoleap.io%SEO_PATH%" data-seo>
+    <link rel="alternate" hreflang="en" href="https://evoleap.io/en%SEO_PATH%" data-seo><meta property="og:type" content="%SEO_OGTYPE%" data-seo><!--seo:jsonld--></head>`)}
 	dist := fstest.MapFS{
 		"index.html":    {Data: []byte(`<title>home</title>`)},
 		"404.html":      {Data: []byte(`<title>not found</title>`)},
 		coursePagesFile: {Data: []byte(testManifest)},
 	}
-	for _, p := range []string{"courses/software", "courses/web", "courses/gone", "en/courses/web", "en/courses/gone", "topics/ai-apps", "topics/gone", "courses/advanced/topic-1", "courses/advanced/topic-9"} {
-		dist[p+"/index.html"] = shell
-	}
-	for _, c := range []string{"software", "web", "gone"} {
-		dist[lessonShellDir+"/"+c+".html"] = shell
+	for _, kind := range courseShellKinds {
+		dist[courseShellDir+"/"+kind+".html"] = shell
 	}
 	return dist
 }
@@ -82,12 +70,12 @@ func TestCoursePagesFromDatabase(t *testing.T) {
 	}
 
 	overview := body("/courses/software")
-	has(overview, `"@type":"Course"`, `"@type":"BreadcrumbList"`, `rel="alternate"`)
+	has(overview, `"@type":"Course"`, `"@type":"BreadcrumbList"`, `rel="alternate"`, `href="https://evoleap.io/courses/software"`, `content="website"`)
 	if strings.Contains(overview, "noindex") || strings.Contains(overview, `"@type":"ItemList"`) {
 		t.Errorf("分階段的總覽頁收錄、不列課: %s", overview)
 	}
 	// 序章:標題是「課名｜課程名稱」,太短的一句話接上課程名稱與課名
-	has(body("/courses/software/intro"), "｜測試課一 · evoleap</title>", "測試課一：", `href="https://evoleap.io/c/intro"`)
+	has(body("/courses/software/intro"), "｜測試課一 · evoleap</title>", "測試課一：", `href="https://evoleap.io/courses/software/intro"`, `content="article"`)
 	// 先不公開的單元:noindex(標頭也要)、沒有 hreflang
 	rec := get(h, http.MethodGet, "/courses/software/1-0", nil)
 	if rec.Code != 200 || rec.Header().Get("X-Robots-Tag") != "noindex, nofollow" || !strings.Contains(rec.Body.String(), noindexMarker) || strings.Contains(rec.Body.String(), `rel="alternate"`) {
@@ -124,7 +112,7 @@ func TestCoursePagesFromDatabase(t *testing.T) {
 			t.Errorf("%s: %d %q", from, rec.Code, rec.Header().Get("Location"))
 		}
 	}
-	if rec := get(h, http.MethodGet, "/"+lessonShellDir+"/web.html", nil); rec.Code != 404 {
+	if rec := get(h, http.MethodGet, "/"+courseShellDir+"/lesson.html", nil); rec.Code != 404 {
 		t.Errorf("樣板檔不對外提供: %d", rec.Code)
 	}
 	if rec := get(h, http.MethodGet, "/"+coursePagesFile, nil); rec.Code != 404 {
@@ -157,7 +145,7 @@ func TestCoursePagesCacheExpiry(t *testing.T) {
 	var fail error
 	c := newCourseSEO(dist, func(context.Context, string) (store.CourseMap, *store.CourseMap, error) {
 		calls++
-		return store.CourseMap{ID: "web", Title: title}, nil, fail
+		return store.CourseMap{ID: "web", Title: title, Topic: "測試主題"}, nil, fail
 	})
 	now := time.Now()
 	c.now = func() time.Time { return now }
@@ -345,6 +333,13 @@ func TestTopicAndChapterPages(t *testing.T) {
 		}
 		return st.TopicOf(ctx, id)
 	}
+	c.loadTopicCourses = func(ctx context.Context, topicID string) ([]store.ListedCourse, error) {
+		all, err := st.ListCourses(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return slices.DeleteFunc(all, func(lc store.ListedCourse) bool { return lc.TopicID != topicID }), nil
+	}
 	now := time.Now()
 	c.now = func() time.Time { return now }
 	h := newStaticHandlerWithCourses(dist, openAccess, c)
@@ -384,5 +379,99 @@ func TestTopicAndChapterPages(t *testing.T) {
 	now = now.Add(courseSEOTTL)
 	if rec := get(h, http.MethodGet, "/topics/ai-apps", nil); rec.Code != 503 || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("讀不到: %d", rec.Code)
+	}
+}
+
+// 資料庫新增的主題、課(不在任何靜態清單裡)直接有頁面、進 sitemap;不用改程式也不用重新 build。
+// 沒有主題的課、未發布主題的課與主題頁一律 404、不進 sitemap。
+func TestDatabaseOnlyTopicAndCourse(t *testing.T) {
+	st, err := storetest.Open(filepath.Join(t.TempDir(), "dbonly.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(st.CreateTopic(ctx, "a", "fresh", "全新主題", "新主題標語", "/topics/fresh"))
+	must(st.CreateCourse(ctx, "a", store.NewCourse{ID: "fresh-course", Title: "全新的課", Access: string(store.AccessFree), TopicID: "fresh"}))
+	must(st.CreateCourse(ctx, "a", store.NewCourse{ID: "orphan", Title: "沒有主題的課", Access: string(store.AccessFree)}))
+	units := `[{"id":"1","title":"u","lessons":[{"id":"1.2","title":"第二課","status":"open","script":"fresh/x.json"}]}]`
+	must(st.ReplaceUnitsJSON("fresh-course", units))
+	must(st.ReplaceUnitsJSON("orphan", units))
+
+	dist := courseDist()
+	dist["sitemap-pages.json"] = &fstest.MapFile{Data: []byte(`[{"loc":"https://evoleap.io/"}]`)}
+	c := newCourseSEO(dist, st.CourseMapWithEnglish)
+	c.loadTopic = st.TopicOf
+	c.loadTopicCourses = func(ctx context.Context, topicID string) ([]store.ListedCourse, error) {
+		all, err := st.ListCourses(ctx)
+		return slices.DeleteFunc(all, func(lc store.ListedCourse) bool { return lc.TopicID != topicID }), err
+	}
+	now := time.Now()
+	c.now = func() time.Time { return now }
+	h := newStaticHandlerWithCourses(dist, openAccess, c)
+	sitemap := sitemapHandlerWithCatalog(dist, st.OpenLessonKeys, st.EnglishCourseIDs, st.DraftPaths, func(ctx context.Context) (map[string]bool, error) { return sitemapCatalog(ctx, st) })
+	status := func(p string) int { return get(h, http.MethodGet, p, nil).Code }
+	inSitemap := func(loc string) bool {
+		return strings.Contains(get(sitemap, http.MethodGet, "/sitemap.xml", nil).Body.String(), "<loc>https://evoleap.io"+loc+"</loc>")
+	}
+
+	// 未發布:主題頁、這個主題的課都 404
+	for _, p := range []string{"/topics/fresh", "/courses/fresh-course", "/courses/fresh-course/1-2", "/courses/orphan", "/courses/orphan/1-2"} {
+		if got := status(p); got != 404 {
+			t.Errorf("未發布 %s: %d", p, got)
+		}
+	}
+	// 發布後直接有頁面,內容來自資料庫
+	published := false
+	must(st.UpdateTopic(ctx, "a", "fresh", store.TopicPatch{Draft: &published}))
+	now = now.Add(courseSEOTTL)
+	topic := get(h, http.MethodGet, "/topics/fresh", nil)
+	if topic.Code != 200 || !strings.Contains(topic.Body.String(), "全新主題 · evoleap") || !strings.Contains(topic.Body.String(), `"name":"全新的課"`) || !strings.Contains(topic.Body.String(), `href="https://evoleap.io/topics/fresh"`) {
+		t.Errorf("主題頁: %d %s", topic.Code, topic.Body)
+	}
+	if rec := get(h, http.MethodGet, "/courses/fresh-course", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "全新的課") {
+		t.Errorf("課程總覽: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get(h, http.MethodGet, "/courses/fresh-course/1-2", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "第二課｜全新的課 · evoleap") || !strings.Contains(rec.Body.String(), `href="https://evoleap.io/courses/fresh-course/1-2"`) {
+		t.Errorf("單課頁: %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range []string{"/courses/fresh-course/9-9", "/courses/orphan", "/courses/orphan/1-2", "/topics/orphan", "/topics/nope"} {
+		if got := status(p); got != 404 {
+			t.Errorf("%s: %d", p, got)
+		}
+	}
+	// sitemap:主題頁、課程總覽(含英文)、開放的單課;沒有主題的課不列
+	for loc, want := range map[string]bool{"/topics/fresh": true, "/courses/fresh-course": true, "/courses/fresh-course/1-2": true, "/courses/orphan": false, "/courses/orphan/1-2": false} {
+		if inSitemap(loc) != want {
+			t.Errorf("sitemap %s 應該收錄=%v", loc, want)
+		}
+	}
+	// 收回成未發布:頁面與 sitemap 都拿掉
+	draft := true
+	must(st.UpdateTopic(ctx, "a", "fresh", store.TopicPatch{Draft: &draft}))
+	now = now.Add(courseSEOTTL)
+	for _, p := range []string{"/topics/fresh", "/courses/fresh-course", "/courses/fresh-course/1-2"} {
+		if got := status(p); got != 404 {
+			t.Errorf("收回後 %s: %d", p, got)
+		}
+	}
+}
+
+// 亂掃不存在的課程網址:程序內記的資料庫結果有上限
+func TestCourseSnapshotsBounded(t *testing.T) {
+	c := newCourseSEO(courseDist(), func(context.Context, string) (store.CourseMap, *store.CourseMap, error) {
+		return store.CourseMap{}, nil, store.ErrCourseNotFound
+	})
+	for i := 0; i < maxSnapshots*2; i++ {
+		_, _, _ = c.meta(context.Background(), "/courses/x"+strconv.Itoa(i))
+	}
+	if len(c.courses) > maxSnapshots || len(c.known) > maxSnapshots {
+		t.Errorf("記太多了: %d %d", len(c.courses), len(c.known))
 	}
 }

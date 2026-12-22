@@ -1,10 +1,10 @@
 // vite build 之後執行(npm run build):依 src/seo/pages.ts 產生
 //   dist/<路由>/index.html(各頁的 <title>、description、canonical、og:*、JSON-LD)
 //   dist/404.html、dist/sitemap-pages.json(可收錄的頁面清單)、dist/robots.txt
-// 課程相關頁面(src/seo/coursePages.ts)的 index.html 只是留好空位的殼,不含課程內容;單課頁一門課一份(dist/lesson-shells/),
-// 有哪些課由 server 看資料庫;英文課程總覽(/en/courses/<課程>)同樣是空殼。資料庫新增課不用重新 build。另輸出 dist/course-pages.json,
+// 課程相關頁面(主題頁、課程總覽與英文版、單課)不逐頁產生:每種頁面一份留好空位的樣板(dist/course-shells/),
+// 有哪些課、哪些主題、哪些單課全由 server 看資料庫(新增課或主題不用改程式、不用重新 build)。另輸出 dist/course-pages.json(站名與網址),
 // Go server 依它在請求時讀資料庫填入(server/cmd/server/courseseo.go)。
-// /sitemap.xml 由 Go server 即時產生:依資料庫裡每一課的狀態決定課頁收不收(server/cmd/server/sitemap.go)
+// /sitemap.xml 由 Go server 即時產生:課程相關頁面依資料庫(主題發布、每一課的狀態)決定收不收(server/cmd/server/sitemap.go)
 // 讓爬蟲與連結預覽不執行 JS 也看得到每頁的資料。Go server(server/cmd/server/static.go)
 // 依路徑回傳對應的 index.html,找不到就以 404 狀態回傳 404.html。
 //
@@ -35,10 +35,10 @@ try {
 
 // App.tsx、StudioApp.tsx 的路由與 SEO 資料必須一一對應:漏了 SEO 資料的頁面在正式站會變成 404。
 const routePaths = new Set(routes.map((r) => r.path))
-const lessonPaths = seo.LESSON_ROUTES.map((r) => `${r.coursePath}/:lesson`)
-const pagePaths = new Set([...[...seo.PAGES, ...seo.COURSE_PAGES].map((p) => p.path), ...lessonPaths])
-// /courses 只給 /en/courses 用(中文由 server 301 到 /),沒有自己的中文 SEO 資料
-const missing = [...routePaths].filter((p) => !pagePaths.has(p) && p !== '/courses')
+const pagePaths = new Set(seo.PAGES.map((p) => p.path))
+// /courses 只給 /en/courses 用(中文由 server 301 到 /),沒有自己的中文 SEO 資料;
+// /topics/<主題>、/courses/<課程>、/courses/<課程>/<課號> 的 SEO 由 server 看資料庫(courseseo.go),不需要在這裡登記
+const missing = [...routePaths].filter((p) => !pagePaths.has(p) && p !== '/courses' && !seo.isCoursePage(p.replace(/:[a-z]+/g, 'x')))
 const extra = [...pagePaths].filter((p) => !routePaths.has(p))
 if (missing.length || extra.length) {
   if (missing.length) console.error('這些路由在 src/seo/pages.ts、internalPages.ts 沒有 SEO 資料:', missing)
@@ -56,11 +56,8 @@ const write = async (file, content) => {
 for (const page of [...seo.PAGES, ...seo.EN_PAGES, seo.NOT_FOUND]) {
   await write(seo.outputFile(page), seo.renderPage(template, page))
 }
-for (const entry of [...seo.COURSE_PAGES, ...seo.EN_COURSE_PAGES]) {
-  await write(seo.outputFile(entry), seo.renderCourseShell(template, entry))
-}
-for (const route of seo.LESSON_ROUTES) {
-  await write(seo.lessonShellFile(route), seo.renderLessonShell(template, route))
+for (const shell of seo.COURSE_SHELLS) {
+  await write(shell.file, seo.renderCourseShell(template, shell))
 }
 await write('course-pages.json', JSON.stringify(seo.courseManifest()))
 await write('sitemap-pages.json', JSON.stringify(seo.sitemapPages()))
@@ -68,4 +65,4 @@ await write('robots.txt', seo.robotsTxt())
 // 舊網址轉址表:和前端同一份,Go server 讀(server/cmd/server/redirects.go)
 await write('redirects.json', await readFile(join(root, 'src/content/redirects.json'), 'utf8'))
 
-console.log(`seo: ${seo.PAGES.length} 頁 + ${seo.COURSE_PAGES.length} 個課程頁 + ${seo.EN_COURSE_PAGES.length} 個英文課程總覽 + ${seo.LESSON_ROUTES.length} 門課的單課頁樣板(內容由 server 填)+ ${seo.EN_PAGES.length} 個英文頁 + 404.html、course-pages.json、sitemap-pages.json、robots.txt`)
+console.log(`seo: ${seo.PAGES.length} 頁 + ${seo.COURSE_SHELLS.length} 種課程頁樣板(內容與有哪些頁由 server 看資料庫)+ ${seo.EN_PAGES.length} 個英文頁 + 404.html、course-pages.json、sitemap-pages.json、robots.txt`)

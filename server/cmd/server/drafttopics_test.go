@@ -28,15 +28,28 @@ func TestDraftTopicSEOAndSitemap(t *testing.T) {
 	if err := st.UpdateTopic(ctx, "a", m.TopicID, store.TopicPatch{Draft: &draft}); err != nil {
 		t.Fatal(err)
 	}
-	c := &courseSEO{load: st.CourseMapWithEnglish, loadTopic: st.TopicOf, now: time.Now, courses: map[string]*courseSnapshot{},
-		entries: map[string]courseEntry{
-			"/topics/x":    {Path: "/topics/x", Kind: "topic", Topic: m.TopicID},
-			"/courses/web": {Path: "/courses/web", Kind: "overview", Course: "web", CoursePath: "/courses/web"},
-		}}
-	for p := range c.entries {
+	// 主題頁的網址不是 /topics/<id> 的主題本來就沒有這一頁;清掉 path 只留下「未發佈」這一條規則
+	loadTopic := func(ctx context.Context, id string) (store.Topic, error) {
+		t, err := st.TopicOf(ctx, id)
+		t.Path = ""
+		return t, err
+	}
+	c := &courseSEO{load: st.CourseMapWithEnglish, loadTopic: loadTopic, now: time.Now, courses: map[string]*courseSnapshot{}}
+	for _, p := range []string{"/topics/" + m.TopicID, "/courses/web"} {
 		if meta, _, err := c.meta(ctx, p); !errors.Is(err, errNoSuchPage) {
 			t.Errorf("%s: %+v %v", p, meta, err)
 		}
+	}
+	published := false
+	if err := st.UpdateTopic(ctx, "a", m.TopicID, store.TopicPatch{Draft: &published}); err != nil {
+		t.Fatal(err)
+	}
+	c = &courseSEO{load: st.CourseMapWithEnglish, loadTopic: loadTopic, now: time.Now, courses: map[string]*courseSnapshot{}}
+	if _, _, err := c.meta(ctx, "/topics/"+m.TopicID); err != nil {
+		t.Errorf("發佈後主題頁要有: %v", err)
+	}
+	if err := st.UpdateTopic(ctx, "a", m.TopicID, store.TopicPatch{Draft: &draft}); err != nil {
+		t.Fatal(err)
 	}
 	hidden, err := st.DraftPaths(ctx)
 	if err != nil {

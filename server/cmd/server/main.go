@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/tim72117/evoleap/internal/api"
@@ -156,17 +157,26 @@ func main() {
 		english = cachedOpenLessons(st.EnglishCourseIDs, time.Minute)
 	}
 	var draftPaths openLessons // 未發佈主題的網址;沒接資料庫時為 nil
+	var catalog openLessons    // 資料庫裡有哪些主題頁與課程總覽(sitemap 列出);沒接資料庫時為 nil
 	if st := cfg.Store; st != nil {
 		draftPaths = cachedOpenLessons(st.DraftPaths, time.Minute)
+		catalog = cachedOpenLessons(func(ctx context.Context) (map[string]bool, error) { return sitemapCatalog(ctx, st) }, time.Minute)
 	}
 	courses := newCourseSEO(dist, load)
 	if st := cfg.Store; st != nil && courses != nil {
 		courses.loadTopic = st.TopicOf
+		courses.loadTopicCourses = func(ctx context.Context, topicID string) ([]store.ListedCourse, error) {
+			all, err := st.ListCourses(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return slices.DeleteFunc(all, func(c store.ListedCourse) bool { return c.TopicID != topicID }), nil
+		}
 		courses.history = st.LessonURLRedirect
 		courses.historySince = st.LessonURLMovedSince
 	}
 	mux.Handle("GET /api/seo/page", courses.apiHandler())
-	if h := sitemapHandler(dist, open, english, draftPaths); h != nil {
+	if h := sitemapHandlerWithCatalog(dist, open, english, draftPaths, catalog); h != nil {
 		mux.Handle("GET /sitemap.xml", h)
 	}
 	mux.Handle("/", newStaticHandlerWithCourses(dist, access, courses))

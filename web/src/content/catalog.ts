@@ -1,8 +1,8 @@
-// 學員端的課程路由:有哪些課程網址、哪一門課分階段、哪些課有規劃中章節頁。SEO 的課程頁清單(seo/coursePages.ts)也由這裡產生。
+// 學員端的課程路由:需要專屬畫面的課(分階段、專屬單課版面、規劃中章節頁)。SEO 不靠這裡:課程與主題頁有哪些完全由資料庫決定(server/cmd/server/courseseo.go)。
 // 這裡不放任何課程內容(課名、簡介、插圖、階段名稱、單元、每一課、開放與否):一律讀資料庫(courseMap.ts、courseList.ts),
 // 課程相關頁面的搜尋標題與描述由 server 讀同一個資料庫組出來(server/cmd/server/courseseo.go)。
 // 單課路由是參數化的(/courses/<課程>/:lesson,courses/LessonRoute.tsx 照課程地圖找課),所以 CLI 新增的課不用重新部署。
-// 新增一門有課程頁的課:在這裡加一筆(沒有自己頁面的課,例如 AI Agent 中階課,不放這裡)。
+// 新增一門一般的課不用在這裡加:資料庫有就有頁面(courses/routes.tsx 的 dbCourseRoutes 通用路由,版型同 claude-code);只有需要專屬畫面的課才加一筆。
 import { messages } from '../i18n/current'
 
 export interface PlannedChapter {

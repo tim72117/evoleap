@@ -216,10 +216,13 @@ export async function resolvePage(pathname: string): Promise<PageMeta | null> {
 }
 
 /** 這一頁的各語言網址(有英文版的頁才有,含自己;hreflang 與 sitemap 用);沒有就空陣列 */
+const COURSE_OVERVIEW = /^\/courses\/[a-z0-9-]+$/
+
 export function languageAlternates(path: string, lang?: 'en'): { lang: string; path: string }[] {
   // 英文的全部課程 /en/courses 對應中文首頁 /(中文 /courses 由 server 301 到 /)
   const zh = lang === 'en' ? (path === `${EN_PREFIX}/courses` ? '/' : path.slice(EN_PREFIX.length)) : path
-  const en = EN_ALTERNATES.get(zh)
+  // 課程總覽 /courses/<課程>:有沒有英文版看資料庫(server 填 HTML 時沒有就拿掉),這裡一律先給
+  const en = EN_ALTERNATES.get(zh) ?? (COURSE_OVERVIEW.test(zh) ? EN_PREFIX + zh : undefined)
   return en ? [{ lang: 'zh-Hant', path: zh }, { lang: 'en', path: en }, { lang: 'x-default', path: zh }] : []
 }
 

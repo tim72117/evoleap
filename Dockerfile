@@ -34,7 +34,7 @@ ARG VITE_ADSENSE_CLIENT=""
 ENV VITE_ADSENSE_CLIENT=$VITE_ADSENSE_CLIENT
 ARG VITE_ADSENSE_SLOT=""
 ENV VITE_ADSENSE_SLOT=$VITE_ADSENSE_SLOT
-# build 含 scripts/seo.mjs:產生各路由的 HTML(SEO 標籤;課程頁只留空位,server 請求時讀資料庫填)、404.html、course-pages.json、sitemap-pages.json(/sitemap.xml 由後端依資料庫產生)、robots.txt。
+# build 含 scripts/seo.mjs:產生各路由的 HTML(SEO 標籤;課程頁只有每種一份的樣板空位,有哪些頁與內容都由 server 請求時讀資料庫)、404.html、course-pages.json、sitemap-pages.json(/sitemap.xml 由後端依資料庫產生)、robots.txt。
 RUN npm run build
 
 # ---- 階段 2:編譯 Go ----

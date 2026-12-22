@@ -544,6 +544,15 @@ test('L0 第 3 課是互動版:播到響應式的互動點會停下,選手機後
 const LESSON_PAGES = new Set(distSitemapPages().filter((p) => p.lesson).map((p) => p.loc.slice(ORIGIN.length)))
 const PAGES = [
   ...distSitemapPaths().filter((p) => !LESSON_PAGES.has(p)),
+  // 主題頁與課程總覽不在 dist(有哪些頁由資料庫決定):每種挑幾個
+  '/topics/software',
+  '/topics/ai-apps',
+  '/courses/software',
+  '/courses/web',
+  '/courses/launch',
+  '/courses/kids',
+  '/courses/claude-code',
+  '/courses/advanced',
   '/courses/software/intro',
   '/courses/software/2',
   // 規劃中的課

@@ -32,7 +32,7 @@ web/                 前端（React + Vite + TypeScript）
       docs/            Markdown 文件頁 /docs/*（即時教學畫面規格）；文件列表在總覽頁 /studio#docs
       materials/       工具總覽 /materials、封面設計與裁切工具 /materials/*
     record/          宣傳影片錄影掛鉤頁 /record（無介面；?record=1 只顯示舞台並提供 window.__promo，給 scripts/record-live.mjs 用；只有管理員能開）與宣傳片專用演員 record/actors/、PromoPlayer.tsx
-  scripts/seo.mjs    build 後產生各頁 HTML（課程頁只留空位）、course-pages.json、sitemap-pages.json（可收錄的頁面清單）、robots.txt
+  scripts/seo.mjs    build 後產生各頁 HTML（課程頁只有樣板空位）、course-pages.json、sitemap-pages.json（可收錄的頁面清單）、robots.txt
   scripts/voice.mjs  npm run voice：用 Gemini TTS 產生旁白語音，上傳到 GCS gs://shuttle-voice（見 src/live/README.md「旁白語音」）
   scripts/record-live.mjs  npm run record:live -- tech-news/xxx.json：把即時教學畫面的宣傳影片腳本（資料庫的 tech-news/，科技新知課程）逐格錄成 1080p mp4 與 .srt，有旁白語音時混入音軌，輸出到 recordings/promo/（--from/--to 毫秒只錄一段）
   scripts/mix.mjs    npm run mix：把連續的旁白依時間軸合成章節音軌（手機播放不斷續），--publish 上傳到 gs://shuttle-voice/mix/
@@ -154,10 +154,10 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 
 ## SEO
 
-- 課程相關頁面（主題頁 `/topics/*`、全部課程 `/courses`、課程總覽、單課、規劃中章節；中文）：`<title>`、description、noindex、JSON-LD 在請求時讀資料庫組出來，組法只在 `server/cmd/server/courseseo.go`。build 只輸出固定網址清單與單課網址樣式 `dist/course-pages.json`（來源 `web/src/seo/coursePages.ts`）和留好空位的 HTML（單課頁一門課一份 `dist/lesson-shells/`），不含課程內容，也沒有備援：資料庫讀不到或沒接資料庫回 503 + `Retry-After`，資料庫沒有這個主題、這門課或這一課回 404。每門課在程序內記 1 分鐘，過期後讀不到就回 503，不用舊資料。只用公開的課程地圖（草稿當成規劃中）。瀏覽器端換頁讀 `GET /api/seo/page?path=/courses/...` 拿同一份。規劃中章節（進階課）的名稱讀資料庫的單元；網址清單（單元 1–4）仍寫在前端 `content/catalog.ts`，新增單元要改前端。本機 `go run`（內嵌的佔位 build）沒有清單，要加 `-dist ../web/dist` 才看得到。
+- 課程相關頁面（主題頁 `/topics/<主題>`、課程總覽 `/courses/<課程>`、英文總覽 `/en/courses/<課程>`、單課 `/courses/<課程>/<課號>`、規劃中章節 `/courses/<課程>/topic-<單元>`）：**有哪些頁、`<title>`、description、noindex、JSON-LD 全部在請求時讀資料庫決定**，組法只在 `server/cmd/server/courseseo.go`。新增一門課或一個主題只要寫資料庫（發布主題後立即有頁面、進 sitemap），不用改程式、不用重新 build 或部署。build 只輸出站名網址 `dist/course-pages.json` 和每種頁面一份留好空位的 HTML 樣板（`dist/course-shells/`：topic、overview、overview-en、lesson），不含課程內容，也沒有備援：資料庫讀不到或沒接資料庫回 503 + `Retry-After`；資料庫沒有這個主題、這門課或這一課、課沒有主題、所屬主題未發布，一律回 404。讀資料庫的結果在程序內記 1 分鐘（有數量上限），過期後讀不到就回 503，不用舊資料。只用公開的課程地圖（草稿當成規劃中）。瀏覽器端換頁讀 `GET /api/seo/page?path=/courses/...` 拿同一份。少數課程的例外（單課頁版型 staged／kids／launch、sitemap 優先度）寫在 `courseseo.go` 的 `courseTraitsByID`，沒列的課用預設（版型 topic）。前端對應：`/topics/:topic`、`/courses/:course`、`/courses/:course/:lesson` 的通用路由讀資料庫畫面（`courses/routes.tsx` 的 `dbCourseRoutes`，版型同 Claude Code 工作術的單課頁）；`content/catalog.ts` 只留需要專屬畫面的課。規劃中章節（進階課）的路由仍在前端 `content/catalog.ts`。本機 `go run`（內嵌的佔位 build）沒有清單，要加 `-dist ../web/dist` 才看得到。
 - 英文版的課程總覽 `/en/courses/<課程>` 同樣在請求時讀資料庫（譯文），有沒有英文版也看資料庫，見上方「英文網址」。
 - 其他頁面的唯一來源：`web/src/seo/pages.ts`（公開頁）、`web/src/seo/internalPages.ts`（內部頁）。文章從 `src/studio/articles/registry.ts`／`src/studio/docs/registry.ts` 自動推導；新增其他頁面時在 `PAGES` 加一筆（漏了 build 會失敗並列出缺少的路由）。
-- `npm run build` 最後一步 `node scripts/seo.mjs`：產生 `dist/<路由>/index.html`（title、description、canonical、og:*、twitter:*、JSON-LD；課程相關頁面只留空位）、`dist/404.html`、`course-pages.json`、`sitemap-pages.json`（可收錄的頁面清單；單課頁只列哪些課要由 server 依資料庫展開）、`robots.txt`。`/sitemap.xml` 由 Go server 依資料庫每一課的狀態即時產生（只收錄已開放、且單元沒有先不公開的課，`server/cmd/server/sitemap.go`），開發時沒有；`/robots.txt` 開發時由 Vite 即時產生。
+- `npm run build` 最後一步 `node scripts/seo.mjs`：產生 `dist/<路由>/index.html`（title、description、canonical、og:*、twitter:*、JSON-LD；課程相關頁面只留空位）、`dist/404.html`、`course-pages.json`、`sitemap-pages.json`（可收錄的靜態頁面清單；課程相關頁面不在其中，由 server 依資料庫產生）、`robots.txt`。`/sitemap.xml` 由 Go server 即時產生：靜態頁加上依資料庫列出的主題頁、課程總覽（含英文版）與單課（只收錄已發布主題、已開放、且單元沒有先不公開的課，`server/cmd/server/sitemap.go`），開發時沒有；`/robots.txt` 開發時由 Vite 即時產生。
 - 公開頁：`/`、`/topics/*`（做出自己的軟體、AI 互動軟體、兒童課）、`/courses`、`/courses/*`、`/privacy`、`/terms`、`/refund`。內部頁 `/docs*`、`/studio*`、`/materials*`、`/record` 與 `/login`：noindex（meta + `X-Robots-Tag`）、不列入 sitemap。
 - Go server（`server/cmd/server/static.go`）：頁面回傳對應的 HTML（`Cache-Control: no-cache` + ETag），未知路由回 404 + `404.html`，結尾斜線 301 到不帶斜線的網址，舊網址照轉址表 `web/src/content/redirects.json`（前端同一份；301、410，改課號的單課網址另查資料庫紀錄，見 `server/cmd/server/redirects.go`）；`/assets/*` 一年 immutable 快取。
 - 預設分享圖 `web/public/og-default.png`（1200×630），原始檔 `web/scripts/og-image.html`。

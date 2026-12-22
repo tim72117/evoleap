@@ -3,10 +3,8 @@ import { routes } from '../App'
 import { allInternalRoutes } from '../studio/StudioApp'
 import { isInternalPath } from '../site/internalPaths'
 import { SITE_ORIGIN } from '../site/siteInfo'
-import { COURSES, courseMapId, coursePath } from '../content/catalog'
-import { fixtureCourse as seedCourse } from '../test/courseFixture'
 import { hasEnglishPage, localeTarget } from '../i18n/locale'
-import { COURSE_PAGES, courseManifest, EN_COURSE_PAGES, EN_PAGES, LESSON_ROUTES, PAGES, renderCourseShell, renderLessonShell, robotsTxt, sitemapPages } from './build'
+import { COURSE_SHELLS, courseManifest, EN_PAGES, PAGES, renderCourseShell, robotsTxt, sitemapPages } from './build'
 import { isCoursePage } from './coursePages'
 import { COURSE_LIST } from '../content/topics'
 import { findInternalPage } from './internalPages'
@@ -15,69 +13,49 @@ import { absoluteUrl, findPage, headTags, NOT_FOUND, PAGES as PUBLIC_PAGES, reso
 const indexable = PAGES.filter((p) => !p.noindex)
 const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/record', '/login', '/admin', '/member', '/connect', '/practice']
 const isInternal = (path: string) => INTERNAL_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))
-const coursePage = (path: string) => COURSE_PAGES.find((p) => p.path === path)!
+const shell = (kind: (typeof COURSE_SHELLS)[number]['kind']) => renderCourseShell('<html lang="zh-Hant"><head><title>x</title></head></html>', COURSE_SHELLS.find((s) => s.kind === kind)!)
 
-describe('課程相關頁面(內容由 server 讀資料庫填,server/cmd/server/courseseo.go)', () => {
-  it('主題頁與全部課程也由 server 讀資料庫:清單只寫讀哪個主題、列哪些課與網址', () => {
-    expect(coursePage('/topics/software')).toMatchObject({ kind: 'topic', topic: 'software', items: [{ course: 'software', path: '/courses/software' }], sitemapPriority: 0.9 })
-    const aiApps = coursePage('/topics/ai-apps')
-    expect(aiApps.items!.map((i) => i.path)).toEqual(['/courses/onagent', '/topics/ai-apps', '/courses/advanced'])
-    // AI Agent 中階課沒有自己的頁面:課程資訊併進主題頁的結構化資料
-    expect(aiApps.courseLd!.course).toBe('ai-agent')
-    // 中文全部課程搬到首頁 /(靜態頁),/courses 由 server 301,不再有 COURSE_PAGES 條目
-    expect(COURSE_PAGES.some((p) => p.path === '/courses')).toBe(false)
+describe('課程相關頁面(有哪些頁、內容都由 server 讀資料庫填,server/cmd/server/courseseo.go)', () => {
+  it('沒有課程或主題清單:build 只輸出站名網址,新增課、主題不用改這裡', () => {
+    expect(courseManifest()).toEqual({ site: expect.any(String), origin: SITE_ORIGIN, courseList: { name: COURSE_LIST.name, path: COURSE_LIST.path } })
     const home = PAGES.find((p) => p.path === '/')!
     expect(home.description).toBe(COURSE_LIST.description)
     expect(home.description!.length).toBeLessThanOrEqual(160)
-    expect(PAGES.some((p) => p.path.startsWith('/courses/ai-agent'))).toBe(false)
-    expect(sitemapPages()).toContainEqual({ loc: absoluteUrl('/topics/software'), priority: 0.9 })
-    expect(isCoursePage('/topics/ai-apps')).toBe(true)
+    // 靜態頁裡沒有課程、主題頁(它們不在 PAGES、不進 sitemap-pages.json,由 server 依資料庫列)
+    expect(PAGES.filter((p) => /^\/(courses|topics)\/[^/]+/.test(p.path))).toEqual([])
+    expect(sitemapPages().filter((p) => /\/(courses|topics)\/[^/]+/.test(p.loc))).toEqual([])
   })
 
-  it('不在靜態的 PAGES 裡,網址不重複', () => {
-    const paths = COURSE_PAGES.map((p) => p.path)
-    expect(new Set(paths).size).toBe(paths.length)
-    expect(PAGES.filter((p) => paths.includes(p.path))).toEqual([])
+  it('任何課程網址的形狀都算課程頁(存不存在由 server 看資料庫);不像課程網址的不算', () => {
+    const yes = ['/topics/software', '/topics/tech-news', '/courses/web', '/courses/tech-news', '/courses/tech-news/1-2', '/courses/software/intro', '/en/courses/web', '/courses/advanced/topic-1']
+    expect(yes.filter((p) => !isCoursePage(p))).toEqual([])
+    const no = ['/', '/courses', '/en/courses', '/topics', '/courses/web/a/b', '/courses/web/x.png', '/en/courses/web/1-3', '/courses/Web', '/topics/x/y', '/privacy']
+    expect(no.filter(isCoursePage)).toEqual([])
   })
 
-  it('每門課有總覽頁;可以上的課各有一筆單課頁樣板,不列課號', () => {
-    for (const c of COURSES) expect(coursePage(coursePath(c))).toMatchObject({ kind: 'overview', course: courseMapId(c), coursePath: coursePath(c) })
-    expect(LESSON_ROUTES.map((r) => [r.course, r.coursePath, r.style])).toEqual([
-      ['software', '/courses/software', 'staged'],
-      ['web', '/courses/web', 'topic'],
-      ['launch', '/courses/launch', 'launch'],
-      ['kids', '/courses/kids', 'kids'],
-      ['claude-code', '/courses/claude-code', 'topic'],
-      ['print3d', '/courses/print3d', 'topic'],
-      ['onagent', '/courses/onagent', 'topic'],
-      ['profit', '/courses/profit', 'topic'],
-    ])
-    // 任何單課網址都算課程頁(有沒有這一課由 server 看資料庫);規劃中的進階課沒有單課頁
-    expect(['/courses/web/0-1', '/courses/launch/99-9', '/courses/software/intro'].filter((p) => !isCoursePage(p))).toEqual([])
-    expect(['/courses/advanced/nope', '/courses/nope/1', '/courses/web/a/b', '/courses/web/x.png'].filter(isCoursePage)).toEqual([])
+  it('單課頁的 HTML 樣板:canonical、og:url 與 og:type 留著空位', () => {
+    const lesson = shell('lesson')
+    expect(lesson).toContain('rel="canonical" href="https://evoleap.io%SEO_PATH%"')
+    expect(lesson).toContain('content="%SEO_OGTYPE%"')
+    expect(lesson).toContain('%SEO_TITLE%')
+    expect(lesson).not.toContain('hreflang')
   })
 
-  it('單課頁的 HTML 樣板:canonical 與 og:url 留著網址空位', () => {
-    const shell = renderLessonShell('<head><title>x</title></head>', LESSON_ROUTES[0])
-    expect(shell).toContain(`rel="canonical" href="${absoluteUrl('/courses/software')}/%SEO_SLUG%"`)
-    expect(shell).toContain('%SEO_TITLE%')
-    expect(shell).toContain('content="article"')
-  })
-
-  it('舊網址與 AI Agent 中階課沒有頁面', () => {
-    expect(COURSE_PAGES.filter((p) => /^\/courses\/(tools|ai-tools|vibe-coding|ai-agent)(\/|$)/.test(p.path))).toEqual([])
-  })
-
-  it('HTML 只留空位,不寫任何課程內容;固定的標籤(canonical、hreflang)照常', () => {
-    const shell = renderCourseShell('<html lang="zh-Hant"><head><title>x</title></head></html>', coursePage('/courses/web'))
-    expect(shell).toContain('<title>%SEO_TITLE%</title>')
-    expect(shell).toMatch(/<meta name="description" content="%SEO_DESCRIPTION%" data-seo><!--seo:robots-->/)
-    expect(shell).toContain('<!--seo:jsonld--></head>')
-    expect(shell).toContain(`rel="canonical" href="${absoluteUrl('/courses/web')}"`)
-    expect(shell).toContain(`href="${absoluteUrl('/en/courses/web')}"`)
-    expect(shell).not.toContain('ld+json')
-    expect(shell).not.toContain(seedCourse('web').title)
-    expect(courseManifest().pages).toEqual([...COURSE_PAGES, ...EN_COURSE_PAGES])
+  it('HTML 只留空位,不寫任何課程內容;課程總覽樣板有中英文 hreflang', () => {
+    const overview = shell('overview')
+    expect(overview).toContain('<title>%SEO_TITLE%</title>')
+    expect(overview).toMatch(/<meta name="description" content="%SEO_DESCRIPTION%" data-seo><!--seo:robots-->/)
+    expect(overview).toContain('<!--seo:jsonld--></head>')
+    expect(overview).toContain(`rel="canonical" href="${SITE_ORIGIN}%SEO_PATH%"`)
+    expect(overview).toContain(`hreflang="en" href="${SITE_ORIGIN}/en%SEO_PATH%"`)
+    expect(overview).toContain(`hreflang="x-default" href="${SITE_ORIGIN}%SEO_PATH%"`)
+    expect(overview).not.toContain('ld+json')
+    // 主題頁沒有英文版
+    expect(shell('topic')).not.toContain('hreflang')
+    const en = shell('overview-en')
+    expect(en).toContain('<html lang="en">')
+    expect(en).toContain(`rel="canonical" href="${SITE_ORIGIN}/en%SEO_PATH%"`)
+    expect(en).toContain(`hreflang="zh-Hant" href="${SITE_ORIGIN}%SEO_PATH%"`)
   })
 
   it('換頁時向 server 讀:沒有這一頁是 NOT_FOUND,讀不到是 null,/en 的單課頁 noindex', async () => {
@@ -198,18 +176,11 @@ describe('URL helpers', () => {
 describe('sitemap 頁面清單(sitemap-pages.json)', () => {
   const pages = sitemapPages()
 
-  it('只有可收錄的頁面:不含 noindex 與內部頁,網址不重複', () => {
-    const fixed = pages.filter((p) => !p.lessonsOf)
-    expect(fixed.map((p) => p.loc)).toEqual([...PAGES, ...COURSE_PAGES, ...EN_PAGES, ...EN_COURSE_PAGES].filter((p) => !p.noindex).map((p) => absoluteUrl(p.path)))
-    expect(new Set(fixed.map((p) => p.loc)).size).toBe(fixed.length)
+  it('只有可收錄的靜態頁面:不含 noindex 與內部頁,網址不重複;課程相關頁面由 server 依資料庫列', () => {
+    expect(pages.map((p) => p.loc)).toEqual([...PAGES, ...EN_PAGES].filter((p) => !p.noindex).map((p) => absoluteUrl(p.path)))
+    expect(new Set(pages.map((p) => p.loc)).size).toBe(pages.length)
     for (const p of pages) expect(isInternal(new URL(p.loc).pathname), p.loc).toBe(false)
-  })
-
-  it('單課頁不逐課列出:一門課一筆,由 server 依資料庫展開(開放、且單元沒有先不公開)', () => {
-    expect(pages.filter((p) => p.lessonsOf).map((p) => p.lessonsOf!.course)).toEqual(LESSON_ROUTES.filter((r) => !r.noindex).map((r) => r.course))
-    expect(pages).toContainEqual({ loc: absoluteUrl('/courses/software'), lessonsOf: { course: 'software', staged: true } })
-    expect(pages).toContainEqual({ loc: absoluteUrl('/courses/launch'), priority: 0.2, lessonsOf: { course: 'launch' } })
-    expect(pages).toContainEqual(expect.objectContaining({ loc: absoluteUrl('/courses/kids'), priority: 0.8 }))
+    expect(pages.some((p) => p.lessonsOf || p.lesson)).toBe(false)
   })
 
   it('priorities are within 0–1', () => {
@@ -232,7 +203,9 @@ describe('robots.txt', () => {
 
 describe('routes ↔ PAGES', () => {
   const routePaths = [...routes, ...allInternalRoutes].map((r) => r.path)
-  const pagePaths = [...[...PAGES, ...COURSE_PAGES].map((p) => p.path), ...LESSON_ROUTES.map((r) => `${r.coursePath}/:lesson`)]
+  const pagePaths = PAGES.map((p) => p.path)
+  // 主題頁、課程總覽、單課的 SEO 由 server 看資料庫,不需要 PAGES 條目
+  const courseRoute = (p: string) => isCoursePage(p.replace(/:[a-z]+/g, 'x'))
 
   it('route paths are unique', () => {
     expect(routePaths.filter((p, i) => routePaths.indexOf(p) !== i)).toEqual([])
@@ -241,7 +214,7 @@ describe('routes ↔ PAGES', () => {
   it('every route has a PAGES entry', () => {
     // /courses 只給 /en/courses 用(中文由 server 301 到 /),不需要 PAGES 條目
     const REDIRECT_ONLY = ['/courses']
-    expect(routePaths.filter((p) => !pagePaths.includes(p) && !REDIRECT_ONLY.includes(p))).toEqual([])
+    expect(routePaths.filter((p) => !pagePaths.includes(p) && !REDIRECT_ONLY.includes(p) && !courseRoute(p))).toEqual([])
   })
 
   it('every PAGES entry has a route', () => {
@@ -252,12 +225,11 @@ describe('routes ↔ PAGES', () => {
 describe('英文版(/en/...)', () => {
   const en = sitemapPages().filter((p) => p.loc.startsWith(absoluteUrl('/en/')))
 
-  const enAll = [...EN_PAGES, ...EN_COURSE_PAGES.map((p) => ({ path: p.path, lang: p.lang, title: 't', description: 'd' }))]
+  const enAll = [...EN_PAGES, { path: '/en/courses/web', lang: 'en' as const, title: 't', description: 'd' }]
   const alternates = (p: Parameters<typeof headTags>[0]) => headTags(p).filter((t) => t.tag === 'link' && t.attrs.rel === 'alternate')
 
   it('課程清單與每門課的總覽有英文頁,各自有 canonical 與 hreflang(中文頁與英文頁互相指)', () => {
     expect(en.map((p) => p.loc)).toContain(absoluteUrl('/en/courses'))
-    expect(en.map((p) => p.loc)).toContain(absoluteUrl('/en/courses/web'))
     for (const p of enAll) expect(alternates(p).map((t) => t.attrs.hreflang), p.path).toEqual(['zh-Hant', 'en', 'x-default'])
     // 中文首頁(全部課程)與 /en/courses 互相指,x-default 指中文首頁
     const hrefs = (p: Parameters<typeof headTags>[0]) => Object.fromEntries(alternates(p).map((t) => [t.attrs.hreflang, t.attrs.href]))
@@ -271,13 +243,10 @@ describe('英文版(/en/...)', () => {
   })
 
   it('英文課程總覽不寫任何課程內容:只留空位,哪一課有英文版由 server 看資料庫', () => {
-    const entry = EN_COURSE_PAGES.find((p) => p.path === '/en/courses/web')!
-    const shell = renderCourseShell('<html lang="zh-Hant"><head><title>x</title></head></html>', entry)
-    expect(shell).toContain('<html lang="en">')
-    expect(shell).toContain('<title>%SEO_TITLE%</title>')
-    expect(shell).toContain(`rel="canonical" href="${absoluteUrl('/en/courses/web')}"`)
-    expect(en).toContainEqual(expect.objectContaining({ loc: absoluteUrl('/en/courses/web'), english: 'web', englishOnly: true }))
-    expect(sitemapPages()).toContainEqual(expect.objectContaining({ loc: absoluteUrl('/courses/web'), english: 'web' }))
+    const html = shell('overview-en')
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('<title>%SEO_TITLE%</title>')
+    expect(html).toContain(`rel="canonical" href="${absoluteUrl('/en')}%SEO_PATH%"`)
   })
 
   it('沒有英文版的 /en/... 頁用中文頁的資料並 noindex;英文頁不在中文路由裡', () => {

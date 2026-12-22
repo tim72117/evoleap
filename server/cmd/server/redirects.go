@@ -160,7 +160,10 @@ func resolveRedirect(ctx context.Context, t redirectTable, courses *courseSEO, n
 		case err == nil:
 			return res, false, nil
 		case !errors.Is(err, errNoSuchPage):
-			return res, false, err
+			// 資料庫讀不到:確定有這門課的才等資料庫;其他的往下照表處理
+			if courses.knownLesson(base) {
+				return res, false, err
+			}
 		}
 	}
 	target, frag := base, ""
@@ -191,7 +194,7 @@ func resolveRedirect(ctx context.Context, t redirectTable, courses *courseSEO, n
 	switch {
 	case err != nil:
 		// 舊網址本身不是單課網址:先照表暫時轉過去,不必等資料庫
-		if matched && courses.lessonShell(base) == nil {
+		if matched && !courses.knownLesson(base) {
 			log.Printf("查舊網址 %s 失敗,暫時照轉址表:%v", name, err)
 			return redirectResult{status: http.StatusFound, to: localize(target, to), maxAge: noStore}, true, nil
 		}
