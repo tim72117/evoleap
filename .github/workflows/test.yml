@@ -107,9 +107,15 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps chromium
 
-      - name: E2E tests, shard ${{ matrix.shard }}/${{ env.SHARD_COUNT }} (production build served by Go)
+      # 慢測試(標題帶 @slow,每項 20~45 秒)和其他測試各自分片:它們在檔案裡相鄰,一起切會全擠進同一兩份
+      - name: E2E slow tests, shard ${{ matrix.shard }}/${{ env.SHARD_COUNT }} (production build served by Go)
         working-directory: web
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ env.SHARD_COUNT }}
+        run: npm run test:e2e -- --grep @slow --pass-with-no-tests --shard=${{ matrix.shard }}/${{ env.SHARD_COUNT }}
+
+      - name: E2E tests, shard ${{ matrix.shard }}/${{ env.SHARD_COUNT }} (production build served by Go)
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:e2e -- --grep-invert @slow --shard=${{ matrix.shard }}/${{ env.SHARD_COUNT }}
 
       - name: Upload Playwright report on failure
         if: failure()

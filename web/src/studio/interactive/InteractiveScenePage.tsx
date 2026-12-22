@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { Aspect } from '../../live/types'
 import { isAiActor } from '../../live/aiActors'
 import { narrationClips } from '../../live/mixPlan'
+import { voiceLevelAt } from '../../live/voiceLevel'
 import { loadMix, loadScript, loadVoice, type ScriptMix, type ScriptVoice } from '../../live/scripts'
 import { ScriptError } from '../../live/ScriptError'
 import { mountShell, type ProgressStore, type Shell } from '../../live/shell'
@@ -25,7 +26,7 @@ import { usePlayMode } from './usePlayMode'
 import { ResumeButton } from '../../courses/ResumeButton'
 import { chaptersOfPlan, type DemoPlan, type DemoTail } from './demoEngine'
 import type { ScriptStep } from '../../live/types'
-import { checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
+import { checkDemoActions, demoSpeakerLines, demoSpeech, withDemoTimeline } from './demoTimeline'
 import { captionAt, captionChars, splitTimedCaption } from './captionSplit'
 import { answersOnActor, expandAnswers, momentsOf, withDemosDone, withoutAnswer, type Answer, type Answers, type Moment } from './scene'
 import { useAutoAspect } from '../../site/useAutoAspect'
@@ -257,6 +258,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   /** 互動中:旁白與進度條照跑,但舞台不依時間軸重畫(腳本不執行) */
   const frozenRef = useRef(false)
   const durationRef = useRef(0)
+  const voiceAtRef = useRef<((ms: number) => number | null) | undefined>(undefined)
   const stageRenderRef = useRef<((ms: number) => void) | null>(null)
   /** autoStart:已經試著自動播放、還不確定有沒有被瀏覽器擋下(這段期間的第一次點擊用來開始播) */
   const awaitingGesture = useRef(false)
@@ -447,6 +449,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       if (interaction === 'static' && Object.values(script.cast).some((c) => ACTORS[c.actor]?.selfPress)) stageEl.dataset.pressable = '1'
       await stage.load(timed.script, {
         voice: voice?.durations,
+        levels: voice?.levels,
         aspect,
       })
       // 演員在舞台載入時才下載:載好後才能照示範清單套一遍,動作或順序寫錯在這裡就報出來
@@ -462,6 +465,11 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       const demoCaptions = speech.flatMap((s) => s.captions)
       stageRenderRef.current = stage.renderAt
       durationRef.current = stage.duration
+      // 呼吸燈只跟角色台詞的音量(旁白不算):主舞台自己的台詞 + 示範裡的台詞
+      const demoLines = Object.entries(timed.plans).flatMap(([id, plan]) => demoSpeakerLines(plan, momentAt[id]))
+      stage.setExtraVoice(demoLines)
+      const allLines = [...stage.speakerLines, ...demoLines].sort((a, b) => a.at - b.at)
+      voiceAtRef.current = voice?.levels ? (ms: number) => voiceLevelAt(allLines, voice!.durations, voice!.levels, ms) : undefined
       const clips = narrationClips(spoken, voice, mix)
       shell.update({
         duration: stage.duration,
@@ -710,7 +718,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   /** 播完:播放鈕換成重播 */
   const replay = !!now.ended && !now.playing
   const demoPlan = current && timeline.demos?.[current.id]
-  const demo = demoPlan ? { plan: demoPlan, at: timeline.momentAt[current.id], tail: timeline.tails?.[current.id], shell: actorShell } : null
+  const demo = demoPlan ? { plan: demoPlan, at: timeline.momentAt[current.id], tail: timeline.tails?.[current.id], shell: actorShell, voiceAt: voiceAtRef.current } : null
   // 示範之後的測驗:靜態演員要從示範做完的樣子開始
   const actorScript = useMemo(() => (loaded && current && !current.demo ? withDemosDone(loaded, moments, timeline.demos, current.id) : loaded), [loaded, current, moments, timeline.demos])
   // 自動示範要等開場旁白:倒回開頭(又變成要等)或放行時重新掛一次演員,示範從頭演;學員自己操作過就不再重掛
@@ -843,7 +851,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const keptStage = keeps && loaded && instances(keptRef.current.keep).map(({ key, moment: m, review }) => {
     const parked = m.id !== current?.id || key !== keptRef.current.keep.active || restore !== undefined
     // 回報給播放頁的(繼續選項、動手、沙盒、提示)只有畫面上那一個給
-    return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={actorShell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
+    return <StaticActor key={key} review={review} keepAlive parked={parked} gone={() => keptRef.current.keep.active !== key} sandbox={parked ? undefined : linked} shell={actorShell} onPress={() => (pressed.current = m.id)} onTouch={() => setTouchedAt(m.id)} onDock={parked ? undefined : setDock} script={loaded} answers={answers} moment={m} interactive={answersOnActor(m)} matchVideo={autoStart} holdAuto={holdAuto} demo={{ plan: timeline.demos![m.id], at: timeline.momentAt[m.id], tail: timeline.tails?.[m.id], shell: () => ctrl.current?.shell, voiceAt: voiceAtRef.current }} handsFree={handsFree} headRef={momentHeadRef} hint={!parked && !!m.keep} hintSlot={undefined} onAnswer={(a) => answer(m, a)} />
   })
   // 標題列(含主題圖示)的下緣:桌機與平板的舞台上緣讓到它下面(--head-bottom,flatStage.css 與 .staticLayer 讀),
   // 不管圖示或標題列多高都不會蓋住舞台頂端的操作。手機直拿(≤600px)標題列自己一排,維持原本的位置

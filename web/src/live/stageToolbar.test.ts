@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_LAYOUT, layoutAt, type LayoutSpec } from './stageLayout'
-import { checkToolSpec, dockedIn, paneOf, paneOfStep, panePress, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, toolPressName, TOOL_ICON_NAMES, type ToolItem, type ToolState } from './stageToolbar'
+import { atBase, checkToolSpec, dockedIn, toolButtonLook, paneOf, paneOfStep, panePress, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, toolPressName, TOOL_ICON_NAMES, type ToolItem, type ToolState } from './stageToolbar'
 
 const ai = { label: '交給 AI', icon: 'spark', press: 'af:open' }
 
@@ -304,5 +304,40 @@ describe('paneOfStep', () => {
     expect(paneOfStep({ env: 'files' })).toBe('files')
     expect(paneOfStep({ run: 'x' })).toBeUndefined()
     expect(paneOfStep(null)).toBeUndefined()
+  })
+})
+
+describe('停靠判定:版位 = 停靠、矩形/panel/沒排位 = 浮動', () => {
+  it('dock/rail/overlay/full 停靠;panel、x/y/w/h 矩形、沒排位浮動', () => {
+    for (const slot of ['dock', 'rail', 'overlay', 'full']) expect(dockedIn({ ed: { slot } }, 'ed', true)).toBe(true)
+    expect(dockedIn({ ed: { slot: 'panel' } }, 'ed', true)).toBe(false)
+    expect(dockedIn({ ed: { x: 10, y: 10, w: 100, h: 100 } } as never, 'ed', true)).toBe(false)
+    expect(dockedIn({}, 'ed', true)).toBe(false)
+  })
+  it('base:整位演員排在 base 且看得到才算(他的某一層排 base 不算)', () => {
+    expect(atBase({ ed: { slot: 'base' } }, 'ed', true)).toBe(true)
+    expect(atBase({ ed: { slot: 'base' } }, 'ed', false)).toBe(false)
+    expect(atBase({ 'ed:main': { slot: 'base' } }, 'ed', true)).toBe(false)
+    expect(atBase({}, 'ed', true)).toBe(false)
+  })
+  it('同一份排位同樣結果(純函式,浮動 → 停靠 → 浮動)', () => {
+    const f = { ed: { x: 1, y: 1, w: 9, h: 9 } } as never
+    const d = { ed: { slot: 'base' } }
+    expect([atBase(f, 'ed', true), atBase(d, 'ed', true), atBase(f, 'ed', true)]).toEqual([false, true, false])
+  })
+})
+
+describe('toolButtonLook:優先順序 docked > open > attend,停靠有非顏色線索', () => {
+  it('狀態與線索', () => {
+    expect(toolButtonLook('Claude', { docked: true, open: true, attend: true }, false)).toEqual({ state: 'docked', title: '停靠中', ariaLabel: 'Claude(停靠中)' })
+    expect(toolButtonLook('Claude', { docked: true, open: true, attend: false }, true).title).toContain('主畫面')
+    expect(toolButtonLook('Claude', { docked: false, open: true, attend: true }, false)).toMatchObject({ state: 'open', title: '', ariaLabel: 'Claude' })
+    expect(toolButtonLook('Claude', { docked: false, open: false, attend: true }, false).state).toBe('attend')
+    expect(toolButtonLook('Claude', { docked: false, open: false, attend: false }, false).state).toBe('idle')
+  })
+  it('停靠一定算開著、不呼吸', () => {
+    const it0 = { id: 'ed', key: 'ed', label: 'E', icon: 'box', bar: true, when: '.x' } as never
+    const b = toolbarModel([it0], { mode: true, shown: () => true, state: () => null, placed: () => false, docked: () => true, seen: () => true }).buttons[0]
+    expect(b).toMatchObject({ docked: true, open: true, attend: false })
   })
 })

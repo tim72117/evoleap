@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowPress, classifyPress, overlayStillValid, scriptHereMarks, scriptRunning, shouldSkipPointer } from './pressClass'
+import { allowPress, classifyPress, overlayStillValid, pressActorOf, scriptHereMarks, scriptRunning, shouldSkipPointer } from './pressClass'
 import { initialState, reduce, type Area } from './playMode'
 
 // 通用性測試:用假的分類宣告與假的區間,不引用任何一支課或演員。
@@ -132,5 +132,15 @@ describe('舞台游標跳過', () => {
   it('不是「打開」的點擊:照演', () => {
     expect(shouldSkipPointer(undefined, true)).toBe(false)
     expect(shouldSkipPointer(false, true)).toBe(false)
+  })
+})
+
+describe('pressActorOf:工具列按鈕用自己演員的分類', () => {
+  const el = (cast: string | null) => ({ closest: () => (cast === null ? null : { getAttribute: () => cast }) })
+  it('包在 .slot[data-cast] 裡 → 那位演員(AI 鈕 af:open 是 view,不會被靜態層演員的 advance 鎖成停用外觀)', () => {
+    expect(pressActorOf(el('as'), 'meet')).toBe('as')
+  })
+  it('沒有 data-cast → 靜態層自己的演員', () => {
+    expect(pressActorOf(el(null), 'meet')).toBe('meet')
   })
 })

@@ -17,6 +17,11 @@ export function classifyPress(declared: PressClassOf | undefined, name: string):
   }
 }
 
+/** 這個 data-t 元素該用哪位演員的分類:舞台工具列按鈕包在 .slot[data-cast=該演員]裡,算那位演員的(例如 AI 鈕 af:open 是 view),不是靜態層自己的演員;其他元素用靜態層演員 */
+export function pressActorOf(el: { closest(sel: string): { getAttribute(n: string): string | null } | null }, own: string): string {
+  return el.closest('[data-cast]')?.getAttribute('data-cast') || own
+}
+
 /** 腳本正在跑 = 播放中而且舞台沒有凍結(互動中舞台不跑腳本,旁白可以在播) */
 export function scriptRunning(s: { playing: boolean; phase?: string; frozen?: boolean }): boolean {
   return s.playing && !s.frozen && s.phase !== 'interacting'

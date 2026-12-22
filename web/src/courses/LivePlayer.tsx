@@ -100,7 +100,7 @@ export const LivePlayer = forwardRef<PlayerHandle, Props>(function LivePlayer({ 
       .then(async ([data, voice, mix]) => {
         await document.fonts.ready
         if (cancelled) return
-        await stage.load(data, { voice: voice?.durations, aspect })
+        await stage.load(data, { voice: voice?.durations, levels: voice?.levels, aspect })
         if (cancelled) return
         const caps = stage.captions
         const posterChapter = poster && stage.chapters.find((c) => c.label === poster.chapter)

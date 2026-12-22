@@ -208,9 +208,22 @@ export function atBase(place: Record<string, { slot?: string; show?: boolean } |
   return place[id]?.slot === 'base' && (place[id]?.show ?? shown)
 }
 
-/** 排位表裡這位演員(或他的某一層)現在停靠在 dock 版位且看得到;shown 是他沒寫 show 時的出場狀態 */
+/** 「停靠」的版位:演員被排進這些版位 = 停靠;panel(浮動面板區,工具列按鈕開的面板)與 x/y/w/h 矩形 = 浮動;沒有排位 = 演員自己的預設位置,算浮動 */
+export const DOCKED_SLOTS: readonly string[] = ['dock', 'rail', 'overlay', 'full']
+
+/**
+ * 排位表裡這位演員(或他的某一層)現在停靠在 dock/rail/overlay/full 版位且看得到(整位演員排在 base 另見 atBase);shown 是他沒寫 show 時的出場狀態。
+ * 純函式:只看目前生效的排位,與事件歷史無關
+ */
 export function dockedIn(place: Record<string, { slot?: string; show?: boolean } | undefined>, id: string, shown: boolean): boolean {
-  return Object.entries(place).some(([ref, p]) => ref.split(':')[0] === id && p?.slot === 'dock' && (p.show ?? shown))
+  return Object.entries(place).some(([ref, p]) => ref.split(':')[0] === id && !!p?.slot && DOCKED_SLOTS.includes(p.slot) && (p.show ?? shown))
+}
+
+/** 按鈕在工具列上的視覺/無障礙狀態,優先順序:docked(綠色,蓋過 open/attend)> open > attend;dot 獨立疊加。title 與 aria-label 是顏色以外的線索 */
+export function toolButtonLook(label: string, b: { docked: boolean; open: boolean; attend: boolean }, atBaseNow: boolean): { state: 'docked' | 'open' | 'attend' | 'idle'; title: string; ariaLabel: string } {
+  const state = b.docked ? 'docked' : b.open ? 'open' : b.attend ? 'attend' : 'idle'
+  const title = b.docked ? (atBaseNow ? '停靠中(目前是主畫面,無法關閉)' : '停靠中') : ''
+  return { state, title, ariaLabel: b.docked ? `${label}(停靠中)` : label }
 }
 
 /** 學員按舞台處理的按鈕(bar:tool:<代號>)要演的步驟:開 = 排進 panel 版位並顯示,關 = 隱藏;open 是現在開著沒。

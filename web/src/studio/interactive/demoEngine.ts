@@ -208,7 +208,7 @@ export function sceneScreen(plan: DemoPlan, ms: number, settle = false): { key: 
   const { index, offsetMs } = locate(plan, ms)
   // 場景中間又重設了(segment 的 reset):重設優先,不套 initial
   if (plan.resetAt[index] > first) return base
-  const instant = (list: ScriptStep[]) => list.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
+  const instant = (list: ScriptStep[]) => list.map(instantStep)
   const pre = []
   for (let i = plan.resetAt[first]; i < first; i++) for (const a of actionsOf(plan.items[i])) pre.push(a.step)
   const now = plan.starts[index] + offsetMs
@@ -258,11 +258,53 @@ export type DemoPlan = {
   resetAt: number[]
   /** 場景(腳本的 scenes 換算過的);沒寫場景是 undefined */
   scenes?: PlanScene[]
+  /** 每一項裡有配音的角色台詞(沒配音設定或沒音檔的是空清單) */
+  lines: PlanLine[][]
 }
 
-/** sayMs:一句旁白多長(語音長度;沒語音依字數)。項目長度取 ms、旁白、最晚的 do.at 裡最長的 */
-export function planDemo(items: DemoItem[], sayMs: (line: string) => number): DemoPlan {
-  const plan: DemoPlan = { items, lengths: [], starts: [], total: 0, segment: [], sections: [], resetAt: [] }
+/** 瞬間重播一步(ms: 1);layout 步驟多帶 replay: true,舞台據此判斷「這是舊 layout 重送」(不靠 ms,腳本作者自己寫 ms:0/1 的硬切 layout 仍要淡) */
+export const instantStep = (step: ScriptStep): ScriptStep => ({ ...step, ms: 1, ...('layout' in step ? { replay: true } : {}) }) as ScriptStep
+
+/** 角色台詞的配音在動作開始後多久出現(毫秒;和舞台 stage.ts 的 LINE_DELAY 同值) */
+export const LINE_DELAY = 300
+/** 旁白字幕與語音在這一項開始後多久出現(和 stage.ts 的 NARRATION_DELAY 同值) */
+const NARRATION_DELAY = 150
+/** 台詞與前一段聲音之間至少留多久 */
+const LINE_GAP = 200
+/** 台詞念完後動作再多留多久(和舞台一致) */
+const LINE_TAIL = 300
+
+/** 角色自己的聲音(腳本 voice.speakers):speakers 有列的演員、而且 ms 查得到音檔長度的 do.say 才是有配音的台詞;focus 是 do 沒寫 on 時的演員 */
+export type DemoSpeech = { speakers: Record<string, unknown>; focus?: string; ms: (text: string) => number | undefined }
+/** k:這句台詞是 actionsOf(item) 的第幾個動作;text:台詞;at:項目開始後幾毫秒開始念;ms:音檔長度 */
+export type PlanLine = { k: number; text: string; at: number; ms: number }
+
+/**
+ * 一項裡的角色台詞排進時間:台詞在動作的 at 之後 LINE_DELAY 念;旁白有語音時,台詞排在旁白念完之後(旁白與台詞、台詞與台詞都不重疊,
+ * 旁白不暫停,是台詞往後讓);台詞沒音檔就不排(只當一般動作,不延長項目)
+ */
+export function planLines(item: DemoItem, speech?: DemoSpeech, sayMs: (line: string) => number = () => 0): PlanLine[] {
+  if (!speech) return []
+  // 旁白長度:有語音用語音,沒有就退回字幕時間(和 planDemo 的 sayMs 一致),不然 free=0、台詞會壓在字幕上
+  const narr = item.say ? (speech.ms(item.say) ?? sayMs(item.say)) : undefined
+  let free = narr != null ? NARRATION_DELAY + narr + LINE_GAP : 0
+  const out: PlanLine[] = []
+  actionsOf(item).forEach((a, k) => {
+    const { say, on } = a.step as { say?: unknown; on?: unknown }
+    const who = typeof on === 'string' ? on : speech.focus
+    if (typeof say !== 'string' || !who || !speech.speakers[who]) return
+    const ms = speech.ms(say)
+    if (ms == null) return
+    const at = Math.max(a.at + LINE_DELAY, free)
+    out.push({ k, text: say, at, ms })
+    free = at + ms + LINE_GAP
+  })
+  return out
+}
+
+/** sayMs:一句旁白多長(語音長度;沒語音依字數)。項目長度取 ms、旁白、最晚的 do.at、角色台詞念完 裡最長的;speech 見 DemoSpeech */
+export function planDemo(items: DemoItem[], sayMs: (line: string) => number, speech?: DemoSpeech): DemoPlan {
+  const plan: DemoPlan = { items, lengths: [], starts: [], total: 0, segment: [], sections: [], resetAt: [], lines: [] }
   let segment = ''
   let sections: number[] = []
   let reset = 0
@@ -273,7 +315,9 @@ export function planDemo(items: DemoItem[], sayMs: (line: string) => number): De
       if (item.reset !== false) reset = i
     }
     if (item.section !== undefined) sections = [item.section].flat()
-    const length = Math.max(item.ms ?? 0, item.say ? sayMs(item.say) : 0, ...actionsOf(item).map((a) => a.at))
+    const lines = planLines(item, speech, sayMs)
+    const length = Math.max(item.ms ?? 0, item.say ? sayMs(item.say) : 0, ...actionsOf(item).map((a) => a.at), ...lines.map((l) => l.at + l.ms + LINE_TAIL))
+    plan.lines.push(lines)
     plan.segment.push(segment)
     plan.sections.push(sections)
     plan.resetAt.push(reset)
@@ -316,14 +360,14 @@ export const startOf = (plan: DemoPlan, segment: string, section?: number): numb
 export type DemoTail = { at: number; step: ScriptStep }[]
 
 /** 示範做完的樣子要做哪些動作(都是瞬間完成) */
-export const doneSteps = (plan: DemoPlan): ScriptStep[] => screenOf(plan, plan.total).steps.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
+export const doneSteps = (plan: DemoPlan): ScriptStep[] => screenOf(plan, plan.total).steps.map(instantStep)
 
 /** 示範走完、又輪到後面的動作時的畫面(寫法同 screenOf);還沒有後面的動作是 null */
 export function screenAfter(plan: DemoPlan, ms: number, tail: DemoTail = []): { key: string; steps: ScriptStep[]; from: number } | null {
   const done = tail.filter((x) => x.at <= ms)
   const last = done.at(-1)
   if (ms < plan.total || !last) return null
-  const before = [...doneSteps(plan), ...done.slice(0, -1).map((x) => ({ ...x.step, ms: 1 }) as ScriptStep)]
+  const before = [...doneSteps(plan), ...done.slice(0, -1).map((x) => instantStep(x.step))]
   return { key: `after:${done.length}`, steps: [...before, last.step], from: before.length + (ms - last.at) }
 }
 
@@ -346,7 +390,7 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
   }
   const out: ScriptStep[] = []
   // 重設後瞬間套用:過渡時間 0(layout.ms),不再演一次縮放動畫
-  if (lay !== undefined) out.push({ layout: { ...lay, ms: 0 }, ms: 1 } as unknown as ScriptStep)
+  if (lay !== undefined) out.push({ layout: { ...lay, ms: 0 }, ms: 1, replay: true } as unknown as ScriptStep)
   if (spot) out.push({ spotlight: spot, ms: 1 } as unknown as ScriptStep)
   return out
 }
@@ -356,7 +400,7 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
  * key 一樣代表 steps 一樣(只有時間往前走)。完全由 plan、示範裡的時間 ms 與檢視位置算出,和之前畫過什麼無關
  */
 export function screenOf(plan: DemoPlan, ms: number, view?: DemoView | null, settle = false): { key: string; steps: ScriptStep[]; from: number } {
-  const instant = (list: ScriptStep[]) => list.map((step) => ({ ...step, ms: 1 }) as ScriptStep)
+  const instant = (list: ScriptStep[]) => list.map(instantStep)
   const stepsIn = (from: number, to: number) => plan.items.slice(from, to).flatMap((item) => actionsOf(item).map((a) => a.step))
   if (view) {
     // 看別段:之前的瞬間做完,那一段的動作接連演一遍(用演員自己的速度,不照旁白的長短)

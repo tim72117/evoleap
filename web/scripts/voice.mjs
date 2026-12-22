@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url'
 import { Mp3Encoder } from '@breezystack/lamejs'
 import { addLevels } from './lib/levels.mjs'
 import { isManifest, normalizeRel, openSource, sourceArgs } from './lib/liveScripts.mjs'
-import { isHandEdited, narrationLines, reusableClip } from './lib/narrationLines.mjs'
+import { demoSpeakerLines, isHandEdited, narrationLines, reusableClip } from './lib/narrationLines.mjs'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // 影片開頭的老師介紹(共用的招呼語),和網頁端 src/live/teacher.ts 讀同一份
@@ -357,6 +357,10 @@ async function build(rel, audio) {
     if (narrationTexts.has(s.say)) die(`${rel} 第 ${i + 1} 步:台詞「${s.say}」和某段旁白的文字一樣,請改其中一句`)
     lineCfg.set(s.say, { ...cfg, ...speakers[who] })
   }
+  // 互動點 demo[].do 裡的角色台詞({ on, say }):同樣依 voice.speakers 的聲音另外錄(on 沒寫就是 stage.focus 的演員)
+  const demoSpeech = demoSpeakerLines(script, narrationTexts)
+  if (demoSpeech.problems.length) die(`${rel} 第 ${demoSpeech.problems[0].step} 步 ${demoSpeech.problems[0].msg}`)
+  for (const l of demoSpeech.lines) lineCfg.set(l.text, { ...cfg, ...speakers[l.who] })
   if (!maxSec && !limit) for (const line of lineCfg.keys()) if (!texts.includes(line)) texts.push(line)
   const cfgFor = (text) => lineCfg.get(text) ?? cfg
   const manifestRel = rel.replace(/\.json$/, '.voice.json')
@@ -416,11 +420,13 @@ async function build(rel, audio) {
   if (flag('whole')) {
     // voice.solo:這幾句不放進整段一次錄,各自單獨錄成一個音檔(例如每支宣傳片結尾的「追蹤粉絲團」,雜湊不含 take,別支影片念同一句可直接沿用)
     const solo = new Set(script.voice?.solo || [])
-    const group = texts.filter((t) => !solo.has(t))
+    // 角色台詞(voice.speakers)用自己的聲音,一律單獨錄:不進整段、不影響旁白的雜湊與已錄好的音檔
+    const single = (t) => solo.has(t) || lineCfg.has(t)
+    const group = texts.filter((t) => !single(t))
     const cfgT = { ...cfg, take: true }
-    const raw = await audio(group.map((t) => t.replace(/[，,]$/, '。')).join('\n\n'), cfgT, `${prefix}/whole.mp3`)
-    const pcm = decodePcm(raw)
-    const parts = splitTake(pcm.pcm, pcm.rate, group, group.map((t) => (old.clips?.[t]?.ms ?? 0)))
+    const raw = group.length ? await audio(group.map((t) => t.replace(/[，,]$/, '。')).join('\n\n'), cfgT, `${prefix}/whole.mp3`) : null
+    const pcm = raw ? decodePcm(raw) : { pcm: new Int16Array(0), rate: 24000 }
+    const parts = group.length ? splitTake(pcm.pcm, pcm.rate, group, group.map((t) => (old.clips?.[t]?.ms ?? 0))) : []
     group.forEach((text, i) => {
       // 整段錄每次的切法與聲音都不同,但檔名只由文字與設定決定:同名覆蓋會被瀏覽器的長期快取(immutable)吃掉,聽到舊的(切到一半的)版本。
       // 檔名加上音檔內容的雜湊,每次產生的結果都是新網址
@@ -430,16 +436,17 @@ async function build(rel, audio) {
       clips[text] = { file, ms: Math.round((parts[i].length / pcm.rate) * 1000) }
       console.log(`  ${(clips[text].ms / 1000).toFixed(2)} 秒  ${text.slice(0, 20)}`)
     })
-    for (const text of texts.filter((t) => solo.has(t))) {
+    for (const text of texts.filter(single)) {
       const prev = cachedOf(text)
       if (prev) {
         clips[text] = prev
         console.log(`  ${(prev.ms / 1000).toFixed(2)} 秒  ${text.slice(0, 20)}(單獨錄,沿用)`)
         continue
       }
-      const file = `${prefix}/${hashOf(text, cfg)}.mp3`
-      const one = decodePcm(await audio(text, cfg, file))
-      if (cfg.trim) one.pcm = trimSilence(one.pcm, one.rate)
+      const c = cfgFor(text)
+      const file = `${prefix}/${hashOf(text, c)}.mp3`
+      const one = decodePcm(await audio(text, c, file))
+      if (c.trim) one.pcm = trimSilence(one.pcm, one.rate)
       put(toMp3(one), file)
       clips[text] = { file, ms: Math.round((one.pcm.length / one.rate) * 1000) }
       console.log(`  ${(clips[text].ms / 1000).toFixed(2)} 秒  ${text.slice(0, 20)}(單獨錄)`)
@@ -495,6 +502,7 @@ async function main() {
   const named = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['max-sec', 'limit', 'voices', 'sample'].includes(args[i - 1].slice(2))))
   const targets = flag('all') ? (await source.paths()).filter((f) => !isManifest(f)) : named.map(normalizeRel)
   if (!targets.length) die('用法:npm run voice -- l0/0.0-tools.json(或 --all、--sample)')
+  if (flag('batch') && flag('whole')) die('--batch 不支援 --whole(批次是逐句送出);要整段一次錄請不加 --batch')
   if (flag('batch') && flag('dry-run')) return submitBatch(targets, null)
   const key = apiKey()
   if (flag('batch')) return submitBatch(targets, key)

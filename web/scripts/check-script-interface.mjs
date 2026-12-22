@@ -10,6 +10,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveBrowserScript } from './lib/browserRegions.mjs'
+import { demoSpeakerLines, narrationLines } from './lib/narrationLines.mjs'
 import { TOOL_ICON_NAMES, TOOL_FIELDS, SLOTS, parsePlaceNames } from './lib/interfaceLists.mjs'
 
 // 已移除的演員 → 取代寫法(和 src/live/aiActors.ts 的 REMOVED_ACTORS 同一份;mjs 不能 import ts,test 檢查兩邊一致)
@@ -87,6 +88,7 @@ const noSpec = {} // actor → 腳本數
 const stats = {}  // actor → { scripts:Set, cast, kinds:{}, props:{} }
 const finds = []
 const find = opt('--find')
+const TEACHER = JSON.parse(fs.readFileSync(path.resolve(HERE, '../src/live/teacher.json'), 'utf8'))
 
 for (const f of files) {
   const rel = path.relative(base, f).replaceAll('\\', '/')
@@ -96,6 +98,8 @@ for (const f of files) {
   // browser + region 先改寫成實際演員(規則見 src/live/browserRegions.ts),之後照實際演員的規範檢查;region 寫錯算違規;直接寫已併入 browser 的演員(devtools)算違規 merged-actor
   try { s = resolveBrowserScript(s) } catch (e) { viol.push({ sev: '違規', rule: e.message.includes('已經併入 browser') ? 'merged-actor' : 'bad-browser-region', file: rel, where: 'cast', msg: e.message }); continue }
   const cast = s.cast
+  // 和 voice.mjs 同一來源的旁白文字集合(台詞不能與旁白同文字)
+  const narrationTexts = new Set(s.voice?.speakers ? narrationLines(s, { kids: rel.startsWith('kids/'), teacher: TEACHER }) : [])
   const add = (sev, rule, where, msg, actor) => {
     const sp = actor && specs[actor]
     if (sp?.status === 'pending' && sev === '違規') { sev = '提示'; rule = 'pending-' + rule }
@@ -345,6 +349,10 @@ for (const f of files) {
       }
     }
     if (Array.isArray(st.demo)) st.demo.forEach((it, i) => doSteps(it?.do, `${where}.demo[${it?.id ?? i}].do`))
+    // 角色配音(voice.speakers):demo[].do 裡的 say 要知道是誰說的(on,沒寫就是 stage.focus)、不能和旁白同文字(和 voice.mjs 同一套規則)
+    if (Array.isArray(st.demo)) {
+      for (const p of demoSpeakerLines({ voice: s.voice, cast: s.cast, steps: [st] }, narrationTexts).problems) add('違規', 'bad-demo-line', where, p.msg)
+    }
     if (Array.isArray(st.scenes)) st.scenes.forEach((sc, i) => doSteps(sc?.initial, `${where}.scenes[${sc?.id ?? i}].initial`))
   }
   const checkStep = (st, where) => {
@@ -451,6 +459,7 @@ for (const f of files) {
       else if (k !== 'cast' && k !== 'steps' && k !== 'props') nested(v, `${p}.${k}`, depth + 1)
     }
   }
+  for (const id of Object.keys(s.voice?.speakers || {})) if (!cast[id]) add('違規', 'bad-speaker', `voice.speakers.${id}`, `角色配音的演員「${id}」不在 cast`)
   for (const k of Object.keys(s)) if (!['cast', 'steps', 'title', 'lesson'].includes(k)) nested(s[k], k, 0)
 }
 

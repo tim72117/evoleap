@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { ACTORS } from '../../live/actors'
 import thenNow from '../../live/actors/then-now/actor'
 import type { AnyActor, ScriptStep, StageScript } from '../../live/types'
-import { actionsOf, checkDemo, locate, planDemo, screenAfter, screenOf, startOf, type DemoItem } from './demoEngine'
-import { captionMs, checkDemoActions, demoSpeech, withDemoTimeline } from './demoTimeline'
+import { actionsOf, checkDemo, LINE_DELAY, locate, planDemo, instantStep, planLines, screenAfter, screenOf, startOf, type DemoItem } from './demoEngine'
+import { captionMs, checkDemoActions, demoSpeech, flattenDemos, withDemoTimeline } from './demoTimeline'
 import { momentsOf } from './scene'
 
 const demo: DemoItem[] = [
@@ -111,5 +111,68 @@ describe('示範走完後的畫面', () => {
     const after = screenAfter(two, 1600, tail)!
     expect(after.steps).toEqual([{ n: 1, ms: 1 }, { n: 2 }])
     expect(after.from).toBe(101)
+  })
+})
+
+describe('角色台詞(voice.speakers)在 demo 項目裡', () => {
+  const speakers = { man: { voice: 'Puck' } }
+  const dur: Record<string, number> = { 旁白: 4000, 台詞: 1500, 台詞二: 1000 }
+  const item = (extra: object) => ({ id: 'a', segment: 's', say: '旁白', do: [{ on: 'man', say: '台詞', at: 500 }], ...extra }) as unknown as DemoItem
+  const speech = (focus?: string) => ({ speakers, focus, ms: (t: string) => dur[t] })
+
+  it('台詞排在旁白念完之後(旁白不暫停),項目長度延長到台詞念完', () => {
+    const [l] = planLines(item({}), speech())
+    expect(l).toMatchObject({ k: 0, text: '台詞', at: 150 + 4000 + 200, ms: 1500 })
+    expect(planDemo([item({})], () => 4000, speech()).lengths[0]).toBe(l.at + 1500 + 300)
+  })
+
+  it('旁白沒有語音時退回字幕時間(sayMs),台詞不壓在字幕上', () => {
+    const noVoice = { speakers, ms: (t: string) => (t === '旁白' ? undefined : dur[t]) }
+    const [l] = planLines(item({}), noVoice, () => 3000)
+    expect(l.at).toBe(150 + 3000 + 200)
+    expect(planDemo([item({})], () => 3000, noVoice).lines[0][0].at).toBe(l.at)
+  })
+
+  it('瞬間重播:layout 步驟帶 replay 旗標,其他步驟只加 ms:1', () => {
+    expect(instantStep({ layout: { place: {} }, ms: 0 } as unknown as ScriptStep)).toMatchObject({ ms: 1, replay: true })
+    expect(instantStep({ n: 1 } as unknown as ScriptStep)).toEqual({ n: 1, ms: 1 })
+  })
+
+  it('沒有旁白語音時依動作的 at;do 沒寫 on 用 focus;不是 speakers 的演員、沒音檔的不排', () => {
+    const only = item({ say: undefined, do: [{ say: '台詞二', at: 800 }, { on: 'other', say: '台詞', at: 0 }, { on: 'man', say: '沒音檔', at: 0 }] })
+    expect(planLines(only, speech('man')).map((l) => [l.text, l.at])).toEqual([['台詞二', 800 + LINE_DELAY]])
+    expect(planLines(only, speech())).toEqual([])
+    expect(planLines(only, undefined)).toEqual([])
+    // 沒音檔時不影響長度
+    expect(planDemo([item({ do: [{ on: 'man', say: '沒音檔', at: 100 }] })], () => 4000, speech()).lengths[0]).toBe(4000)
+  })
+
+  it('兩句台詞互相不重疊', () => {
+    const two = item({ say: undefined, do: [{ on: 'man', say: '台詞', at: 0 }, { on: 'man', say: '台詞二', at: 100 }] })
+    const [a, b] = planLines(two, speech())
+    expect(b.at).toBeGreaterThanOrEqual(a.at + a.ms)
+  })
+
+  it('withDemoTimeline / demoSpeech:台詞併進旁白清單(無字幕);沒有 speakers 時行為不變', () => {
+    const raw = { cast: {}, voice: { speakers }, steps: [{ checkpoint: '題', id: 'fix', live: true }] } as unknown as StageScript
+    const timed = withDemoTimeline(raw, [{ id: 'fix', demo: [item({})], stage: { focus: 'man:x' } }], dur)
+    const sp = demoSpeech(timed.plans.fix, 1000, dur)
+    expect(sp.narrations).toEqual([{ at: 1000, text: '旁白' }, { at: 1000 + 4350, text: '台詞' }])
+    expect(sp.captions).toHaveLength(1)
+    const plain = withDemoTimeline({ ...raw, voice: undefined } as StageScript, [{ id: 'fix', demo: [item({})] }], dur)
+    expect(demoSpeech(plain.plans.fix, 0, dur).narrations).toEqual([{ at: 0, text: '旁白' }])
+  })
+
+  it('flattenDemos:台詞的動作挪到旁白之後,旁白不放在台詞那一步', () => {
+    const raw = { cast: { man: { actor: 'person' } }, voice: { speakers }, steps: [{ checkpoint: '題', id: 'fix', live: true, stage: { focus: 'man' } }] } as unknown as StageScript
+    const flat = flattenDemos(raw, [{ id: 'fix', demo: [item({})], stage: { focus: 'man' } }], dur)
+    const steps = flat.steps as unknown as Record<string, unknown>[]
+    const line = steps.find((x) => x.say === '台詞')!
+    expect(line.narration).toBeUndefined()
+    expect(steps.some((x) => x.narration === '旁白')).toBe(true)
+    expect(steps.indexOf(line)).toBeGreaterThan(steps.findIndex((x) => x.narration === '旁白'))
+    // 台詞那一步之前的長度 = 旁白念完 + 間隔 - LINE_DELAY
+    const before = steps.slice(1, steps.indexOf(line)).reduce((m, x) => m + Number(x.ms ?? 0), 0)
+    expect(before).toBe(150 + 4000 + 200 - LINE_DELAY)
   })
 })

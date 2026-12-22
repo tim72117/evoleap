@@ -57,7 +57,7 @@ export function PromoPlayer({ script, aspect }: { script: string; aspect: Aspect
       .then(async ([data, voice, mix]) => {
         await document.fonts.ready
         if (cancelled) return
-        await stage.load(data, { voice: voice?.durations, aspect })
+        await stage.load(data, { voice: voice?.durations, levels: voice?.levels, aspect })
         if (cancelled) return
         const caps = stage.captions
         vp.update({

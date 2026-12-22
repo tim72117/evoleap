@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addLevels, levelsOf, rmsFrames } from './levels.mjs'
-import { isHandEdited, narrationLines, reusableClip } from './narrationLines.mjs'
+import { demoSpeakerLines, isHandEdited, narrationLines, reusableClip } from './narrationLines.mjs'
 
 const script = {
   steps: [
@@ -55,4 +55,29 @@ test('levels:0..9、已有的保留、依 ms 截短', async () => {
   const warned = []
   assert.equal(await addLevels(clips, async () => null, { ffmpeg: () => false, warn: (m) => warned.push(m) }), clips)
   assert.equal(warned.length, 1)
+})
+
+test('互動點 demo 裡的角色台詞:依 voice.speakers 收,on 沒寫用 stage.focus,和旁白同文字回報問題', () => {
+  const speakers = { man: { voice: 'Puck' }, bot: { voice: 'Kore' } }
+  const demo = [
+    { id: 'a', say: '旁白一', do: [{ on: 'man', say: '台詞甲', at: 500 }, { say: '台詞乙', at: 900 }, { on: 'other', say: '沒配音', at: 1 }] },
+    { id: 'b', do: { on: 'man', say: '台詞甲' } },
+  ]
+  const step = { checkpoint: '點', stage: { focus: 'bot:chat' }, demo }
+  const r = demoSpeakerLines({ voice: { speakers }, steps: [{}, step] })
+  assert.deepEqual(r.lines.map((l) => [l.text, l.who, l.step]), [['台詞甲', 'man', 2], ['台詞乙', 'bot', 2]])
+  assert.deepEqual(r.problems, [])
+  // 沒配音設定:一律不收
+  assert.deepEqual(demoSpeakerLines({ steps: [step] }).lines, [])
+  // 和項目旁白或其他旁白同文字、沒有 on 又沒有 focus
+  const bad = demoSpeakerLines({ voice: { speakers }, steps: [{ checkpoint: '點', demo: [{ id: 'x', say: '同一句', do: [{ on: 'man', say: '同一句' }, { say: '誰說的' }, { on: 'bot', say: '別處旁白' }] }] }] }, ['別處旁白'])
+  assert.equal(bad.problems.length, 3)
+  assert.equal(bad.lines.length, 0)
+  // 沒有 stage.focus 的 say 不一定屬於配音演員:cast 只有一位(或沒有)配音演員時靜默略過,多位時才要求 on
+  const loose = { checkpoint: '點', demo: [{ id: 'x', do: [{ say: '路人話' }] }] }
+  assert.deepEqual(demoSpeakerLines({ voice: { speakers }, cast: { man: {}, tv: {} }, steps: [loose] }), { lines: [], problems: [] })
+  assert.equal(demoSpeakerLines({ voice: { speakers }, cast: { man: {}, bot: {} }, steps: [loose] }).problems.length, 1)
+  // 同一句分給兩位演員
+  const two = demoSpeakerLines({ voice: { speakers }, steps: [{ checkpoint: '點', demo: [{ id: 'x', do: [{ on: 'man', say: '一樣' }, { on: 'bot', say: '一樣' }] }] }] })
+  assert.equal(two.problems.length, 1)
 })

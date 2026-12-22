@@ -2,7 +2,7 @@
 // 所以播放條、拖曳、章節、播放暫停、速度、靜音、字幕、AI 頭像、進度紀錄全是播放器的同一個位置,沒有第二套時鐘。
 import { ACTORS } from '../../live/actors'
 import type { ScriptStep, StageCaption, StageNarration, StageScript } from '../../live/types'
-import { actionsOf, planDemo, planScenes, simulateDemo, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
+import { actionsOf, LINE_DELAY, planDemo, planScenes, simulateDemo, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
 
 /** 沒有語音時,字幕停多久(毫秒) */
 export const captionMs = (text: string): number => 800 + text.length * 190
@@ -11,11 +11,14 @@ export const captionMs = (text: string): number => 800 + text.length * 190
  * 把每個有 demo 的互動點那一步換成「長度 = 整條示範」(它自己的 narration 拿掉:開場白寫在 demo 第一項),
  * 下一步緊接在示範之後。腳本檔不變,只在載入舞台前換。
  */
-export function withDemoTimeline(script: StageScript, demos: { id: string; demo?: DemoItem[]; scenes?: DemoScene[] }[], durations: Record<string, number> | undefined): { script: StageScript; plans: Record<string, DemoPlan> } {
+export function withDemoTimeline(script: StageScript, demos: { id: string; demo?: DemoItem[]; scenes?: DemoScene[]; stage?: { focus?: string } }[], durations: Record<string, number> | undefined): { script: StageScript; plans: Record<string, DemoPlan> } {
   const plans: Record<string, DemoPlan> = {}
   for (const m of demos) {
     if (!m.demo) continue
-    plans[m.id] = planDemo(m.demo, (line) => durations?.[line] ?? captionMs(line))
+    // 角色自己的聲音(voice.speakers):demo[].do 裡演員的 say 有音檔時,排進項目的時間(planLines)
+    const speakers = script.voice?.speakers
+    const speech = speakers && Object.keys(speakers).length ? { speakers, focus: m.stage?.focus?.split(':')[0], ms: (t: string) => durations?.[t] } : undefined
+    plans[m.id] = planDemo(m.demo, (line) => durations?.[line] ?? captionMs(line), speech)
     if (m.scenes?.length) plans[m.id].scenes = planScenes(plans[m.id], m.scenes)
   }
   if (!Object.keys(plans).length) return { script, plans }
@@ -39,7 +42,17 @@ export function demoSpeech(plan: DemoPlan, at: number, durations: Record<string,
     narrations.push({ at: from, text: item.say })
     captions.push({ from, to: from + Math.min(plan.lengths[i], durations?.[item.say] ?? captionMs(item.say)), text: item.say })
   })
+  // 角色台詞的配音:不另外出字幕(畫面上有對話泡泡)
+  plan.items.forEach((_item, i) => {
+    for (const l of plan.lines[i] ?? []) narrations.push({ at: at + plan.starts[i] + l.at, text: l.text })
+  })
+  narrations.sort((a, b) => a.at - b.at)
   return { narrations, captions }
+}
+
+/** 從時間軸的 at 開始的示範裡,角色自己的台詞(demo[].do 的 say 有配音的)與它的開始時間;不含旁白。呼吸燈只跟這些的音量 */
+export function demoSpeakerLines(plan: DemoPlan, at: number): StageNarration[] {
+  return plan.items.flatMap((_item, i) => (plan.lines[i] ?? []).map((l) => ({ at: at + plan.starts[i] + l.at, text: l.text }))).sort((a, b) => a.at - b.at)
 }
 
 /** 照清單順序把動作套到演員的狀態上,演員不會的、狀態對不上的在載入時就報出來(指出項目 id) */
@@ -101,7 +114,15 @@ export function flattenDemos(script: StageScript, demos: { id: string; demo?: De
     const out: ScriptStep[] = [{ ...(raw as object), ms: 0, pause: 0 } as unknown as ScriptStep]
     plan.items.forEach((item, i) => {
       const length = plan.lengths[i]
-      const actions = actionsOf(item)
+      const lines = plan.lines[i] ?? []
+      // 有配音的台詞:動作挪到台詞的開始時間(扣掉舞台的 LINE_DELAY),錄影時旁白與台詞一樣不重疊;
+      // 順序維持 actionsOf 的原順序(與 planLines/即時播放一致):不重排,後面的動作不早於前一個(被推後的台詞會把後面的一起帶到同一刻)
+      let prev = 0
+      const actions = actionsOf(item).map((a, k) => {
+        const l = lines.find((x) => x.k === k)
+        prev = Math.max(prev, l ? l.at - LINE_DELAY : a.at)
+        return { ...a, at: prev }
+      })
       const pieces: Record<string, unknown>[] = []
       if (!actions.length || actions[0].at > 0) pieces.push({ wait: actions[0]?.at ?? length, ms: actions[0]?.at ?? length, pause: 0 })
       actions.forEach((a, k) => {
@@ -110,7 +131,11 @@ export function flattenDemos(script: StageScript, demos: { id: string; demo?: De
         const end = actions[k + 1]?.at ?? length
         pieces.push({ ...step, ms: step.ms ?? Math.max(1, end - a.at), pause: 0 })
       })
-      if (item.say && pieces[0]) pieces[0].narration = item.say
+      if (item.say && pieces[0]) {
+        // 第一塊本身是有配音的台詞時,同一步不能再有旁白:前面補一個極短的等待放旁白
+        if (lines.some((l) => pieces[0].say === l.text)) pieces.unshift({ wait: 1, ms: 1, pause: 0 })
+        pieces[0].narration = item.say
+      }
       out.push(...(pieces as unknown as ScriptStep[]))
     })
     return out

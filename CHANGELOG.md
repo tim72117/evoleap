@@ -2,6 +2,33 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.105.0] - 2026-12-22
+
+即時教學畫面新增「Claude 會議」畫面與多角色配音,舞台加入停靠規則,錄影程式補上多角色音軌。**沒有資料庫結構變更。** 行為變更:ai-assistant 的 Claude 視窗預設改為淺色(不再跟隨系統深色),要深色的腳本需寫 `ai.dark: true`。
+
+### 新增
+
+- claude-desktop 新增會議畫面(`meeting.ts`/`meeting.css`/`icons.ts`):逐字稿、會議聊天、問答、選項、文件、白板、簡報、會議頁、儀表板、會議清單與真實側欄(含「更多」選單);動作 `meet`、`meetSide`、`transcript`、`meetChat`、`meetNotice`、`meetAnswer`、`meetPick`、`meetWork`、`meetDoc`、`meetBoard`、`meetSlides`、`meetPage`、`meetDash`、`meetHome`、`meetList`、`meetAdd`、`sideMore`、`meetFocus`;視窗窄時自動收合非顯示的一側。
+- 新演員 `meet-call`(視訊會議視窗):頭像磚、說話者框、Claude 狀態 `idle`/`hear`/`think`(扭動、思考、說話連貫動畫)與依角色聲音強弱的形體泛光(只由角色台詞驅動,旁白不驅動)。
+- ai-assistant 成為唯一的 Claude 演員:會議畫面走 `ai.meeting`;停靠時填滿版位且不需 `aiOpen`。
+- 多角色配音:`voice.speakers` 為各演員設定聲音與口吻;`demo[].do` 的 `{on, say}` 角色台詞接在旁白之後(+200ms);`voice.mjs` 逐句錄製、`record-live.mjs` 把旁白與角色台詞混成音軌(`recordAudio.mjs`);互動 demo 路徑也帶入聲音強度。
+- 舞台停靠規則:整個演員在 base,或在 dock/rail/overlay/full 且可見才算停靠;工具列按鈕停靠時轉綠並顯示勾號(「停靠中」),優先順序 停靠 > 開啟 > 注意;`stage.ts` 寫 `data-place-slot`。
+
+### 修正
+
+- 工具列永遠在演員之上、特效層之下(`.st-cast` 獨立堆疊層,`stageZ.test.ts`)。
+- 工具列按鈕被誤判為「鎖定」而樣式像停用:`pressActorOf` 修正。
+- 舞台重播 layout 步驟不再重新淡入(重播由明確旗標 `replay` 標記,`ms:0` 的真實 layout 仍有淡化)。
+- `flattenDemos` 台詞後移時保留撰寫順序,錄影與播放的動作順序一致。
+- 沒有配音的旁白,角色台詞排程改用字幕長度,不再與字幕重疊。
+- 錄影只錄部分範圍時,範圍外缺的角色 clip 只警告不中止。
+- `demoSpeakerLines`:沒寫 `on` 的 `say` 只在 cast 有兩位以上配音演員時才視為違規;`check-script-interface` 與 `voice.mjs` 規則一致。
+- CI:端對端 `@slow` 測試拆到獨立分片並加 `--pass-with-no-tests`(空分片不失敗)。
+
+### 文件
+
+- 更新 `live/README.md`、`FLAT-STAGE-DESIGN.md`(停靠、層級、外觀即行為)與 ai-assistant、claude-desktop、meet-call 的 `INTERFACE.md`。
+
 ## [0.104.1] - 2026-12-22
 
 修正 v0.104.0 被 CI 端對端測試擋下、沒有部署成功:`seo.spec.ts`「每個預先產生的頁面與資料庫裡的單課頁」把 sitemap 裡的英文課程總覽 `/en/courses/<課>` 當成不存在的頁面;現在對應到中文的 `/courses/<課>`。只改測試,沒有程式與資料庫變更。v0.104.0 沒有部署成功,內容以本版為準。

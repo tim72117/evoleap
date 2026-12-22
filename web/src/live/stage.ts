@@ -67,7 +67,7 @@ import { startAt, checkListens, dispatchStep, forwardPlan, MAX_DISPATCH, routesO
 import { awayOf, exclusivePanels, learnerAt, touchOf, type CatEvent, type PanelCand } from './stagePanels'
 import { DOCK_MS, dockFontPct } from './stageUnits'
 import { markHandled, markLive } from './liveSurface'
-import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, atBase, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
+import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, atBase, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolButtonLook, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
 import type {
   ActorControl,
   ActorEvent,
@@ -90,6 +90,7 @@ import type {
   StageStepOf,
   StageStop,
 } from './types'
+import { mergeVoiceLines, voiceLevelAt } from './voiceLevel'
 import './stage.css'
 
 export type { StageCaption, StageChapter, StageNarration, StageScript, StageStop } from './types'
@@ -97,7 +98,7 @@ export type { StageCaption, StageChapter, StageNarration, StageScript, StageStop
 /** 舞台對外的介面 */
 export interface Stage {
   /** 載入腳本與演員,回傳總長度(毫秒);腳本有錯會丟出含「第幾步」的錯誤。opts.voice:{ 旁白文字: 語音長度(毫秒) },有語音時用實際長度排時間;opts.aspect 指定舞台方向(沒給就沿用 createStage 的) */
-  load(script: StageScript, opts?: { voice?: Record<string, number>; aspect?: Aspect; cursor?: boolean }): Promise<number>
+  load(script: StageScript, opts?: { voice?: Record<string, number>; /** 旁白文字 → 每 50ms 的音量(.voice.json 的 levels),演員的 frame.voiceLevel 用 */ levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean }): Promise<number>
   /** 舞台目前的方向 */
   readonly aspect: Aspect
   /** 銷毀舞台:取消未完成的載入、拆掉轉發與觀察、通知每位演員清計時器;之後不要再用這個舞台 */
@@ -145,6 +146,12 @@ export interface Stage {
   readonly stops: StageStop[]
   /** 每段旁白開始的時間(毫秒)與文字 */
   readonly narrations: StageNarration[]
+  /** 角色台詞的配音(含時間,不含旁白);frame.voiceLevel 只由它們驅動 */
+  readonly speakerLines: StageNarration[]
+  /** 舞台自己排不到的角色台詞(互動示範 demo[].do 裡的 say,時間由 demoSpeakerLines 排好)也算進 frame.voiceLevel;只放台詞,不放旁白;load 時清空 */
+  setExtraVoice(lines: StageNarration[]): void
+  /** 舞台的時間不是播放時間軸(例如互動示範的舞台只照回應重畫)時,自己提供目前的語音音量;null 恢復由時間軸算 */
+  setVoiceLevel(fn: (() => number | null) | null): void
   /** 鏡頭關鍵點(過濾後),除錯與測試用 */
   readonly cameraKeys: CameraKey[]
   readonly steps: { kind: string; actor: string | null; start: number; dur: number; step: Step }[]
@@ -270,6 +277,11 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   let stops: StageStop[] = []
   let camKeys: CameraKey[] = []
   let narrations: StageNarration[] = []
+  let speakerLines: StageNarration[] = [] // 腳本裡角色台詞的配音(不含旁白):只有這些才驅動 frame.voiceLevel
+  let voiceLines: StageNarration[] = [] // speakerLines + extraVoice 合併排序後的快取(載入腳本與 setExtraVoice 時重建,每格直接用)
+  let voiceFn: (() => number | null) | null = null
+  let voiceDur: Record<string, number> = {}
+  let voiceLevels: Record<string, string> | undefined
   let auto = false
   let showCursor = true // 使用者自己點的時候不畫虛擬滑鼠
   let cast0: Record<string, unknown> = {} // 有狀態的演員:代號 → init(props) 的起始狀態
@@ -558,8 +570,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       if (b.docked) el.setAttribute('aria-disabled', 'true')
       else el.removeAttribute('aria-disabled')
       el.tabIndex = b.docked ? -1 : 0
-      const why = b.docked && atBase(layout.place, t.id, vis[t.id].shown) ? '目前是主畫面,無法關閉' : ''
-      if (el.title !== why) el.title = why
+      const look = toolButtonLook(t.label, b, atBase(layout.place, t.id, vis[t.id].shown))
+      if (el.title !== look.title) el.title = look.title
+      if (el.getAttribute('aria-label') !== look.ariaLabel) el.setAttribute('aria-label', look.ariaLabel)
       el.classList.toggle('af-attend', b.attend)
       const dot = el.querySelector<HTMLElement>('.af-dot')
       if (dot) dot.hidden = !b.dot
@@ -624,13 +637,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     })
     return back
   }
-  async function load(script: StageScript, opts: { voice?: Record<string, number>; aspect?: Aspect; cursor?: boolean } = {}): Promise<number> {
+  async function load(script: StageScript, opts: { voice?: Record<string, number>; levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean } = {}): Promise<number> {
     // 腳本用到的演員都是用到時才下載(actors/lazy.ts),先載好再排時間。
     // 等下載的時候可能又有新的 load(換腳本、改答案):只有最後一次 load 會繼續,舊的直接回傳,不蓋掉新的
     const gen = ++loadGen
     await ensureActors(castActorNames(script), script)
     if (gen !== loadGen) return total
     const voice = opts.voice || {}
+    voiceDur = voice
+    voiceLevels = opts.levels
+    voiceLines = speakerLines
     showCursor = opts.cursor !== false
     if (opts.aspect && opts.aspect !== aspect) setAspect(opts.aspect)
     auto = script.camera === 'auto'
@@ -854,6 +870,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 字幕切成不會太長的單行(kit.splitCaption)、按字數分配時間;有語音時分配在語音的長度內,讓字幕跟著念的速度走,沒有語音時分配到下一段旁白之前
     captions = []
     narrations = []
+    speakerLines = []
     for (const i of narr) {
       const j = bound(i)
       const text = timeline[i].s.narration as string
@@ -873,9 +890,14 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 角色台詞的配音(不另外出字幕,畫面上有對話泡泡)
     steps.forEach((x, i) => {
       const line = lineOf(x)
-      if (line) narrations.push({ at: timeline[i].start + LINE_DELAY, text: line })
+      if (line) {
+        narrations.push({ at: timeline[i].start + LINE_DELAY, text: line })
+        speakerLines.push({ at: timeline[i].start + LINE_DELAY, text: line })
+      }
     })
     narrations.sort((a, b) => a.at - b.at)
+    speakerLines.sort((a, b) => a.at - b.at)
+    voiceLines = speakerLines
     chapters = timeline
       .filter((ev) => ev.s.chapter || ev.kind === 'card')
       .map((ev) => ({ at: ev.start, label: (ev.s.chapter || (ev.s as StageStepOf<'card'>).card) as string, ...(ev.s.lessonStep ? { step: ev.s.lessonStep } : {}) }))
@@ -1022,6 +1044,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       }
       st.transition = cont && moveMs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease${of === 'actor' && !(castId in learnerTools) ? '' : `, opacity ${moveMs}ms ease, visibility ${moveMs}ms`}` : 'none'
       el.dataset.placed = ''
+      // 演員自己用的(ai-assistant 停靠模式):這位排在哪個版位(rect = 矩形)
+      if (isActorRef(ref)) el.dataset.placeSlot = p.slot ?? 'rect'
       next.add(el)
     }
     for (const el of placedEls) {
@@ -1030,6 +1054,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       for (const k of PLACE_STYLES) if (!(of === 'actor' && STAGE_OWNED.includes(k))) el.style[k] = ''
       delete el.dataset.placed
       delete el.dataset.placeShow
+      delete el.dataset.placeSlot
     }
     // 層與演員分兩次畫(演員的位置、透明度每格先由舞台寫,排位在它之後蓋上去):這一次只更新自己那一類
     placedEls = new Set([...placedEls].filter((el) => el.classList.contains('slot') !== (of === 'actor')).concat([...next]))
@@ -1179,7 +1204,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       if (e.actor === '') {
         if (e.kind === 'layout') {
           reactLayout = mergeSpec(reactLayout, (e.s as StageStepOf<'layout'>).layout)
-          changes.push({ set: (e.s as StageStepOf<'layout'>).layout, age: t - e.at })
+          // 示範重演時前面已做完的動作都以 ms:1 瞬間重送(demoEngine.screenOf 的 instant):那是舊 layout,不是剛發生,不再淡(age 無限大);只有現在才演的新 layout 淡 300ms
+          const replay = (e.s as { replay?: boolean }).replay === true
+          changes.push({ set: (e.s as StageStepOf<'layout'>).layout, age: replay ? Infinity : t - e.at })
         }
         else reactSpot = (e.s as StageStepOf<'spotlight'>).spotlight
         continue
@@ -1278,7 +1305,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 雙主角排版(基底 + AI 助手):先照上一格的決定讓位,演員畫的時候量到的就是讓位後的大小
     const duetBefore = duetIds
     applyDuet(drawn, duetBefore)
-    const draw = (id: string): void => cast[id].inst.render({ events: byActor[id], view: views[id] ?? null }, ms)
+    const voiceLevel = voiceFn ? voiceFn() : voiceLevelAt(voiceLines, voiceDur, voiceLevels, ms)
+    const draw = (id: string): void => cast[id].inst.render({ events: byActor[id], view: views[id] ?? null, voiceLevel }, ms)
     for (const id of drawn) draw(id)
     // 演員之間的訊息:演員都畫完了,問來源演員現在的訊號,有變就轉給聽的演員(下一格的 render 才畫到)
     forward()
@@ -1812,6 +1840,15 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     },
     get stops() {
       return stops
+    },
+    setVoiceLevel(fn) {
+      voiceFn = fn
+    },
+    setExtraVoice(lines: StageNarration[]) {
+      voiceLines = mergeVoiceLines(speakerLines, lines) as StageNarration[]
+    },
+    get speakerLines() {
+      return speakerLines
     },
     get narrations() {
       return narrations

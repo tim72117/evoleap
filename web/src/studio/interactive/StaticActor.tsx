@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { ACTORS } from '../../live/actors'
 import { isAiActor } from '../../live/aiActors'
 import { snapMoved } from './playMode'
-import { ADVANCE_EVENT, allowPress, overlayStillValid, scriptHereMarks, type PressClass } from './pressClass'
+import { ADVANCE_EVENT, allowPress, overlayStillValid, pressActorOf, scriptHereMarks, type PressClass } from './pressClass'
 import { usesFlatStage } from '../../live/flatStage'
 import { placeOf } from '../../live/place'
 import { createStage, type Stage, type StageScript } from '../../live/stage'
@@ -238,7 +238,7 @@ type Props = {
   attendOnly?: readonly string[]
   holdAuto?: boolean
   /** 併進主時間軸的示範(moment.demo):at 是它在時間軸上的開始;畫面照播放器目前的位置算(demoEngine.ts) */
-  demo?: { plan: DemoPlan; at: number; tail?: DemoTail; shell: () => Shell | undefined } | null
+  demo?: { plan: DemoPlan; at: number; tail?: DemoTail; shell: () => Shell | undefined; /** 時間軸 ms 的語音音量(0..1,沒有回 null):說話者的呼吸燈跟著它 */ voiceAt?: (ms: number) => number | null } | null
   /** 後端的 Git 練習場場景:演員接上它(gitPractice/courseSandbox.tsx),AI 工具的操作也演在這裡 */
   sandbox?: string
   /** 播放器:學員接手可直接操作的畫面時暫停 */
@@ -355,7 +355,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     for (const el of root.querySelectorAll<HTMLElement>('[data-t]')) {
       const name = el.dataset.t!
       const w = name.split(':')[0]
-      const cls: PressClass = w === 'tab' || w === 'stage' ? 'view' : st.pressClass(actor, name)
+      const cls: PressClass = w === 'tab' || w === 'stage' ? 'view' : st.pressClass(pressActorOf(el, actor), name)
       const ok = allowPress(cls, { playing, frozen: frozenRef.current, mode: autoModeRef.current ? 'auto' : undefined })
       const locked = el.hasAttribute('data-press-locked')
       if (ok && locked) el.removeAttribute('data-press-locked')
@@ -617,7 +617,7 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
     if (!moment.demo || guided) return
     let raf = 0
     let prev = performance.now()
-    let drawn: { stage: Stage; key: string; vn: number; id: number; duration: number; t: number } | null = null
+    let drawn: { stage: Stage; key: string; vn: number; id: number; duration: number; t: number; vl?: number | null } | null = null
     let broken = ''
     // ── 互動模式:學員點到、做到哪一步,時間軸跟到哪(live/README.md)──
     /** 網頁步驟圖(shadow root 裡帶 data-step、有 data-go 按鈕的元素) */
@@ -903,8 +903,12 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
             ff.vt = Math.min(until, ...actions.filter((x) => x > ff.vt))
           }
         }
-        if (t === shown.t) return
+        // 語音音量:這個舞台只照回應重畫,時間軸的語音(示範的旁白與台詞)由外面算好,音量變了也要重畫一次
+        const vl = d.voiceAt ? d.voiceAt(time) : null
+        stage.setVoiceLevel(d.voiceAt ? () => vl : null)
+        if (t === shown.t && vl === shown.vl) return
         shown.t = t
+        shown.vl = vl
         stage.reactAt(shown.id, t)
         if (fresh || t === shown.duration) {
           measureRef.current()

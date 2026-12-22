@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiPropsOf, applyStep, autoApplyOf, chatModeOf, claimApply, resultCueOf, dispatchOf, durationOf, initState, inlineAsk, phaseOf, triggersVisible, showsBaseAsk, unsent, type AiAssistantProps } from './model'
+import { isDockedSlot, panelShown, aiPropsOf, applyStep, autoApplyOf, chatModeOf, claimApply, resultCueOf, dispatchOf, durationOf, initState, inlineAsk, phaseOf, triggersVisible, showsBaseAsk, unsent, type AiAssistantProps } from './model'
 
 const props = { asks: { hello: { prompt: '你好', reply: [{ say: '嗨' }] }, b: { prompt: 'B', reply: [{ say: 'b' }] } } }
 const withResult = (extra: object = {}): AiAssistantProps =>
@@ -185,5 +185,29 @@ describe('ai:state 訊號與預設可見規則', () => {
     expect(triggersVisible([])).toBe(true)
     expect(triggersVisible([false, true])).toBe(true)
     expect(triggersVisible([false])).toBe(false)
+  })
+})
+
+describe('會議動作當回覆(展示員 claude 畫會議視圖)', () => {
+  it('asks.reply 可以寫 meet*/transcript/meetDoc,長度照 claude-desktop', () => {
+    const asks = { a: { prompt: '請整理', reply: [{ transcript: '嗨', who: '小美' }, { meetDoc: '文件' }, { say: '好' }] } }
+    expect(() => initState({ asks } as never)).not.toThrow()
+    expect(() => initState({ asks: { a: { prompt: 'x', reply: [{ nope: 1 }] } } } as never)).toThrow('reply 只能是')
+  })
+})
+
+describe('停靠模式判定', () => {
+  it('base/dock/rail/overlay/full = 停靠;矩形、panel、沒排位 = 浮動', () => {
+    for (const s of ['base', 'dock', 'rail', 'overlay', 'full']) expect(isDockedSlot(s)).toBe(true)
+    for (const s of ['rect', 'panel', undefined]) expect(isDockedSlot(s)).toBe(false)
+  })
+  it('停靠時面板一律顯示且 aiClose 收不起來;浮動時照狀態', () => {
+    expect(panelShown(false, false, true)).toBe(true)
+    expect(panelShown(false, false, false)).toBe(false)
+    expect(panelShown(true, false, false)).toBe(true)
+    // aiOpen → aiClose 之後(open=false)停靠仍是同一個視窗
+    const st = applyStep(applyStep(initState({ asks: { a: { prompt: 'x' } } } as never), 'aiOpen', { aiOpen: 'a' } as never), 'aiClose', { aiClose: true } as never)
+    expect(st.open).toBe(false)
+    expect(panelShown(st.open, false, true)).toBe(true)
   })
 })

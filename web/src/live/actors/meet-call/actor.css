@@ -1,0 +1,66 @@
+/* 演員 meet-call:Google Meet 通話視窗(深色)。選擇器都以 .A-meet-call 開頭。 */
+.A-meet-call { font-size: 18px; padding: 0.9em; }
+.A-meet-call *, .A-meet-call *::before, .A-meet-call *::after { box-sizing: border-box; }
+.A-meet-call .mc-win {
+  --mc-bg: #131314; --mc-panel: #202020; --mc-line: #3a3936; --mc-fg: #ecebe6; --mc-dim: #a3a199;
+  position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--mc-bg); color: var(--mc-fg); border-radius: 1.6em; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1.2em 3em rgba(0, 0, 0, 0.35);
+  font-size: 0.85em;
+}
+.A-meet-call .mc-url { padding: 0.5em 0 0.4em; text-align: center; color: var(--mc-dim); border-bottom: 1px solid var(--mc-line); }
+.A-meet-call .mc-url span { display: inline-block; min-width: 40%; padding: 0.2em 1em; border-radius: 1em; background: #242426; }
+.A-meet-call .mc-mh { display: flex; justify-content: space-between; align-items: center; padding: 0.9em 1.4em; font-size: 1.15em; }
+.A-meet-call .mc-count { padding: 0.2em 0.9em; border-radius: 1em; background: #1e1e1e; border: 1px solid var(--mc-line); }
+.A-meet-call .mc-main { flex: 1; display: flex; gap: 1em; padding: 0 1.2em; min-height: 0; }
+.A-meet-call .mc-grid { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.9em; align-items: center; padding-bottom: 5em; }
+.A-meet-call .mc-tile { position: relative; height: 62%; min-height: 8em; border-radius: 1.2em; background: var(--mc-panel); display: flex; align-items: center; justify-content: center; border: 3px solid transparent; transition: border-color 0.2s, box-shadow 0.2s; }
+.A-meet-call .mc-tile.speaking { border-color: #f6b093; box-shadow: 0 0 1.6em rgba(246, 176, 147, 0.35); }
+.A-meet-call .mc-tile.claude .mc-blob { --pl: clamp(0, calc((var(--lv, 0) - 0.12) * 2.4), 1); transition: filter 0.08s, width 0.6s ease, opacity 0.6s; filter: drop-shadow(0 0 calc(var(--pl, 0) * 0.5em) rgba(226, 112, 79, calc(var(--pl, 0) * 1))) drop-shadow(0 0 calc(var(--pl, 0) * 1.0em) rgba(226, 112, 79, calc(var(--pl, 0) * 0.9))) drop-shadow(0 0 calc(var(--pl, 0) * 1.6em) rgba(226, 112, 79, calc(var(--pl, 0) * 0.65))); animation: mc-spin 10s linear infinite paused, mc-morph 3.4s ease-in-out infinite paused, mc-drift 4.7s ease-in-out infinite paused; }
+/* Claude 團塊的狀態(data-claude,由 claude 動作決定)。連續動畫用 CSS 動畫(rotate/scale 是獨立屬性,不蓋掉 transform),
+   互動示範的舞台只在動作變時才重畫,不能靠每格 JS 推進時間 */
+.A-meet-call .mc-tile[data-claude="hear"] .mc-blob { width: 41%; }
+/* 扭動中:想事情(think)、說話(speaking)、或剛結束 0.5 秒內(data-run,演員維持);其餘暫停在當下的角度,恢復時從那裡接著轉,不歸零 */
+.A-meet-call .mc-tile.claude[data-run="on"] .mc-blob { animation-play-state: running; }
+@keyframes mc-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes mc-morph { 0%, 100% { scale: 1 1; transform: skewX(0deg) skewY(0deg); } 16% { scale: 1.26 0.84; transform: skewX(12deg) skewY(-4deg); } 34% { scale: 1.2 0.88; transform: skewX(9deg) skewY(-3deg); } 52% { scale: 0.86 1.22; transform: skewX(-10deg) skewY(5deg); } 68% { scale: 0.9 1.16; transform: skewX(-7deg) skewY(4deg); } 84% { scale: 1.1 0.94; transform: skewX(4deg) skewY(-2deg); } }
+@keyframes mc-drift { 0%, 100% { translate: 0 0; } 30% { translate: 4% -5%; } 60% { translate: -5% 3%; } 80% { translate: 2% 4%; } }
+@keyframes mc-wave { from { transform: scale(1); opacity: 0.6; } to { transform: scale(1.9); opacity: 0; } }
+.A-meet-call .mc-glow { position: absolute; left: 50%; top: 50%; width: 8.36em; height: 8.36em; margin: -4.18em 0 0 -4.18em; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 0.22em color-mix(in srgb, var(--glow, #8ab4f8) 70%, #fff), 0 0 1.2em 0.5em color-mix(in srgb, var(--glow, #8ab4f8) 75%, transparent), 0 0 3em 1.2em color-mix(in srgb, var(--glow, #8ab4f8) 45%, transparent); opacity: min(1, calc(var(--lv, 0) * 1.25)); transform: scale(var(--gs, 1)); transition: opacity 0.15s; }
+.A-meet-call .mc-tile.claude .mc-glow { display: none; }
+.A-meet-call .mc-tile.claude .mc-blob { width: 38%; max-width: 8em; height: auto; flex: none; }
+.A-meet-call .mc-wave { position: absolute; left: 50%; top: 50%; width: 9em; height: 9em; margin: -4.5em 0 0 -4.5em; border: 2px solid #e2704f; border-radius: 50%; pointer-events: none; opacity: 0; }
+.A-meet-call .mc-face, .A-meet-call .mc-blob { position: relative; }
+.A-meet-call .mc-face { width: 4.4em; height: 4.4em; border-radius: 50%; display: grid; place-items: center; font-size: 1.9em; color: #fff; }
+.A-meet-call .mc-tile:not(.claude) .mc-glow { display: none; }
+.A-meet-call .mc-tile:not(.claude) .mc-face { --pl: clamp(0, calc((var(--lv, 0) - 0.12) * 2.4), 1); transition: filter 0.08s; filter: drop-shadow(0 0 calc(var(--pl, 0) * 0.5em) color-mix(in srgb, var(--glow) calc(var(--pl, 0) * 100%), transparent)) drop-shadow(0 0 calc(var(--pl, 0) * 1em) color-mix(in srgb, var(--glow) calc(var(--pl, 0) * 90%), transparent)) drop-shadow(0 0 calc(var(--pl, 0) * 1.6em) color-mix(in srgb, var(--glow) calc(var(--pl, 0) * 65%), transparent)); }
+.A-meet-call .mc-name { position: absolute; left: 1em; bottom: 0.8em; }
+.A-meet-call .mc-muted { position: absolute; top: 0.8em; right: 0.8em; width: 2em; height: 2em; display: grid; place-items: center; border-radius: 50%; background: #3a3a3c; font-size: 0.8em; }
+.A-meet-call .mc-roster { container-type: size; min-height: 0; width: 28%; margin-bottom: 6em; padding: 1.2em; border-radius: 1.2em; background: #1b1b1c; display: flex; flex-direction: column; gap: 0.8em; overflow: hidden; }
+.A-meet-call .mc-rh { display: flex; justify-content: space-between; font-size: 1.15em; }
+.A-meet-call .mc-rbtns { display: flex; gap: 0.6em; }
+.A-meet-call .mc-pill { flex: 1; padding: 0.6em 0.4em; border-radius: 2em; background: #0b57a4; text-align: center; font-size: 0.9em; }
+.A-meet-call .mc-search { padding: 0.7em 1em; border: 1px solid var(--mc-dim); border-radius: 0.5em; color: var(--mc-dim); }
+.A-meet-call .mc-rsec { font-size: 0.8em; color: var(--mc-dim); }
+.A-meet-call .mc-rbox { border: 1px solid var(--mc-line); border-radius: 0.7em; }
+.A-meet-call .mc-rbt { display: flex; justify-content: space-between; padding: 0.7em 1em; border-bottom: 1px solid var(--mc-line); }
+.A-meet-call .mc-prow { display: flex; align-items: center; gap: 0.8em; padding: 0.6em 1em; }
+.A-meet-call .mc-pn { flex: 1; display: flex; flex-direction: column; }
+.A-meet-call .mc-pn small { color: var(--mc-dim); font-size: 0.75em; }
+.A-meet-call .mc-pm { width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; color: var(--mc-dim); }
+.A-meet-call .mc-pm.on { background: #8ab4f8; color: #0b2a55; font-size: 0.7em; }
+.A-meet-call .mc-av { flex: none; width: 2em; height: 2em; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 0.95em; }
+.A-meet-call .mc-av.claude { background: #e2704f; }
+.A-meet-call .mc-bar { position: absolute; left: 50%; bottom: 1em; transform: translateX(-50%); display: flex; gap: 0.6em; padding: 0.5em 0.8em; border-radius: 2em; background: #1e1e1f; }
+.A-meet-call .mc-bar span { min-width: 2.6em; height: 2.4em; padding: 0 0.6em; display: grid; place-items: center; border-radius: 1.2em; background: #2a2a2c; }
+.A-meet-call .mc-bar .red { background: #f9dedc; color: #8c1d18; }
+.A-meet-call .mc-bar .hang { background: #d93025; min-width: 4em; }
+.A-meet-call .mc-roster > * { font-size: min(1em, 3cqh); flex: none; }
+.A-meet-call .mc-roster > .mc-rh { font-size: min(1.15em, 3.4cqh); }
+.A-meet-call .mc-roster > .mc-rsec { font-size: min(0.8em, 2.4cqh); }
+@media (prefers-reduced-motion: reduce) { .A-meet-call .mc-tile, .A-meet-call .mc-glow { transition: none; } .A-meet-call .mc-glow { transform: none; } .A-meet-call .mc-tile.claude .mc-blob, .A-meet-call .mc-wave { animation: none !important; transition: none; } .A-meet-call .mc-tile[data-claude="hear"] .mc-blob, .A-meet-call .mc-tile[data-claude="think"] .mc-blob { opacity: 0.88; transform: none; } .A-meet-call .mc-tile[data-claude="hear"] .mc-blob { width: 38%; } }
+.A-meet-call .mc-ic { display: block; flex: none; }
+
+/* 單排:底部工具列與名牌不換行 */
+.A-meet-call .mc-bar { flex-wrap: nowrap; white-space: nowrap; max-width: calc(100% - 1em); overflow: hidden; box-sizing: border-box; }
+.A-meet-call .mc-bar span { flex: none; }
+.A-meet-call .mc-name { white-space: nowrap; }

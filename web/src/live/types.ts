@@ -119,7 +119,7 @@ export interface StageScript {
   /** 影片開頭的老師介紹(所有課程共用,見 teacher.ts):say 是對話泡泡,line 是旁白「今天要來…」 */
   teacher?: { say: string; line: string; /** 換掉共用的招呼語(其他語言的試做用,例如英文語音) */ greeting?: string; greetingSay?: string }
   /** 旁白語音設定(scripts/voice.mjs 讀;覆寫預設的 model、voice、style,例如英文語音的語氣) */
-  voice?: { /** 語音設定檔(scripts/voice.mjs):default、kids、showcase、news;沒寫時 kids/ 底下用 kids */ profile?: 'default' | 'kids' | 'showcase' | 'news'; model?: string; voice?: string; style?: string }
+  voice?: { /** 語音設定檔(scripts/voice.mjs):default、kids、showcase、news;沒寫時 kids/ 底下用 kids */ profile?: 'default' | 'kids' | 'showcase' | 'news'; model?: string; voice?: string; style?: string; /** 角色自己的聲音:{ 演員代號: { voice, style } },那位演員的 say 台詞(含互動點 demo[].do 裡的)用這組聲音另外錄 */ speakers?: Record<string, { voice?: string; style?: string }>; /** 整段錄時單獨錄的句子 */ solo?: string[]; /** 旁白之間至少留多久(毫秒) */ gap?: number }
 }
 
 // ---------- 舞台 → 演員 ----------
@@ -144,6 +144,8 @@ export interface ActorView<St> {
 export interface ActorFrame<St = undefined> {
   events: ActorEvent[]
   view: ActorView<St> | null
+  /** 這一刻正在念的「角色台詞」(腳本裡角色自己的聲音)的音量 0..1(已平滑);旁白不算;沒有台詞在念、或那段沒有音量資料時是 null。由時間軸時間算出,不依賴 <audio>,錄影也一樣 */
+  voiceLevel?: number | null
 }
 
 /**

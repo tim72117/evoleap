@@ -43,6 +43,16 @@
 //   新版的右側窗欄(只有腳本用到 panel、remote 才會出現,其他腳本的畫面不變):
 //   { "panel": true }                           (滑鼠)按標題列右邊的窗欄圖示,打開右側窗欄(Environment、Context、Changes、背景工作)
 //   { "remote": true }                          (滑鼠)按窗欄 Environment 裡的 Remote Control 那一列,把這個 session 的遠端控制打開(要先 panel)
+//   會議畫面(會議側欄 Chat/Transcript 與右側工作區;動作與參數見 INTERFACE.md 第 4 節與 meeting.ts;props.meeting 設定參與者):
+//   { "meet": true|false }   開關會議視圖(保留左側窄 Claude 側欄與外框,主區換成「會議側欄 + 工作區」;Meet 通話畫面是 meet-call 演員)
+//   { "meetSide": "chat"|"transcript"|false }  { "transcript": "文字", "who": "小美" }  { "meetChat": "文字", "who": "Claude" }
+//   { "sideMore": true, "hover"?: "Meetings", "pick"?: "Meetings" }  側欄 More 與浮動選單;pick:滑鼠按 More、選單展開、移到該項按下(Meetings 接著進會議頁)
+//   會議頁(claude.ai/meetings):{ "meetHome": true, "tab": "upcoming" } { "meetList": [{title,time,end,day,source,people,status}], "connected": true } { "meetTab": "past" } { "meetSelect": "名稱" } { "meetAdd": "名稱" }(滑鼠按 Add Claude)
+//   { "meetFocus": "side"|"work"|"both"|"auto" }  窄容器(浮動矩形)只展開一區,另一區縮成窄條;auto 跟最近的動作
+//   { "meetNotice": "小美" }  { "meetAnswer": "…", "sees": "小美", "pick": "answer" }  { "meetPick": "answer"|"skip" }
+//   { "meetWork": "notes"|"doc"|"board"|"slides"|"dash" }  { "meetDoc": "標題", "blocks": [...] }  { "meetBoard": "標題", "boxes": [...], "arrows": [...] }
+//   { "meetSlides": [{title,bullets}], "page": 0 }  { "meetPage": 1 }  { "meetDash": "標題", "cards": [...], "charts": [...] }
+//   會議開著時,{ "say": "…" } 是 Claude 在會議側欄 Chat 的回覆(語音由 voice 流程播)。
 //   上面的 user、say、tool 等動作可以加 "in": "名稱":瞬間記到那個背景 session,不切畫面,不佔時間(pause 要自己寫 0)。
 //   名稱對不上、沒開選單就 fork 時,載入就報錯並指出第幾步。
 //
@@ -55,6 +65,8 @@ import { kit } from '../../kit'
 import { defineActor, type ActorEvent, type CommonStepFields, type CursorPlan, type Hotspot } from '../../types'
 import './actor.css'
 import './chat.css'
+import './meeting.css'
+import { MEET_FOCUS, ADD_PICK, SIDE_ITEMS, SIDE_PICK, ANSWER_PICK, DEFAULT_PEOPLE, meetCase, meetCtx, meetDuration, meetingHtml, MEET_KINDS, PICK_ONLY, reduceMeeting, type MeetingProps, type MeetingUi, type MeetKind, type MeetStep } from './meeting'
 import { attachTry, checkTry, cardMain, NO_ANSWER, PICK, popupHtml, scriptView, type TryProps, type View } from './try'
 import { webSize } from '../../webSize'
 import { isNarrowSafe, isWideSafe } from '../../flatStage'
@@ -82,6 +94,8 @@ export interface ClaudeUi {
   sending: string
   received: string
   from: string
+  /** 會議畫面的介面文字 */
+  meeting: MeetingUi
 }
 const LANGS: Record<string, ClaudeUi> = Object.fromEntries(
   Object.entries(import.meta.glob('./lang/*.json', { eager: true, import: 'default' }) as Record<string, ClaudeUi>).map(([f, ui]) => [f.replace(/^.*\/|\.json$/g, ''), ui]),
@@ -107,6 +121,7 @@ type SessionState = 'run' | 'ok' | 'wait' | 'idle'
 /** 腳本 steps 裡的動作(鍵名就是動作種類) */
 export type ClaudeStep = CommonStepFields & { in?: string } &
   (
+    | MeetStep
     | { user: string }
     | { thinking: true | string }
     | { say: string }
@@ -127,8 +142,8 @@ export type ClaudeStep = CommonStepFields & { in?: string } &
     | { panel: true }
     | { remote: true }
   )
-export type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'chatMode' | 'modeMenu' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote'
-const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'chatMode', 'modeMenu', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote']
+export type ClaudeKind = 'user' | 'thinking' | 'say' | 'tool' | 'edit' | 'todos' | 'ask' | 'choose' | 'mode' | 'chatMode' | 'modeMenu' | 'newSession' | 'session' | 'menu' | 'fork' | 'state' | 'tell' | 'panel' | 'remote' | MeetKind
+const KINDS: readonly ClaudeKind[] = ['user', 'thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', 'chatMode', 'modeMenu', 'newSession', 'session', 'menu', 'fork', 'state', 'tell', 'panel', 'remote', ...MEET_KINDS]
 type StepOf<K extends ClaudeKind> = Extract<ClaudeStep, Record<K, unknown>>
 type Ev<K extends ClaudeKind = ClaudeKind> = ActorEvent<ClaudeStep, K>
 
@@ -139,6 +154,7 @@ export type ClaudeTarget =
   | `option:${number}`
   | 'panel' | 'panelbtn' | 'remote' | 'new' | 'menu' | 'sessions' | `session:${string}` | `more:${string}` | `menuitem:${string}`
   | 'sent' | 'inbox'
+  | 'meet' | 'meetSide' | 'transcript' | 'meetChat' | 'answer' | 'sideMore' | 'sideMenu' | `sideItem:${string}` | 'addBtn' | 'meetRow' | 'answerBtn' | 'skipBtn' | 'work' | 'doc' | 'board' | 'slides' | 'dash'
 
 interface Labels { new: string; recent: string; placeholder: string; thinking: string }
 /** 聊天模式的預設:模型名、輸入框提示(提示只在預設語言 zh-TW 生效;腳本的 model、labels 蓋得掉) */
@@ -166,6 +182,8 @@ export interface ClaudeProps {
   chat?: boolean
   /** 可操作:學員自己切模式、挑任務、送出、回答確認 */
   try?: TryProps
+  /** 會議畫面的設定(名稱、時間、參與者…);會議動作見 meeting.ts */
+  meeting?: MeetingProps
 }
 interface Conf {
   title: string
@@ -251,6 +269,80 @@ function choosePlan(s: StepOf<'choose'>): ChoosePlan {
   return { moves, clickAt: t, dur: t + 650 }
 }
 
+const SIDES = ['chat', 'transcript']
+const WORKS = ['notes', 'doc', 'board', 'slides', 'dash']
+/** 會議動作的檢查:值不合法或名稱對不上就載入時報錯 */
+function applyMeet(st: Check, kind: MeetKind, s: Record<string, unknown>): Check {
+  const person = (name: unknown, field: string): void => {
+    if (typeof name !== 'string' || !st.people.includes(name)) throw new Error(`${kind} 的 ${field}「${String(name)}」不在參與者裡(有:${st.people.join('、')};人名用 props.meeting.people 設定)`)
+  }
+  switch (kind) {
+    case 'meet':
+      if (typeof s.meet !== 'boolean') throw new Error('meet 只能是 true 或 false(Meet 通話畫面是另一個演員 meet-call)')
+      return st
+    case 'meetSide':
+      if (s.meetSide !== false && !SIDES.includes(s.meetSide as string)) throw new Error('meetSide 只能是 "chat"、"transcript" 或 false')
+      return st
+    case 'transcript':
+      person(s.who, 'who')
+      return st
+    case 'meetChat':
+      if (s.who != null && s.who !== 'Claude') person(s.who, 'who')
+      return st
+    case 'meetNotice':
+      person(s.meetNotice, 'meetNotice')
+      return st
+    case 'meetAnswer':
+      if (s.sees != null) person(s.sees, 'sees')
+      if (s.pick != null && s.pick !== 'answer' && s.pick !== 'skip') throw new Error('pick 只能是 "answer" 或 "skip"')
+      return { ...st, meetPending: s.pick == null }
+    case 'sideMore':
+      if (typeof s.sideMore !== 'boolean') throw new Error('sideMore 只能是 true 或 false')
+      for (const f of ['hover', 'pick'] as const) if (s[f] != null && !(SIDE_ITEMS as string[]).includes(s[f] as string)) throw new Error(`sideMore 的 ${f} 只能是 ${SIDE_ITEMS.join('、')}`)
+      return { ...st, meetRows: st.meetRows }
+    case 'meetFocus':
+      if (!MEET_FOCUS.includes(s.meetFocus as never)) throw new Error(`meetFocus 只能是 ${MEET_FOCUS.join('、')}`)
+      return st
+    case 'meetHome':
+      if (typeof s.meetHome !== 'boolean') throw new Error('meetHome 只能是 true 或 false')
+      if (s.tab != null && s.tab !== 'upcoming' && s.tab !== 'past') throw new Error('tab 只能是 "upcoming" 或 "past"')
+      return st
+    case 'meetList': {
+      if (!Array.isArray(s.meetList)) throw new Error('meetList 要是會議陣列 [{title, time?, end?, day?, source?, people?, status?}]')
+      if (s.tab != null && s.tab !== 'upcoming' && s.tab !== 'past') throw new Error('tab 只能是 "upcoming" 或 "past"')
+      const titles = (s.meetList as { title?: string }[]).map((r) => {
+        if (!r || typeof r.title !== 'string' || !r.title) throw new Error('meetList 每一列都要有 title')
+        return r.title
+      })
+      return { ...st, meetRows: [...st.meetRows, ...titles] }
+    }
+    case 'meetTab':
+      if (s.meetTab !== 'upcoming' && s.meetTab !== 'past') throw new Error('meetTab 只能是 "upcoming" 或 "past"')
+      return st
+    case 'meetSelect':
+    case 'meetAdd': {
+      const t = kind === 'meetSelect' ? s.meetSelect : s.meetAdd
+      if (typeof t !== 'string' || !st.meetRows.includes(t)) throw new Error(`${kind}「${String(t)}」要先出現在 meetList 裡(目前有:${st.meetRows.join('、') || '沒有'})`)
+      return st
+    }
+    case 'meetPick':
+      if (!st.meetPending) throw new Error('meetPick 之前要有還沒回答的 meetAnswer(沒寫 pick 的)')
+      if (s.meetPick !== 'answer' && s.meetPick !== 'skip') throw new Error('meetPick 只能是 "answer" 或 "skip"')
+      return { ...st, meetPending: false }
+    case 'meetWork':
+      if (!WORKS.includes(s.meetWork as string)) throw new Error(`meetWork 只能是 ${WORKS.join('、')}`)
+      return st
+    case 'meetSlides':
+      if (s.meetSlides != null && !Array.isArray(s.meetSlides)) throw new Error('meetSlides 要是投影片陣列 [{title, bullets?}]')
+      return st
+    case 'meetPage':
+      if (!Number.isInteger(s.meetPage) || (s.meetPage as number) < 0) throw new Error('meetPage 要是 0 起算的整數')
+      return st
+    default:
+      return st
+  }
+}
+
 // 點側欄、選單的時間表:滑鼠移過去、停一下、按下,commit 時畫面才真的改變
 const CLICK = { at: 300, arrive: 850, clickAt: 1050, commit: 1200, dur: 1500 }
 const clickTarget = (kind: ClaudeKind, step: ClaudeStep): string | null => {
@@ -280,6 +372,11 @@ interface Check {
   asking: string[] | null
   /** 右側窗欄打開了(remote 要先 panel) */
   panel: boolean
+  /** 會議:有等待選擇的回答卡、參與者名單 */
+  meetPending: boolean
+  /** 會議頁列表上已有的會議名稱(meetSelect、meetAdd 要對得上) */
+  meetRows: string[]
+  people: string[]
   /** 介面文字(互動熱點的標籤用) */
   ui: ClaudeUi
 }
@@ -336,7 +433,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
 
   init(props) {
     const c = conf(props)
-    return { names: [c.title, ...c.sessions], menu: null, active: c.title, asking: null, panel: false, ui: c.ui }
+    return { names: [c.title, ...c.sessions], menu: null, active: c.title, asking: null, panel: false, meetPending: false, meetRows: [], people: (props.meeting?.people ?? DEFAULT_PEOPLE).map((x) => x.name), ui: c.ui }
   },
 
   apply(st, kind, step) {
@@ -351,6 +448,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       if (clickTarget(kind, step)) throw new Error(`${kind} 是滑鼠操作,不能加 "in"`)
     }
     if (st.menu && kind !== 'fork') throw new Error(`「${st.menu}」的選單還開著,下一步要接 fork`)
+    if (MEET_KINDS.includes(kind as MeetKind)) {
+      if (step.in) throw new Error(`${kind} 是會議畫面的動作,不能加 "in"`)
+      return applyMeet(st, kind as MeetKind, step as unknown as Record<string, unknown>)
+    }
     switch (kind) {
       case 'newSession': {
         const name = (step as StepOf<'newSession'>).newSession
@@ -413,6 +514,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     if (step.in) return 1
     if (clickTarget(kind, step)) return CLICK.dur
     const c = conf(props)
+    if (MEET_KINDS.includes(kind as MeetKind)) return meetDuration(kind as MeetKind, step as unknown as Record<string, unknown>, c.cps.say)
     switch (kind) {
       case 'state': return 1
       case 'user': return (len((step as StepOf<'user'>).user) / c.cps.user) * 1000 + 450
@@ -437,6 +539,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     if (kind === 'user') return 'composer'
     if (kind === 'thinking') return 'latest'
     if (kind === 'ask') return 'ask'
+    if (kind === 'meetAnswer' || kind === 'meetPick') return 'answer'
     return undefined
   },
 
@@ -444,6 +547,12 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
   cursor(kind, step): CursorPlan | null {
     const click = clickTarget(kind, step)
     if (click) return { moves: [{ at: CLICK.at, target: click, shape: 'pointer' }], clickAt: CLICK.clickAt }
+    if (kind === 'meetAnswer' && (step as StepOf<'meetAnswer'>).pick) {
+      return { moves: [{ at: ANSWER_PICK.arrive - 550, target: (step as StepOf<'meetAnswer'>).pick === 'skip' ? 'skipBtn' : 'answerBtn', shape: 'pointer' }], clickAt: ANSWER_PICK.click }
+    }
+    if (kind === 'sideMore' && (step as StepOf<'sideMore'>).pick) return { moves: [{ at: SIDE_PICK.moreArrive - 450, target: 'sideMore', shape: 'pointer' }, { at: SIDE_PICK.itemArrive - 450, target: `sideItem:${(step as StepOf<'sideMore'>).pick}`, shape: 'pointer' }], clickAt: SIDE_PICK.itemClick }
+    if (kind === 'meetAdd') return { moves: [{ at: ADD_PICK.arrive - 500, target: 'addBtn', shape: 'pointer' }], clickAt: ADD_PICK.click }
+    if (kind === 'meetPick') return { moves: [{ at: PICK_ONLY.arrive - 400, target: (step as StepOf<'meetPick'>).meetPick === 'skip' ? 'skipBtn' : 'answerBtn', shape: 'pointer' }], clickAt: PICK_ONLY.click }
     if (kind !== 'choose') return null
     const plan = choosePlan(step as StepOf<'choose'>)
     return { moves: plan.moves.map((m) => ({ at: m.at, target: m.target, shape: 'pointer' as const })), clickAt: plan.clickAt }
@@ -474,6 +583,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
     const fit = card ? webSize(root) : null
     if (c.dark) root.classList.add('dark')
     if (c.noframe) root.classList.add('noframe')
+    const meetUi = c.ui
+    const mctx = meetCtx((props as ClaudeProps).meeting, meetUi.meeting)
     root.innerHTML = `
         <div class="cd-window">
           <div class="cd-titlebar">
@@ -507,6 +618,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
               </div>
             `}
             </main>
+            <div class="cd-meet" role="region" aria-label="${esc(mctx.title)}" hidden><div class="mt-root"></div><div class="mt-chost" hidden></div></div>
             <aside class="cd-panel" hidden>
               <div class="pn-sec">Environment</div>
               <div class="pn-row"><span class="pn-ic">▭</span><span>This computer</span><u>Save</u></div>
@@ -549,6 +661,10 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       remote: $('.cd-remote'),
       panel: $('.cd-panel'),
       panelBtn: $('.cd-panelBtn'),
+      meet: $('.cd-meet'),
+      meetRoot: $('.mt-root'),
+      chost: $('.mt-chost'),
+      main: $('.cd-main'),
     }
 
     // ---------- 各種區塊 ----------
@@ -611,7 +727,11 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
       return `<div class="cd-menu">${rows.join('')}</div>`
     }
 
+    const composerEl = (card ? el.win.querySelector<HTMLElement>('.cm-dock') : null) ?? $('.cd-composer')
+    const composerHome = { parent: composerEl.parentElement, next: composerEl.nextSibling }
+    let composerHosted = false
     let lastLog = ''
+    let lastMeet = ''
     /** 送出鈕上的 data-sending 是不是這裡標的 */
     let markedTyping = false
     let popHtml = ''
@@ -640,6 +760,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           root.classList.toggle('wide', !phone && isWideSafe(root))
         }
         let chatOn = chat0
+        let meetOn = !!(props as ClaudeProps).meeting?.open
         const logs: SessionLog[] = [c.title, ...c.sessions].map((n) => emptyLog(n, c.branch, c.mode))
         const logOf = (name: string): SessionLog => logs.find((l) => l.title === name) as SessionLog
         let active = logs[0]
@@ -655,6 +776,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
           const { kind, p, local } = ev
           const log = ev.step.in ? logOf(ev.step.in) : active
           const { blocks, asks } = log
+          if (kind === 'meet') meetOn = !!(ev.step as StepOf<'meet'>).meet
+          if (meetCase(kind, true) && kind !== 'say') continue
           switch (kind) {
             case 'user': {
               // 可操作時:上一個任務停在確認就送了新的,舊的確認不能再按
@@ -666,7 +789,7 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
                 log.typed = chars.slice(0, n).join('')
                 log.typing = true
               } else {
-                blocks.push(userHtml(s.user))
+                if (!meetOn) blocks.push(userHtml(s.user))
                 log.state = 'run'
               }
               break
@@ -681,6 +804,8 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
             }
             case 'say': {
               const s = ev.step as StepOf<'say'>
+              // 會議開著時,Claude 的回覆畫在會議側欄(見 reduceMeeting),不進對話區
+              if (meetOn) break
               blocks.push(sayHtml(cut(s.say, Math.ceil(p * len(s.say))), p < 1))
               break
             }
@@ -809,10 +934,38 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
             }
           }
         }
+        const meeting = reduceMeeting(events, !!(props as ClaudeProps).meeting?.open, (props as ClaudeProps).meeting?.focus)
+        const meetShown = !!(meeting?.on || meeting?.home)
+        el.meet.hidden = !meetShown
+        el.win.classList.toggle('meeting', meetShown && !meeting?.home)
+        el.win.classList.toggle('meetpage', !!meeting?.home)
+        el.main.hidden = meetShown
+        if (meeting && meetShown) {
+          const html = meetingHtml(meeting, mctx)
+          if (html !== lastMeet) {
+            el.meetRoot.innerHTML = html
+            lastMeet = html
+            for (const a of el.meet.querySelectorAll<HTMLElement>('.mt-auto')) a.scrollTop = a.scrollHeight
+          }
+        } else lastMeet = ''
+        // 會議視圖的 Chat 側欄:真正的輸入區(含展示員的建議按鈕、示範游標的目標)搬進側欄底部,離開時搬回原位;元素不重建,參照與事件都還在
+        const hosted = !!(meeting && meetShown && !meeting.home && meeting.side === 'chat')
+        if (hosted !== composerHosted) {
+          if (hosted) el.chost.append(composerEl)
+          else composerHome.parent?.insertBefore(composerEl, composerHome.next)
+          composerHosted = hosted
+        }
+        el.chost.hidden = !hosted
+        // 輸入區的寬度跟著側欄:窄容器下側欄展開 → 輸入區也佔滿側欄;側欄縮成窄條 → 輸入區跟著隱藏(仍屬側欄)
+        if (meeting) {
+          const f = meeting.focus ?? (props as ClaudeProps).meeting?.focus ?? 'auto'
+          el.meet.dataset.eff = f === 'auto' ? meeting.area : f
+        }
+        if (hosted) el.meet.style.setProperty('--mt-chost-h', `${el.chost.offsetHeight}px`)
         chatView(chatOn)
         const modelEl = root.querySelector('.cd-model')
         if (modelEl) kit.setIf(modelEl as HTMLElement, 'text', chatOn ? ((props as ClaudeProps).model ?? CHAT_DEFAULTS.model) : c.model)
-        const hintText = chatOn && chatLang ? (props.labels?.placeholder ?? CHAT_DEFAULTS.placeholder) : c.labels.placeholder
+        const hintText = meetShown && !meeting?.home ? meetUi.meeting.placeholder : chatOn && chatLang ? (props.labels?.placeholder ?? CHAT_DEFAULTS.placeholder) : c.labels.placeholder
         const { blocks, typed, typing, status, mode } = active
         for (const l of logs) {
           if (l.todosAt >= 0 && l.todos) l.blocks[l.todosAt] = todosHtml(l.todos)
@@ -918,7 +1071,26 @@ const actor = defineActor<ClaudeKind, ClaudeStep, ClaudeProps, Check, ClaudeTarg
         }
         const item = /^menuitem:(.+)$/.exec(name)
         if (item) return [...root.querySelectorAll<HTMLElement>('.cd-menu [data-item]')].find((x) => x.dataset.item === item[1]) || null
+        const si = /^sideItem:(.+)$/.exec(name)
+        if (si) return [...el.meet.querySelectorAll<HTMLElement>('[data-side]')].find((x) => x.dataset.side === si[1]) || null
+        const m = (sel: string): HTMLElement | null => el.meet.querySelector<HTMLElement>(sel)
         switch (name as ClaudeTarget) {
+          case 'meet': return el.meet.hidden ? null : el.meet
+          case 'meetSide': return m('.mt-side')
+          case 'transcript': return m('.mt-sbody[data-pane="transcript"]')
+          case 'meetChat': return m('.mt-sbody[data-pane="chat"]')
+          case 'answer': return m('.mt-ask')
+          case 'sideMore': return m('[data-more]')
+          case 'sideMenu': return m('[data-menu]')
+          case 'addBtn': return m('.mt-add:not(.done)') ?? m('.mt-add')
+          case 'meetRow': return m('.mt-row.sel') ?? m('.mt-row')
+          case 'answerBtn': return m('[data-pick="answer"]')
+          case 'skipBtn': return m('[data-pick="skip"]')
+          case 'work': return m('.mt-work')
+          case 'doc': return m('[data-work="doc"]')
+          case 'board': return m('[data-work="board"]')
+          case 'slides': return m('[data-work="slides"]')
+          case 'dash': return m('[data-work="dash"]')
           case 'new': return el.newBtn
           case 'panel': return el.panel
           case 'panelbtn': return el.panelBtn

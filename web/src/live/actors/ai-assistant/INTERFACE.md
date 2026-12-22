@@ -12,8 +12,8 @@ AI 助手的「流程」:對話面板、建議提問、送出、回覆演到哪�
 | 欄位 | 說明 |
 |---|---|
 | `presenter` | 展示員:`claude`(預設)、`gemini`,或用 `registerPresenter` 登記的自訂名稱(第 6 節) |
-| `ai` | `button` 是工具列按鈕的字;`looks` 是具名外觀 `{ 名稱: 覆蓋 ai 的 props }`(`chat: true` = 聊天模式);其餘交給展示員(claude:title、folder、branch、mode、model、dark、labels、cps…) |
-| `asks` | `{ 代號: { prompt, label?, reply?, when?, cue?, result?, resultLabel?, resultCue?, look?, autoApply?, follow? } }` 建議提問;`reply` 是共通回覆詞彙(thinking、say、tool、edit、todos、ask、choose、mode) |
+| `ai` | `button` 是工具列按鈕的字;`looks` 是具名外觀 `{ 名稱: 覆蓋 ai 的 props }`(`chat: true` = 聊天模式);其餘交給展示員(claude:title、folder、branch、mode、model、dark、labels、cps、meeting…)。**停靠時只有一個視窗**:`as` 排進 base/dock/rail/overlay/full 時,面板就是停靠畫面本身:`aiOpen`(帶代號)把提示詞填進它的輸入框、`aiSend` 就地送出並在同一畫面演回覆、`aiClose` 不會收起(畫面一直在),都不會另開浮動面板;矩形/panel/沒排位才是浮動面板。要看到兩個 Claude,是腳本另外還留著一個獨立的 claude-desktop 在 base,或 `as` 用矩形而不是版位。**`ai.dark` 預設淺色**(2026-12-22 起不再跟系統深色模式走;要深色寫 `dark: true`)。`ai.meeting: {open: true, …}` 讓面板本身就是淺色的會議 Claude(同一個視窗,不另開第二個) |
+| `asks` | `{ 代號: { prompt, label?, reply?, when?, cue?, result?, resultLabel?, resultCue?, look?, autoApply?, follow? } }` 建議提問;`reply` 是共通回覆詞彙(thinking、say、tool、edit、todos、ask、choose、mode,另可寫 claude-desktop 的會議動作 meet、transcript、meetChat、meetAnswer、meetDoc、meetBoard、meetSlides、meetDash 等,見 `../claude-desktop/INTERFACE.md`) |
 | `place` | `"right"`(預設)、`"center"`:面板水平位置;`"bottom-left"`、`"bottom-right"`、`"top-left"`、`"top-right"`:**浮動小視窗**貼該角落(寬 `min(85%, 22em)`、高約 48%,留 `--fs-gap-panel` 邊距,不蓋住另一半;手機與寬畫面都適用,影片與互動模式都生效;`"side"`:寬畫面是右側直欄(同 `"right"`,接近全高),窄畫面是左下角小視窗)。只由腳本指定,**不能拖移**;不寫 = 行為不變(手機仍是底部抽屜)。例:`"props": { "place": "bottom-left" }` |
 
 `asks.<代號>` 的結果與外觀欄位:

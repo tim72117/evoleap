@@ -12,6 +12,7 @@ import { applyUnitPose, isCompactWidth } from '../../flatStage'
 import { panelPose } from '../../stageUnits'
 import { isHeld, markHandled, markLive, takeOver } from '../../liveSurface'
 import { aiPropsOf, autoApplyOf, askTriggerSelector, phaseOf, triggersVisible, applyStep, asking, chatAt, chatModeOf, claimApply, dispatchOf, durationOf, initState, inlineAsk, KINDS, PRESS_MS, resultCueOf, sendAt, showsBaseAsk, TOGGLE_MS, typedPart, typeMs, unsent, type AiAssistantProps, type AiState, type BaseAsk, type InlineAsk, type Kind, type Step } from './model'
+import { isDockedSlot, panelShown } from './model'
 import { presenterOf, type PresenterHandle } from './presenters'
 import './actor.css'
 
@@ -222,12 +223,15 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
         const narrow = isCompactWidth(wrap.clientWidth)
         const toggling = ev && st.open !== st.from.open ? ev.local : null
         // 基底的詢問由面板接手(不是 state.open)時整個顯示,不演開關
-        const open = st.open || !!from
+        // 停靠模式:整位演員被腳本用 layout.place 排進 base/dock/rail/overlay/full 版位(舞台寫 data-place-slot)時,面板填滿那個版位、一直顯示(不需要 aiOpen、沒有 ✕);沒排位或用矩形/panel 時維持浮動面板
+        const docked = isDockedSlot(root.closest<HTMLElement>('.slot')?.dataset.placeSlot)
+        wrap.dataset.docked = String(docked)
+        const open = panelShown(st.open, !!from, docked)
         const pose = !st.open && open ? { shown: 1, lift: 0, slide: 0 } : panelPose(st.open, st.from.open, toggling, narrow)
         wrap.dataset.open = String(open)
         applyUnitPose(panel, pose)
         panel.inert = !open
-        ui.setDark((aiPropsOf(props, wantLook ?? null) as { dark?: boolean }).dark ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
+        ui.setDark((aiPropsOf(props, wantLook ?? null) as { dark?: boolean }).dark ?? false)
         const sending = kind === 'aiSend' && ev!.p < 1 ? sendAt(st, ev!.p) : null
         const talk = sending ?? chatAt(st, kind === 'ai' || (kind === 'aiChoose' && ev!.p < 1) ? ev!.p : null)
         ui.draw(incomingLook && incomingLook !== st.look ? [] : talk.chat, talk.p, ms)

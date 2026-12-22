@@ -34,6 +34,7 @@
 | look | `"card"` | 無 | 否 | 穩定 | 網頁大小呈現(不畫側欄、窗欄、分頁;手機寬度畫 iOS 版,否則 macOS 版)。其他值在 mount 丟錯 | `actor.ts:446-449`、`:617-625`;`actor.css:345` |
 | plain | boolean | false | 否 | 實驗 | 配 card:通用 AI 對話,不畫產品分頁(devtools 內嵌的 AI 面板用);腳本沒有直接用 | `actor.ts`、`actor.css` |
 | chat | boolean | false | 否 | 實驗 | 聊天模式(Chat 分頁)起始就開:同一個 Claude 桌面視窗,標題列分頁選在 Chat,外框、標題列、分頁列都不變;內容區換聊天版(chat.css 的 `.A-claude-chat`:使用者氣泡、✻ 回覆、圓角輸入框,不顯示資料夾、分支、權限模式),模型名預設 `Sonnet 5.5`、輸入框提示預設「和 Claude 聊聊…」(提示只在 zh-TW 生效;`model`、`labels.placeholder` 蓋得掉)。固定 card。之後用 `chatMode` 動作就地切換 | `actor.ts` mount chatView |
+| meeting | `{open?,title?,me?,people?:[{name,role?,claude?,external?}],notesTitle?}` | 週會;people 預設 小明、Claude、小美(external);notesTitle 預設「<title> Meeting Notes」 | 否 | 實驗 | 會議視圖的設定:側欄標題、逐字稿/聊天的人名檢查(who、sees 要在 people 裡)、External 標籤(`external`)、頭像是名字首字圓形。`open: true` = 一開始就是會議視圖(浮動矩形出現時不必等 `meet` 動作)。Meet 通話畫面(三格、說話者、參與者面板)不在這裡,見 `meet-call` 演員 | `meeting.ts` |
 | try | `{tasks:[{prompt,flows,then?}], blank?}` | 無 | 否 | 實驗 | 學員可操作(要 `look: "card"`);只有 1 份腳本在用。見第 6、8 節 | `actor.ts:450-453`;`try.ts:10-12`、`:98-112` |
 
 側欄左下角帳號固定 `evoleap`,不能用 props 改(`actor.ts:469`)。
@@ -63,6 +64,44 @@
 | tell | `tell` 對象 session、`message`、`open` | 1100 | 對象要存在、不能傳給自己、`message` 非空 | 以上都丟錯 | 實驗(2 份) | `:374-380`、`:419`、`:735-744` |
 | panel | `panel: true` | 1500(滑鼠) | 無 | 無 | 實驗(1 份) | `:365-366`、`:724-727` |
 | remote | `remote: true` | 1500(滑鼠) | 要先 panel | 沒 panel 丟錯 | 實驗(1 份) | `:367-369`、`:728-731` |
+| sideMore | `sideMore`:true(More 列選中、浮動選單展開:Scheduled、Meetings Beta、Explore Beta、Edit sidebar…)\|false(收起);選填 `hover`(選單項目停住)、`pick`(`"Meetings"` 等:滑鼠按 More、選單展開、移到該項按下;Meetings 接著進會議頁) | 有 pick 2600(滑鼠);否則 400 | 無;沒開頁時自動畫成「側欄 + 空對話」 | hover/pick 不在 Scheduled、Meetings、Explore、Edit sidebar 丟錯 | 實驗 | `meeting.ts` |
+| meetHome | `meetHome`:true(開會議頁 claude.ai/meetings:導覽側欄對話/專案/成品/會議、標題、即將開始/過去的會議分頁)\|false(關);選填 `tab` | 400 | 無;會議頁優先於會議視圖 | 非布林、tab 不合法丟錯 | 實驗 | `meeting.ts` |
+| meetList | `meetList:[{title,time?,end?,day?,source?,people?:[名],status?}]`(逐列長出)、`tab`(預設 upcoming,寫了就順便切到該分頁)、`connected`(true 顯示「已連接 Google 行事曆 ✓」,false 顯示連接按鈕) | 400+列數×300 | 每列要有 title | 否則丟錯;沒開 meetHome 時自動打開會議頁 | 實驗 | `meeting.ts` |
+| meetTab | `meetTab`:`"upcoming"`\|`"past"` | 400 | 無 | 不合法丟錯 | 實驗 | `meeting.ts` |
+| meetSelect | `meetSelect` 會議名稱(列加橘框) | 400 | 名稱要先在 meetList 出現 | 否則丟錯 | 實驗 | `meeting.ts` |
+| meetAdd | `meetAdd` 會議名稱:滑鼠移到該列的 Add Claude 按下,按鈕變灰「已加入 ✓」 | 1800(滑鼠) | 同 meetSelect | 否則丟錯 | 實驗 | `meeting.ts` |
+| meet | `meet`:true(開會議視圖)\|false(關) | 400 | 無 | 非布林載入時丟錯;不能加 `in` | 實驗 | `meeting.ts` |
+| meetSide | `meetSide`:`"chat"`\|`"transcript"`\|`false`(收起側欄) | 1 | 無 | 值不合法丟錯 | 實驗 | `meeting.ts` |
+| transcript | `transcript` 文字、`who` 說話者 | 500 | who 要在 people 裡 | 丟錯;逐行累加,external 者帶 External 標籤 | 實驗 | `meeting.ts` |
+| meetChat | `meetChat` 文字、`who`(預設 Claude;等於 `me` 的靠右) | Claude:字數/cps.say;其他 450 | who 要在 people 裡(Claude 除外) | 丟錯 | 實驗 | `meeting.ts` |
+| meetNotice | `meetNotice` 來賓名稱 | 400 | 在 people 裡 | 丟錯 | 實驗 | `meeting.ts` |
+| meetFocus | `meetFocus` `"side"｜"work"｜"both"｜"auto"` | 500 | 四選一 | 丟錯 | 實驗 | `meeting.ts` |
+| meetAnswer | `meetAnswer` 回覆預覽、`sees`(誰會看到)、`pick`:`"answer"`\|`"skip"` | 有 pick 2400(滑鼠移到按鈕按下);沒有 500(停住) | 無 | pick 不合法丟錯 | 實驗 | `meeting.ts` |
+| meetPick | `meetPick`:`"answer"`\|`"skip"` | 1400(滑鼠) | 前面要有沒寫 pick 的 meetAnswer | 沒有丟錯 | 實驗 | `meeting.ts` |
+| meetWork | `meetWork`:`notes`\|`doc`\|`board`\|`slides`\|`dash`(切分頁) | 400 | 無(沒內容的分頁會是空白;用 meetDoc 等先建立) | 值不合法丟錯 | 實驗 | `meeting.ts` |
+| meetDoc | `meetDoc` 標題、`date`、`blocks`:`{h}`\|`{p}`\|`{quote}`\|`{todo:[[文字,完成?]]}`\|`{table:{head,rows}}`(逐塊長出) | 500+塊數×400 | 無 | 無 | 實驗 | `meeting.ts` |
+| meetBoard | `meetBoard` 標題、`boxes:[{id,text,x,y,w?,h?,tone?}]`(畫布 1000×560)、`arrows:[[from,to,label?]]`(先方塊後箭頭) | 500+(方塊+箭頭)×350 | 無 | 箭頭指到不存在的 id 就不畫 | 實驗 | `meeting.ts` |
+| meetSlides | `meetSlides:[{title,bullets?}]`、`title`、`page`(0 起算) | 600+頁數×300 | 無 | 非陣列丟錯 | 實驗 | `meeting.ts` |
+| meetPage | `meetPage` 頁碼(0 起算,切簡報頁) | 400 | 無 | 非整數丟錯 | 實驗 | `meeting.ts` |
+| meetDash | `meetDash` 標題、`cards:[{label,value,delta?}]`、`charts:[{type:line\|bar\|donut,title,data,labels?}]` | 600+(卡片+圖)×300 | 無 | 無 | 實驗 | `meeting.ts` |
+
+**會議動作**(`meeting.ts`;重播式,後面的覆蓋前面的,同一步重播結果相同;不支援 `in`):內容都由腳本帶入,沒寫用示範預設(小明、小美、週會)。`meetDoc`、`meetBoard`、`meetSlides`、`meetDash` 第一次出現就在工作區分頁列加一個分頁並切過去;再次出現同一種就換內容。會議視圖開著(`meet` 非 false)時,**`say` 是 Claude 在側欄 Chat 的回覆**(不進一般對話區),所以腳本可寫 `{ "on": "<claude 演員>", "say": "好,我來做簡報。" }`,聲音由 voice 流程播放。會議視圖開著時:保留視窗外框與最左的 Claude 側欄(縮成細窄一條),主區變成「會議側欄(Chat/Transcript、Answer 卡、來賓提示、輸入框)＋右側工作區(文件/白板/簡報/儀表板分頁)」兩欄,不再蓋住整個視窗。Meet 通話畫面是另一個演員 `meet-call`(說話者、參與者面板用它的 `speaker`、`roster` 動作)。**開啟位置**:會議頁的側欄貼近真實介面(頂部按鈕列;New、Search、Projects Beta、Artifacts、On-call、Plugins、More;下面專案群組與最近對話,內容用 `props.meeting.sidebar.groups:[{name,chats}]`,預設 demo/No folder 虛構資料)。演出:`{sideMore:true, pick:"Meetings"}`(一步完成:按 More → 展開選單 → 按 Meetings → 會議頁),之後接 `meetList`。標籤是英文產品名,放 `lang/*.json` 的 `sb*` 欄位。
+
+**展示區動態切換**(只在窄容器:浮動矩形、手機直式,容器寬 ≤56em):同一時刻只展開正在展示的一區,另一區縮成 3.2em 窄條(側欄窄條有聊天圖示,工作區有文件圖示;側欄在縮合期間有新內容會多一個藍點,滑過顯示最後一則訊息)。預設 `auto`:最近的動作屬於側欄(`transcript、meetChat、meetNotice、meetAnswer、meetPick、say、user`)就展開側欄,屬於工作區(`meetDoc、meetBoard、meetSlides、meetPage、meetDash、meetWork`)就展開工作區。`{"meetFocus":"side"|"work"|"both"|"auto"}` 強制指定(`both` 並排不縮合,`auto` 回到跟隨);`props.meeting.focus` 是預設。寬容器(停靠全幅)一律並排、不縮合。狀態由 `reduceMeeting` 重播決定,可拖時間軸;寬度用 0.35s 過場,`prefers-reduced-motion` 直接切。**游標目標**:目標落在縮合的區時,游標指到該區的窄條(不先展開);要指到內部元素請先 `meetFocus` 或讓前一個動作把該區展開。腳本在 ai-assistant 的 `ai` 步與 `asks.reply` 也能用 `meetFocus`。
+
+**會議頁**(取代舊的 svg `cal`):`meetHome:true` → `meetList`(`connected:true`)→ `meetSelect` → `meetAdd`(按 Add Claude)→ 之後 `meetHome:false` 或另一個開 `open` 的 Claude 接手;過去的會議用 `meetTab:"past"`。舊 svg 的「已連接」標籤用 `connected`,列內的時間/來源/參與者用 `time、end、source、people`。會議頁與會議視圖互斥,頁開著時最左的 Claude 側欄換成頁面自己的導覽。典型流程:`meet:true` → `transcript` 逐行 → `meetNotice` → `meetAnswer`(`pick`)→ `say` → `meetDoc`/`meetBoard`/`meetSlides`/`meetDash`。
+
+**只開一個 Claude(浮動按鈕版)**:不要同時有 `mtg`(獨立 claude-desktop)和 `as` 的深色面板。寫法:只留 `as`(ai-assistant),`props.ai = { "meeting": { "open": true, "title": "週會", … }, "dark": false }`,面板本身就是淺色會議 Claude;右側浮動按鈕開的就是它。會議內容(`transcript`、`meetDoc` 等)寫成 `{ "on": "as", "ai": { "transcript": "…", "who": "小美" } }` 或放進 `asks.<代號>.reply`;AI 問答的 user/say/ask 都在同一個視窗(user 變側欄 Chat 的我的氣泡,打字中的字顯示在側欄輸入框)。有 Meet 時:`mc`(meet-call)在 base,`as` 面板浮動(aiOpen);沒有 Meet 時:隱藏 `mc` 與別的基底 Claude,只剩 `as`(`ai.place: "center"`),不要再放第二個 Claude。`composer`、`input`、`send` 目標在會議視圖(Chat 側欄)下指向側欄底部的輸入區(actor 把真正的輸入區搬進側欄、離開時搬回,元素不重建,送出鈕按壓動畫、示範游標照常);側欄裡只留輸入列與送出鈕(資料夾/模式/模型 chip 隱藏),提示字是「Message everyone and Claude」。
+
+**停靠與浮動(同一個 `as`)**:`as` 整位演員被 `layout.place` 排進 `base`/`dock`/`rail`/`overlay`/`full` 時(舞台寫 `data-place-slot`),面板填滿該版位、一直顯示(不需要 `aiOpen`、不畫 ✕),工具列按鈕由舞台轉綠;沒排位、`panel`、或用矩形 `x/y/w/h` 時維持浮動面板(`ai.place`、`aiOpen`)。腳本範例:cast `{ "mc": {"actor":"meet-call","place":"full","hidden":true,…}, "as": {"actor":"ai-assistant","place":"full","props":{"ai":{"meeting":{"open":true,"title":"週會"},"dark":false}}} }`。(a) 有 Meet:`{"layout":{"place":{"mc":{"slot":"base","z":0,"show":true},"as":{"x":"36%","y":"8%","w":"62%","h":"84%","z":10}}}}`,面板要 `{"aiOpen":true,"on":"as"}` 才出現(浮動);(b) 沒有 Meet:`{"layout":{"place":{"mc":{"slot":"base","show":false},"as":{"slot":"base","z":0}}}}`,as 填滿 base、不用 aiOpen、按鈕轉綠;(c) 兩種模式切換就是改 `as` 的排位(矩形 ↔ base),`mc` 的 show 同步切;轉場用舞台既有的位置過渡,內容是同一個 claude-desktop,不會重掛。
+
+**配色**:會議視圖顏色全在 `meeting.css` 的 `--mt-*` 變數,沒設 `dark`(預設)是淺色(米白 #faf9f5 系、Claude 橘重點),`dark: true` 是深色;兩組變數名稱必須一致(測試檢查)。
+
+**place 與「兩層視窗」**:claude-desktop 在任何 place 矩形裡都只有一層 `.cd-window`(100% 填滿舞台給的容器,會議視圖畫在視窗裡,不另畫外框)。畫面上若看到第二個較小、有 ✕ 鈕的 Claude 視窗,那是 `ai-assistant` 演員的 AI 面板(它用 claude-desktop 的 card 版畫自己,`look: card` 在桌機也會畫 Chat/Cowork/Code 分頁),不是 claude-desktop 重複;要藏就用 `aiClose`。浮動的會議 Claude 建議寫 `props.meeting.open: true`(另開一個 cast 項,與一般 Code 畫面的共用 Claude 分開),矩形出現的同一刻就已是會議視圖。
+
+**浮動視窗建議**:展示會議時底層(`base`)放 `meet-call`,`claude-desktop` 浮在上面。建議矩形 `{ "x": "36%", "y": "8%", "w": "62%", "h": "84%", "z": 10 }`(寬約舞台 55–65%、高約 80%;版位名稱只有 base/panel/rail/dock/overlay/full,沒有 float,浮動就用矩形加 z);畫面用 em 與容器查詢,容器寬 < 44em 時側欄改 44%、縮小文件邊距。範例:`{ "layout": { "place": { "meet": { "slot": "base", "z": 0 }, "claude": { "x": "36%", "y": "8%", "w": "62%", "h": "84%", "z": 10 } } } }`。
+
+
 
 共同:帶 `in` 的動作 duration 固定 1、不切畫面、不加鏡頭(`:404`、`:427`)。
 
@@ -71,6 +110,7 @@
 寫法 `代號:目標`(`actor.ts:875-914`)。
 
 `composer`、`input`、`send`、`mode`、`model`、`head`、`sidebar`、`log`、`latest`(對話最底下一帶)、`ask`(最後一個確認或已回答的提示)、`user`、`say`、`tool`、`edit`、`todos`(各取畫面上最後一個)、`option:N`(最後一個待選提示的第 N 個選項,0 起算)、`new`(新增 session 鈕)、`sessions`(整份清單)、`session:名稱`、`more:名稱`(該列的 ⋯)、`menu`、`menuitem:項目`(例如 `menuitem:Fork`)、`panel`(右側窗欄)、`panelbtn`(標題列窗欄圖示)、`remote`、`sent`(最後一張傳出的訊息卡)、`inbox`(最後一則收到的訊息)。
+- 會議:`meet`(整個會議視圖)、`sideMore`(側欄 More 列)、`sideMenu`(浮動選單)、`sideItem:項目`(選單項目,如 `sideItem:Meetings`)、`addBtn`(Add Claude 按鈕)、`meetRow`(選中的會議列)、`meetSide`、`transcript`、`meetChat`、`answer`(待答卡)、`answerBtn`、`skipBtn`、`work`、`doc`、`board`、`slides`、`dash`(工作區內容)。
 
 - 檔頭註解的目標清單漏了 `panelbtn`(`actor.ts:47-51` vs `:131-136`、`:889`)。
 - 找不到(例如沒有待答 ask 時的 `option:0`、名稱對不上的 `session:xx`)回傳 null,鏡頭/滑鼠怎麼處理由舞台決定(待確認)。
@@ -132,6 +172,10 @@
 
 ## 9. 異動紀錄
 
+- 2026-12-22:寬容器(>56em)側欄寬度改 `clamp(16em, 28%, 24em)`(原 38%),輸入區同寬;窄容器維持 34%/30%。
+- 2026-12-22:新增 `meetFocus` 與 `props.meeting.focus`(展示區動態切換)。
+- 2026-12-22:新增會議畫面(Meet 通話畫面拆到 `meet-call` 演員;`props.meeting` 與 13 個會議動作 meet、meetSide、transcript、meetChat、meetNotice、meetAnswer、meetPick、meetWork、meetDoc、meetBoard、meetSlides、meetPage、meetDash;會議開著時 `say` 進側欄 Chat);lang 檔新增 `meeting` 文字。
+
 - 2026-12-17:新增 `props.chat` 與 `chatMode` 動作(Chat 分頁,同一個 Claude 就地切換);移除 claude-chat 演員與 plain 聊天樣式。
 - 2026-12-17:`edit` 一律只畫摘要列(檔名與變動量),移除逐行 diff 的畫法與 CSS;duration 不變。
 - 2026-12-17:向下相容:card 版的 ios/mac 與 wide,在 flat 舞台(腳本 `"stage": "flat"`)裡看安全區寬度(< 640px 是 ios、>= 900px 是 wide),不讀視窗大小;不在 flat 舞台裡行為不變。
@@ -158,7 +202,8 @@
     "look": "stable",
     "plain": "experimental",
     "chat": "experimental",
-    "try": "experimental"
+    "try": "experimental",
+    "meeting": "experimental"
   },
   "propsOpen": false,
   "stepFields": ["in"],
@@ -181,9 +226,29 @@
     "state": { "status": "stable", "fields": [] },
     "tell": { "status": "experimental", "fields": ["message", "open"] },
     "panel": { "status": "experimental", "fields": [] },
-    "remote": { "status": "experimental", "fields": [] }
+    "remote": { "status": "experimental", "fields": [] },
+    "sideMore": { "status": "experimental", "fields": ["hover", "pick"] },
+    "meetHome": { "status": "experimental", "fields": ["tab"] },
+    "meetList": { "status": "experimental", "fields": ["tab", "connected"] },
+    "meetTab": { "status": "experimental", "fields": [] },
+    "meetSelect": { "status": "experimental", "fields": [] },
+    "meetAdd": { "status": "experimental", "fields": [] },
+    "meet": { "status": "experimental", "fields": [] },
+    "meetSide": { "status": "experimental", "fields": [] },
+    "transcript": { "status": "experimental", "fields": ["who"] },
+    "meetChat": { "status": "experimental", "fields": ["who"] },
+    "meetNotice": { "status": "experimental", "fields": [] },
+    "meetFocus": { "status": "experimental", "fields": [] },
+    "meetAnswer": { "status": "experimental", "fields": ["sees", "pick"] },
+    "meetPick": { "status": "experimental", "fields": [] },
+    "meetWork": { "status": "experimental", "fields": [] },
+    "meetDoc": { "status": "experimental", "fields": ["date", "blocks"] },
+    "meetBoard": { "status": "experimental", "fields": ["boxes", "arrows"] },
+    "meetSlides": { "status": "experimental", "fields": ["title", "page"] },
+    "meetPage": { "status": "experimental", "fields": [] },
+    "meetDash": { "status": "experimental", "fields": ["cards", "charts"] }
   },
-  "targets": ["composer", "input", "send", "mode", "model", "head", "sidebar", "log", "latest", "ask", "user", "say", "tool", "edit", "todos", "option:*", "new", "sessions", "session:*", "more:*", "menu", "menuitem:*", "panel", "panelbtn", "remote", "sent", "inbox"],
+  "targets": ["composer", "input", "send", "mode", "model", "head", "sidebar", "log", "latest", "ask", "user", "say", "tool", "edit", "todos", "option:*", "new", "sessions", "session:*", "more:*", "menu", "menuitem:*", "panel", "panelbtn", "remote", "sent", "inbox", "meet", "sideMore", "sideMenu", "sideItem:*", "addBtn", "meetRow", "meetSide", "transcript", "meetChat", "answer", "answerBtn", "skipBtn", "work", "doc", "board", "slides", "dash"],
   "targetsOpen": false
 }
 ```

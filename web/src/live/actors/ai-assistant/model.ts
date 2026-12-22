@@ -3,6 +3,7 @@
 // 設計見 ../../AI-ASSISTANT-DESIGN.md。
 import { kit } from '../../kit'
 import claudeDesktop, { type ClaudeStep } from '../claude-desktop/actor'
+import { MEET_KINDS } from '../claude-desktop/meeting'
 import type { DispatchOut } from '../../stageBridge'
 
 export type Step = Record<string, unknown>
@@ -122,7 +123,12 @@ export const TOGGLE_MS = 400
 /** 送出鈕按下的效果 */
 export const PRESS_MS = 350
 const HOLD: Record<'auto' | 'ready', number> = { auto: 550, ready: 150 }
-const REPLY_KINDS: readonly string[] = ['thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode']
+/** 舞台寫在演員外框上的 data-place-slot:整位演員排在這些版位 = 停靠(和 stageToolbar 的 atBase + DOCKED_SLOTS 同一組) */
+export const isDockedSlot = (slot: string | undefined): boolean => slot === 'base' || slot === 'dock' || slot === 'rail' || slot === 'overlay' || slot === 'full'
+/** 面板要不要畫成顯示中:停靠時一律顯示(aiOpen/aiSend 就地用這個畫面、aiClose 不收起、不另開浮動面板);浮動時照狀態 */
+export const panelShown = (open: boolean, incoming: boolean, docked: boolean): boolean => docked || open || incoming
+// 會議畫面的動作(claude-desktop 的 meet*、transcript 等)也能當回覆:展示員 claude 畫的就是同一個 claude-desktop,props.meeting.open 時整個面板是會議視圖
+const REPLY_KINDS: readonly string[] = ['thinking', 'say', 'tool', 'edit', 'todos', 'ask', 'choose', 'mode', ...MEET_KINDS]
 
 const fail = (m: string): never => {
   throw new Error(`ai-assistant:${m}`)

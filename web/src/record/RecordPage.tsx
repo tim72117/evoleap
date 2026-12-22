@@ -77,7 +77,7 @@ function RecordStage({ script, aspect }: { script: string; aspect: Aspect }) {
           stage = createStage(host, { aspect })
           destroy = () => {}
         }
-        await stage.load(script2, { voice: voice?.durations, aspect: isFlat ? 'landscape' : aspect })
+        await stage.load(script2, { voice: voice?.durations, levels: voice?.levels, aspect: isFlat ? 'landscape' : aspect })
         if (cancelled) return
         stage.renderAt(0)
         window.__promo = { ...promoHook(stage), flat: isFlat, renderAt: (ms) => { lastMs = ms; stage.renderAt(ms) } }

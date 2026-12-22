@@ -21,7 +21,8 @@
 .live-stage[data-selectable='true'] { user-select: text; -webkit-user-select: text; }
 /* 鏡頭:演員與跟著縮放的效果都在 .st-cam 裡,由 stage.ts 設定 transform */
 .live-stage .st-cam { position: absolute; inset: 0; transform-origin: 0 0; }
-.live-stage .st-cast { position: absolute; inset: 0; }
+/* 層級(由下而上):演員層 .st-cast(自成層疊情境 z 0,內部演員/排位 z 任意大都出不去)< 頁籤 5 < 工具列 .st-bar 8 < 效果 .st-fx 10(游標、說明泡泡、聚光)< 疊加 .st-over 20 */
+.live-stage .st-cast { position: absolute; inset: 0; z-index: 0; isolation: isolate; }
 .live-stage .slot { position: absolute; }
 /* 跟著鏡頭縮放的效果(說明框、滑鼠) */
 .live-stage .st-fx { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; }
@@ -125,6 +126,8 @@
 .live-stage .st-bar .af-tool[data-docked="true"][aria-expanded="true"]:not(.af-bar-toggle),
 .live-stage .st-bar .af-tool[data-docked="true"][aria-expanded="true"]:not(.af-bar-toggle):hover { color: #fff; background: var(--af-docked, #1f8a5b); cursor: default; box-shadow: none; transform: none; }
 /* 輪到用它(.af-attend)的波紋由播放器統一畫(studio/interactive/attend.ts) */
+/* 停靠中的第二線索(非顏色):按鈕右下角一個小勾,另有 title 與 aria-label「(停靠中)」 */
+.live-stage .st-bar .af-tool[data-docked="true"]::after { content: "✓"; position: absolute; right: 0.05em; bottom: 0.05em; width: 1.1em; height: 1.1em; border-radius: 50%; background: #fff; color: #14633f; font-size: 0.6em; font-weight: 800; line-height: 1.1em; text-align: center; }
 .live-stage .st-bar .af-dot { position: absolute; top: 0.1em; right: 0.1em; width: 0.7em; height: 0.7em; border-radius: 50%; background: #9bd16b; }
 .live-stage .st-bar .af-dot[hidden] { display: none; }
 

@@ -79,3 +79,40 @@ export function isHandEdited(clip, { manifest, cfg, prefix, ownFiles }) {
   const name = clip.file.startsWith(`${prefix}/`) ? clip.file.slice(prefix.length + 1) : ''
   return /^[0-9a-f]{12}\.mp3$/.test(name) && !ownFiles.includes(clip.file)
 }
+
+/**
+ * 互動點 demo 裡的角色台詞:demo[].do 的動作 { on, say: "…" },on 沒寫就是互動點 stage.focus 的演員(和舞台、檢查工具一致)。
+ * 只收 voice.speakers 列出的演員的台詞;回傳 { lines: [{ text, who, step, where }], problems: [{ step, msg }] }(step 是第幾步,從 1 算)。
+ * 項目自己的 say(旁白)不在這裡;台詞和旁白(同一項的 say 或 narrationTexts 裡任何一句)文字相同時回報問題,因為音檔以文字對應,分不出是誰念的。
+ */
+export function demoSpeakerLines(script, narrationTexts = []) {
+  const speakers = script?.voice?.speakers || {}
+  const out = { lines: [], problems: [] }
+  if (!Object.keys(speakers).length) return out
+  const narr = new Set(narrationTexts)
+  // 沒寫 on 又沒有 stage.focus 時,只有 cast 裡有多位配音演員(分不出是誰)才要求寫 on;其餘情況舞台也不會配音這句,靜默略過
+  const castIds = script.cast ? Object.keys(script.cast) : Object.keys(speakers)
+  const ambiguous = castIds.filter((id) => speakers[id]).length > 1
+  for (const [i, s] of (script.steps || []).entries()) {
+    if (!s?.checkpoint || !Array.isArray(s.demo)) continue
+    const focus = typeof s.stage?.focus === 'string' ? s.stage.focus.split(':')[0] : undefined
+    for (const [j, item] of s.demo.entries()) {
+      for (const a of [item?.do ?? []].flat()) {
+        if (!a || typeof a !== 'object' || typeof a.say !== 'string') continue
+        const where = `demo[${item?.id ?? j}]`
+        const who = a.on ?? focus
+        if (!who) { if (ambiguous) out.problems.push({ step: i + 1, msg: `${where}:有角色配音(voice.speakers)時,do 裡的 say 要寫 on 指定是誰說的(互動點也沒有 stage.focus 可預設)` }); continue }
+        if (!speakers[who]) continue
+        if (a.say === item.say || narr.has(a.say)) { out.problems.push({ step: i + 1, msg: `${where}:台詞「${a.say}」和某段旁白的文字一樣,請改其中一句` }); continue }
+        if (!out.lines.some((l) => l.text === a.say && l.who === who)) out.lines.push({ text: a.say, who, step: i + 1, where })
+      }
+    }
+  }
+  // 同一句台詞不能分給兩位演員(音檔以文字對應)
+  const seen = new Map()
+  for (const l of out.lines) {
+    if (seen.has(l.text) && seen.get(l.text) !== l.who) out.problems.push({ step: l.step, msg: `${l.where}:台詞「${l.text}」同時出現在「${seen.get(l.text)}」與「${l.who}」,請改其中一句` })
+    seen.set(l.text, l.who)
+  }
+  return out
+}

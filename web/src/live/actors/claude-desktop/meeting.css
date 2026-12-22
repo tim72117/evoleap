@@ -1,0 +1,272 @@
+/* claude-desktop 的會議畫面。顏色全在 --mt-* 變數:.A-claude-desktop 是淺色(預設),.A-claude-desktop.dark 是深色;下面不寫色碼。 */
+.A-claude-desktop {
+  --mt-bg: #faf9f5; --mt-side: #f2f0e8; --mt-work: #fdfcf9; --mt-panel: #ffffff; --mt-card: #ffffff; --mt-chip: #e9e6dc; --mt-tabon: #ffffff;
+  --mt-btn: #ece9df; --mt-btn2: #e2dfd3; --mt-btn-hov: #d9d5c8; --mt-btn-press: #cfcabb;
+  --mt-line: #e2dfd5; --mt-line2: #d5d1c4; --mt-fg: #1f1e1b; --mt-dim: #6f6c64; --mt-faint: #a8a59c; --mt-text2: #3d3b36;
+  --mt-claude: #d97757; --mt-accent: #d97757; --mt-blue: #3a7bd5; --mt-check: #3a7bd5; --mt-tag: #ece9df; --mt-th: #f2f0e8; --mt-float: #ffffff; --mt-date: #ece9df;
+  --mt-a: #d97757; --mt-a-bg: #fbeee8; --mt-b: #3a7bd5; --mt-b-bg: #e8f0fb; --mt-c: #3f8f5a; --mt-c-bg: #e8f4ec;
+}
+.A-claude-desktop.dark {
+  --mt-bg: #131314; --mt-side: #181818; --mt-work: #0d0d0d; --mt-panel: #2a2a2a; --mt-card: #1d1d1e; --mt-chip: #343434; --mt-tabon: #242424;
+  --mt-btn: #3a3a3a; --mt-btn2: #4a4a4a; --mt-btn-hov: #5a5a5a; --mt-btn-press: #6a6a6a;
+  --mt-line: #3a3936; --mt-line2: #4a4944; --mt-fg: #ecebe6; --mt-dim: #a3a199; --mt-faint: #6b6a65; --mt-text2: #d6d4cc;
+  --mt-claude: #e2704f; --mt-accent: #d97757; --mt-blue: #6aa2ff; --mt-check: #1a73e8; --mt-tag: #3a3a3a; --mt-th: #161616; --mt-float: #1e1e1e; --mt-date: #262626;
+  --mt-a: #e2704f; --mt-a-bg: #3a2a24; --mt-b: #6aa2ff; --mt-b-bg: #24323a; --mt-c: #7fc08f; --mt-c-bg: #26362a;
+}
+.A-claude-desktop .mt-arrow { fill: var(--mt-faint); }
+.A-claude-desktop .mt-st-a { stroke: var(--mt-accent); } .A-claude-desktop .mt-st-b { stroke: var(--mt-line2); } .A-claude-desktop .mt-st-c { stroke: var(--mt-c); }
+.A-claude-desktop .mt-fl-a { fill: var(--mt-accent); }
+.A-claude-desktop .cd-meet {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+  background: var(--mt-bg); color: var(--mt-fg); font-size: 0.85em; overflow: hidden;
+}
+.A-claude-desktop .cd-meet[hidden], .A-claude-desktop .cd-main[hidden] { display: none; }
+.A-claude-desktop .cd-meet * { box-sizing: border-box; }
+.A-claude-desktop .cd-meet h2, .A-claude-desktop .cd-meet h3, .A-claude-desktop .cd-meet p { margin: 0; }
+/* 會議開著:最左的 Claude 側欄縮成細窄一條,保留視窗外框 */
+.A-claude-desktop .cd-window.meeting .cd-sidebar { width: 3.2em; padding: 0.9em 0.4em; overflow: hidden; background: var(--mt-side); border-right-color: var(--mt-line); }
+.A-claude-desktop .cd-window.meeting .cd-sidebar > * { visibility: hidden; }
+.A-claude-desktop .cd-window.meeting .cd-titlebar { background: var(--mt-side); border-bottom-color: var(--mt-line); }
+
+/* ---------- 頭像 ---------- */
+.A-claude-desktop .mt-av { flex: none; width: 2em; height: 2em; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 0.95em; }
+.A-claude-desktop .mt-av.claude { background: var(--mt-claude); }
+
+/* ---------- Claude 畫面:側欄 + 工作區 ---------- */
+.A-claude-desktop .mt-claude { flex: 1; display: flex; min-height: 0; }
+.A-claude-desktop .mt-side { width: clamp(16em, 28%, 24em); min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--mt-line); background: var(--mt-side); }
+.A-claude-desktop .mt-sh { padding: 0.9em 1em; border-bottom: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-stabs { display: flex; gap: 0.4em; padding: 0.6em; }
+.A-claude-desktop .mt-stabs span { padding: 0.35em 0.9em; border-radius: 0.5em; color: var(--mt-dim); }
+.A-claude-desktop .mt-stabs span.on { background: var(--mt-chip); color: var(--mt-fg); }
+.A-claude-desktop .mt-sbody { flex: 1; min-height: 0; overflow: hidden; padding: 0.6em 1em; display: flex; flex-direction: column; gap: 0.7em; }
+.A-claude-desktop .mt-msg { display: flex; flex-direction: column; gap: 0.25em; align-items: flex-start; }
+.A-claude-desktop .mt-msg.me { align-items: flex-end; }
+.A-claude-desktop .mt-who { font-size: 0.8em; color: var(--mt-dim); }
+.A-claude-desktop .mt-who.cl { color: var(--mt-claude); }
+.A-claude-desktop .mt-bub { max-width: 92%; padding: 0.7em 1em; border-radius: 1em; background: var(--mt-panel); line-height: 1.5; }
+.A-claude-desktop .mt-note { display: flex; justify-content: space-between; gap: 1em; align-items: center; padding: 0.8em 1em; border: 1px solid var(--mt-line); border-radius: 1em; color: var(--mt-dim); font-size: 0.9em; }
+.A-claude-desktop .mt-btn { flex: none; padding: 0.35em 0.9em; border-radius: 0.5em; background: var(--mt-btn); color: var(--mt-fg); transition: background 0.15s, transform 0.1s; }
+.A-claude-desktop .mt-btn.strong { background: var(--mt-btn2); }
+.A-claude-desktop .mt-btn.hov { background: var(--mt-btn-hov); }
+.A-claude-desktop .mt-btn.press { transform: scale(0.95); background: var(--mt-btn-press); }
+.A-claude-desktop .mt-ask { padding: 0.9em 1em; border-radius: 1em; background: var(--mt-panel); border: 1px solid var(--mt-line); display: flex; flex-direction: column; gap: 0.6em; }
+.A-claude-desktop .mt-ah { display: flex; justify-content: space-between; }
+.A-claude-desktop .mt-ah u { color: var(--mt-dim); font-size: 0.85em; }
+.A-claude-desktop .mt-sees { color: var(--mt-faint); font-size: 0.8em; }
+.A-claude-desktop .mt-ab { display: flex; justify-content: space-between; }
+.A-claude-desktop .mt-done { color: var(--mt-faint); font-size: 0.85em; text-align: center; }
+.A-claude-desktop .mt-compose { display: flex; justify-content: space-between; margin: 0.6em 1em 1em; padding: 0.9em 1em; border: 1px solid var(--mt-line); border-radius: 1em; color: var(--mt-faint); }
+.A-claude-desktop .mt-empty { color: var(--mt-faint); text-align: center; margin-top: 2em; }
+.A-claude-desktop .mt-line { display: flex; gap: 0.7em; align-items: flex-start; }
+.A-claude-desktop .mt-lw { display: flex; gap: 0.5em; align-items: center; }
+.A-claude-desktop .mt-tag { padding: 0 0.5em; border-radius: 0.4em; background: var(--mt-tag); font-size: 0.75em; color: var(--mt-dim); }
+.A-claude-desktop .mt-lt { color: var(--mt-text2); line-height: 1.5; }
+
+.A-claude-desktop .mt-work { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.A-claude-desktop .mt-wtabs { display: flex; align-items: center; gap: 0.3em; padding: 0.5em 0.8em; border-bottom: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-wt { display: flex; align-items: center; gap: 0.5em; padding: 0.4em 0.9em; border-radius: 0.6em; color: var(--mt-dim); white-space: nowrap; }
+.A-claude-desktop .mt-wt i { font-style: normal; color: var(--mt-blue); }
+.A-claude-desktop .mt-wt.on { background: var(--mt-tabon); color: var(--mt-fg); border: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-wr { margin-left: auto; color: var(--mt-dim); }
+.A-claude-desktop .mt-wbody { flex: 1; min-height: 0; overflow: hidden; position: relative; background: var(--mt-work); }
+
+.A-claude-desktop .mt-doc { max-width: 40em; margin: 0 auto; padding: 2.5em 1.5em; display: flex; flex-direction: column; gap: 0.9em; line-height: 1.6; }
+.A-claude-desktop .mt-doc h2 { font: 400 2em/1.2 "Iowan Old Style", Georgia, "PingFang TC", serif; }
+.A-claude-desktop .mt-doc h3 { font: 400 1.35em/1.3 "Iowan Old Style", Georgia, "PingFang TC", serif; margin-top: 0.6em; }
+.A-claude-desktop .mt-date { align-self: flex-start; padding: 0.1em 0.7em; border-radius: 0.6em; background: var(--mt-date); }
+.A-claude-desktop .mt-doc blockquote { margin: 0; padding-left: 1em; border-left: 3px solid var(--mt-line2); }
+.A-claude-desktop .mt-faint { color: var(--mt-faint); }
+.A-claude-desktop .mt-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45em; }
+.A-claude-desktop .mt-todo li { display: flex; gap: 0.7em; align-items: center; }
+.A-claude-desktop .mt-todo li.done span:last-child { text-decoration: line-through; color: var(--mt-dim); }
+.A-claude-desktop .mt-chk { width: 1.1em; height: 1.1em; border-radius: 0.25em; border: 1.5px solid var(--mt-faint); display: grid; place-items: center; font-size: 0.8em; }
+.A-claude-desktop .mt-todo li.done .mt-chk { background: var(--mt-check); border-color: var(--mt-check); color: #fff; }
+.A-claude-desktop .mt-doc table { width: 100%; border-collapse: collapse; border: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-doc th, .A-claude-desktop .mt-doc td { padding: 0.55em 0.8em; border: 1px solid var(--mt-line); text-align: left; }
+.A-claude-desktop .mt-doc th { background: var(--mt-th); font-weight: 500; }
+.A-claude-desktop .mt-float { position: absolute; left: 50%; bottom: 1em; transform: translateX(-50%); display: flex; gap: 0.8em; align-items: center; padding: 0.4em 0.7em; border-radius: 0.9em; background: var(--mt-float); border: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-float .ask { padding: 0.25em 0.8em; border-radius: 0.6em; background: var(--mt-chip); }
+
+.A-claude-desktop .mt-board, .A-claude-desktop .mt-dash { padding: 1.5em; height: 100%; display: flex; flex-direction: column; gap: 1em; }
+.A-claude-desktop .mt-board h2, .A-claude-desktop .mt-dash h2 { font-size: 1.4em; font-weight: 500; }
+.A-claude-desktop .mt-board svg { flex: 1; min-height: 0; width: 100%; }
+.A-claude-desktop .mt-bx rect { fill: var(--mt-panel); stroke: var(--mt-line2); stroke-width: 2; }
+.A-claude-desktop .mt-bx.t-a rect { fill: var(--mt-a-bg); stroke: var(--mt-a); }
+.A-claude-desktop .mt-bx.t-b rect { fill: var(--mt-b-bg); stroke: var(--mt-b); }
+.A-claude-desktop .mt-bx.t-c rect { fill: var(--mt-c-bg); stroke: var(--mt-c); }
+.A-claude-desktop .mt-bx text { fill: var(--mt-fg); font-size: 26px; }
+.A-claude-desktop .mt-ln line { stroke: var(--mt-faint); stroke-width: 3; }
+.A-claude-desktop .mt-ln .lb { fill: var(--mt-dim); font-size: 20px; }
+
+.A-claude-desktop .mt-slides { display: flex; height: 100%; }
+.A-claude-desktop .mt-thumbs { width: 14em; padding: 1em; display: flex; flex-direction: column; gap: 0.8em; border-right: 1px solid var(--mt-line); overflow: hidden; }
+.A-claude-desktop .mt-th { display: flex; gap: 0.5em; color: var(--mt-dim); font-size: 0.75em; }
+.A-claude-desktop .mt-th .mt-sl { flex: 1; border: 2px solid transparent; }
+.A-claude-desktop .mt-th.on .mt-sl { border-color: var(--mt-blue); }
+.A-claude-desktop .mt-stage { flex: 1; padding: 2em; display: grid; place-items: center; position: relative; }
+.A-claude-desktop .mt-sl { aspect-ratio: 16 / 9; width: 100%; background: var(--mt-card); border-radius: 0.6em; padding: 6%; display: flex; flex-direction: column; gap: 6%; overflow: hidden; }
+.A-claude-desktop .mt-sl .t { font-size: 1.1em; font-weight: 600; }
+.A-claude-desktop .mt-sl.big { max-width: 46em; font-size: 1.5em; }
+.A-claude-desktop .mt-sl ul { margin: 0; padding-left: 1.2em; color: var(--mt-text2); }
+.A-claude-desktop .mt-pg { position: absolute; right: 1.5em; bottom: 1em; color: var(--mt-faint); }
+
+.A-claude-desktop .mt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 0.8em; }
+.A-claude-desktop .mt-kpi { padding: 1em; border-radius: 0.9em; background: var(--mt-card); border: 1px solid var(--mt-line); display: flex; flex-direction: column; gap: 0.2em; }
+.A-claude-desktop .mt-kpi span { color: var(--mt-dim); font-size: 0.85em; }
+.A-claude-desktop .mt-kpi b { font-size: 1.8em; font-weight: 500; }
+.A-claude-desktop .mt-kpi i { font-style: normal; color: var(--mt-c); font-size: 0.85em; }
+.A-claude-desktop .mt-charts { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 0.8em; min-height: 0; }
+.A-claude-desktop .mt-chart { margin: 0; padding: 1em; border-radius: 0.9em; background: var(--mt-card); border: 1px solid var(--mt-line); display: flex; flex-direction: column; gap: 0.5em; }
+.A-claude-desktop .mt-chart figcaption { color: var(--mt-dim); font-size: 0.85em; }
+.A-claude-desktop .mt-chart svg { width: 100%; flex: 1; min-height: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .A-claude-desktop .mt-tile, .A-claude-desktop .mt-btn { transition: none; }
+}
+.A-claude-desktop .mt-team { color: var(--mt-faint); font-size: 0.8em; }
+.A-claude-desktop .mt-more { margin-left: 0.4em; }
+
+/* 浮動小視窗:會議視圖內容隨容器縮放(em 單位),分頁標籤過長時截斷,不撐破版面 */
+.A-claude-desktop .cd-meet { container-type: inline-size; }
+.A-claude-desktop .mt-sh { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 44em) {
+  .A-claude-desktop .mt-doc { padding: 1.5em 1em; }
+  .A-claude-desktop .mt-thumbs { width: 8em; }
+}
+
+/* ---------- 會議頁(claude.ai/meetings):自己的導覽側欄 + 列表 ---------- */
+.A-claude-desktop .cd-window.meetpage .cd-sidebar { display: none; }
+.A-claude-desktop .mt-home { flex: 1; display: flex; min-height: 0; background: var(--mt-bg); }
+.A-claude-desktop .mt-hside { width: 18%; min-width: 11em; padding: 1.2em 0.8em; display: flex; flex-direction: column; gap: 0.5em; background: var(--mt-side); border-right: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-nav { display: flex; align-items: center; gap: 0.8em; padding: 0.5em 0.9em; border-radius: 0.7em; color: var(--mt-fg); }
+.A-claude-desktop .mt-nav i { font-style: normal; width: 1.2em; text-align: center; color: var(--mt-dim); }
+.A-claude-desktop .mt-nav.on, .A-claude-desktop .mt-nav.hov { background: var(--mt-chip); }
+.A-claude-desktop .mt-hmain { flex: 1; min-width: 0; padding: 1.6em 2em; display: flex; flex-direction: column; gap: 0.9em; overflow: hidden; }
+.A-claude-desktop .mt-hhead { display: flex; justify-content: space-between; align-items: baseline; }
+.A-claude-desktop .mt-hhead h2 { font-size: 1.8em; font-weight: 700; }
+.A-claude-desktop .mt-url { color: var(--mt-faint); font-size: 0.85em; }
+.A-claude-desktop .mt-htabs { display: flex; gap: 1.4em; border-bottom: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-htabs span { padding: 0.4em 0; color: var(--mt-dim); border-bottom: 3px solid transparent; }
+.A-claude-desktop .mt-htabs span.on { color: var(--mt-fg); font-weight: 700; border-bottom-color: var(--mt-fg); }
+.A-claude-desktop .mt-conn { align-self: flex-start; padding: 0.6em 1.2em; border-radius: 2em; background: var(--mt-btn); color: var(--mt-dim); }
+.A-claude-desktop .mt-conn.ok { background: var(--mt-c-bg); color: var(--mt-c); font-weight: 700; }
+.A-claude-desktop .mt-rows { display: flex; flex-direction: column; gap: 0.7em; overflow: hidden; }
+.A-claude-desktop .mt-day { color: var(--mt-faint); font-weight: 700; font-size: 0.85em; margin-top: 0.4em; }
+.A-claude-desktop .mt-row { display: flex; align-items: center; gap: 1.2em; padding: 1em 1.2em; border-radius: 0.9em; background: var(--mt-panel); border: 1.5px solid var(--mt-line); }
+.A-claude-desktop .mt-row.sel { border-color: var(--mt-accent); }
+.A-claude-desktop .mt-time { display: flex; flex-direction: column; min-width: 4em; }
+.A-claude-desktop .mt-time span, .A-claude-desktop .mt-info span { color: var(--mt-faint); font-size: 0.85em; }
+.A-claude-desktop .mt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.A-claude-desktop .mt-info b { font-size: 1.1em; }
+.A-claude-desktop .mt-status { padding: 0.15em 0.8em; border-radius: 1em; background: var(--mt-c-bg); color: var(--mt-c); font-size: 0.8em; }
+.A-claude-desktop .mt-faces { display: flex; }
+.A-claude-desktop .mt-faces .mt-av { margin-left: -0.4em; border: 2px solid var(--mt-panel); }
+.A-claude-desktop .mt-add { flex: none; padding: 0.7em 1.6em; border-radius: 2em; background: var(--mt-accent); color: #fff; font-weight: 700; transition: filter 0.15s, transform 0.1s; }
+.A-claude-desktop .mt-add.hov { filter: brightness(1.1); }
+.A-claude-desktop .mt-add.press { transform: scale(0.95); filter: brightness(0.9); }
+.A-claude-desktop .mt-add.done { background: var(--mt-btn2); color: var(--mt-dim); }
+@media (prefers-reduced-motion: reduce) { .A-claude-desktop .mt-add { transition: none; } }
+
+/* 真實側欄:頂部按鈕列、項目、More 浮動選單、專案群組 */
+.A-claude-desktop .mt-hside { width: 22%; min-width: 13em; gap: 0.2em; }
+.A-claude-desktop .mt-topbar { display: flex; align-items: center; gap: 0.9em; padding: 0 0.4em 0.7em; color: var(--mt-dim); }
+.A-claude-desktop .mt-topbar .grow { flex: 1; }
+.A-claude-desktop .mt-seg { display: inline-flex; padding: 0.15em; border-radius: 0.6em; background: var(--mt-chip); }
+.A-claude-desktop .mt-seg b { padding: 0.15em 0.7em; border-radius: 0.5em; font-weight: 400; }
+.A-claude-desktop .mt-seg b:first-child { background: var(--mt-panel); color: var(--mt-fg); }
+.A-claude-desktop .mt-beta { margin-left: 0.2em; padding: 0 0.5em; border-radius: 0.5em; background: var(--mt-chip); color: var(--mt-dim); font-size: 0.72em; }
+.A-claude-desktop .mt-morewrap { position: relative; }
+.A-claude-desktop .mt-menu { position: absolute; left: 105%; top: -0.2em; z-index: 3; min-width: 13em; padding: 0.4em; border-radius: 0.9em; background: var(--mt-panel); border: 1px solid var(--mt-line); box-shadow: 0 0.5em 1.6em rgba(0, 0, 0, 0.18); }
+.A-claude-desktop .mt-mi { display: flex; align-items: center; gap: 0.8em; padding: 0.5em 0.8em; border-radius: 0.6em; }
+.A-claude-desktop .mt-mi i { font-style: normal; width: 1.2em; text-align: center; color: var(--mt-dim); }
+.A-claude-desktop .mt-mi.hov { background: var(--mt-chip); }
+.A-claude-desktop .mt-mi.press { background: var(--mt-btn2); }
+.A-claude-desktop .mt-mi.edit { margin-top: 0.3em; border-top: 1px solid var(--mt-line); border-radius: 0 0 0.6em 0.6em; padding-left: 2.6em; color: var(--mt-dim); }
+.A-claude-desktop .mt-groups { margin-top: 1.2em; display: flex; flex-direction: column; gap: 0.2em; overflow: hidden; }
+.A-claude-desktop .mt-grp { margin-top: 0.7em; padding: 0 0.9em; color: var(--mt-dim); font-size: 0.85em; }
+.A-claude-desktop .mt-chat { padding: 0.45em 0.9em; border-radius: 0.6em; }
+.A-claude-desktop .mt-chatmain { justify-content: space-between; }
+.A-claude-desktop .mt-chatmain .mt-compose { margin: 0; }
+
+/* 內嵌 SVG 圖示(icons.ts):跟著文字顏色,對齊行內容 */
+.A-claude-desktop .mt-ic { display: block; flex: none; }
+.A-claude-desktop .mt-nav i, .A-claude-desktop .mt-mi i, .A-claude-desktop .mt-wt i, .A-claude-desktop .mt-topbar span, .A-claude-desktop .mt-seg b, .A-claude-desktop .mt-float span, .A-claude-desktop .mt-up, .A-claude-desktop .mt-more, .A-claude-desktop .mt-chk { display: inline-flex; align-items: center; justify-content: center; }
+.A-claude-desktop .mt-sh { display: flex; align-items: center; gap: 0.5em; }
+.A-claude-desktop .mt-grp { display: flex; align-items: center; gap: 0.3em; }
+.A-claude-desktop .mt-float .ask { gap: 0.4em; }
+
+/* 側欄底部的真輸入區(actor.ts 把 composer 搬進來):寬度與側欄一致,側欄內容留出同高的空間 */
+.A-claude-desktop .mt-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.A-claude-desktop .mt-chost { position: absolute; left: 0; bottom: 0; width: clamp(16em, 28%, 24em); min-width: 0; padding: 0 0.8em 0.8em; background: var(--mt-side); border-right: 1px solid var(--mt-line); }
+.A-claude-desktop .mt-chost[hidden] { display: none; }
+.A-claude-desktop .mt-cspace { height: var(--mt-chost-h, 7em); flex: none; }
+
+/* 側欄裡的輸入區只留輸入列與送出鈕:資料夾/模式/模型 chip 不顯示(窄容器會溢出),輸入框佔滿寬 */
+.A-claude-desktop .mt-chost { overflow: hidden; }
+.A-claude-desktop .mt-chost .cm-dock, .A-claude-desktop .mt-chost .cd-composer { width: auto; max-width: 100%; min-width: 0; margin: 0; padding-left: 0; padding-right: 0; }
+.A-claude-desktop .mt-chost .cd-bar { flex-wrap: wrap; min-width: 0; }
+.A-claude-desktop .mt-chost .cd-bar > :not(.cd-send):not(.grow) { display: none; }
+.A-claude-desktop .mt-chost .cd-input { min-width: 0; overflow-wrap: anywhere; }
+
+/* 窄容器(浮動矩形、手機直式):分頁列不擠壞、側欄縮窄、文件標題縮字級。
+   分頁列:不縮小、不截成單字,放不下就橫向捲動(捲軸藏起來);Invite 固定在右邊不被擠 */
+.A-claude-desktop .mt-wtabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.A-claude-desktop .mt-wtabs::-webkit-scrollbar { display: none; }
+.A-claude-desktop .mt-wt { flex: 0 0 auto; max-width: 16em; white-space: nowrap; }
+.A-claude-desktop .mt-wtl { overflow: hidden; text-overflow: ellipsis; }
+.A-claude-desktop .mt-wr { flex: none; position: sticky; right: 0; padding-left: 0.6em; background: var(--mt-bg); }
+.A-claude-desktop .mt-wbody { min-width: 0; }
+.A-claude-desktop .mt-doc h2 { overflow-wrap: anywhere; }
+@container (max-width: 56em) {
+  .A-claude-desktop .mt-side { width: 34%; min-width: 7em; }
+  .A-claude-desktop .mt-chost { width: 34%; min-width: 7em; }
+  .A-claude-desktop .mt-wt:not(.on) .mt-wtl { display: none; }
+  .A-claude-desktop .mt-wt:not(.on) { padding: 0.4em 0.6em; }
+  .A-claude-desktop .mt-doc h2 { font-size: 1.5em; }
+  .A-claude-desktop .mt-doc { padding: 1.5em 1em; }
+}
+@container (max-width: 36em) {
+  .A-claude-desktop .mt-side, .A-claude-desktop .mt-chost { width: 30%; min-width: 7em; }
+  .A-claude-desktop .mt-doc h2 { font-size: 1.25em; }
+  .A-claude-desktop .mt-doc h3 { font-size: 1.1em; }
+  .A-claude-desktop .mt-wt.on .mt-wtl { max-width: 8em; }
+  .A-claude-desktop .mt-thumbs { width: 6em; }
+}
+
+/* ---------- 展示區動態切換:窄容器(浮動矩形、手機直式)只展開一區,另一區縮成窄條;寬容器(>56em)並排不縮合 ---------- */
+.A-claude-desktop .mt-strip { display: none; position: relative; flex-direction: column; align-items: center; padding-top: 0.9em; color: var(--mt-dim); }
+.A-claude-desktop .mt-dot { position: absolute; top: 0.6em; right: 0.7em; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--mt-accent); }
+.A-claude-desktop .mt-side, .A-claude-desktop .mt-work { transition: flex-basis 0.35s ease, width 0.35s ease, min-width 0.35s ease; }
+@media (prefers-reduced-motion: reduce) { .A-claude-desktop .mt-side, .A-claude-desktop .mt-work { transition: none; } }
+@container (max-width: 56em) {
+  .A-claude-desktop .mt-claude[data-focus="side"] .mt-work, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="side"] .mt-work,
+  .A-claude-desktop .mt-claude[data-focus="work"] .mt-side, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="work"] .mt-side {
+    flex: 0 0 3.2em; width: 3.2em; min-width: 0; overflow: hidden;
+  }
+  .A-claude-desktop .mt-claude[data-focus="side"] .mt-side, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="side"] .mt-side { flex: 1 1 0; width: auto; }
+  .A-claude-desktop .mt-claude[data-focus="work"] .mt-work, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="work"] .mt-work { flex: 1 1 0; }
+  /* 縮合的區:只留窄條,內容藏起來(仍在 DOM,窄條可點回展開;展開由腳本的 meetFocus 或下一個動作決定) */
+  .A-claude-desktop .mt-claude[data-focus="side"] .mt-work > :not(.mt-strip), .A-claude-desktop .mt-claude[data-focus="auto"][data-area="side"] .mt-work > :not(.mt-strip),
+  .A-claude-desktop .mt-claude[data-focus="work"] .mt-side > :not(.mt-strip), .A-claude-desktop .mt-claude[data-focus="auto"][data-area="work"] .mt-side > :not(.mt-strip) { visibility: hidden; height: 0; overflow: hidden; }
+  .A-claude-desktop .mt-claude[data-focus="side"] .mt-work .mt-strip, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="side"] .mt-work .mt-strip,
+  .A-claude-desktop .mt-claude[data-focus="work"] .mt-side .mt-strip, .A-claude-desktop .mt-claude[data-focus="auto"][data-area="work"] .mt-side .mt-strip { display: flex; }
+  /* 側欄展開時佔滿(不再用固定百分比),輸入區跟著 */
+  .A-claude-desktop .mt-claude[data-focus="side"] ~ .mt-chost, .A-claude-desktop .mt-chost { transition: width 0.35s ease; }
+}
+
+/* 輸入區(.mt-chost)跟著側欄的展開/縮合:窄容器下側欄展開時佔滿側欄(扣掉工作區窄條),縮合時隱藏 */
+@container (max-width: 56em) {
+  .A-claude-desktop .cd-meet[data-eff="side"] .mt-chost { width: calc(100% - 3.2em); min-width: 0; transition: width 0.35s ease; }
+  .A-claude-desktop .cd-meet[data-eff="work"] .mt-chost { display: none; }
+  .A-claude-desktop .cd-meet[data-eff="side"] .mt-chost .cm-dock, .A-claude-desktop .cd-meet[data-eff="side"] .mt-chost .cd-composer { width: 100%; }
+}
+.A-claude-desktop .mt-chost .cd-input { display: block; width: 100%; box-sizing: border-box; }
+.A-claude-desktop .mt-chost .cd-placeholder, .A-claude-desktop .mt-chost .cd-typed { writing-mode: horizontal-tb; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+
+/* 單排:浮動工具列、分頁、chip、Invite、側欄項目都不換行;太窄時先收小圖示,最後仍留單行 Ask Claude */
+.A-claude-desktop .mt-float { flex-wrap: nowrap; white-space: nowrap; max-width: calc(100% - 1em); overflow: hidden; box-sizing: border-box; }
+.A-claude-desktop .mt-float > * { flex: none; white-space: nowrap; }
+.A-claude-desktop .mt-float .ask { display: inline-flex; align-items: center; }
+.A-claude-desktop .mt-wt, .A-claude-desktop .mt-wr, .A-claude-desktop .mt-nav, .A-claude-desktop .mt-mi, .A-claude-desktop .mt-seg b, .A-claude-desktop .mt-stabs [role="tab"], .A-claude-desktop .mt-date, .A-claude-desktop .mt-tag { white-space: nowrap; }
+@container (max-width: 36em) { .A-claude-desktop .mt-float .mt-fi { display: none; } }

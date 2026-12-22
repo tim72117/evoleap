@@ -473,7 +473,7 @@ test('靜態演員:直式窄視窗播到互動點時,演員畫在舞台外', asy
   await expect(page.getByTestId('static-actor')).toBeVisible({ timeout: 40000 })
 })
 
-test('把演員推到主畫面:直接在 Claude 上選指令與按允許', async ({ page }) => {
+test('把演員推到主畫面:直接在 Claude 上選指令與按允許 @slow', async ({ page }) => {
   const errors = collectErrors(page)
   // 在開發「演員互動」底下,返回也回到那裡
   await page.goto('/studio/actor-interaction/showcase')
@@ -497,7 +497,7 @@ test('把演員推到主畫面:直接在 Claude 上選指令與按允許', async
   expect(errors).toEqual([])
 })
 
-test('L0 第 1 課是互動版:用原本的腳本,在 Claude 上回答後接著演', async ({ page }) => {
+test('L0 第 1 課是互動版:用原本的腳本,在 Claude 上回答後接著演 @slow', async ({ page }) => {
   test.setTimeout(90000)
   const errors = collectErrors(page)
   await loginAsNewStudent(page)
@@ -511,7 +511,7 @@ test('L0 第 1 課是互動版:用原本的腳本,在 Claude 上回答後接著�
   expect(errors).toEqual([])
 })
 
-test('L0 第 2 課是互動版:選錯路徑時 Claude 會提醒,接著回到正確的指令', async ({ page }) => {
+test('L0 第 2 課是互動版:選錯路徑時 Claude 會提醒,接著回到正確的指令 @slow', async ({ page }) => {
   test.setTimeout(90000)
   const errors = collectErrors(page)
   await loginAsNewStudent(page)
@@ -524,7 +524,7 @@ test('L0 第 2 課是互動版:選錯路徑時 Claude 會提醒,接著回到正�
   expect(errors).toEqual([])
 })
 
-test('L0 第 3 課是互動版:播到響應式的互動點會停下,選手機後瀏覽器縮成手機寬度並說明,再繼續', async ({ page }) => {
+test('L0 第 3 課是互動版:播到響應式的互動點會停下,選手機後瀏覽器縮成手機寬度並說明,再繼續 @slow', async ({ page }) => {
   test.setTimeout(180000)
   const errors = collectErrors(page)
   await loginAsNewStudent(page)

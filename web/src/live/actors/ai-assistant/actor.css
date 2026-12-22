@@ -46,3 +46,7 @@
 .A-ai-assistant .af-panel .af-chat-host .cm-title, .A-ai-assistant .af-panel .af-chat-host .cd-sessTitle, .A-ai-assistant .af-panel .af-chat-host .cd-sessMeta { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .A-ai-assistant .af-main.af-main { flex: none; width: 100%; min-height: 2.5em; padding: 0.35em 0.9em; font-weight: 600; color: var(--af-on-main); background: var(--af-main); border: 1px solid var(--af-main); border-radius: 0.8em; cursor: pointer; }
 .A-ai-assistant .af-panel .af-chat-host.A-gemini { height: 100%; }
+
+/* 停靠模式(舞台把整位演員排進版位):面板填滿版位,不再是固定大小的浮動面板;✕ 不畫(按鈕綠色、不可關) */
+.A-ai-assistant .aa-wrap[data-docked="true"] [data-slot="panel"][data-unit] { top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.A-ai-assistant .aa-wrap[data-docked="true"] .af-close { display: none; }

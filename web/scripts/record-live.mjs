@@ -15,7 +15,8 @@
 //
 // 旁白:腳本旁有 <名稱>.voice.json(npm run voice 產生)時,依各段旁白的開始時間(stage.narrations 的 at)
 // 把音檔用 ffmpeg 混成一條音軌(adelay + amix),和畫面一起壓進 mp4。音檔先下載到 recordings/mix/.cache/(同 mix.mjs,沒有的才下載)。
-// 沒有語音就只輸出無聲影片。兩種情況都另外輸出字幕檔 .srt(和 mp4 同名)。
+// 角色台詞(腳本 voice.speakers)和旁白同一份時間表(stage.narrations:頂層步驟的 say 在該步後 300ms;demo 內的 say 是 flattenDemos 排好的時間),一起混進音軌;
+// 腳本有 speakers 但 .voice.json 缺台詞音檔時報錯中止,音軌重疊會警告。沒有語音(且沒有 speakers)就只輸出無聲影片。兩種情況都另外輸出字幕檔 .srt(和 mp4 同名)。
 //
 // 輸出:web/recordings/promo/<腳本名>.mp4 與 .srt(recordings/ 已在 .gitignore)
 // 需要 ffmpeg。
@@ -25,6 +26,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { findOverlaps, missingSpeakerClips, planAudio, splitMissingByRange } from './lib/recordAudio.mjs'
 import { isManifest, normalizeRel, openSource, sourceArgs } from './lib/liveScripts.mjs'
 import { STUDIO_TOKEN_COOKIE, studioDevToken } from './lib/studioToken.mjs'
 
@@ -148,17 +150,18 @@ async function clipFile(file) {
   return dest
 }
 
-/** 依旁白的開始時間排出音軌要用的片段(範圍內的),回傳 [{ file, delay(毫秒), skip(毫秒,範圍開頭已播過的部分) }] */
+/** 依 stage.narrations(旁白與角色台詞同一份時間表,見 lib/recordAudio.mjs)排出音軌要用的片段(範圍內的),回傳 [{ file, delay, skip, … }] */
 async function audioPlan(narrations, from, to) {
   const voice = await source.json(script.replace(/\.json$/, '.voice.json'))
+  // 腳本有角色配音(voice.speakers)卻缺台詞的音檔:不要靜默錄成無聲,直接中止(先 npm run voice)
+  // 只錄部分範圍(--from/--to)時,只有範圍內用到的台詞缺音檔才中止,範圍外的只警告
+  const { needed: missing, skipped } = splitMissingByRange(missingSpeakerClips(scriptJson, voice), narrations, from, to)
+  if (skipped.length) console.warn(`警告:錄影範圍外的台詞缺音檔(不影響這次):${skipped.map((t) => `「${t}」`).join('')}`)
+  if (missing.length) die(`腳本有角色配音(voice.speakers),但 .voice.json ${voice ? '缺這些台詞的音檔' : '不存在'}:\n${missing.map((t) => `  「${t}」`).join('\n')}\n先執行 npm run voice -- ${script}`)
   if (!voice) return []
-  const plan = []
-  for (const n of narrations) {
-    const clip = voice.clips?.[n.text]
-    if (!clip) continue
-    if (n.at + clip.ms <= from || n.at >= to) continue
-    plan.push({ file: await clipFile(clip.file), delay: Math.max(0, n.at - from), skip: Math.max(0, from - n.at) })
-  }
+  const plan = planAudio(narrations, voice.clips, from, to)
+  for (const o of findOverlaps(plan)) console.warn(`警告:音軌重疊 ${o.ms}ms:「${o.a}」與「${o.b}」`)
+  for (const p of plan) p.file = await clipFile(p.file)
   return plan
 }
 
