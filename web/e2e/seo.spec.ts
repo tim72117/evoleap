@@ -125,7 +125,8 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
   }
   expect(hidden, '要檢查到先不公開的課').toBeGreaterThan(0)
   expect(notOpen, '要檢查到還沒開放的課').toBeGreaterThan(0)
-  for (const path of sitemap) expect.soft(pages, `sitemap 的 ${path} 不是任何頁面`).toContain(path)
+  // 英文課程總覽 /en/courses/<課> 對應中文的 /courses/<課>(有沒有英文版由 server 看資料庫的譯文)
+  for (const path of sitemap) expect.soft(pages, `sitemap 的 ${path} 不是任何頁面`).toContain(path.replace(/^\/en(\/courses\/[^/]+)$/, '$1'))
 })
 
 // /sitemap.xml 的單課頁由 server 依資料庫展開:課開放(open)、有腳本而且單元沒有先不公開才收錄
