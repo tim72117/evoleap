@@ -116,7 +116,7 @@ function devStudioGate(): Plugin {
 // 研發基地的內容(只有管理員能下載,見 server/cmd/server/static.go):輸出到 assets/internal/。
 // src/record 是宣傳影片錄影頁與它專用的演員(/record,不屬於研發基地,同樣只有管理員能下載)。
 // src/studio/interactive 是公開互動課程也會用到的引擎,不算內部內容。
-const INTERNAL_MODULE = /\/src\/studio\/(?!interactive\/)|\/src\/record\/|\/src\/seo\/internalPages|\/src\/content\/live\/(lab|promo)\//
+const INTERNAL_MODULE = /\/src\/studio\/(?!interactive\/)|\/src\/record\/|\/src\/seo\/internalPages|\/src\/content\/live\/(lab|promo)\/|\/src\/live\/README\.md/
 const isInternalChunk = (moduleIds: string[]) => moduleIds.some((id) => INTERNAL_MODULE.test(id))
 
 // build 時確認內部內容沒有混進公開檔案;公開頁面誤引用內部模組時,與其默默外流或讓公開頁壞掉,不如讓 build 失敗。
