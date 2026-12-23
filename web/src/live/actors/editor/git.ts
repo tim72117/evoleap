@@ -86,6 +86,7 @@ export interface GraphRow {
   head: boolean
   uncommitted: boolean
   merge: boolean
+  revert: boolean
 }
 export function graphRows(st: GitCore): { rows: GraphRow[]; lanes: number } {
   const live = st.commits.filter((c) => !c.gone)
@@ -94,17 +95,19 @@ export function graphRows(st: GitCore): { rows: GraphRow[]; lanes: number } {
   const dirty = st.work.length + st.stage.length > 0
   const rows: GraphRow[] = []
   const headTip = tipOf(st.head)
-  if (dirty) rows.push({ id: '*', msg: `${st.work.length + st.stage.length}`, lane: Math.max(0, st.order.indexOf(st.head)), y: 0, parents: headTip ? [headTip] : [], branches: [], tags: [], head: false, uncommitted: true, merge: false })
+  if (dirty) rows.push({ id: '*', msg: `${st.work.length + st.stage.length}`, lane: Math.max(0, st.order.indexOf(st.head)), y: 0, parents: headTip ? [headTip] : [], branches: [], tags: [], head: false, uncommitted: true, merge: false, revert: false })
   for (const c of [...live].reverse()) {
     rows.push({
       id: c.id, msg: c.msg, lane: laneOf(c), y: rows.length, parents: c.parents.filter((p) => live.some((x) => x.id === p)),
-      branches: st.order.filter((b) => tipOf(b) === c.id), tags: Object.keys(st.tags).filter((t) => st.tags[t] === c.id), head: tipOf(st.head) === c.id, uncommitted: false, merge: c.kind === 'merge',
+      branches: st.order.filter((b) => tipOf(b) === c.id), tags: Object.keys(st.tags).filter((t) => st.tags[t] === c.id), head: tipOf(st.head) === c.id, uncommitted: false, merge: c.kind === 'merge', revert: c.kind === 'revert',
     })
   }
   const lanes = Math.max(1, ...rows.map((r) => r.lane + 1))
   return { rows, lanes }
 }
 
+/** revert 的存檔點用橘色(同 fc2-git 的 .gt-dot.k-revert) */
+const REVERT_COLOR = '#ea8a1a'
 const LANE_W = 18
 const ROW_H = 34
 /** 圖表(Git Graph 的樣子):左邊是線與點,右邊是訊息、分支與標籤、短雜湊;最新的 commit 在最上面 */
@@ -132,14 +135,14 @@ export function graphHtml(st: GitCore, labels: { empty: string; uncommitted: str
     .map((r) =>
       r.uncommitted
         ? `<circle cx="${x(r.lane)}" cy="${y(r.y)}" r="5" fill="none" stroke="${color(r.lane)}" stroke-width="2" stroke-dasharray="2 2"/>`
-        : `<circle cx="${x(r.lane)}" cy="${y(r.y)}" r="${r.head ? 6 : 5}" fill="${color(r.lane)}"${r.head ? ' stroke="#fff" stroke-width="2"' : ''}/>`,
+        : `<circle cx="${x(r.lane)}" cy="${y(r.y)}" r="${r.head ? 6 : 5}" fill="${r.revert ? REVERT_COLOR : color(r.lane)}"${r.head ? ' stroke="#fff" stroke-width="2"' : r.revert ? ` stroke="${REVERT_COLOR}" stroke-width="2" stroke-opacity="0.45"` : ''}/>`,
     )
     .join('')
   const list = rows
     .map((r) => {
       if (r.uncommitted) return `<div class="ed-gr" data-uncommitted><span class="ed-gm">${e(labels.uncommitted)} (${e(r.msg)})</span></div>`
       const chips = r.branches.map((b) => `<span class="ed-chip${b === st.head ? ' head' : ''}" data-branch="${e(b)}">${e(b)}</span>`).join('') + r.tags.map((t) => `<span class="ed-chip tag" data-tag="${e(t)}">${e(t)}</span>`).join('')
-      return `<div class="ed-gr" data-commit="${e(r.id)}"${r.head ? ' data-head' : ''}><span class="ed-gm">${chips}${e(r.msg)}</span><span class="ed-gh">${e(r.id)}</span></div>`
+      return `<div class="ed-gr" data-commit="${e(r.id)}"${r.head ? ' data-head' : ''}${r.revert ? ' data-revert' : ''}><span class="ed-gm">${chips}${e(r.msg)}</span><span class="ed-gh">${e(r.id)}</span></div>`
     })
     .join('')
   return (

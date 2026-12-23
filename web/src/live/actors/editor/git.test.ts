@@ -132,4 +132,18 @@ describe('editor 的 Git 畫面', () => {
     expect(html).toContain('<path')
     expect(graphHtml(emptyCore(), { empty: '空', uncommitted: '', hash: '', desc: '' })).toContain('空')
   })
+
+  it('revert:新增一個「還原」commit(原本的還在),圖上標成橘色的 revert 存檔點;找不到訊息 → 丟錯', () => {
+    let st = steps(init(), [{ add: 'index.html' }, { commit: '加首頁' }])
+    st = apply(st, { revert: '加首頁' })
+    expect(st.git!.commits.map((c) => c.msg)).toEqual(['建立專案', '加首頁', '還原「加首頁」'])
+    expect(st.git!.commits.at(-1)).toMatchObject({ kind: 'revert' })
+    expect(() => apply(st, { revert: '不存在' })).toThrow('找不到')
+    expect(actor.duration!('revert' as never, { revert: '加首頁' } as never, {} as never, undefined as never)).toBe(800)
+    const rows = graphRows(st.git!).rows
+    expect(rows.filter((r) => r.revert).map((r) => r.msg)).toEqual(['還原「加首頁」'])
+    const html = graphHtml(st.git!, { empty: '空', uncommitted: '未提交的變更', hash: '提交', desc: '說明' })
+    expect(html).toContain('data-revert')
+    expect(html).toContain('#ea8a1a')
+  })
 })

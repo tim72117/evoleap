@@ -1,6 +1,6 @@
 // AI · MCP:連線狀態是真資料,其餘(對話、工具清單)為模擬/靜態說明
 import { useState } from 'react'
-import { useEditor } from '../editorStore'
+import { editorStore, useEditor } from '../editorStore'
 import s from './panels.module.css'
 
 const CMD = 'claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp'
@@ -37,6 +37,7 @@ export function AiMcpPanel() {
       <div className={s.h}>加入 Claude Code</div>
       <code className={s.code}>{CMD}</code>
       <div className={s.row} style={{ marginTop: 6 }}><button className={s.btn} onClick={copy}>{copied ? '已複製' : '複製指令'}</button></div>
+      <div className={s.row} style={{ marginTop: 6 }}><button className={s.btn} onClick={() => editorStore.openStylePicker()}>選擇風格</button></div>
       <div className={s.h}>AI 對話(模擬)</div>
       <div style={{ maxHeight: 220, overflowY: 'auto', marginBottom: 6 }}>
         {msgs.map((m, i) => <div key={i} className={m.me ? s.bubbleMe : s.bubbleAi}>{m.text}</div>)}

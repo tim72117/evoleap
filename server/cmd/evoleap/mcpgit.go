@@ -1,6 +1,9 @@
 package main
 
-import "github.com/tim72117/evoleap/internal/gittools"
+import (
+	"github.com/tim72117/evoleap/internal/gittools"
+	"github.com/tim72117/evoleap/internal/livetools"
+)
 
 // Git 練習場的 MCP 工具(stdio 版):模擬 git,改的是伺服器記憶體裡的練習場(server/internal/api/gitsandbox.go),
 // 網站的 /practice/git 同時演出。不碰這台電腦的任何檔案,也不執行 git。
@@ -13,23 +16,23 @@ type gitReply struct {
 	Status string `json:"status"`
 }
 
-func gitTools() []mcpTool {
-	var out []mcpTool
+func gitTools() []livetools.Tool {
+	var out []livetools.Tool
 	for _, t := range append(gittools.Tools(), gittools.BrowserTools()...) {
-		out = append(out, mcpTool{
+		out = append(out, livetools.Tool{
 			Name:        t.Name,
 			Description: t.Description,
 			InputSchema: t.InputSchema,
-			run: func(c *client, args map[string]any) (string, error) {
+			Run: func(c livetools.Client, args map[string]any) (string, error) {
 				body, err := t.Body(args)
 				if err != nil {
 					return "", err
 				}
 				var r gitReply
 				if body == nil {
-					err = c.do("GET", "/api/git-sandbox", nil, &r)
+					err = c.Do("GET", "/api/git-sandbox", nil, &r)
 				} else {
-					err = c.do("POST", "/api/git-sandbox/ops", body, &r)
+					err = c.Do("POST", "/api/git-sandbox/ops", body, &r)
 				}
 				if err != nil {
 					return "", err

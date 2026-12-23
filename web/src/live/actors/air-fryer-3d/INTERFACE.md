@@ -14,13 +14,17 @@
 | model | string | `https://storage.googleapis.com/shuttle-voice/3d/airfryer/airfryer.v1.glb` | 否 | 實驗 | 模型網址;只接受同站 `.glb` 檔名,或 `https://storage.googleapis.com/shuttle-voice/3d/` 底下的 `.glb`,其餘顯示載入失敗 | `model.ts` pickModelUrl |
 
 ## 4. 動作(kinds / steps)
-無。演員沒有腳本動作(kinds 為空);腳本只用舞台的 `show` / `hide`。演員設 `page: true`、`bare: true`(靜態互動時當一般網頁排版、撐滿安全區,不再包卡片),未設 `selfPress` / `press`:點擊全由演員內的 DOM 自己處理,不走舞台的互動點。
+| kind | 欄位 | 語意 | 狀態 |
+|---|---|---|---|
+| view | `view: true`;`arrange`(both/flat/star;不叫 layout,避免和舞台的 layout 動作撞名)、`explode`(布林)、`section`(布林)、`flow`(布林)、`reset`(布林,重置酥脆度並重設視角) | 設定 3D 畫面的檢視;沒寫的欄位沿用上一個狀態。不佔時間,不打斷影片(`interrupts` 為 false) | 實驗 |
+
+演員設 `page: true`、`bare: true`(靜態互動時當一般網頁排版、撐滿安全區,不再包卡片)。學員自己按的按鈕在 DOM 內處理;腳本狀態只在改變時才套用到畫面,不會把學員按的結果蓋回去。
 
 ## 5. 目標(targets)
 `window`。
 
 ## 6. 狀態與 init/apply
-無狀態。畫面由演員自己的 requestAnimationFrame 跑(粒子、爆炸、酥脆度隨實際時間),不由時間軸決定;隱藏或離開頁面時自動停畫、卸載時釋放 WebGL。
+狀態 `{ layout, explode, section, flow, resets }`,起始 `{ both, false, false, true, 0 }`;`apply` 把 `view` 步驟的欄位蓋上去(`reset` 讓 resets 加一)。畫面由演員自己的 requestAnimationFrame 跑(粒子、爆炸、酥脆度隨實際時間),不由時間軸決定;隱藏或離開頁面時自動停畫、卸載時釋放 WebGL。
 
 ## 7. 最小範例
 ```json
@@ -37,6 +41,7 @@
 - 位置太小時工具列在容器內可捲動;滑鼠滾輪在畫面上是縮放。
 
 ## 9. 異動紀錄
+- 2026-12-23:新增動作 `view`(並排/單看、爆炸、剖面、氣流、重置),讓腳本帶著旁白操作 3D 畫面。
 - 2026-12-22:新增。
 - 2026-12-22:海星底盤改為 5 條彎肋條(對數螺旋)加中央圓台,平底改為實心厚盤;新增剖面用的外殼內襯與斷面蓋;熱氣/水氣/油脂在海星肋條通道內走,粒子不穿肋條與圓台;actor 設 `page: true`、`bare: true`。
 
@@ -48,7 +53,7 @@
   "props": { "model": "experimental" },
   "propsOpen": false,
   "stepFields": [],
-  "kinds": {},
+  "kinds": { "view": { "status": "experimental", "fields": ["arrange", "explode", "section", "flow", "reset"] } },
   "targets": ["window"],
   "targetsOpen": false
 }

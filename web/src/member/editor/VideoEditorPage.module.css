@@ -6,7 +6,6 @@
 .top button[aria-pressed='true'] { border-color: #7a82ff; }
 .top button:disabled { opacity: 0.4; cursor: default; }
 .back { color: #9aa0ff; text-decoration: none; }
-.badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #3a3320; color: #f0c060; }
 .status { display: flex; align-items: center; gap: 6px; color: #9a9ca6; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #777; }
 .open { background: #4cc38a; }

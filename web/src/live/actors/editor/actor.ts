@@ -27,7 +27,7 @@
 //   git       { commits?, work?, ignore?, view?, name? }(要 look: vscode):VS Code 的 Git 畫面——活動列切三個視圖:檔案總管(files)、原始檔控制(scm:訊息框與「✓ 提交」、
 //             已暫存的變更與變更兩組,每列有「忽略」「＋」「－」)、Git 圖表(graph:左邊線與點、右邊訊息、分支與標籤);底部是終端機(可以打 git status、add、commit、log…)。
 //             狀態與操作和 fc2-git 共用同一份邏輯(../fc2-git/core.ts)。commits、work(M、U、D)、ignore 同 fc2-git 的 props;view 是一開始的視圖(預設 scm);name 是專案資料夾名
-//   git 動作:change、create、remove、add、unstage、commit、restore、ignore、unignore、branch、switch、merge、tag(同 fc2-git);view("files"｜"scm"｜"graph");
+//   git 動作:change、create、remove、add、unstage、commit、restore、ignore、unignore、revert(寫要還原的 commit 訊息裡的一段字,多一個「還原」commit,圖上標橘色;略過「還原」commit 與已被還原過的)、branch、switch、merge、tag(同 fc2-git);view("files"｜"scm"｜"graph");
 //             term("git status"):在終端機打這行指令並印出輸出(只能放不改狀態的指令:git status、git log、git check-ignore、ls、cat)。
 //             學員自己按列上的小按鈕、打終端機,走和腳本同一條路(data-t 為 git:<動作>:<參數> 的點擊轉成這裡的動作)
 //
@@ -46,7 +46,7 @@ import { PAGE_SIGNAL } from '../../probe'
 import './actor.css'
 
 /** Git 畫面(props.git)可以做的操作:和 fc2-git 共用 ../fc2-git/core.ts */
-const GIT_KINDS = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'branch', 'switch', 'merge', 'tag'] as const satisfies readonly CoreKind[]
+const GIT_KINDS = ['change', 'create', 'remove', 'add', 'unstage', 'commit', 'restore', 'ignore', 'unignore', 'revert', 'branch', 'switch', 'merge', 'tag'] as const satisfies readonly CoreKind[]
 type GitKind = (typeof GIT_KINDS)[number]
 const isGitKind = (k: string): k is GitKind => (GIT_KINDS as readonly string[]).includes(k)
 type EditorKind = 'open' | 'type' | 'paste' | 'suggest' | 'accept' | 'write' | 'play' | 'run' | 'look' | 'mend' | 'view' | 'term' | GitKind
@@ -187,7 +187,7 @@ const playEnd = (p: Play): number => Math.max(0, ...p.events.map((e) => e.at + (
 const CPS = 28
 const T = { open: 500, typeLead: 250, typeTail: 500, paste: 600, suggest: 700, accept: 500, write: 0 }
 /** Git 操作演多久(毫秒):畫面只是換成新的狀態,留一點時間讓人看得到 */
-const GIT_MS: Record<GitKind | 'view' | 'term', number> = { change: 400, create: 400, remove: 400, add: 500, unstage: 500, commit: 900, restore: 500, ignore: 600, unignore: 600, branch: 700, switch: 700, merge: 800, tag: 600, view: 300, term: 1100 }
+const GIT_MS: Record<GitKind | 'view' | 'term', number> = { change: 400, create: 400, remove: 400, add: 500, unstage: 500, commit: 900, restore: 500, ignore: 600, unignore: 600, revert: 800, branch: 700, switch: 700, merge: 800, tag: 600, view: 300, term: 1100 }
 /** Git 畫面固定的介面文字 */
 const SCM_LABELS: ScmLabels = { title: '原始檔控制', placeholder: '訊息(Ctrl+Enter 在「main」提交)', commit: '提交', staged: '已暫存的變更', changes: '變更', restore: '還原', stage: '暫存', unstage: '取消暫存', clean: '沒有變更' }
 const VIEW_TITLE: Record<GitView, string> = { files: '檔案總管', scm: SCM_LABELS.title, graph: 'Git 圖表' }

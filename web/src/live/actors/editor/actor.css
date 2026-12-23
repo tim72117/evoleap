@@ -216,6 +216,7 @@
 .A-editor.ed-git .ed-glist { flex: 1; min-width: 0; }
 .A-editor.ed-git .ed-gr { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; height: 2.125em; padding: 0 0.5em; white-space: nowrap; }
 .A-editor.ed-git .ed-gr[data-head] { font-weight: 600; }
+.A-editor.ed-git .ed-gr[data-revert] .ed-gh { color: #ea8a1a; }
 .A-editor.ed-git .ed-gr[data-uncommitted] { color: var(--ed-dim); font-style: italic; }
 .A-editor.ed-git .ed-gm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .A-editor.ed-git .ed-gh { flex: none; font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; color: var(--ed-dim); }

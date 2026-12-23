@@ -1,0 +1,25 @@
+/* 封面 software/2.4「Git 與 GitHub:程式的存檔點」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.line { stroke: #30363d; stroke-width: 2; stroke-linecap: round; fill: none; }
+.good { fill: #238636; stroke: #0d1117; stroke-width: 1.500; }
+.tick { fill: none; stroke: #fff; stroke-width: 1.300; stroke-linecap: round; stroke-linejoin: round; }
+.bad { fill: #da3633; stroke: #0d1117; stroke-width: 1.500; }
+.cross { stroke: #fff; stroke-width: 1.400; stroke-linecap: round; }
+.revert { fill: none; stroke: #ffd36b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.push { fill: none; stroke: #3fb950; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.label { fill: #8b949e; font-size: 5.500px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+.cloud { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+.octo { opacity: 0.95; }
+
+/* 動態:壞掉的點輕輕閃;減少動態時靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .bad { animation: blink 2.4s ease-in-out infinite; }
+}
+@keyframes blink { 50% { opacity: 0.6; } }

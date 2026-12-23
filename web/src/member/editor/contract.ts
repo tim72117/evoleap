@@ -69,11 +69,13 @@ export interface Selection {
 /** 後端推給頁面的指令(不是腳本內容,不改版本) */
 export interface LiveControl {
   id: string
-  op: 'seek' | 'play' | 'pause' | 'select'
+  op: 'seek' | 'play' | 'pause' | 'select' | 'styles'
   /** seek:影片時間(毫秒) */
   at?: number
   /** select:腳本步驟索引(0 起算) */
   step?: number
+  /** styles:只列出這些風格 id(省略 = 全部) */
+  ids?: string[]
 }
 export interface LiveCaptureReq {
   id: string
@@ -119,7 +121,7 @@ export interface SceneChangeEntry {
 
 /** 異動紀錄的一筆(場景、角色、步驟數) */
 export interface ChangeLogItem {
-  kind: 'scene' | 'character' | 'steps'
+  kind: 'scene' | 'character' | 'steps' | 'project'
   /** added/changed/removed,顯示顏色用 */
   op: 'added' | 'changed' | 'removed'
   text: string
@@ -131,16 +133,50 @@ export interface ChangeLogEntry {
   items: ChangeLogItem[]
 }
 
+/** 專案檔(製作設定,不屬於腳本;頂層欄位白名單見後端 livestyle/project) */
+export interface ProjectFile {
+  schema?: 1
+  style?: { id: string; name?: string; guide?: string; palette?: string[] }
+  audience?: { level?: 'beginner' | 'intermediate' | 'advanced'; age?: 'kids' | 'teen' | 'adult' | 'senior'; locale?: string }
+  brand?: { logoAsset?: string | null; watermark?: boolean; intro?: boolean; outro?: boolean }
+  notes?: string
+}
+
 /** 介面分頁狀態(左右窗格、角色預覽子頁);角色窗格放大 = labOpen && rightTab==='lab' && labSub==='char' */
 export interface UiState {
   leftTab: string
   rightTab: string
   labOpen: boolean
   labSub: 'actor' | 'char'
+  /** 風格選擇視窗(MCP 的 styles 指令或手動開啟) */
+  stylePicker: { open: boolean; ids?: string[] }
+}
+
+/** 專案(= 一支影片)清單的一列;docs 來自 SSE,docItems 來自 /api/live-projects */
+export interface DocRef {
+  id: string
+  name: string
+}
+export interface DocItem extends DocRef {
+  steps?: number
+  version?: number
+  createdAt?: string
+  updatedAt?: string
+  styleName?: string
 }
 
 export interface EditorState {
   conn: Conn
+  /** 目前開啟的專案(一支影片)id 與名稱、全部專案(建立順序);空字串 = 還沒收到 */
+  docId: string
+  docName: string
+  docs: DocRef[]
+  /** /api/live-projects 回來的摘要(步驟數、風格名稱);還沒抓過是 null */
+  docItems: DocItem[] | null
+  /** 最近一次專案(多專案)操作的錯誤 */
+  projectsError: string | null
+  /** 專案操作送出中 */
+  projectsBusy: boolean
   /** 後端的版本與腳本(MCP 改了就會變) */
   version: number
   script: StageScript | null
@@ -171,4 +207,11 @@ export interface EditorState {
   /** 場景高亮:`${checkpoint||step}/${sceneId}` → 時間戳 */
   sceneFlash: Record<string, number>
   ui: UiState
+  /** 影片設定檔(後端稱專案檔)內容與版本(版本 0 = 還沒收到);和腳本分開版本、分開推播 */
+  project: ProjectFile
+  projectVersion: number
+  /** 最近一次存專案檔的錯誤 */
+  projectError: string | null
+  /** 專案檔被 MCP(或別處)改了的提示(StylePicker 的 toast 顯示) */
+  projectNotice: { at: number; text: string } | null
 }

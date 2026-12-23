@@ -85,6 +85,7 @@ export function PreviewPlayer() {
     }
     editorStore.handlers.capture = (req) => runCapture(req, { stage, shell, stageEl, duration: () => loader.duration, resetReact })
     editorStore.handlers.control = (c: LiveControl) => {
+      if (c.op === 'styles') return // 風格選擇由 liveDoc 直接處理
       // seek / play 前先回到時間軸的畫面(點擊後的狀態不要留著)
       if (c.op === 'seek' || c.op === 'play') {
         resetReact()

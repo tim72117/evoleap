@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tim72117/evoleap/internal/livetools"
 )
 
 // 假的 API:記下收到的請求,回固定的腳本;report 在第二次讀取時才出現(模擬頁面晚一點回報)
@@ -102,7 +104,7 @@ func TestMCPProtocol(t *testing.T) {
 	for _, x := range tools {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,move_live_step,duplicate_live_step,set_live_step_ms,"+
+	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,get_live_project,set_live_project,list_live_projects,create_live_project,open_live_project,rename_live_project,delete_live_project,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,open_style_picker,get_style_choice,move_live_step,duplicate_live_step,set_live_step_ms,"+
 		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,list_actors,wait_live_report,"+
 		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
@@ -334,9 +336,9 @@ func TestMCPTimeline(t *testing.T) {
 	}
 
 	// 頁面已回報這一版載入失敗:立刻回錯誤,不空等
-	old := timelineWait
-	timelineWait = 5 * time.Second
-	defer func() { timelineWait = old }()
+	old := livetools.TimelineWait
+	livetools.TimelineWait = 5 * time.Second
+	defer func() { livetools.TimelineWait = old }()
 	c, n := fakeTimelineAPI(t, `{"version":4,"reportVersion":4,"stale":true,"error":"第 2 步:演員表裡沒有「x」"}`)
 	start := time.Now()
 	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
@@ -348,7 +350,7 @@ func TestMCPTimeline(t *testing.T) {
 	}
 
 	// 頁面回報的是舊版(沒有 error):等到逾時才回錯誤,並說明最新回報是哪一版
-	timelineWait = 700 * time.Millisecond
+	livetools.TimelineWait = 700 * time.Millisecond
 	c, _ = fakeTimelineAPI(t, `{"version":5,"reportVersion":4,"stale":true,"error":"舊版的錯"}`)
 	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
 	if !isErr || !strings.Contains(text, "還沒有第 5 版") || !strings.Contains(text, "第 4 版") {
@@ -369,7 +371,7 @@ func TestMCPTimeline(t *testing.T) {
 }
 
 func TestFormatTimelineEmpty(t *testing.T) {
-	out := formatTimeline(timelineResp{Version: 2, Error: "壞了"})
+	out := livetools.FormatTimeline(livetools.TimelineResp{Version: 2, Error: "壞了"})
 	if !strings.Contains(out, `"steps":[]`) || !strings.Contains(out, `"narrations":[]`) || !strings.Contains(out, `"load_error":"壞了"`) {
 		t.Errorf("沒有時間表時 steps 等要是空陣列: %s", out)
 	}
@@ -443,10 +445,16 @@ func TestMCPAssetName(t *testing.T) {
 	if strings.Join(got, ",") != "PUT /api/live-script/assets/v1,DELETE /api/live-script/assets/v1" {
 		t.Errorf("請求: %v", got)
 	}
-	// 工具說明有 js 的警語
-	for _, tool := range liveTools() {
-		if tool.Name == "set_live_asset" && !strings.Contains(tool.Description, "js 會在使用者瀏覽器的同源頁面") {
-			t.Error("set_live_asset 說明要有 js 同源頁面執行的警語")
+	// 素材不收 js:說明要講清楚,參數也不能有 js
+	for _, tool := range livetools.Tools() {
+		if tool.Name != "set_live_asset" {
+			continue
+		}
+		if !strings.Contains(tool.Description, "不接受 js") {
+			t.Error("set_live_asset 說明要寫素材不接受 js")
+		}
+		if props, _ := tool.InputSchema["properties"].(map[string]any); props["js"] != nil {
+			t.Error("set_live_asset 不能有 js 參數")
 		}
 	}
 }

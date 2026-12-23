@@ -19,6 +19,8 @@ export interface Commit {
   files?: { name: string; st: Status }[]
   /** commit 前已存進版控的 .gitignore 規則(撤銷時退回) */
   prevRules?: string[]
+  /** revert commit 還原的目標 commit id(之後同關鍵字的 revert 會略過已被還原的) */
+  reverts?: string
 }
 export interface Pr {
   title: string
@@ -148,9 +150,11 @@ export function applyCore<S extends GitCore>(st: S, kind: CoreKind, s: Record<st
     }
     case 'revert': {
       const key = str()
-      const target = [...st.commits].reverse().find((c) => !c.gone && c.msg.includes(key))
+      // 候選:還在的、不是 revert 本身、還沒被某個(還在的)revert 還原過的 commit,取最新的符合者
+      const reverted = new Set(st.commits.filter((c) => !c.gone && c.kind === 'revert' && c.reverts).map((c) => c.reverts))
+      const target = [...st.commits].reverse().find((c) => !c.gone && c.kind !== 'revert' && !reverted.has(c.id) && c.msg.includes(key))
       if (!target) throw new Error(`revert:找不到訊息含「${key}」的 commit`)
-      return addCommit(st, newCommit(st, `還原「${target.msg}」`, 'revert'))
+      return addCommit(st, { ...newCommit(st, `還原「${target.msg}」`, 'revert'), reverts: target.id })
     }
     case 'drop': {
       // 刪掉最新的一個 commit,檔案放回暫存區(像 git reset --soft HEAD~1)

@@ -24,6 +24,12 @@ export function ProfileSection() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  const [curPw, setCurPw] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [newPw2, setNewPw2] = useState('')
+  const [pwBusy, setPwBusy] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwSaved, setPwSaved] = useState(false)
   const ids = useId()
   const t = useT()
   const p = t.member.profile
@@ -70,6 +76,34 @@ export function ProfileSection() {
       setError(err instanceof ApiError ? err.message : t.member.networkError)
     } finally {
       setSaving(false)
+    }
+  }
+
+  const hasPassword = !!user.password
+  const onPassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (pwBusy) return
+    setPwSaved(false)
+    if (hasPassword && !curPw) return setPwError(p.passwordCurrentRequired)
+    if ([...newPw].length < 8) return setPwError(t.errors.codes.weak_password)
+    if (newPw !== newPw2) return setPwError(p.passwordMismatch)
+    setPwError('')
+    setPwBusy(true)
+    try {
+      await authApi.setPassword({ currentPassword: hasPassword ? curPw : undefined, newPassword: newPw })
+      setUser({ ...user, password: true })
+      setCurPw('')
+      setNewPw('')
+      setNewPw2('')
+      setPwSaved(true)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        sessionExpired()
+        return
+      }
+      setPwError(err instanceof ApiError ? err.message : t.member.networkError)
+    } finally {
+      setPwBusy(false)
     }
   }
 
@@ -151,6 +185,47 @@ export function ProfileSection() {
             {p.languageHint}
           </p>
         </div>
+      </section>
+
+      <section className={styles.panel} aria-labelledby={`${ids}-password`}>
+        <h2 id={`${ids}-password`} className={styles.panelTitle}>
+          {p.passwordTitle}
+        </h2>
+        <p className={styles.muted}>{hasPassword ? p.passwordTextSet : p.passwordTextNone}</p>
+        <form className={styles.form} onSubmit={onPassword} noValidate>
+          {hasPassword ? (
+            <div className={styles.field}>
+              <label htmlFor={`${ids}-pw-cur`}>{p.currentPassword}</label>
+              <input id={`${ids}-pw-cur`} type="password" autoComplete="current-password" value={curPw} readOnly={pwBusy} onChange={(e) => { setCurPw(e.target.value); setPwError(''); setPwSaved(false) }} />
+            </div>
+          ) : null}
+          <div className={styles.field}>
+            <label htmlFor={`${ids}-pw-new`}>{p.newPassword}</label>
+            <input id={`${ids}-pw-new`} type="password" autoComplete="new-password" value={newPw} readOnly={pwBusy} aria-describedby={`${ids}-pw-hint`} onChange={(e) => { setNewPw(e.target.value); setPwError(''); setPwSaved(false) }} />
+            <p id={`${ids}-pw-hint`} className={styles.hint}>
+              {p.passwordHint}
+            </p>
+          </div>
+          <div className={styles.field}>
+            <label htmlFor={`${ids}-pw-new2`}>{p.confirmPassword}</label>
+            <input id={`${ids}-pw-new2`} type="password" autoComplete="new-password" value={newPw2} readOnly={pwBusy} onChange={(e) => { setNewPw2(e.target.value); setPwError(''); setPwSaved(false) }} />
+          </div>
+          {pwError ? (
+            <p className={styles.error} role="alert">
+              {pwError}
+            </p>
+          ) : null}
+          <div className={styles.formActions}>
+            <button type="submit" className={styles.primary} disabled={pwBusy || !newPw}>
+              {pwBusy ? p.passwordSaving : hasPassword ? p.changePassword : p.setPassword}
+            </button>
+            {pwSaved ? (
+              <span className={styles.saved} role="status">
+                {p.passwordSaved}
+              </span>
+            ) : null}
+          </div>
+        </form>
       </section>
 
       <section className={styles.panel} aria-labelledby={`${ids}-session`}>

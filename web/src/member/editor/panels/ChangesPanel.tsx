@@ -4,7 +4,7 @@ import s from './panels.module.css'
 
 const fmtTime = (t: number): string => new Date(t).toLocaleTimeString('zh-TW', { hour12: false })
 const OP_CLASS = { added: s.scAdded, changed: s.scChanged, removed: s.scRemoved } as const
-const KIND_LABEL = { scene: '場景', character: '角色', steps: '步驟' } as const
+const KIND_LABEL = { scene: '場景', character: '角色', steps: '步驟', project: '影片設定' } as const
 
 export function ChangesPanel() {
   const log = useEditor((x) => x.changeLog)

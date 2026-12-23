@@ -22,6 +22,8 @@ type User struct {
 	// GoogleVerified:這個帳號的 Email 經 Google 驗證過。密碼註冊不驗證 Email 所有權,
 	// 所以管理員身分只承認這種帳號(見 api/admin.go)。不對外輸出。
 	GoogleVerified bool `json:"-"`
+	// HasPassword:帳號設了密碼(Google 帳號也可以另外設密碼)。只給 /api/me 組 password 欄位用。
+	HasPassword bool `json:"-"`
 	// SessionsValidAfter:早於這個時間(Unix 秒)發出的登入 cookie 一律無效。不對外輸出。
 	SessionsValidAfter int64 `json:"-"`
 }
@@ -41,7 +43,7 @@ type userRow struct {
 func (userRow) TableName() string { return "users" }
 
 func (r userRow) toUser() User {
-	return User{ID: r.ID, Email: r.Email, Name: r.Name, Locale: r.Locale, CreatedAt: r.CreatedAt, GoogleVerified: r.GoogleSub != nil, SessionsValidAfter: r.SessionsValidAfter}
+	return User{ID: r.ID, Email: r.Email, Name: r.Name, Locale: r.Locale, CreatedAt: r.CreatedAt, GoogleVerified: r.GoogleSub != nil, HasPassword: r.PasswordHash != "", SessionsValidAfter: r.SessionsValidAfter}
 }
 
 // MaxEmailLen、MaxNameLen 是註冊與 Google 登入接受的長度上限,都在資料庫欄位長度之內。
@@ -91,6 +93,19 @@ func (s *Store) CreatePasswordUser(ctx context.Context, email, name, passwordHas
 		return User{}, err
 	}
 	return r.toUser(), nil
+}
+
+// SetUserPassword 設定或更換一位使用者的密碼雜湊(Google 帳號也可以設,之後兩種方式都能登入)。
+// 呼叫端要先確認操作者就是本人(已登入,有舊密碼時還要驗證舊密碼)。
+func (s *Store) SetUserPassword(ctx context.Context, id, passwordHash string) error {
+	res := s.db.WithContext(ctx).Model(&userRow{}).Where("id = ?", id).Updates(map[string]any{"password_hash": passwordHash, "updated_at": now()})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // UpsertGoogleUser 以 Google sub 找使用者;找不到時,若同 Email 的帳號存在就綁定

@@ -259,6 +259,7 @@ export default defineActor({
 | `meet-call` | speaker、roster、claude（有狀態；Google Meet 通話視窗：參與者畫面、說話者高亮、參與者面板；props：title、time、url、me、people、lang；claude 為 idle／hear／think） | window、參與者 |
 | `skill-agent` | load、task、think、read、done、reset、run（有狀態；AI 怎麼用技能文件：吉祥物與繞轉的技能文件） | window、ai、bubble、doc:代號 |
 | `air-fryer-3d` | （無腳本動作；氣炸鍋 3D 互動展示，學員自由操作，props：model） | window |
+| `object-3d` | pose（有狀態；透明背景的 3D 物件，疊在 svg 等演員上；three.js 內建低多邊形形狀 cube／sphere／cone／cylinder／torus／gem 或選用 .glb；props：shape、color、flat、spin、model、fov；動作 pose 補間 rotate、shift、scale、color、camera{az,el,dist}、ease；畫面只由姿態與影片時間決定；不吃點擊；規格見 `actors/object-3d/INTERFACE.md`） | window |
 | `arch-map` | appear、fade、put、light、block、unblock、send（有狀態；架構圖：節點、連線、封包與擋牆） | window、node:id、link:from>to、packet |
 | `elephant-trunk` | （無腳本動作；大象鼻子肌肉模擬，學員自由操作） | window |
 

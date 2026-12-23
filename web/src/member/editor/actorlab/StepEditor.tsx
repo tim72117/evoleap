@@ -38,7 +38,7 @@ export function StepEditor(p: Props) {
           <div key={r.id} className={`${css.row} ${selRow === i ? css.rowOn : ''}`} onClick={() => p.onSelRow(i)}>
             <div className={css.rowHead}>
               <span className={css.rowNo}>{i + 1}</span>
-              <span className={css.rowKind}>{st ? kindOfStep(st) : '⚠'}</span>
+              <span className={css.rowKind}>{st ? kindOfStep(st, p.kinds) : '⚠'}</span>
               <span className={css.spacer} />
               <button className={css.mini} title="只播這一步" onClick={(e) => { e.stopPropagation(); p.onSolo(r.id) }}>▶這步</button>
               <button className={css.mini} title="上移" onClick={(e) => { e.stopPropagation(); p.onMove(i, -1) }}>↑</button>

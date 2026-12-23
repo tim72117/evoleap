@@ -16,7 +16,8 @@ export interface Parsed {
 const COMMON = new Set(['narration', 'chapter', 'lessonStep', 'ms', 'pause', 'selectable', 'focus', 'on', 'foreground', 'shot', 'transition'])
 export const pretty = (v: unknown): string => JSON.stringify(v, null, 2)
 export const fmt = (ms: number): string => `${(ms / 1000).toFixed(1)}s`
-export const kindOfStep = (s: Step): string => Object.keys(s).find((k) => !COMMON.has(k)) ?? '?'
+/** 演員有 kinds 時用它找(欄位順序不可靠),沒有才猜第一個非共通欄位 */
+export const kindOfStep = (s: Step, kinds?: readonly string[]): string => kinds?.find((k) => k in s) ?? Object.keys(s).find((k) => !COMMON.has(k)) ?? '?'
 export const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export function parseObj(text: string): { v?: Record<string, unknown>; err?: string } {

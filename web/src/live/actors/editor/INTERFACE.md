@@ -62,6 +62,7 @@
 | `add`、`unstage`、`restore` | 檔名(`add` 可寫 `.`) | 500 | 有 `git` | 工作區/暫存區沒有那個檔 → 丟錯 | 實驗 |
 | `ignore`、`unignore` | 規則(完整檔名、`資料夾/`、`*.副檔名`) | 600 | 有 `git` | 已有/沒有該規則 → 丟錯;符合規則的新檔移出變更清單,`.gitignore` 變成有變更 | 實驗 |
 | `commit` | 訊息 | 900 | 暫存區有東西 | 暫存區是空的 → 丟錯 | 實驗 |
+| `revert` | commit 訊息裡的一段字(找最新的一個符合的 commit;「還原」commit 本身、以及已被還原過的 commit 都略過,所以同一段字再 revert 會往更舊的符合者走) | 800 | 有 `git` | 找不到符合的 commit → 丟錯 | 實驗 |
 | `branch`、`switch`、`merge`、`tag` | 名稱 | 600–800 | 有 `git` | 同 fc2-git | 實驗 |
 | `view` | `files`｜`scm`｜`graph` | 300 | 有 `git` | 其他值 → 丟錯 | 實驗 |
 | `term` | 指令 | 1100 | 有 `git` | 會改狀態的指令、不認得的指令 → 丟錯(只能放 git status、git log、git check-ignore、ls、cat) | 實驗 |
@@ -101,6 +102,8 @@
 
 | 日期 | 說明 |
 |---|---|
+| 2026-12-23 | `revert` 選目標改為:略過「還原」commit 本身與已被還原過的 commit(revert commit 記 `reverts` 目標 id);同一段字再 revert 不會再「還原」前一個還原,全被略過時丟「找不到」。單次 revert 行為不變 |
+| 2026-12-23 | 新增動作 `revert`(`{ "revert": "訊息裡的一段字" }`,語意同 fc2-git:新增一個「還原「原訊息」」commit,原本紀錄還在);Git 圖表上 revert 的存檔點是橘色圓點(外圈淡橘)、短雜湊橘色,列有 `data-revert` |
 | 2026-12-17 | 新增 `plays`、`buttons` 與動作 `play`(貼上整份程式、存檔、打開、標出一行,滑鼠依時間點按;給 software 1.1「後來」段用) |
 | 2026-12-18 | 原始檔控制列上不放「忽略」鈕(學員按不到 `git:ignore:*`,`press` 也拒絕);`ignore` 的虛擬滑鼠改指 `code`(text);活動列、標題列、訊息框、提交鈕、群組標題、檔案列外觀改版,檔案列加還原鈕(只有 M 檔),圖示依副檔名上色。動作與其他目標名稱不變。 |
 | 2026-12-18 | 新增 `props.git` 與動作 `change`、`create`、`remove`、`add`、`unstage`、`restore`、`ignore`、`unignore`、`commit`、`branch`、`switch`、`merge`、`tag`、`view`、`term`,目標 `scm`、`graph`、`term`、`msg`、`submit`、`file:*`、`commit:*`、`view:*`(VS Code 的 Git 畫面;launch 0.3 用);Git 邏輯抽到 `../fc2-git/core.ts`,和 fc2-git 共用 |
@@ -149,6 +152,7 @@
     "ignore": { "status": "experimental", "fields": [] },
     "unignore": { "status": "experimental", "fields": [] },
     "commit": { "status": "experimental", "fields": [] },
+    "revert": { "status": "experimental", "fields": [] },
     "branch": { "status": "experimental", "fields": [] },
     "switch": { "status": "experimental", "fields": [] },
     "merge": { "status": "experimental", "fields": [] },

@@ -28,6 +28,8 @@ type sessionUser struct {
 	store.User
 	IsAdmin bool `json:"isAdmin"`
 	Google  bool `json:"google"`
+	// Password:帳號設了密碼(前端決定「設定密碼」要不要填目前密碼)
+	Password bool `json:"password"`
 }
 
 type authResponse struct {
@@ -35,7 +37,7 @@ type authResponse struct {
 }
 
 func (s *Server) authBody(user store.User) authResponse {
-	return authResponse{User: sessionUser{User: user, IsAdmin: s.isAdmin(user), Google: user.GoogleVerified}}
+	return authResponse{User: sessionUser{User: user, IsAdmin: s.isAdmin(user), Google: user.GoogleVerified, Password: user.HasPassword}}
 }
 
 // authEnabled 回報登入功能是否可用(有設定資料庫)。
@@ -230,6 +232,10 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) currentUser(r *http.Request) (store.User, bool) {
 	if !s.authEnabled() {
 		return store.User{}, false
+	}
+	// 後端遠端 MCP 的行程內呼叫(mcplive.go)已經驗過權杖,把使用者放在 context 帶進來;這個 key 外面的請求放不進去
+	if u, ok := r.Context().Value(mcpUserKey{}).(store.User); ok {
+		return u, true
 	}
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {

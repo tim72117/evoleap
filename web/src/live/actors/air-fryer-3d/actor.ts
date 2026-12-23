@@ -15,13 +15,25 @@ import './actor.css'
 import { DEFAULT_MODEL, loadModel, pickModelUrl } from './model'
 
 export type AirFryerProps = { model?: string }
+export type AirFryerStep = { view: true; arrange?: 'both' | 'flat' | 'star'; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean }
+export type AirFryerState = { layout: 'both' | 'flat' | 'star'; explode: boolean; section: boolean; flow: boolean; resets: number }
 
 const urlOf = (props: unknown): string | null => pickModelUrl((props as AirFryerProps | undefined)?.model)
 
-export default defineActor<never, object, AirFryerProps, undefined, 'window'>({
+export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, 'window'>({
   name: 'air-fryer-3d',
-  kinds: [],
+  kinds: ['view'],
   duration: () => 0,
+  init: () => ({ layout: 'both', explode: false, section: false, flow: true, resets: 0 }),
+  apply: (st, _k, step) => ({
+    layout: step.arrange ?? st.layout,
+    explode: step.explode ?? st.explode,
+    section: step.section ?? st.section,
+    flow: step.flow ?? st.flow,
+    resets: st.resets + (step.reset ? 1 : 0),
+  }),
+  // 腳本的切換不打斷影片
+  interrupts: () => false,
   // 自帶互動:課頁用靜態互動(沒有播放控制),演員整個撐滿安全區,點擊由演員內的 DOM 自己處理
   page: true,
   bare: true,
@@ -57,7 +69,19 @@ export default defineActor<never, object, AirFryerProps, undefined, 'window'>({
       tip.hidden = false
     }
     let dead = false
-    let handle: { dispose(): void } | null = null
+    let handle: { dispose(): void; set(v: import('./scene').AirFryerView): void } | null = null
+    let want: AirFryerState | null = null
+    let applied = ''
+    let doneResets = 0
+    const sync = (): void => {
+      if (!handle || !want) return
+      const key = JSON.stringify([want.layout, want.explode, want.section, want.flow])
+      const reset = want.resets !== doneResets
+      if (key === applied && !reset) return
+      applied = key
+      doneResets = want.resets
+      handle.set({ layout: want.layout, explode: want.explode, section: want.section, flow: want.flow, reset })
+    }
     const url = urlOf(props)
     if (!url) say('模型載入失敗', '網址不在允許範圍（只接受同站 .glb 檔名或 GCS shuttle-voice/3d/ 目錄）')
     else {
@@ -67,13 +91,18 @@ export default defineActor<never, object, AirFryerProps, undefined, 'window'>({
           if (dead) return
           tip.hidden = true
           handle = scene.startAirFryer(stageEl, gltf)
+          sync()
         })
         .catch((e: unknown) => {
           if (!dead) say('模型載入失敗', e instanceof Error ? e.message : String(e))
         })
     }
     return {
-      render() {},
+      // 狀態有變才套用到 3D 畫面(學員自己按的按鈕不會被每格畫面蓋回去)
+      render(frame) {
+        want = frame.view?.state ?? null
+        sync()
+      },
       target: (name) => (name === 'window' ? root : null),
       destroy() {
         dead = true

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/tim72117/evoleap/internal/auth"
@@ -34,6 +35,8 @@ type Config struct {
 	OpenMe bool
 	// LocalMCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go);目前只做本機版,Cloud Run 上不開。
 	LocalMCP bool
+	// LiveTools 讓管理員透過遠端 MCP(/mcp)用即時腳本編輯器的工具(mcplive.go);Cloud Run 上預設關,關的時候 /mcp 不列這些工具、呼叫也當作沒有。
+	LiveTools bool
 	// LocalImport 不是 nil 時開放 /api/admin/local-import(整份換掉課程資料,見 localimport.go);
 	// 只有本機資料庫才建得出來,Cloud Run 上 main 不設定,端點不存在。
 	LocalImport *store.LocalDB
@@ -46,6 +49,9 @@ type Config struct {
 
 type Server struct {
 	cfg Config
+	// liveToolMux 是 MCP 工具行程內呼叫用的路由(只有即時腳本的操作端點,見 mcplive.go)
+	liveToolMux     *http.ServeMux
+	liveToolMuxOnce sync.Once
 	// authIP、loginEmail、guestOpen 在 cfg.AuthRateLimit 為 0 時是 nil,代表不限流。
 	authIP     *rateLimiter
 	loginEmail *rateLimiter
@@ -67,6 +73,9 @@ func New(cfg Config) *Server {
 		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
 		oauthConsentIP: newRateLimiter(oauthConsentLimit, time.Minute), mcpIP: newRateLimiter(mcpIPLimit, time.Minute),
 		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: make([]byte, 32)}
+	if cfg.Store != nil {
+		s.live.persist = cfg.Store // 即時腳本的專案存進資料庫(見 livepersist.go)
+	}
 	rand.Read(s.csrfKey)
 	if cfg.AuthRateLimit > 0 {
 		s.authIP = newRateLimiter(cfg.AuthRateLimit, time.Minute)
@@ -87,6 +96,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/me", s.handleMe)
 	mux.HandleFunc("PATCH /api/me", s.requireSiteUser(s.handleMeUpdate))
+	mux.HandleFunc("PUT /api/me/password", s.limitAuth(s.requireSiteUser(s.handlePasswordSet)))
 	mux.HandleFunc("GET /api/progress", s.requireUser(s.handleProgressGet))
 	mux.HandleFunc("PUT /api/progress", s.requireUser(s.handleProgressPut))
 	mux.HandleFunc("GET /api/courses", s.handleCourseList)
@@ -171,24 +181,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/i18n/missing", s.requireAdmin(s.handleAdminI18nMissing))
 	mux.HandleFunc("PUT /api/admin/i18n", s.requireAdmin(s.handleAdminI18nSet))
 	// 即時腳本(MCP 改、研發基地的頁面即時演出,見 livescript.go)
-	mux.HandleFunc("GET /api/live-script", s.requireAdmin(s.handleLiveGet))
-	mux.HandleFunc("PUT /api/live-script", s.requireAdmin(s.handleLivePut))
-	mux.HandleFunc("POST /api/live-script/steps", s.requireAdmin(s.handleLiveStepAdd))
-	mux.HandleFunc("PATCH /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepUpdate))
-	mux.HandleFunc("DELETE /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepDelete))
-	mux.HandleFunc("POST /api/live-script/steps/{n}/move", s.requireAdmin(s.handleLiveStepMove))
-	mux.HandleFunc("POST /api/live-script/steps/{n}/duplicate", s.requireAdmin(s.handleLiveStepDuplicate))
-	mux.HandleFunc("GET /api/live-script/scenes", s.requireAdmin(s.handleLiveSceneList))
-	mux.HandleFunc("POST /api/live-script/scenes/{checkpoint}", s.requireAdmin(s.handleLiveSceneAdd))
-	mux.HandleFunc("GET /api/live-script/scenes/{checkpoint}/{scene}", s.requireAdmin(s.handleLiveSceneGet))
-	mux.HandleFunc("PUT /api/live-script/scenes/{checkpoint}/{scene}", s.requireAdmin(s.handleLiveScenePut))
-
-	mux.HandleFunc("POST /api/live-script/control", s.requireAdmin(s.handleLiveControl))
-	mux.HandleFunc("GET /api/live-script/timeline", s.requireAdmin(s.handleLiveTimeline))
-	mux.HandleFunc("POST /api/live-script/capture", s.requireAdmin(s.handleLiveCapture))
+	s.registerLiveToolRoutes(mux)
 	mux.HandleFunc("POST /api/live-script/capture/{id}", s.requireAdmin(s.handleLiveCaptureDeliver))
-	mux.HandleFunc("PUT /api/live-script/assets/{name}", s.requireAdmin(s.handleLiveAssetPut))
-	mux.HandleFunc("DELETE /api/live-script/assets/{name}", s.requireAdmin(s.handleLiveAssetDelete))
 	mux.HandleFunc("GET /api/live-script/events", s.requireAdmin(s.handleLiveEvents))
 	mux.HandleFunc("POST /api/live-script/report", s.requireAdmin(s.handleLiveReport))
 	// Git 練習場(MCP 模擬操作、/practice/git 即時演出,見 gitsandbox.go):登入會員各用自己的
@@ -258,4 +252,36 @@ func writeErrorWith(w http.ResponseWriter, status int, code, message string, ext
 		body[k] = v
 	}
 	writeJSON(w, status, body)
+}
+
+// registerLiveToolRoutes 註冊即時腳本編輯器的操作端點(MCP 工具打的那些)。
+// 一般路由與後端遠端 MCP 的行程內呼叫(mcplive.go)共用這一份,頁面專用的(events、report、截圖回傳)不在這裡。
+func (s *Server) registerLiveToolRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/live-script", s.requireAdmin(s.handleLiveGet))
+	mux.HandleFunc("PUT /api/live-script", s.requireAdmin(s.handleLivePut))
+	mux.HandleFunc("POST /api/live-script/steps", s.requireAdmin(s.handleLiveStepAdd))
+	mux.HandleFunc("PATCH /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepUpdate))
+	mux.HandleFunc("DELETE /api/live-script/steps/{n}", s.requireAdmin(s.handleLiveStepDelete))
+	mux.HandleFunc("POST /api/live-script/steps/{n}/move", s.requireAdmin(s.handleLiveStepMove))
+	mux.HandleFunc("POST /api/live-script/steps/{n}/duplicate", s.requireAdmin(s.handleLiveStepDuplicate))
+	mux.HandleFunc("GET /api/live-script/scenes", s.requireAdmin(s.handleLiveSceneList))
+	mux.HandleFunc("POST /api/live-script/scenes/{checkpoint}", s.requireAdmin(s.handleLiveSceneAdd))
+	mux.HandleFunc("GET /api/live-script/scenes/{checkpoint}/{scene}", s.requireAdmin(s.handleLiveSceneGet))
+	mux.HandleFunc("PUT /api/live-script/scenes/{checkpoint}/{scene}", s.requireAdmin(s.handleLiveScenePut))
+
+	mux.HandleFunc("POST /api/live-script/control", s.requireAdmin(s.handleLiveControl))
+	mux.HandleFunc("POST /api/live-script/style-choice", s.requireAdmin(s.handleLiveStyleChoicePost))
+	mux.HandleFunc("GET /api/live-script/style-choice", s.requireAdmin(s.handleLiveStyleChoiceGet))
+	mux.HandleFunc("GET /api/live-script/timeline", s.requireAdmin(s.handleLiveTimeline))
+	mux.HandleFunc("POST /api/live-script/capture", s.requireAdmin(s.handleLiveCapture))
+	mux.HandleFunc("PUT /api/live-script/assets/{name}", s.requireAdmin(s.handleLiveAssetPut))
+	mux.HandleFunc("DELETE /api/live-script/assets/{name}", s.requireAdmin(s.handleLiveAssetDelete))
+	mux.HandleFunc("GET /api/live-projects", s.requireAdmin(s.handleLiveDocsList))
+	mux.HandleFunc("POST /api/live-projects", s.requireAdmin(s.handleLiveDocsCreate))
+	mux.HandleFunc("POST /api/live-projects/{id}/open", s.requireAdmin(s.handleLiveDocsOpen))
+	mux.HandleFunc("PATCH /api/live-projects/{id}", s.requireAdmin(s.handleLiveDocsRename))
+	mux.HandleFunc("DELETE /api/live-projects/{id}", s.requireAdmin(s.handleLiveDocsDelete))
+	mux.HandleFunc("GET /api/live-project", s.requireAdmin(s.handleLiveProjectGet))
+	mux.HandleFunc("PUT /api/live-project", s.requireAdmin(s.handleLiveProjectPut))
+	mux.HandleFunc("PATCH /api/live-project", s.requireAdmin(s.handleLiveProjectPatch))
 }

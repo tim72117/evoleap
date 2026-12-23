@@ -1,0 +1,24 @@
+#tp-photos{min-height:520px;background:#F7F3EC;color:#3D3530;font-family:-apple-system,"Hiragino Sans","Noto Sans TC","PingFang TC",sans-serif;position:relative}
+#tp-photos *{box-sizing:border-box}
+#tp-photos .nav{position:absolute;top:12px;left:16px;font-size:15px;font-weight:700;letter-spacing:.02em;color:#2B2420;display:flex;align-items:center;gap:6px;z-index:2}
+#tp-photos .nav svg{color:#8B3A2F}
+#tp-photos .header{display:flex;align-items:center;justify-content:center;height:48px;padding:0 20px;background:#F7F3EC;border-bottom:1px solid #E2DDD7}
+#tp-photos .header span{font-size:13px;color:#9E9488}
+#tp-photos .body{max-width:960px;margin:0 auto;padding:20px}
+#tp-photos .section{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#tp-photos .section h2{margin:0;font-size:17px;font-weight:600;color:#3D3530}
+#tp-photos .btn{display:inline-block;padding:9px 16px;border:1px solid #E2DDD7;border-radius:12px;background:#FDFCFA;color:#3D3530;font:500 15px inherit;font-family:inherit;cursor:pointer}
+#tp-photos .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#tp-photos .card{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:#FDFCFA;border:1px solid #E2DDD7}
+#tp-photos .thumb{aspect-ratio:4/3;overflow:hidden;background:#E2DDD7}
+#tp-photos .thumb svg{display:block;width:100%;height:100%}
+#tp-photos .meta{padding:6px 10px 0;display:flex;flex-direction:column;gap:2px}
+#tp-photos .pid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:#9E9488;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tp-photos .rating{display:flex;gap:2px;margin:2px 0;color:#C4956A}
+#tp-photos .rating svg{padding:1px}
+#tp-photos .note{font-size:12px;line-height:1.5;color:#3D3530;min-height:18px}
+#tp-photos .note.empty{color:#9E9488;font-style:italic}
+#tp-photos .foot{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;gap:8px}
+#tp-photos .status{font-size:12px;color:#9E9488}
+#tp-photos .link{border:none;background:none;font:12px inherit;font-family:inherit;padding:2px 6px;border-radius:6px;cursor:pointer;color:#7C6F5B}
+#tp-photos .link.del{color:#C0604A;margin-left:auto}

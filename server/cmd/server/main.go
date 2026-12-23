@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -81,6 +82,8 @@ func main() {
 		OpenMe: *openStudio && *openMe,
 		// 遠端 MCP(/mcp + OAuth)目前只做本機版
 		LocalMCP: !onCloudRun,
+		// 管理員用遠端 MCP 操作即時腳本編輯器:本機預設開、Cloud Run 預設關;EVOLEAP_LIVE_TOOLS=1/0 可覆蓋
+		LiveTools: liveToolsEnabled(onCloudRun),
 	}
 	if *mcpURL != "" {
 		// 開放給別的裝置連:一定要 https、一定要登入檢查
@@ -204,6 +207,8 @@ func main() {
 	case <-ctx.Done():
 		stop()
 		log.Printf("收到終止訊號,優雅關閉")
+		// 先寫:SSE 等串流會讓 Shutdown 等滿 8 秒,放到最後 Cloud Run 的 10 秒寬限就剩不到 2 秒
+		apiServer.FlushLive()
 		sctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
@@ -211,10 +216,23 @@ func main() {
 		}
 		// 逾時仍未結束的串流連線直接關掉
 		_ = srv.Close()
+		// 關閉期間又有的改動再寫一次
+		apiServer.FlushLive()
 	}
 }
 
 // initFromDir 用內建的測試假資料(internal/store/storetest/fixture)與 dir 的 live/(範例腳本)初始化資料庫(-seed,測試用)。
 func initFromDir(st *store.Store, dir string) ([]string, error) {
 	return st.InitFromSeed(context.Background(), fixture.Topics, fixture.Courses, fixture.I18nEN, filepath.Join(dir, "live"))
+}
+
+// liveToolsEnabled 決定遠端 MCP 是否提供即時腳本工具:環境變數 EVOLEAP_LIVE_TOOLS 是 1/true 開、0/false 關,沒設就看是不是在 Cloud Run。
+func liveToolsEnabled(onCloudRun bool) bool {
+	switch strings.ToLower(os.Getenv("EVOLEAP_LIVE_TOOLS")) {
+	case "1", "true", "on":
+		return true
+	case "0", "false", "off":
+		return false
+	}
+	return !onCloudRun
 }

@@ -4,20 +4,23 @@ import { LabTabs } from './character/LabTabs'
 import { connectLiveDoc } from './liveDoc'
 import { editorStore, useEditor } from './editorStore'
 import { PreviewPlayer } from './PreviewPlayer'
+import { ProjectSwitcher } from './ProjectSwitcher'
 import { ScriptErrorBadge } from './ScriptErrorCard'
+import { StylePicker } from './StylePicker'
 import { Timeline } from './Timeline'
 import { AiMcpPanel } from './panels/AiMcpPanel'
 import { AssetsPanel } from './panels/AssetsPanel'
 import { ExportPanel } from './panels/ExportPanel'
 import { InspectorPanel } from './panels/InspectorPanel'
 import { ChangesPanel } from './panels/ChangesPanel'
+import { ProjectPanel } from './panels/ProjectPanel'
 import { ScenesPanel } from './panels/ScenesPanel'
 import { ScriptPanel } from './panels/ScriptPanel'
 import { TransitionsPanel } from './panels/TransitionsPanel'
 import { VoicePanel } from './panels/VoicePanel'
 import styles from './VideoEditorPage.module.css'
 
-// 影片編輯器(試作):中間是預覽播放器,下方是圖層 + 腳本時間軸,右邊可以打開「角色預覽」做動作編輯與預覽,
+// 影片編輯器:中間是預覽播放器,下方是圖層 + 腳本時間軸,右邊可以打開「角色預覽」做動作編輯與預覽,
 // 左右兩側是工具面板(其中一部分是模擬,之後再取捨)。資料和 MCP 共用同一份即時腳本(見 liveDoc.ts)。
 
 type Tab = { id: string; label: string; mock?: boolean; node: ReactNode }
@@ -25,6 +28,7 @@ type Tab = { id: string; label: string; mock?: boolean; node: ReactNode }
 const LEFT: Tab[] = [
   { id: 'script', label: '腳本', node: <ScriptPanel /> },
   { id: 'scenes', label: '場景', node: <ScenesPanel /> },
+  { id: 'project', label: '影片設定', node: <ProjectPanel /> },
   { id: 'changes', label: '異動', node: <ChangesPanel /> },
   { id: 'assets', label: '素材庫', mock: true, node: <AssetsPanel /> },
   { id: 'voice', label: '旁白', mock: true, node: <VoicePanel /> },
@@ -108,10 +112,10 @@ export function VideoEditorPage() {
           ← 會員空間
         </Link>
         <strong>影片編輯器</strong>
-        <span className={styles.badge}>試作</span>
-        <span className={styles.status}>
+        <ProjectSwitcher />
+        <span className={styles.status} title={conn === 'open' ? '腳本與後端同步中;你或 AI 每改一次,版本加一' : undefined}>
           <i className={`${styles.dot} ${styles[conn]}`} />
-          {conn === 'open' ? '已連線' : conn === 'connecting' ? '連線中…' : '重新連線中…'}
+          {conn === 'open' ? '已同步' : conn === 'connecting' ? '連線中…' : '重新連線中…'}
           {version > 0 && <> · 第 {version} 版</>}
           {loaded?.error && <ScriptErrorBadge className={styles.errBtn} error={loaded.error} script={script} />}
         </span>
@@ -127,6 +131,7 @@ export function VideoEditorPage() {
         <button aria-pressed={showMock} onClick={toggleMock} title="切換是否顯示標為「模擬」的頁籤">
           {showMock ? '模擬項目:顯示' : '模擬項目:隱藏'}
         </button>
+        <button onClick={() => editorStore.openStylePicker()}>選擇風格</button>
         <button onClick={() => editorStore.setUi({ labOpen: !labOpen })}>{labOpen ? '收起角色預覽' : '打開角色預覽'}</button>
       </header>
       <main className={`${styles.main} ${labSub === 'char' && labOpen && rightId === 'lab' ? styles.mainWide : ''}`}>
@@ -145,6 +150,7 @@ export function VideoEditorPage() {
           <Timeline />
         </section>
       </main>
+      <StylePicker />
     </div>
   )
 }

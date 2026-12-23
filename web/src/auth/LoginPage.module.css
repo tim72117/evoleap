@@ -75,6 +75,7 @@
 .tab:focus-visible,
 .reveal:focus-visible,
 .submit:focus-visible,
+.card button.primary:focus-visible,
 .linkButton:focus-visible,
 .secondary:focus-visible,
 .card a:focus-visible {
@@ -199,7 +200,8 @@
 }
 
 .submit,
-.card a.primary {
+.card a.primary,
+.card button.primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -222,7 +224,8 @@
 }
 
 .submit:hover:not(:disabled),
-.card a.primary:hover {
+.card a.primary:hover,
+.card button.primary:hover:not(:disabled) {
   filter: brightness(1.06);
 }
 

@@ -2,8 +2,8 @@
 // 資料來源是後端的即時腳本(和 MCP 共用同一份):編輯 = 改完整份腳本 PUT 回去,後端再推新版本回來,所有人(含 MCP)看到同一份。
 import { useSyncExternalStore } from 'react'
 import type { StageScript } from '../../live/stage'
-import type { EditorState, LiveCaptureReq, LiveControl, PlayerHandle, Selection, Step, TimelineData, UiState } from './contract'
-import { commitScript } from './liveDoc'
+import type { DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, PlayerHandle, Selection, Step, TimelineData, UiState } from './contract'
+import { commitScript, createProject, deleteProject, listProjects, openProject, patchProject, renameProject, type ProjectList } from './liveDoc'
 import { defineSig, diffAll } from './changeLog'
 import { diffScenes, sceneKey } from './sceneDiff'
 
@@ -11,6 +11,12 @@ const EMPTY_TIMELINE: TimelineData = { blocks: [], narrations: [], chapters: [],
 
 const INITIAL: EditorState = {
   conn: 'connecting',
+  docId: '',
+  docName: '',
+  docs: [],
+  docItems: null,
+  projectsError: null,
+  projectsBusy: false,
   version: 0,
   script: null,
   assets: {},
@@ -29,7 +35,11 @@ const INITIAL: EditorState = {
   sceneChanges: [],
   changeLog: [],
   sceneFlash: {},
-  ui: { leftTab: 'script', rightTab: 'inspector', labOpen: true, labSub: 'actor' },
+  ui: { leftTab: 'script', rightTab: 'inspector', labOpen: true, labSub: 'actor', stylePicker: { open: false } },
+  project: {},
+  projectVersion: 0,
+  projectError: null,
+  projectNotice: null,
 }
 
 type Listener = () => void
@@ -44,6 +54,10 @@ export class EditorStore {
   /** 本機編輯送出中的數量,與最後一次完成的時間(用來判斷收到的新版本是不是自己造成的) */
   private localPending = 0
   private localDoneAt = 0
+  /** 專案檔存檔送出中的數量與最後完成時間(同上,判斷收到的專案檔是不是自己改的) */
+  private projPending = 0
+  private projDoneAt = 0
+  private projQueue: Promise<unknown> = Promise.resolve()
 
   /** 預覽播放器註冊:收到後端的截圖/操控指令時由它處理 */
   readonly handlers: {
@@ -105,6 +119,155 @@ export class EditorStore {
     this.set(patch)
   }
 
+  // ----- 多專案(一個專案 = 一支影片,各自有腳本、素材、影片設定;全放後端記憶體)-----
+  /** 建立後要自動開風格選擇視窗的專案 id(換專案的重置會關掉視窗,所以等切過去再開) */
+  private openPickerFor: string | null = null
+
+  /** 收到 snapshot 的專案資訊。docId 變了(且原本已有)= 換專案:整個重置、回傳 true,呼叫端接著當第一次載入收專案檔與腳本。
+   *  第一次收到 docId 只是初始載入;同 docId 只更新名稱與清單。 */
+  receiveDoc(docId: string, docName: string, docs?: DocRef[]): boolean {
+    const cur = this.state
+    if (cur.docId && cur.docId !== docId) {
+      this.switchReset({ docId, docName, docs: docs ?? cur.docs })
+      if (this.openPickerFor === docId) {
+        this.openPickerFor = null
+        this.openStylePicker()
+      }
+      return true
+    }
+    const patch: Partial<EditorState> = {}
+    if (cur.docId !== docId) patch.docId = docId
+    if (cur.docName !== docName) patch.docName = docName
+    if (docs && JSON.stringify(docs) !== JSON.stringify(cur.docs)) patch.docs = docs
+    this.set(patch)
+    return false
+  }
+  /** 換專案的重置:等同 reset(),但保留連線、專案清單與介面偏好(分頁、方向、縮放);風格選擇視窗關閉 */
+  private switchReset(doc: { docId: string; docName: string; docs: DocRef[] }): void {
+    const old = this.state
+    // 播放位置回到開頭(載入器用目前位置續播,新專案不該接著舊專案的進度)
+    try {
+      this.player?.shell.pause()
+      this.player?.shell.seek(0)
+    } catch {
+      /* 播放器還沒準備好就算了 */
+    }
+    this.state = {
+      ...INITIAL,
+      conn: old.conn,
+      ...doc,
+      docItems: old.docItems,
+      projectsError: null,
+      projectsBusy: old.projectsBusy,
+      aspect: old.aspect,
+      pxPerSec: old.pxPerSec,
+      ui: { ...old.ui, stylePicker: { open: false } },
+    }
+    this.undoStack = []
+    this.redoStack = []
+    this.localPending = 0
+    this.localDoneAt = 0
+    this.projPending = 0
+    this.projDoneAt = 0
+    this.projQueue = Promise.resolve()
+    this.latest = null
+    this.recvSeq++
+    this.queue = Promise.resolve()
+    for (const l of this.listeners) l()
+  }
+  /** 用回應的清單更新 docs 與各專案摘要 */
+  private applyProjectList(r: ProjectList): void {
+    const items = Array.isArray(r.items) ? r.items : []
+    this.set({ docItems: items, docs: items.map((d) => ({ id: d.id, name: d.name })), projectsError: null })
+  }
+  /** 單一旗標:操作送出中再點會被忽略(回傳 false);成功後狀態靠 SSE(docId 變)驅動 */
+  private async projOp(fn: () => Promise<ProjectList>): Promise<ProjectList | null> {
+    if (this.state.projectsBusy) return null
+    this.set({ projectsBusy: true, projectsError: null })
+    try {
+      const r = await fn()
+      this.applyProjectList(r)
+      return r
+    } catch (e) {
+      this.set({ projectsError: e instanceof Error ? e.message : String(e) })
+      return null
+    } finally {
+      this.set({ projectsBusy: false })
+    }
+  }
+  /** 重抓專案清單(含步驟數、風格名稱);失敗只設 projectsError */
+  async loadDocItems(): Promise<void> {
+    try {
+      this.applyProjectList(await listProjects())
+    } catch (e) {
+      this.set({ projectsError: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  /** 建立並切換到新專案;inherit = 沿用目前風格。沒沿用時,切過去後自動開風格選擇視窗 */
+  async createDoc(name?: string, inherit = true): Promise<boolean> {
+    const n = name?.trim() || undefined
+    const r = await this.projOp(() => createProject(n, inherit))
+    if (!r) return false
+    if (!inherit) {
+      if (this.state.docId === r.current) this.openStylePicker()
+      else this.openPickerFor = r.current
+    }
+    return true
+  }
+  async openDoc(id: string): Promise<boolean> {
+    if (id === this.state.docId) return true
+    return (await this.projOp(() => openProject(id))) !== null
+  }
+  async renameDoc(id: string, name: string): Promise<boolean> {
+    return (await this.projOp(() => renameProject(id, name.trim()))) !== null
+  }
+  async deleteDoc(id: string): Promise<boolean> {
+    return (await this.projOp(() => deleteProject(id))) !== null
+  }
+
+  // ----- 影片設定檔(後端稱專案檔;製作設定,不屬於腳本;不動復原堆疊與舞台)-----
+  /** 收到專案檔(SSE 或 PATCH 回應):只收比目前新的版本;不是自己剛送出的就記一筆異動並提示 */
+  receiveProject(project: ProjectFile, version: number): void {
+    const prev = this.state.projectVersion
+    if (version <= prev) return
+    const patch: Partial<EditorState> = { project, projectVersion: version }
+    // 版本 0 → 第一次收到是初始載入,不算異動
+    if (prev > 0 && !this.fromSelfProject()) {
+      const labels = changedProjectFields(this.state.project, project)
+      if (labels.length) {
+        const now = Date.now()
+        const text = `MCP 修改影片設定:${labels.join('、')}`
+        patch.changeLog = [{ at: now, version: this.state.version, source: 'mcp' as const, items: [{ kind: 'project' as const, op: 'changed' as const, text }] }, ...this.state.changeLog].slice(0, 50)
+        patch.projectNotice = { at: now, text }
+      }
+    }
+    this.set(patch)
+  }
+  private fromSelfProject(): boolean {
+    return this.projPending > 0 || Date.now() - this.projDoneAt < 1500
+  }
+  /** 存專案檔:PATCH 頂層欄位(值 null = 刪除該欄位,內層物件整個取代);成功以回應更新,失敗保留原值並設 projectError。依序排隊。 */
+  saveProject(patch: Record<string, unknown>): Promise<boolean> {
+    const run = async (): Promise<boolean> => {
+      this.projPending++
+      try {
+        const r = await patchProject(patch)
+        this.receiveProject(r.project ?? {}, r.version)
+        this.set({ projectError: null })
+        return true
+      } catch (e) {
+        this.set({ projectError: e instanceof Error ? e.message : String(e) })
+        return false
+      } finally {
+        this.projPending--
+        this.projDoneAt = Date.now()
+      }
+    }
+    const p = this.projQueue.then(run, run)
+    this.projQueue = p.catch(() => undefined)
+    return p
+  }
+
   /** 依步驟內容把舊索引對應到新腳本(取內容相同且離舊索引最近的);找不到內容就沿用索引,越界回 null */
   private remapStep(prev: StageScript | null, script: StageScript, idx: number): number | null {
     const old = prev?.steps[idx]
@@ -126,6 +289,9 @@ export class EditorStore {
     this.redoStack = []
     this.localPending = 0
     this.localDoneAt = 0
+    this.projPending = 0
+    this.projDoneAt = 0
+    this.projQueue = Promise.resolve()
     this.latest = null
     this.recvSeq++
     this.queue = Promise.resolve()
@@ -137,6 +303,13 @@ export class EditorStore {
     const ui = this.state.ui
     if ((Object.keys(patch) as (keyof UiState)[]).every((k) => ui[k] === patch[k])) return
     this.set({ ui: { ...ui, ...patch } })
+  }
+  /** 打開風格選擇視窗;ids 省略 = 全部風格 */
+  openStylePicker(ids?: string[]): void {
+    this.setUi({ stylePicker: { open: true, ids } })
+  }
+  closeStylePicker(): void {
+    this.setUi({ stylePicker: { open: false } })
   }
   /** 打開右邊「角色預覽 → 角色」 */
   focusCharacter(): void {
@@ -297,6 +470,16 @@ export class EditorStore {
       Object.assign(d, script)
     })
   }
+}
+
+const PROJECT_LABEL: Record<string, string> = { style: '風格', audience: '對象', brand: '品牌', notes: '備註' }
+/** 前後兩版專案檔改了哪些頂層欄位(中文名稱) */
+function changedProjectFields(a: ProjectFile, b: ProjectFile): string[] {
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)])
+  keys.delete('schema')
+  return [...keys].filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k])).map((k) => PROJECT_LABEL[k] ?? k)
 }
 
 export const editorStore = new EditorStore()

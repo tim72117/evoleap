@@ -7,6 +7,7 @@ export const errors = {
     auth_disabled: '登入功能尚未開放',
     invalid_email: 'Email 格式不正確',
     weak_password: '密碼至少需要 8 個字元',
+    wrong_current_password: '目前的密碼不正確',
     email_taken: '這個 Email 已經註冊過，請直接登入',
     invalid_credentials: 'Email 或密碼不正確',
     invalid_name: '請輸入 50 字以內、不含換行與特殊符號的名稱',

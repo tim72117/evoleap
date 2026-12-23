@@ -2,17 +2,11 @@
 import type { Stage, StageScript } from '../../live/stage'
 import type { SceneBlock, Step, TimelineBlock, TimelineData } from './contract'
 import type { DemoExpansion } from './previewDemos'
+import { stepSummary } from './stepLabel'
 
-const SKIP = new Set(['narration', 'chapter', 'ms', 'pause', 'on', 'focus', 'lessonStep', 'selectable', 'foreground', 'shot', 'transition'])
-
-/** 區塊上的短標籤:動作種類 + 第一個有意義的值 */
+/** 區塊上的短標籤:動作種類 + 這一步改了什麼(見 stepLabel.ts) */
 export function blockLabel(kind: string, step: Step): string {
-  const v = step[kind]
-  if (typeof v === 'string') return `${kind}:${v.length > 14 ? v.slice(0, 14) + '…' : v}`
-  if (typeof v === 'number') return `${kind} ${v}`
-  const other = Object.keys(step).find((k) => !SKIP.has(k) && k !== kind)
-  if (other && typeof step[other] === 'string') return `${kind}:${String(step[other]).slice(0, 14)}`
-  return kind
+  return stepSummary(kind, step)
 }
 
 /** script 是實際載入舞台的腳本(有 demo 時是展開後的副本);expansion 提供對照表,讓區塊索引對回原腳本 */

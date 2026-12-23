@@ -2,17 +2,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Step } from '../contract'
 import { editorStore, useEditor } from '../editorStore'
+import { stepKindOf } from '../stepLabel'
+import { PoseForm } from './PoseForm'
 import s from './panels.module.css'
 
 const COMMON = ['narration', 'chapter', 'ms', 'pause', 'on']
 const PLACES = ['window', 'full', 'left', 'right', 'center']
-const stepKind = (st: Step): string => Object.keys(st).find((k) => !COMMON.includes(k)) ?? '(空)'
 const pretty = (v: unknown): string => JSON.stringify(v, null, 2)
 
 function StepEditor({ index, step }: { index: number; step: Step }) {
   const script = useEditor((x) => x.script)
   const total = script?.steps.length ?? 0
   const castIds = Object.keys(script?.cast ?? {})
+  const blocks = useEditor((x) => x.timeline.blocks)
+  const allSteps = (script?.steps ?? []) as unknown as Step[]
+  // 3D 演員(object-3d)的 pose 步驟才顯示姿態表單;演員代號用舞台排好的結果
+  const blk = blocks.find((b) => b.index === index)
+  const poseActor = blk && blk.actor && blk.kind === 'pose' && script?.cast?.[blk.actor]?.actor === 'object-3d' ? blk.actor : null
   const restOf = (st: Step): Step => Object.fromEntries(Object.entries(st).filter(([k]) => !COMMON.includes(k)))
   const [narration, setNarration] = useState('')
   const [chapter, setChapter] = useState('')
@@ -62,7 +68,7 @@ function StepEditor({ index, step }: { index: number; step: Step }) {
 
   return (
     <>
-      <div className={s.title}>第 {index + 1} 步 · {stepKind(step)}</div>
+      <div className={s.title}>第 {index + 1} 步 · {stepKindOf(index, blocks, step)}</div>
       <div className={s.row}>
         <button className={s.btn} disabled={index <= 0} onClick={() => { void editorStore.moveStep(index, index - 1).then((ok) => ok && editorStore.select({ step: index - 1 })) }}>上移</button>
         <button className={s.btn} disabled={index >= total - 1} onClick={() => { void editorStore.moveStep(index, index + 1).then((ok) => ok && editorStore.select({ step: index + 1 })) }}>下移</button>
@@ -90,6 +96,9 @@ function StepEditor({ index, step }: { index: number; step: Step }) {
           {castIds.map((id) => <option key={id} value={id}>{id}</option>)}
         </select>
       </label>
+      {poseActor !== null && (
+        <PoseForm step={step} index={index} steps={allSteps} actor={poseActor} actorOf={(i) => blocks.find((b) => b.index === i)?.actor ?? undefined} onCommit={(next) => void editorStore.replaceStep(index, next)} />
+      )}
       <label className={s.field}>其餘欄位(JSON)
         <textarea className={`${s.textarea} ${s.mono}`} style={{ minHeight: 140 }} spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} onBlur={() => void apply()} />
       </label>

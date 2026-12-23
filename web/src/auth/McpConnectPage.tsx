@@ -61,6 +61,9 @@ export function McpConnectPage() {
           它只能讀取和操作你的練習場,碰不到你的帳號資料、課程進度,也碰不到你電腦上的檔案。同意後會回到 <strong>{state.info.redirectHost}</strong>。
           如果不是你自己剛剛發起的連線,請按拒絕。
         </p>
+        <p className={styles.subtitle}>
+          如果你是管理員而且伺服器開著這項功能,它也能讀取和修改你的影片編輯器專案(腳本、素材、設定),但不能執行素材裡的程式。
+        </p>
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => decide(state.info, true)}>
             同意

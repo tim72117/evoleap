@@ -7,6 +7,7 @@ export const errors: Messages['errors'] = {
     auth_disabled: 'Sign-in is not available yet',
     invalid_email: 'Please enter a valid email address',
     weak_password: 'Password must be at least 8 characters',
+    wrong_current_password: 'The current password is incorrect',
     email_taken: 'This email is already registered. Please sign in instead.',
     invalid_credentials: 'Incorrect email or password',
     invalid_name: 'Please enter a name of up to 50 characters, without line breaks or special characters',

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/tim72117/evoleap/internal/gittools"
+	"github.com/tim72117/evoleap/internal/livetools"
 	"github.com/tim72117/evoleap/internal/store"
 )
 
@@ -21,7 +22,7 @@ import (
 // initialize 發 Mcp-Session-Id,只用來對應軟體名稱(mcpclient.go),不認得的 id 照常服務;每個 POST 回一個 JSON。GET 開 SSE,只用來送工具清單改變的通知(mcpstream.go)。
 
 const (
-	mcpMaxBody = 64 << 10
+	mcpMaxBody = 640 << 10 // 即時腳本整份送出可到 512KB(再加 JSON 包裝)
 	// 每分鐘:每個來源 IP(含還沒驗權杖的)、每位使用者
 	mcpIPLimit   = 240
 	mcpUserLimit = 120
@@ -62,7 +63,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		challenge("")
 		return
 	}
-	user, err := s.cfg.Store.UserByOAuthAccess(r.Context(), token, base+"/mcp")
+	user, cli, err := s.mcpAuth(r.Context(), token, base)
 	if errors.Is(err, store.ErrNotFound) {
 		challenge(`, error="invalid_token"`)
 		return
@@ -87,7 +88,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 	}
 	if stream {
 		s.serveMCPStream(w, r, user, func(ctx context.Context) bool {
-			u, err := s.cfg.Store.UserByOAuthAccess(ctx, token, base+"/mcp")
+			u, _, err := s.mcpAuth(ctx, token, base)
 			return err == nil && u.ID == user.ID
 		})
 		return
@@ -129,18 +130,31 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		if slices.Contains(mcpVersions, p.ProtocolVersion) {
 			version = p.ProtocolVersion
 		}
+		instructions := "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 current_lesson 看位置和可用的工具。\n" +
+			gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page +
+			"\n課程「軟體課」2.5 的瀏覽器練習場:" + base + gitScenes[browserScene].page
+		if s.liveToolsAllowed(user) {
+			instructions += "\n\n" + livetools.Instructions
+		}
 		reply(map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "evoleap", "title": "evoleap", "version": "1"},
-			"instructions": "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 current_lesson 看位置和可用的工具。\n" +
-				gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page +
-				"\n課程「軟體課」2.5 的瀏覽器練習場:" + base + gitScenes[browserScene].page,
+			"instructions":    instructions,
 		})
 	case "ping":
 		reply(map[string]any{})
 	case "tools/list":
-		reply(map[string]any{"tools": toolsAt(s.git.location(user.ID))})
+		tools := []any{}
+		for _, t := range toolsAt(s.git.location(user.ID)) {
+			tools = append(tools, t)
+		}
+		if s.liveToolsAllowed(user) {
+			for _, t := range liveToolList {
+				tools = append(tools, t)
+			}
+		}
+		reply(map[string]any{"tools": tools})
 	case "tools/call":
 		var p struct {
 			Name      string         `json:"name"`
@@ -150,10 +164,23 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 			fail(-32602, "invalid params")
 			return
 		}
-		registered, err := s.cfg.Store.OAuthClientName(r.Context(), token)
-		if err != nil {
-			internalError(w, err)
+		if lt, ok := liveToolByName(p.Name); ok && s.liveToolsAllowed(user) {
+			content, err := s.callLiveTool(r.Context(), user, lt, p.Arguments)
+			if err != nil {
+				// 工具執行失敗回 isError,讓 AI 看到訊息自己修正(不是協定錯誤)
+				reply(map[string]any{"content": []map[string]any{{"type": "text", "text": err.Error()}}, "isError": true})
+				return
+			}
+			reply(map[string]any{"content": content})
 			return
+		}
+		registered := ""
+		var err error
+		if !cli {
+			if registered, err = s.cfg.Store.OAuthClientName(r.Context(), token); err != nil {
+				internalError(w, err)
+				return
+			}
 		}
 		if registered = cleanLabel(registered, mcpNameMax); registered == cleanClientName("") {
 			registered = ""
@@ -211,4 +238,15 @@ func (s *Server) callGitTool(ctx context.Context, user store.User, t gittools.To
 		return "", err
 	}
 	return t.Text(snap.Output, snap.Status), nil
+}
+
+// mcpAuth 由權杖找出使用者:格式是 evoleap CLI 權杖的當 CLI 權杖(evoleap login 的 token),否則當 OAuth access token。
+// cli 為 true 代表是 CLI 權杖(沒有 OAuth 用戶端資料)。
+func (s *Server) mcpAuth(ctx context.Context, token, base string) (user store.User, cli bool, err error) {
+	if store.IsCliToken(token) {
+		user, err = s.cfg.Store.UserByCliToken(ctx, token)
+		return user, true, err
+	}
+	user, err = s.cfg.Store.UserByOAuthAccess(ctx, token, base+"/mcp")
+	return user, false, err
 }

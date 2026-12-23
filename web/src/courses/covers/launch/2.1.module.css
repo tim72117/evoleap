@@ -1,0 +1,31 @@
+/* 封面 launch/2.1「建立帳號與專案」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.term { fill: #13283d; stroke: #4d6a86; stroke-width: 1.200; }
+.prompt { fill: none; stroke: #3ddc97; stroke-width: 1.400; stroke-linecap: round; stroke-linejoin: round; }
+.label { fill: #8fa6bd; font-size: 5.500px; font-weight: 700; }
+
+.link { fill: none; stroke: #3ddc97; stroke-width: 1.200; stroke-linecap: round; stroke-dasharray: 3 2.500; }
+.keyBg { fill: #0d1b2a; stroke: #ffd36b; stroke-width: 1; }
+.key { fill: none; stroke: #ffd36b; stroke-width: 1.100; stroke-linecap: round; stroke-linejoin: round; }
+
+.cloud { fill: #1b3a57; stroke: #6fb3ff; stroke-width: 1.400; stroke-linejoin: round; }
+.card { fill: #0d1b2a; stroke: #9fc9ff; stroke-width: 0.900; }
+.cardLine { fill: none; stroke: #9fc9ff; stroke-width: 0.800; stroke-linecap: round; }
+
+.proj { fill: #13283d; stroke: #3ddc97; stroke-width: 1.400; }
+.tab { stroke: #3ddc97; stroke-width: 1.400; stroke-linecap: round; }
+.ok { fill: #3ddc97; }
+.tick { fill: none; stroke: #0d1b2a; stroke-width: 1.300; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 動態:連線虛線緩緩往雲端流;減少動態時靜止 */
+@media (prefers-reduced-motion: no-preference) {
+  .link { animation: flow 1.6s linear infinite; }
+}
+@keyframes flow { to { stroke-dashoffset: -11; } }

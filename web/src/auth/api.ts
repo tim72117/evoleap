@@ -10,6 +10,8 @@ export interface User {
   isAdmin?: boolean
   /** 帳號綁定了 Google 登入(會員空間顯示登入方式用) */
   google?: boolean
+  /** 帳號已經設定過密碼(Google 帳號也可以另外設定密碼,設定時才要不要填目前密碼) */
+  password?: boolean
   /** 介面語言偏好("zh-Hant"、"en");空字串是沒選過 */
   locale?: string
 }
@@ -57,5 +59,6 @@ export const authApi = {
     request<{ user: User }>('POST', '/api/auth/google', { credential }).then((r) => r.user),
   logout: () => request<void>('POST', '/api/auth/logout'),
   /** 會員空間改自己的資料;沒帶的欄位不改,回傳更新後的使用者 */
+  setPassword: (fields: { currentPassword?: string; newPassword: string }) => request<void>('PUT', '/api/me/password', fields),
   updateProfile: (fields: { name?: string; locale?: string }) => request<{ user: User }>('PATCH', '/api/me', fields).then((r) => r.user),
 }

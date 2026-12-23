@@ -9,9 +9,16 @@ export type LiveSnapshot = {
   /** MCP 要頁面截一張圖(不是腳本內容,不改版本、不重新載入):at 是影片時間(毫秒),沒有就是目前位置;scope 見 member/editor/contract.ts(沒有就是 svg) */
   capture?: { id: string; at?: number; scope?: string }
   /** MCP 要頁面操控播放(seek、play、pause、select):不改版本、不重新載入 */
-  control?: { id: string; op: 'seek' | 'play' | 'pause' | 'select'; at?: number; step?: number }
+  control?: { id: string; op: 'seek' | 'play' | 'pause' | 'select' | 'styles'; at?: number; step?: number; ids?: string[] }
   /** AI 新增的網頁素材(名稱 → 內容),載入腳本前註冊成 browser 演員的網頁版本 */
   assets?: Record<string, { title?: string; html: string; css?: string; js?: string }>
+  /** 專案檔(製作設定,不屬於腳本;沒內容是 {})與它的版本;只有 projectVersion 變代表專案檔被改了,腳本不用重新載入 */
+  project?: Record<string, unknown>
+  /** 多專案:目前專案(一支影片)id、名稱與全部專案(建立順序);舊後端沒有這三個欄位。切換專案時 docId 會變,版本號重新算 */
+  docId?: string
+  docName?: string
+  docs?: { id: string; name: string }[]
+  projectVersion?: number
   report: { version: number; error?: string; duration?: number } | null
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/tim72117/evoleap/internal/livetools"
 	"io"
 	"net/http"
 	"time"
@@ -91,4 +92,15 @@ func (c *client) doBody(method, path string, body []byte, out any) error {
 		return nil
 	}
 	return json.Unmarshal(data, out)
+}
+
+// Do 與 WithTimeout 讓 client 成為 livetools.Client(即時腳本工具共用的管道)。
+func (c *client) Do(method, path string, body any, out any) error {
+	return c.do(method, path, body, out)
+}
+
+func (c *client) WithTimeout(d time.Duration) livetools.Client {
+	cc := *c
+	cc.http = &http.Client{Timeout: d}
+	return &cc
 }

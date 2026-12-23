@@ -45,7 +45,15 @@ import (
 //                                          (204;時間表超量被截斷時回 200 {"truncated": true})
 //   GET    /api/live-script/timeline      最近一次回報的時間表(版本、duration、timeline;過期、沒有 timeline 或載入失敗時 stale=true,
 //                                          這一版載入失敗時 failed=true 並帶 error)
-//   POST   /api/live-script/control       請頁面控制播放 {"op": "seek|play|pause|select", "at": 毫秒?, "step": 索引(0 起算)?}
+//   POST   /api/live-script/control       請頁面控制播放 {"op": "seek|play|pause|select|styles", "at": 毫秒?, "step": 索引(0 起算)?, "ids": 風格代碼?}
+//                                          (styles = 開啟風格選擇畫面,ids 省略就顯示全部風格;不需要腳本有步驟)
+//   POST   /api/live-script/style-choice  頁面回報使用者挑的風格 {"id","name"?,"guide"?,"palette"?}(204;只放記憶體,同時寫進專案檔 project.style)
+//   GET    /api/live-script/style-choice  MCP 讀選擇 ?wait=秒(0~60,預設 0):{"choice": {id,name,guide,at} 或 null};沒選擇就等到有或逾時
+//   GET    /api/live-projects             專案(一支影片)清單與目前開啟的是哪個 {"current","items":[{id,name,steps,version,createdAt,updatedAt,styleName}]};
+//                                          POST 建立並切換 {"name"?,"inherit"?};POST /{id}/open 切換;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
+//                                          其他即時腳本端點都作用在「目前開啟的專案」;每個 snapshot 帶 docId、docName、docs
+//   GET    /api/live-project              專案檔(製作設定:風格、對象、品牌、備註;不屬於腳本,只放記憶體)→ {"version","project"};不需要頁面開著
+//   PUT    /api/live-project              整份取代 {"project": {...}};PATCH 淺合併頂層欄位 {"set": {...}}(null 刪除)。成功會推一則 event: script(腳本版本不變,projectVersion 更新)
 //   POST   /api/live-script/capture       截圖 {"at": 毫秒?, "scope": "svg|stage|actor:<代號>"?}
 
 const (
@@ -65,13 +73,27 @@ type liveDoc struct {
 	// timelineTruncated 代表 timeline 回報時超量被截斷過
 	timelineTruncated bool
 	subs              map[*liveSub]struct{}
+	// 多專案:id、名稱、時間與所屬的專案庫(見 livedocs.go)
+	id        string
+	name      string
+	createdAt time.Time
+	updatedAt time.Time
+	lib       *liveLib
 	// captures 是等著頁面回傳的截圖請求(id → 結果)
 	captures map[string]chan liveCaptureResult
+	// styleChoice 是使用者在風格選擇畫面挑的風格(只放記憶體);styleWake 在有新選擇時關閉並換新(喚醒等待的 GET)
+	styleChoice *liveStyleChoice
+	styleWake   chan struct{}
+	// project 是專案檔(製作設定,不屬於腳本;只放記憶體),projectVersion 每次改它加 1
+	project        map[string]any
+	projectVersion int
 }
 
 // liveSub 是一個連著的頁面(SSE)。腳本更新與控制/截圖走不同的通道:
 // scripts 只留最新一版(滿了就把舊的抽掉再放新的),events 是控制與截圖的佇列(滿了就回錯誤,不默默丟掉)。
 type liveSub struct {
+	// owner 是目前持有這個訂閱的專案(切換專案時跟著搬,只在持有這位使用者的鎖時讀寫)
+	owner   *liveDoc
 	scripts chan liveSnapshot
 	events  chan liveSnapshot
 }
@@ -189,14 +211,63 @@ type liveSnapshot struct {
 	Control *liveControl `json:"control,omitempty"`
 	// Report 是頁面回報的載入結果;沒有頁面在看、或還沒回報這一版時是 null(或是舊版的結果)
 	Report *liveReport `json:"report"`
+	// Project 是專案檔(製作設定,見 liveproject.go),沒內容時是 {};ProjectVersion 是它自己的版本,和腳本版本無關
+	Project        map[string]any `json:"project"`
+	ProjectVersion int            `json:"projectVersion"`
+	// DocID、DocName 是目前開啟的專案(一支影片),Docs 是這位管理員所有專案(依建立順序);前端靠它們判斷切換
+	DocID   string       `json:"docId"`
+	DocName string       `json:"docName"`
+	Docs    []liveDocRef `json:"docs"`
 }
 
+// liveUser 是一位使用者的全部即時腳本狀態,有自己的鎖:不同使用者的請求互不等待。
+// mu 保護這位使用者的 lib、cur,以及他所有專案(liveDoc)、訂閱(liveSub)的內容。
+type liveUser struct {
+	mu sync.Mutex
+	// lib 是這位使用者全部的專案(見 livedocs.go),cur 是他「目前開啟的專案」;都在第一次存取時建立
+	lib *liveLib
+	cur *liveDoc
+}
+
+// 鎖的規則(順序只能由上往下拿,不能反過來):
+//  1. liveUser.mu(lockUser):處理一位使用者的請求時整段持有;同時只持有一位使用者的鎖,不跨使用者
+//  2. liveScripts.mu:只保護 users 這張表,查表或新增項目時短暫持有,裡面不做任何慢事
+//  3. pendMu:只保護 pend(還沒寫回的改動),持有時不能再拿 1、2
+//
+// flushMu 讓寫回一次只跑一個,只在 flush 最外層拿;載入資料庫(loadUser)只擋同一位使用者。
 type liveScripts struct {
-	mu   sync.Mutex
-	docs map[string]*liveDoc
+	mu    sync.Mutex
+	users map[string]*liveUser
+	// persist 是資料庫(nil 就只放記憶體);pend 是還沒寫回的改動(pendMu 保護)、flushMu 讓寫回一次只跑一個(見 livepersist.go)
+	persist liveStore
+	pendMu  sync.Mutex
+	pend    livePending
+	flushMu sync.Mutex
 }
 
-func newLiveScripts() *liveScripts { return &liveScripts{docs: map[string]*liveDoc{}} }
+func newLiveScripts() *liveScripts {
+	return &liveScripts{users: map[string]*liveUser{},
+		pend: livePending{dirty: map[*liveDoc]int{}, cur: map[string]string{}}}
+}
+
+// userOf 回這位使用者的狀態(沒有就建一個空的);只短暫持有 l.mu。
+func (l *liveScripts) userOf(userID string) *liveUser {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	u := l.users[userID]
+	if u == nil {
+		u = &liveUser{}
+		l.users[userID] = u
+	}
+	return u
+}
+
+// lockUser 鎖住這位使用者,回傳解鎖函式:`defer l.lockUser(userID)()`。
+func (l *liveScripts) lockUser(userID string) func() {
+	u := l.userOf(userID)
+	u.mu.Lock()
+	return u.mu.Unlock
+}
 
 // emptyLiveScript 是一開始的腳本:舞台需要至少一位演員,這裡放一個空白的瀏覽器,步驟是空的。
 func emptyLiveScript() map[string]any {
@@ -207,13 +278,23 @@ func emptyLiveScript() map[string]any {
 	}
 }
 
+// doc 回這位使用者目前開啟的專案;第一次存取時建立預設專案(有資料庫就先讀資料庫)。呼叫時要持有這位使用者的鎖。
 func (l *liveScripts) doc(userID string) *liveDoc {
-	d := l.docs[userID]
-	if d == nil {
-		d = &liveDoc{script: emptyLiveScript(), subs: map[*liveSub]struct{}{}}
-		l.docs[userID] = d
+	u := l.userOf(userID)
+	if l.persist != nil && u.cur != nil && u.lib.volatile && !u.lib.touched && time.Since(u.lib.failedAt) > liveRetryAfter {
+		return l.loadUser(userID, u) // 之前讀取失敗又還沒人改過:再試著讀一次
 	}
-	return d
+	if u.cur == nil {
+		if l.persist != nil {
+			return l.loadUser(userID, u)
+		}
+		lib := &liveLib{items: map[string]*liveDoc{}, l: l, userID: userID}
+		d := lib.add(liveDefaultDocName, false)
+		lib.current = d.id
+		u.lib = lib
+		u.cur = d
+	}
+	return u.cur
 }
 
 // snapshot 是目前的版本;withAssets 為 true 時帶素材全文(GET 與腳本推播),否則只帶名稱。
@@ -223,7 +304,7 @@ func (d *liveDoc) snapshot(withAssets bool) liveSnapshot {
 		names = append(names, k)
 	}
 	sort.Strings(names)
-	snap := liveSnapshot{Version: d.version, Script: cloneJSON(d.script), AssetNames: names, Report: d.report}
+	snap := liveSnapshot{Version: d.version, Script: cloneJSON(d.script), AssetNames: names, Report: d.report, Project: d.projectSnapshot(), ProjectVersion: d.projectVersion, DocID: d.id, DocName: d.name, Docs: d.lib.refs()}
 	if withAssets {
 		assets := make(map[string]liveAsset, len(d.assets))
 		for k, v := range d.assets {
@@ -234,7 +315,7 @@ func (d *liveDoc) snapshot(withAssets bool) liveSnapshot {
 	return snap
 }
 
-// pushScript 把新版本推給每個頁面:通道只留最新一版,滿了就先抽掉舊的再放(不會丟掉最新的)。呼叫時要持有 l.mu。
+// pushScript 把新版本推給每個頁面:通道只留最新一版,滿了就先抽掉舊的再放(不會丟掉最新的)。呼叫時要持有這位使用者的鎖(lockUser)。
 func (d *liveDoc) pushScript(snap liveSnapshot) {
 	for sub := range d.subs {
 		for {
@@ -252,7 +333,7 @@ func (d *liveDoc) pushScript(snap liveSnapshot) {
 	}
 }
 
-// pushEvent 把控制或截圖請求排進每個頁面的佇列;沒有任何頁面收得下(佇列都滿了或沒有頁面)就回 503。呼叫時要持有 l.mu。
+// pushEvent 把控制或截圖請求排進每個頁面的佇列;沒有任何頁面收得下(佇列都滿了或沒有頁面)就回 503。呼叫時要持有這位使用者的鎖(lockUser)。
 func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 	sent := 0
 	for sub := range d.subs {
@@ -273,8 +354,7 @@ func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 
 // update 在鎖裡改腳本;改成功就加版本並推給訂閱的頁面。回傳的快照只帶素材名稱。
 func (l *liveScripts) update(userID string, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	next, err := change(cloneJSON(d.script))
 	if err != nil {
@@ -285,6 +365,8 @@ func (l *liveScripts) update(userID string, change func(script map[string]any) (
 	}
 	d.script = next
 	d.version++
+	d.updatedAt = time.Now()
+	d.markDirty(false)
 	d.pushScript(d.snapshot(true))
 	return d.snapshot(false), nil
 }
@@ -309,12 +391,14 @@ func (l *liveScripts) setAsset(userID, name string, a *liveAsset) (liveSnapshot,
 	if !liveAssetName.MatchString(name) {
 		return liveSnapshot{}, badLive("素材名稱只能用小寫英數與連字號(最長 40 字),例如 my-page")
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	if a != nil {
 		if a.HTML == "" {
 			return liveSnapshot{}, badLive("素材要有 html(頁面內容,不是整份 HTML 文件)")
+		}
+		if a.JS != "" {
+			return liveSnapshot{}, badLive("素材不接受 js(會在使用者瀏覽器的同源頁面執行):動態效果用 css 動畫,或改用 svg 演員")
 		}
 		if len(a.HTML)+len(a.CSS)+len(a.JS) > liveAssetMaxBytes {
 			return liveSnapshot{}, badLive("素材太大(html+css+js 上限 %d KB)", liveAssetMaxBytes>>10)
@@ -330,6 +414,8 @@ func (l *liveScripts) setAsset(userID, name string, a *liveAsset) (liveSnapshot,
 		delete(d.assets, name)
 	}
 	d.version++
+	d.updatedAt = time.Now()
+	d.markDirty(false)
 	d.pushScript(d.snapshot(true))
 	return d.snapshot(false), nil
 }
@@ -351,6 +437,8 @@ type liveControl struct {
 	Op   string   `json:"op"`
 	At   *float64 `json:"at,omitempty"`
 	Step *int     `json:"step,omitempty"`
+	// Ids 是 styles 用:只顯示這些風格代碼(省略 = 全部)
+	Ids []string `json:"ids,omitempty"`
 }
 
 const liveControlMaxMs = 24 * 3600 * 1000.0
@@ -376,21 +464,30 @@ func checkLiveControl(op string, at *float64, step *int, nSteps int) error {
 		if *step < 0 || *step >= nSteps {
 			return badLive("沒有第 %d 步:步驟要在第 1 到第 %d 步之間(目前共 %d 步,從 1 算起)", *step+1, nSteps, nSteps)
 		}
-	case "play", "pause":
+	case "play", "pause", "styles":
 	default:
-		return badLive("op 只能是 seek、play、pause、select")
+		return badLive("op 只能是 seek、play、pause、select、styles")
 	}
 	return nil
 }
 
 // control 把播放控制推給訂閱的頁面(不改版本、不動腳本)。
 func (l *liveScripts) control(userID, op string, at *float64, step *int) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	return l.controlIds(userID, op, at, step, nil)
+}
+
+// controlIds 同 control,多了 styles 用的 ids(風格代碼)。
+func (l *liveScripts) controlIds(userID, op string, at *float64, step *int, ids []string) error {
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	steps, _ := d.script["steps"].([]any)
 	if err := checkLiveControl(op, at, step, len(steps)); err != nil {
 		return err
+	}
+	if op == "styles" {
+		if err := checkStyleIDs(ids); err != nil {
+			return err
+		}
 	}
 	c := &liveControl{ID: newLiveID(), Op: op}
 	switch op {
@@ -398,6 +495,10 @@ func (l *liveScripts) control(userID, op string, at *float64, step *int) error {
 		c.At = at
 	case "select":
 		c.Step = step
+	case "styles":
+		c.Ids = ids
+		d.styleChoice = nil // 重新開啟:清掉先前的選擇
+		d.markDirty(false)
 	}
 	snap := d.snapshot(false)
 	snap.Control = c
@@ -439,7 +540,7 @@ var liveCaptureTimeout = 20 * time.Second
 func (l *liveScripts) capture(userID string, at *float64, scope string) (liveCaptureResult, error) {
 	id := newLiveID()
 	ch := make(chan liveCaptureResult, 1)
-	l.mu.Lock()
+	unlock := l.lockUser(userID)
 	d := l.doc(userID)
 	if d.captures == nil {
 		d.captures = map[string]chan liveCaptureResult{}
@@ -448,11 +549,10 @@ func (l *liveScripts) capture(userID string, at *float64, scope string) (liveCap
 	snap := d.snapshot(false)
 	snap.Capture = &liveCaptureReq{ID: id, At: at, Scope: scope}
 	err := d.pushEvent(snap)
-	l.mu.Unlock()
+	unlock()
 	defer func() {
-		l.mu.Lock()
+		defer l.lockUser(userID)()
 		delete(d.captures, id)
-		l.mu.Unlock()
 	}()
 	if err != nil {
 		return liveCaptureResult{}, err
@@ -466,16 +566,22 @@ func (l *liveScripts) capture(userID string, at *float64, scope string) (liveCap
 		}
 		return r, nil
 	case <-timer.C:
-		return liveCaptureResult{}, liveFail(http.StatusGatewayTimeout, "capture_timeout", "等了 %d 秒頁面沒有回傳截圖:研發基地的 /studio/live-script 要用同一個帳號開著、切在那一頁", int(liveCaptureTimeout.Seconds()))
+		return liveCaptureResult{}, liveFail(http.StatusGatewayTimeout, "capture_timeout", "等了 %d 秒頁面沒有回傳截圖:影片編輯器的 /member/editor 要用同一個帳號開著、切在那一頁", int(liveCaptureTimeout.Seconds()))
 	}
 }
 
 // deliverCapture 收下頁面回傳的截圖;沒有人在等(已逾時)回傳 false。
 func (l *liveScripts) deliverCapture(userID, id string, r liveCaptureResult) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	ch, ok := l.doc(userID).captures[id]
-	if !ok {
+	defer l.lockUser(userID)()
+	l.doc(userID)
+	var ch chan liveCaptureResult
+	for _, x := range l.userOf(userID).lib.items { // 截圖送出後可能已切換專案:到每個專案找
+		if c, found := x.captures[id]; found {
+			ch = c
+			break
+		}
+	}
+	if ch == nil {
 		return false
 	}
 	select {
@@ -493,28 +599,24 @@ func newLiveID() string {
 
 // get 回目前的版本(帶素材全文)。
 func (l *liveScripts) get(userID string) liveSnapshot {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	return l.doc(userID).snapshot(true)
 }
 
 func (l *liveScripts) subscribe(userID string) (*liveSub, liveSnapshot, func()) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
-	sub := &liveSub{scripts: make(chan liveSnapshot, 1), events: make(chan liveSnapshot, liveEventQueue)}
+	sub := &liveSub{scripts: make(chan liveSnapshot, 1), events: make(chan liveSnapshot, liveEventQueue), owner: d}
 	d.subs[sub] = struct{}{}
 	return sub, d.snapshot(true), func() {
-		l.mu.Lock()
-		delete(d.subs, sub)
-		l.mu.Unlock()
+		defer l.lockUser(userID)()
+		delete(sub.owner.subs, sub) // 切換專案後訂閱掛在別的專案上:從目前持有它的專案刪
 	}
 }
 
 // watching 回報這個帳號現在有沒有切在即時腳本頁。
 func (l *liveScripts) watching(userID string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	return len(l.doc(userID).subs) > 0
 }
 
@@ -523,14 +625,13 @@ func (s *Server) requireLivePage(w http.ResponseWriter, user store.User) bool {
 	if s.live.watching(user.ID) {
 		return true
 	}
-	writeError(w, http.StatusConflict, "page_not_open", fmt.Sprintf("%s 現在沒有切在即時腳本頁:用這個帳號登入網站、打開並切到研發基地的 /studio/live-script 再試", user.Email))
+	writeError(w, http.StatusConflict, "page_not_open", fmt.Sprintf("%s 現在沒有切在即時腳本頁:用這個帳號登入網站、打開並切到影片編輯器的 /member/editor 再試", user.Email))
 	return false
 }
 
 // setReport 收下頁面的載入結果;時間表另存(不放進 report),超量被截斷時回傳 truncated=true。
 func (l *liveScripts) setReport(userID string, b liveReportBody) (truncated bool, err error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	if b.Version != d.version {
 		return false, fmt.Errorf("回報的是第 %d 版,目前是第 %d 版", b.Version, d.version)
@@ -849,12 +950,13 @@ func (s *Server) handleLiveControl(w http.ResponseWriter, r *http.Request, user 
 		Op   string   `json:"op"`
 		At   *float64 `json:"at"`
 		Step *int     `json:"step"`
+		Ids  []string `json:"ids"`
 	}
 	if err := readLiveBody(w, r, &body); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	if err := s.live.control(user.ID, body.Op, body.At, body.Step); err != nil {
+	if err := s.live.controlIds(user.ID, body.Op, body.At, body.Step, body.Ids); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
@@ -880,8 +982,7 @@ type liveTimelineResp struct {
 }
 
 func (l *liveScripts) timeline(userID string) liveTimelineResp {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	res := liveTimelineResp{Version: d.version, ReportVersion: -1, Stale: true}
 	if d.report == nil {

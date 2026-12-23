@@ -28,7 +28,9 @@ type Unit = {
 }
 type Layout = 'both' | 'flat' | 'star'
 
-export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void } {
+export type AirFryerView = { layout?: Layout; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean }
+
+export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void; set(v: AirFryerView): void } {
   const TAU = Math.PI * 2
   const rnd = (a: number, b: number): number => a + Math.random() * (b - a)
   const disposables: { dispose(): void }[] = []
@@ -703,6 +705,14 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void 
   raf = requestAnimationFrame(loop)
 
   return {
+    // 腳本控制:把狀態套到畫面(和學員按按鈕同一條路);沒寫的欄位不動
+    set(v) {
+      if (v.layout && v.layout !== st.layout) { layBtns.forEach((x) => x.classList.toggle('on', x.dataset.l === v.layout)); st.layout = v.layout; applyLayout() }
+      if (v.explode !== undefined) { st.expTarget = v.explode ? 1 : 0; bExp.classList.toggle('on', v.explode); rExp.value = String(st.expTarget) }
+      if (v.section !== undefined && v.section !== st.section) setSection(v.section)
+      if (v.flow !== undefined && v.flow !== st.flow) { st.flow = v.flow; bFlow.classList.toggle('on', v.flow) }
+      if (v.reset) { units.forEach((u) => { u.topCrisp = u.botCrisp = 0 }); fitCamera(true); st.fit = 1.5 }
+    },
     dispose() {
       if (dead) return
       dead = true

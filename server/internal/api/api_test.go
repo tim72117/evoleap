@@ -82,7 +82,8 @@ func TestPasswordAuthFlow(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"email":"amy@example.com"`) {
 		t.Fatalf("me after register: %d %s", rec.Code, rec.Body)
 	}
-	if strings.Contains(rec.Body.String(), "password") {
+	// password 只是「有沒有設定密碼」的布林,不能出現密碼本身或雜湊
+	if strings.Contains(rec.Body.String(), `"password":"`) || strings.Contains(rec.Body.String(), "hash") || strings.Contains(rec.Body.String(), "secret123") {
 		t.Fatal("me response leaks password fields")
 	}
 

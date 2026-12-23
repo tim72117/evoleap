@@ -1,0 +1,111 @@
+/* 封面 kids/0.1「翻到網頁的背面」專屬樣式,改這裡不會影響其他封面 */
+.art {
+  position: absolute;
+  top: 3cqw;
+  left: 50%;
+  width: 92cqw;
+  height: auto;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.cloud,
+.cloud2 {
+  fill: #fff;
+  opacity: 0.85;
+}
+
+.card {
+  fill: #fff;
+  stroke: var(--fg);
+  stroke-width: 1.2;
+}
+
+.bar {
+  fill: #6ec6ff;
+  stroke: var(--fg);
+  stroke-width: 1.2;
+}
+
+.dot {
+  fill: #fff;
+}
+
+.eye {
+  fill: var(--fg);
+}
+
+.smile {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.cheek {
+  fill: #ff9db1;
+  opacity: 0.8;
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--hl);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.back {
+  fill: #fff7d6;
+  stroke: var(--fg);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2.2;
+}
+
+.block {
+  stroke: var(--fg);
+  stroke-width: 1;
+}
+
+.b1 { fill: #ff8a5c; }
+.b2 { fill: #7ed957; }
+.b3 { fill: #6ec6ff; }
+.b4 { fill: #c79bff; }
+
+.tag {
+  fill: #fff;
+  opacity: 0.95;
+}
+
+.star {
+  fill: #ffb400;
+  stroke: var(--fg);
+  stroke-width: 0.5;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .front {
+    animation: bob 2.6s ease-in-out infinite;
+  }
+  .star {
+    animation: twinkle 1.8s ease-in-out infinite;
+  }
+  .s2 {
+    animation-delay: 0.9s;
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    transform: scale(0.65) rotate(15deg);
+    opacity: 0.7;
+  }
+}

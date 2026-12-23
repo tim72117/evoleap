@@ -79,3 +79,22 @@
 .scTop .pill { flex: none; white-space: nowrap; }
 .scSub { display: flex; justify-content: space-between; gap: 8px; color: #8b8e99; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
 .scSub > span { overflow: hidden; text-overflow: ellipsis; }
+
+/* 專案面板 */
+.pjNote { margin: 0 0 10px; color: #9a9ca6; font-size: 12px; line-height: 1.5; }
+.pjStyle { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; background: #20212a; border: 1px solid #2c2d35; border-radius: 8px; color: #e6e7ea; text-align: left; cursor: pointer; font-size: 12.5px; }
+.pjStyle:hover { border-color: #5a5fa8; background: #262833; }
+.pjStyleName { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.pjStyleName .muted { margin-left: auto; font-weight: 400; }
+.pjDots { display: inline-flex; gap: 3px; }
+.pjDots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
+.pjGuide { color: #9a9ca6; font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pjSeg { display: flex; margin-bottom: 8px; border: 1px solid #2c2d35; border-radius: 6px; overflow: hidden; }
+.pjSegBtn, .pjSegOn { flex: 1; padding: 5px 4px; background: none; border: 0; border-right: 1px solid #2c2d35; color: #9a9ca6; font-size: 12px; cursor: pointer; }
+.pjSegBtn:last-child, .pjSegOn:last-child { border-right: 0; }
+.pjSegBtn:hover { background: #23242c; }
+.pjSegOn { background: #2a2c45; color: #fff; }
+.pjToggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; margin-bottom: 4px; background: #20212a; border: 1px solid #2c2d35; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.pjToggle:hover { background: #262833; }
+.pjToggle input { accent-color: #7a82ff; }
+.pjFoot { margin-top: 14px; }
