@@ -19,7 +19,15 @@ import (
 )
 
 // 遠端 MCP(mcp.go)的 OAuth 授權,依 MCP authorization 規格:資源與授權伺服器是同一台。
-// 目前只做本機版(Config.LocalMCP,Cloud Run 上不開),網址由請求的 Host 決定、而且只認本機位址。
+// 本機與正式機都可以開(Config.MCP;Cloud Run 上要設 MCPPublicURL 才開,main.go)。基底網址(issuer、resource、redirect/Origin 比對用)只有兩種來源:
+//   - 預設:請求的 Host 是本機位址(localhost、127.0.0.1、::1)才接受,網址就是 http(s)://那個 Host;
+//   - 明確設定 Config.MCPPublicURL(-mcp-public-url 或環境變數 EVOLEAP_MCP_PUBLIC_URL,一定是 https):
+//     請求的 Host 與它完全相符就用它當基底網址,不相符時仍只接受本機位址,其餘一律 403。
+//     Cloud Run(Config.CloudRun):只認這個設定值,連本機位址也 403。r.TLS、X-Forwarded-* 完全不看(TLS 在 Google 前端終止,
+//     Host 以前端轉來的為準;基底網址永遠是設定值,不從請求推出),Origin 必須逐字等於基底網址。
+//
+// 授權碼與權杖都綁 resource = 基底網址 + "/mcp"(audience),不同基底網址發的權杖不能互用。
+// /mcp 只認這裡發的 OAuth access token,不收 evoleap login 的 CLI 權杖。
 //
 //	GET  /.well-known/oauth-protected-resource[/mcp]   RFC 9728
 //	GET  /.well-known/oauth-authorization-server       RFC 8414
@@ -49,9 +57,12 @@ const (
 // publicBase 回傳這個請求所用的本機網址(例如 http://localhost:8190)。Host 不是本機位址就回 false:
 // 擋 DNS rebinding,也避免 metadata、redirect 被偽造的 Host 帶走。
 func (s *Server) publicBase(r *http.Request) (string, bool) {
-	// 啟動時指定的對外網址:代理(tailscale serve)在前面做 TLS,到這裡是 http,所以照設定值回,不看 r.TLS
+	// 啟動時指定的對外網址:代理(tailscale serve、Cloud Run 前端)在前面做 TLS,到這裡是 http,所以照設定值回,不看 r.TLS
 	if u, err := url.Parse(s.cfg.MCPPublicURL); err == nil && u.Host != "" && strings.EqualFold(r.Host, u.Host) {
 		return "https://" + u.Host, true
+	}
+	if s.cfg.CloudRun {
+		return "", false
 	}
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
@@ -72,7 +83,7 @@ func isLoopbackHost(h string) bool { return h == "localhost" || h == "127.0.0.1"
 // local 包住遠端 MCP 的端點:沒啟用回 404,登入功能停用回 503,Host 不是本機回 403,超過限流回 429。
 func (s *Server) local(limit *rateLimiter, h func(w http.ResponseWriter, r *http.Request, base string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.cfg.LocalMCP {
+		if !s.cfg.MCP {
 			http.NotFound(w, r)
 			return
 		}
@@ -82,7 +93,7 @@ func (s *Server) local(limit *rateLimiter, h func(w http.ResponseWriter, r *http
 		}
 		base, ok := s.publicBase(r)
 		if !ok {
-			writeError(w, http.StatusForbidden, "local_only", "這個功能目前只能從本機位址使用")
+			writeError(w, http.StatusForbidden, "local_only", "這個網址不能使用遠端 MCP")
 			return
 		}
 		if limit != nil && !limit.allow(clientIP(r)) {
@@ -294,6 +305,8 @@ func (s *Server) handleAuthorizeGet(w http.ResponseWriter, r *http.Request, base
 	u, _ := url.Parse(p.RedirectURI)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientName": c.Name, "redirectHost": u.Host, "email": user.Email, "name": user.Name,
+		// 用戶端是自行註冊、沒有驗證過;loopback 轉址標為本機應用程式;管理員要多一道確認
+		"verified": false, "local": isLoopbackHost(u.Hostname()), "isAdmin": s.isAdmin(user),
 		"csrf": s.csrfToken(r, user, p, time.Now().Add(oauthCSRFTTL).Unix()),
 	})
 }
@@ -307,6 +320,8 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request, bas
 		authorizeParams
 		CSRF    string `json:"csrf"`
 		Approve bool   `json:"approve"`
+		// AdminConfirm:管理員同意時必須明確確認信任這個應用程式與轉址網域
+		AdminConfirm bool `json:"admin_confirm"`
 	}
 	if !decode(w, r, &req) {
 		return
@@ -319,6 +334,10 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request, bas
 		return
 	}
 	if _, ok := s.checkAuthorize(w, r, base, p); !ok {
+		return
+	}
+	if req.Approve && s.isAdmin(user) && !req.AdminConfirm {
+		writeError(w, http.StatusBadRequest, "admin_confirm_required", "管理員授權前,請先勾選確認這個應用程式與網域是你信任的")
 		return
 	}
 	target, err := url.Parse(p.RedirectURI)

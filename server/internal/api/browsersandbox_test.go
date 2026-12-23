@@ -214,7 +214,7 @@ func TestBrowserSandboxIsolation(t *testing.T) {
 
 // 遠端 MCP:停在 2.5 的互動區才有 browser_ 工具(加重置),git 工具不見;工具作用在瀏覽器練習場
 func TestMCPBrowserTools(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	amy := e.member(t, "amy@example.com")
 	_, access, _ := e.grant(t, amy)
 	if text, isErr := e.tool(t, access, "browser_console", `{}`); !isErr || !strings.Contains(text, "/courses/software/2-5") {

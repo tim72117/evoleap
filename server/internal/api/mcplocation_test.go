@@ -16,7 +16,7 @@ func (e oauthEnv) presence(t *testing.T, who *http.Cookie, body string) map[stri
 
 // /api/mcp/status:不用登入;遠端 MCP 開著才是 true(預設沒開)
 func TestMCPStatusPublic(t *testing.T) {
-	on := newOAuthEnv(t, Config{LocalMCP: true})
+	on := newOAuthEnv(t, Config{MCP: true})
 	if m := jsonOf(t, on.do(req{method: "GET", path: "/api/mcp/status"}), http.StatusOK); m["mcp"] != true {
 		t.Errorf("開著: %v", m)
 	}
@@ -27,7 +27,7 @@ func TestMCPStatusPublic(t *testing.T) {
 }
 
 func TestMCPLocationTools(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	amy := e.member(t, "amy@example.com")
 	const lesson = `{"page":"p1","course":"launch","lesson":"0.1","active":true}`
 
@@ -132,7 +132,7 @@ func TestMCPStream(t *testing.T) {
 	poll, recheck := mcpStreamPoll, mcpStreamRecheck
 	mcpStreamPoll, mcpStreamRecheck = 10*time.Millisecond, 20*time.Millisecond
 	t.Cleanup(func() { mcpStreamPoll, mcpStreamRecheck = poll, recheck })
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	amy := e.member(t, "amy@example.com")
 	bob := e.member(t, "bob@example.com")
 	id, access, refresh := e.grant(t, amy)

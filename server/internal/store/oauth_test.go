@@ -82,20 +82,91 @@ func TestOAuthExpiryAndHashes(t *testing.T) {
 		t.Errorf("SessionsValidAfter refresh: %v", err)
 	}
 
-	for i := 1; i < MaxOAuthClients; i++ {
-		if _, err := st.CreateOAuthClient(ctx, "x", []string{"http://localhost:1/cb"}); err != nil {
-			t.Fatal(i, err)
-		}
+}
+
+func countOAuthClients(st *Store) int64 {
+	var n int64
+	st.db.Model(&oauthClientRow{}).Count(&n)
+	return n
+}
+
+// 沒有授權的用戶端有總量上限;有授權的不算進上限
+func TestOAuthClientCap(t *testing.T) {
+	ctx := context.Background()
+	st, err := Connect(filepath.Join(t.TempDir(), "cap.db"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := st.CreateOAuthClient(ctx, "x", []string{"http://localhost:1/cb"}); !errors.Is(err, ErrOAuthClientLimit) {
+	defer st.Close()
+	redirect := []string{"http://localhost:1/cb"}
+	granted, err := st.CreateOAuthClient(ctx, "有授權", redirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.db.Create(&oauthGrantRow{ID: "g1", UserID: "u", ClientID: granted.ID, AccessHash: "a1", RefreshHash: "r1"})
+	// 直接塞滿(省時間):MaxUnusedOAuthClients 個沒授權的
+	rows := make([]oauthClientRow, MaxUnusedOAuthClients)
+	for i := range rows {
+		rows[i] = oauthClientRow{ID: "c" + strings.Repeat("x", 3) + string(rune('a'+i%26)) + time.Duration(i).String(), Name: "x", RedirectURIs: "[]", CreatedAt: now()}
+	}
+	if err := st.db.CreateInBatches(rows, 100).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateOAuthClient(ctx, "x", redirect); !errors.Is(err, ErrOAuthClientLimit) {
 		t.Errorf("上限: %v", err)
 	}
-	// 舊的、沒授權的用戶端會讓出位置;有授權的留著
-	st.db.Model(&oauthClientRow{}).Where("1 = 1").Update("created_at", now().Add(-2*time.Hour))
-	if _, err := st.CreateOAuthClient(ctx, "x", []string{"http://localhost:1/cb"}); err != nil {
-		t.Errorf("清掉舊的: %v", err)
+	// 有授權的不算:把它之外多放一個有授權的,仍然是同樣的結果、且不會被清掉
+	if _, err := st.OAuthClientByID(ctx, granted.ID); err != nil {
+		t.Errorf("有授權的不能少: %v", err)
 	}
-	if _, err := st.OAuthClientByID(ctx, c.ID); err != nil {
-		t.Errorf("有授權的不能清: %v", err)
+}
+
+// 註冊時順便清:超過 24 小時、沒授權、沒有未過期授權碼的才刪;每次最多 oauthClientSweepBatch 筆
+func TestOAuthClientSweep(t *testing.T) {
+	ctx := context.Background()
+	st, err := Connect(filepath.Join(t.TempDir(), "sweep.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	redirect := []string{"http://localhost:1/cb"}
+	mk := func(name string) OAuthClient {
+		c, err := st.CreateOAuthClient(ctx, name, redirect)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	old := now().Add(-oauthClientIdleTTL - time.Hour)
+	age := func(id string, at time.Time) { st.db.Model(&oauthClientRow{}).Where("id = ?", id).Update("created_at", at) }
+
+	stale, withGrant, withCode, withExpiredCode, fresh := mk("stale"), mk("grant"), mk("code"), mk("expiredcode"), mk("fresh")
+	for _, c := range []OAuthClient{stale, withGrant, withCode, withExpiredCode} {
+		age(c.ID, old)
+	}
+	age(fresh.ID, now().Add(-time.Hour))
+	st.db.Create(&oauthGrantRow{ID: "g1", UserID: "u", ClientID: withGrant.ID, AccessHash: "a1", RefreshHash: "r1"})
+	st.db.Create(&oauthCodeRow{CodeHash: "h1", ClientID: withCode.ID, UserID: "u", RedirectURI: "r", Challenge: "c", Resource: "r", CreatedAt: now(), ExpiresAt: now().Add(time.Minute)})
+	st.db.Create(&oauthCodeRow{CodeHash: "h2", ClientID: withExpiredCode.ID, UserID: "u", RedirectURI: "r", Challenge: "c", Resource: "r", CreatedAt: now(), ExpiresAt: now().Add(-time.Minute)})
+
+	mk("trigger")
+	exists := func(id string) bool { _, err := st.OAuthClientByID(ctx, id); return err == nil }
+	if exists(stale.ID) || exists(withExpiredCode.ID) {
+		t.Errorf("該清的沒清: stale=%v expiredcode=%v", exists(stale.ID), exists(withExpiredCode.ID))
+	}
+	if !exists(withGrant.ID) || !exists(withCode.ID) || !exists(fresh.ID) {
+		t.Errorf("不該清的被清了: grant=%v code=%v fresh=%v", exists(withGrant.ID), exists(withCode.ID), exists(fresh.ID))
+	}
+
+	// 一次最多清 oauthClientSweepBatch 筆
+	rows := make([]oauthClientRow, oauthClientSweepBatch+30)
+	for i := range rows {
+		rows[i] = oauthClientRow{ID: "old" + time.Duration(i).String(), Name: "x", RedirectURIs: "[]", CreatedAt: old}
+	}
+	st.db.CreateInBatches(rows, 50)
+	before := countOAuthClients(st)
+	mk("trigger2")
+	if got := before + 1 - countOAuthClients(st); got != oauthClientSweepBatch {
+		t.Errorf("一次清了 %d 筆,應該是 %d", got, oauthClientSweepBatch)
 	}
 }

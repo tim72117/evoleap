@@ -237,7 +237,7 @@ func (s *Server) currentLesson(ctx context.Context, user store.User, base string
 
 // hasMCPGrant:這個帳號有沒有有效的遠端 MCP 授權。
 func (s *Server) hasMCPGrant(ctx context.Context, userID string) (bool, error) {
-	if !s.cfg.LocalMCP {
+	if !s.cfg.MCP {
 		return false, nil
 	}
 	list, err := s.cfg.Store.OAuthConnections(ctx, userID)
@@ -246,7 +246,7 @@ func (s *Server) hasMCPGrant(ctx context.Context, userID string) (bool, error) {
 
 // handleMCPStatus 回報這個站有沒有開遠端 MCP(Cloud Run 上沒開),不用登入、不含任何個人資料。
 func (s *Server) handleMCPStatus(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{"mcp": s.cfg.LocalMCP})
+	writeJSON(w, http.StatusOK, map[string]bool{"mcp": s.cfg.MCP})
 }
 
 func (s *Server) handlePresenceGet(w http.ResponseWriter, r *http.Request, user store.User) {
@@ -255,7 +255,7 @@ func (s *Server) handlePresenceGet(w http.ResponseWriter, r *http.Request, user 
 		internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"mcp": s.cfg.LocalMCP, "track": track})
+	writeJSON(w, http.StatusOK, map[string]bool{"mcp": s.cfg.MCP, "track": track})
 }
 
 func (s *Server) handlePresencePost(w http.ResponseWriter, r *http.Request, user store.User) {

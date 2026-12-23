@@ -19,6 +19,7 @@ import (
 // 遠端 MCP:Streamable HTTP 端點 /mcp。工具清單依使用者目前在哪一課而定(mcplocation.go):current_lesson 永遠在,
 // Git 練習場的工具(定義與 stdio 版共用 internal/gittools)只在 Git 互動區才列。
 // 每個請求都要帶 OAuth access token(oauth.go);使用者由權杖決定,工具只碰他自己的練習場。
+// 只認 OAuth access token:evoleap login 的 CLI 權杖不能打 /mcp(401 invalid_token)。
 // initialize 發 Mcp-Session-Id,只用來對應軟體名稱(mcpclient.go),不認得的 id 照常服務;每個 POST 回一個 JSON。GET 開 SSE,只用來送工具清單改變的通知(mcpstream.go)。
 
 const (
@@ -63,7 +64,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		challenge("")
 		return
 	}
-	user, cli, err := s.mcpAuth(r.Context(), token, base)
+	user, err := s.mcpAuth(r.Context(), token, base)
 	if errors.Is(err, store.ErrNotFound) {
 		challenge(`, error="invalid_token"`)
 		return
@@ -88,7 +89,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 	}
 	if stream {
 		s.serveMCPStream(w, r, user, func(ctx context.Context) bool {
-			u, _, err := s.mcpAuth(ctx, token, base)
+			u, err := s.mcpAuth(ctx, token, base)
 			return err == nil && u.ID == user.ID
 		})
 		return
@@ -174,13 +175,10 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 			reply(map[string]any{"content": content})
 			return
 		}
-		registered := ""
-		var err error
-		if !cli {
-			if registered, err = s.cfg.Store.OAuthClientName(r.Context(), token); err != nil {
-				internalError(w, err)
-				return
-			}
+		registered, err := s.cfg.Store.OAuthClientName(r.Context(), token)
+		if err != nil {
+			internalError(w, err)
+			return
 		}
 		if registered = cleanLabel(registered, mcpNameMax); registered == cleanClientName("") {
 			registered = ""
@@ -240,13 +238,9 @@ func (s *Server) callGitTool(ctx context.Context, user store.User, t gittools.To
 	return t.Text(snap.Output, snap.Status), nil
 }
 
-// mcpAuth 由權杖找出使用者:格式是 evoleap CLI 權杖的當 CLI 權杖(evoleap login 的 token),否則當 OAuth access token。
-// cli 為 true 代表是 CLI 權杖(沒有 OAuth 用戶端資料)。
-func (s *Server) mcpAuth(ctx context.Context, token, base string) (user store.User, cli bool, err error) {
-	if store.IsCliToken(token) {
-		user, err = s.cfg.Store.UserByCliToken(ctx, token)
-		return user, true, err
-	}
-	user, err = s.cfg.Store.UserByOAuthAccess(ctx, token, base+"/mcp")
-	return user, false, err
+// mcpAuth 由權杖找出使用者:/mcp 只認 OAuth access token(發給 base+"/mcp" 這個 resource 的)。
+// evoleap login 的 CLI 權杖(evc_…)不收:它沒有同意畫面、用戶端資料、資源綁定與個別撤銷,卻等同整個帳號;
+// 它只用在 /api 的 REST 路徑(evoleap mcp 的 stdio 版走那裡),格式對不上 OAuth 權杖,查不到就回 ErrNotFound(401 invalid_token)。
+func (s *Server) mcpAuth(ctx context.Context, token, base string) (store.User, error) {
+	return s.cfg.Store.UserByOAuthAccess(ctx, token, base+"/mcp")
 }

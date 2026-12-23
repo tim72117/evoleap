@@ -3,7 +3,9 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -33,15 +35,23 @@ type Config struct {
 	OpenAdmin bool
 	// OpenMe 為 true 時(-open-studio -open-me)未登入的 /api/me 回一個本機管理員,前端才會顯示草稿;沒有建立登入 cookie。E2E 不開,才測得到訪客狀態。
 	OpenMe bool
-	// LocalMCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go);目前只做本機版,Cloud Run 上不開。
-	LocalMCP bool
-	// LiveTools 讓管理員透過遠端 MCP(/mcp)用即時腳本編輯器的工具(mcplive.go);Cloud Run 上預設關,關的時候 /mcp 不列這些工具、呼叫也當作沒有。
+	// MCP 啟用遠端 MCP(/mcp)與它的 OAuth(oauth.go、mcp.go)。本機預設開;Cloud Run 上只有設了 MCPPublicURL 才開(見 cmd/server/main.go)。
+	MCP bool
+	// CloudRun 為 true 時基底網址只認 MCPPublicURL(不再接受 localhost 類 Host:正式機前面是 Google 前端,
+	// 本機位址的 Host 只可能是偽造的);必須同時設 MCPPublicURL,否則每個 MCP 端點都回 403。
+	CloudRun bool
+	// CSRFSecret 是同意頁 CSRF token 的金鑰來源(正式機用 JWT_SECRET,各實例共用,才不會跨實例失效);
+	// 空字串時每次啟動隨機產生(本機與測試)。實際用的 key 由它加上用途標籤做 HMAC 導出,不直接使用原值。
+	CSRFSecret string
+	// LiveTools 讓管理員透過遠端 MCP(/mcp)用即時腳本編輯器的工具(mcplive.go);只有管理員看得到、呼叫得到。
+	// 本機預設開,Cloud Run 預設關(main.go 的 EVOLEAP_LIVE_TOOLS=1/0 可覆蓋);關的時候 /mcp 不列這些工具、呼叫也當作沒有。
 	LiveTools bool
 	// LocalImport 不是 nil 時開放 /api/admin/local-import(整份換掉課程資料,見 localimport.go);
 	// 只有本機資料庫才建得出來,Cloud Run 上 main 不設定,端點不存在。
 	LocalImport *store.LocalDB
-	// MCPPublicURL 是本機版另外接受的一個對外 https 網址(例如 Tailscale 給的 https://電腦名.tailnet.ts.net:8443);
-	// 空字串只認本機位址。Host 完全相符才用它組網址。
+	// MCPPublicURL 是對外的 https 網址(本機:Tailscale 給的 https://電腦名.tailnet.ts.net:8443;正式機:https://evoleap.io),
+	// 由 -mcp-public-url 或環境變數 EVOLEAP_MCP_PUBLIC_URL 設定;空字串(預設)只認本機位址。
+	// Host 完全相符才用它組 metadata / issuer / resource 網址;Host 不符就拒絕(403),本機版另外接受本機位址,CloudRun 時不接受。
 	MCPPublicURL string
 	// VerifyGoogle 驗證 Google 登入憑證;nil 時用 auth.VerifyGoogleToken。測試可替換。
 	VerifyGoogle func(ctx context.Context, credential, clientID string) (auth.GoogleIdentity, error)
@@ -63,9 +73,21 @@ type Server struct {
 	git *gitSandboxes
 	// mcpClients 是遠端 MCP 連進來的軟體自報的名稱(mcpclient.go),只供顯示
 	mcpClients *mcpClients
-	// 遠端 MCP 與 OAuth 的限流(一律限,不看 AuthRateLimit)與同意頁 CSRF token 的金鑰(重啟就換)
+	// 遠端 MCP 與 OAuth 的限流(一律限,不看 AuthRateLimit)與同意頁 CSRF token 的金鑰(正式機由 Config.CSRFSecret 導出,各實例一致;否則重啟就換)
 	oauthRegisterIP, oauthTokenIP, oauthConsentIP, mcpIP, mcpUser *rateLimiter
 	csrfKey                                                       []byte
+}
+
+// csrfKeyFor 導出同意頁 CSRF token 的 HMAC 金鑰:有 secret 就用 HMAC(secret, 用途標籤)(多實例一致、不洩漏 secret 原值),沒有就隨機。
+func csrfKeyFor(secret string) []byte {
+	if secret != "" {
+		m := hmac.New(sha256.New, []byte(secret))
+		m.Write([]byte("evoleap-oauth-consent-csrf-v1"))
+		return m.Sum(nil)
+	}
+	k := make([]byte, 32)
+	rand.Read(k)
+	return k
 }
 
 // newServerHook 只給測試用(正式環境是 nil):讓測試輔助能在結束時停掉每個 Server 的背景寫回。
@@ -75,11 +97,10 @@ func New(cfg Config) *Server {
 	s := &Server{cfg: cfg, live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
 		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
 		oauthConsentIP: newRateLimiter(oauthConsentLimit, time.Minute), mcpIP: newRateLimiter(mcpIPLimit, time.Minute),
-		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: make([]byte, 32)}
+		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: csrfKeyFor(cfg.CSRFSecret)}
 	if cfg.Store != nil {
 		s.live.persist = cfg.Store // 即時腳本的專案存進資料庫(見 livepersist.go)
 	}
-	rand.Read(s.csrfKey)
 	if newServerHook != nil {
 		newServerHook(s)
 	}

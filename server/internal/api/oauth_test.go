@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -115,7 +116,7 @@ func query(m map[string]string) string {
 func (e oauthEnv) consent(t *testing.T, cookie *http.Cookie, params map[string]string, approve bool) *url.URL {
 	t.Helper()
 	got := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: cookie}), http.StatusOK)
-	body := map[string]any{"csrf": got["csrf"], "approve": approve}
+	body := map[string]any{"csrf": got["csrf"], "approve": approve, "admin_confirm": true}
 	for k, v := range params {
 		body[k] = v
 	}
@@ -171,7 +172,7 @@ func withHost(h http.Handler) http.Handler {
 }
 
 func TestOAuthMCPFlow(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	amy := e.member(t, "amy@example.com")
 
 	// 沒帶權杖:401 + resource_metadata
@@ -290,7 +291,7 @@ func TestOAuthMCPFlow(t *testing.T) {
 
 // 權杖只能用在 /mcp:打不了任何 /api,授權碼和 refresh token 也不能當 access token
 func TestOAuthTokenScope(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true, AdminEmails: "boss@example.com"})
+	e := newOAuthEnv(t, Config{MCP: true, AdminEmails: "boss@example.com"})
 	boss := e.googleCookie(t, "boss@example.com")
 	_, access, refresh := e.grant(t, boss)
 	for _, p := range []req{
@@ -330,9 +331,61 @@ func TestOAuthTokenScope(t *testing.T) {
 	}
 }
 
+// 管理員授權要多一道確認(admin_confirm);非管理員不需要;同意頁資料標出未驗證、轉址網域、本機與是否管理員
+func TestOAuthAdminConfirm(t *testing.T) {
+	e := newOAuthEnv(t, Config{MCP: true, AdminEmails: "boss@example.com"})
+	boss := e.googleCookie(t, "boss@example.com")
+	amy := e.member(t, "amy@example.com")
+	post := func(cookie *http.Cookie, confirm *bool, approve bool) *httptest.ResponseRecorder {
+		params := authorizeValues(e.client(t))
+		got := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: cookie}), 200)
+		body := map[string]any{"csrf": got["csrf"], "approve": approve}
+		if confirm != nil {
+			body["admin_confirm"] = *confirm
+		}
+		for k, v := range params {
+			body[k] = v
+		}
+		b, _ := json.Marshal(body)
+		return e.do(req{method: "POST", path: "/api/oauth/authorize", body: string(b), contentType: "application/json", cookie: cookie, header: map[string]string{"Origin": testBase}})
+	}
+	yes, no := true, false
+	for name, c := range map[string]*bool{"沒帶": nil, "false": &no} {
+		if rec := post(boss, c, true); rec.Code != 400 || !strings.Contains(rec.Body.String(), "admin_confirm_required") {
+			t.Errorf("管理員%s確認: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := post(boss, &yes, true); rec.Code != 200 {
+		t.Errorf("管理員有確認: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(boss, nil, false); rec.Code != 200 {
+		t.Errorf("管理員拒絕不需要確認: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(amy, nil, true); rec.Code != 200 {
+		t.Errorf("非管理員不需要確認: %d %s", rec.Code, rec.Body)
+	}
+
+	params := authorizeValues(e.client(t))
+	info := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: boss}), 200)
+	if info["verified"] != false || info["local"] != true || info["isAdmin"] != true || info["redirectHost"] == "" {
+		t.Errorf("同意頁資料(管理員): %v", info)
+	}
+	if info := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: amy}), 200); info["isAdmin"] != false {
+		t.Errorf("同意頁資料(非管理員): %v", info)
+	}
+	// 本機 loopback 轉址
+	b, _ := json.Marshal(map[string]any{"client_name": "Claude", "redirect_uris": []string{"http://127.0.0.1:9/cb"}})
+	id := jsonOf(t, e.do(req{method: "POST", path: "/oauth/register", body: string(b), contentType: "application/json", ip: "10.9.9.9"}), 201)["client_id"].(string)
+	lp := authorizeValues(id)
+	lp["redirect_uri"] = "http://127.0.0.1:9/cb"
+	if info := jsonOf(t, e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(lp), cookie: amy}), 200); info["local"] != true || info["verified"] != false {
+		t.Errorf("loopback: %v", info)
+	}
+}
+
 func TestOAuthRejects(t *testing.T) {
 	// -open-studio:匿名身分也不能授權、拿權杖
-	e := newOAuthEnv(t, Config{LocalMCP: true, OpenAdmin: true})
+	e := newOAuthEnv(t, Config{MCP: true, OpenAdmin: true})
 	amy := e.member(t, "amy@example.com")
 	id := e.client(t)
 	params := authorizeValues(id)
@@ -460,7 +513,7 @@ func TestOAuthRejects(t *testing.T) {
 }
 
 func TestOAuthRateLimit(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	for range oauthRegisterLimit {
 		jsonOf(t, e.register(testRedirect), 201)
 	}
@@ -549,6 +602,76 @@ func TestMCPPublicURL(t *testing.T) {
 	}
 }
 
+// CLI 權杖(evoleap login)不能打 /mcp:401 invalid_token;OAuth 權杖照常可用
+func TestMCPRejectsCliToken(t *testing.T) {
+	e := newOAuthEnv(t, Config{MCP: true, AdminEmails: "boss@example.com"})
+	boss := e.googleCookie(t, "boss@example.com")
+	cli := cliToken(t, e.adminEnv, boss)
+	for _, body := range []struct{ method, params string }{{"initialize", `{}`}, {"tools/list", `{}`}, {"tools/call", `{"name":"current_lesson","arguments":{}}`}} {
+		rec := e.rpc(cli, body.method, body.params)
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Header().Get("WWW-Authenticate"), `error="invalid_token"`) {
+			t.Errorf("CLI 權杖 %s: %d %s", body.method, rec.Code, rec.Header().Get("WWW-Authenticate"))
+		}
+	}
+	if rec := e.do(req{method: "GET", path: "/mcp", header: map[string]string{"Authorization": "Bearer " + cli, "Accept": "text/event-stream"}}); rec.Code != http.StatusUnauthorized {
+		t.Errorf("CLI 權杖開 SSE: %d", rec.Code)
+	}
+	// 同一個管理員用 OAuth 授權的權杖仍可用
+	_, access, _ := e.grant(t, boss)
+	if rec := e.rpc(access, "ping", `{}`); rec.Code != http.StatusOK {
+		t.Errorf("OAuth 權杖: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// 明確設定對外網址:metadata、resource、WWW-Authenticate 都用它;Host 不符被拒;未設定時 Host 不是本機一律拒絕
+func TestMCPPublicBaseConfig(t *testing.T) {
+	const pub = "https://box.example.ts.net:8443"
+	const pubHost = "box.example.ts.net:8443"
+	on := newOAuthEnv(t, Config{MCP: true, MCPPublicURL: pub})
+	m := jsonOf(t, on.do(req{method: "GET", path: "/.well-known/oauth-protected-resource/mcp", host: pubHost}), 200)
+	if m["resource"] != pub+"/mcp" || fmt.Sprint(m["authorization_servers"]) != "["+pub+"]" {
+		t.Errorf("resource metadata: %v", m)
+	}
+	meta := jsonOf(t, on.do(req{method: "GET", path: "/.well-known/oauth-authorization-server", host: pubHost}), 200)
+	if meta["issuer"] != pub || meta["token_endpoint"] != pub+"/oauth/token" || meta["registration_endpoint"] != pub+"/oauth/register" {
+		t.Errorf("server metadata: %v", meta)
+	}
+	rec := on.do(req{method: "POST", path: "/mcp", host: pubHost, body: `{}`, contentType: "application/json"})
+	if rec.Code != 401 || !strings.Contains(rec.Header().Get("WWW-Authenticate"), `resource_metadata="`+pub+`/.well-known/`) {
+		t.Errorf("challenge: %d %s", rec.Code, rec.Header().Get("WWW-Authenticate"))
+	}
+	// 對外網址的 Origin 才算同源;本機的 Origin 打對外網址是跨站
+	if rec := on.do(req{method: "POST", path: "/mcp", host: pubHost, body: `{}`, contentType: "application/json", header: map[string]string{"Origin": testBase}}); rec.Code != 403 {
+		t.Errorf("對外網址收到本機 Origin: %d", rec.Code)
+	}
+	for _, host := range []string{"evil.example.com", "evil.example.com:8443", "box.example.ts.net", "box.example.ts.net:9999"} {
+		for _, p := range []string{"/mcp", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"} {
+			if rec := on.do(req{method: "GET", path: p, host: host}); rec.Code != 403 {
+				t.Errorf("Host %s %s: %d", host, p, rec.Code)
+			}
+		}
+	}
+	// 設了對外網址,本機位址照常可用,基底網址仍是本機的
+	if m := jsonOf(t, on.do(req{method: "GET", path: "/.well-known/oauth-protected-resource"}), 200); m["resource"] != testBase+"/mcp" {
+		t.Errorf("本機: %v", m)
+	}
+	// 授權時 resource 要和請求的基底網址一致:對外網址上要求本機的 resource 被拒
+	id := on.client(t)
+	p := authorizeValues(id)
+	if rec := on.do(req{method: "GET", path: "/api/oauth/authorize?" + query(p), host: pubHost, cookie: on.member(t, "amy@example.com")}); rec.Code != 400 {
+		t.Errorf("對外網址收到本機 resource: %d", rec.Code)
+	}
+
+	// 沒設定:對外網址的 Host 一律拒絕
+	off := newOAuthEnv(t, Config{MCP: true})
+	if rec := off.do(req{method: "GET", path: "/.well-known/oauth-authorization-server", host: pubHost}); rec.Code != 403 {
+		t.Errorf("未設定: %d", rec.Code)
+	}
+	if m := jsonOf(t, off.do(req{method: "GET", path: "/.well-known/oauth-authorization-server"}), 200); m["issuer"] != testBase {
+		t.Errorf("未設定的本機: %v", m)
+	}
+}
+
 func (e oauthEnv) toolNames(t *testing.T, access string) []string {
 	t.Helper()
 	list := jsonOf(t, e.rpc(access, "tools/list", `{}`), http.StatusOK)["result"].(map[string]any)["tools"].([]any)
@@ -560,4 +683,100 @@ func (e oauthEnv) toolNames(t *testing.T, access string) []string {
 		}
 	}
 	return out
+}
+
+// Cloud Run 模式:只認設定的對外網址,本機位址、其他 Host、偽造的 X-Forwarded-* 全部 403;Origin 必須等於基底網址
+func TestMCPCloudRunMode(t *testing.T) {
+	const pub = "https://evoleap.example"
+	const pubHost = "evoleap.example"
+	on := newOAuthEnv(t, Config{MCP: true, CloudRun: true, MCPPublicURL: pub})
+	m := jsonOf(t, on.do(req{method: "GET", path: "/.well-known/oauth-protected-resource/mcp", host: pubHost}), 200)
+	if m["resource"] != pub+"/mcp" || fmt.Sprint(m["authorization_servers"]) != "["+pub+"]" {
+		t.Errorf("resource metadata: %v", m)
+	}
+	meta := jsonOf(t, on.do(req{method: "GET", path: "/.well-known/oauth-authorization-server", host: "EvoLeap.Example"}), 200)
+	if meta["issuer"] != pub || meta["authorization_endpoint"] != pub+"/connect/mcp" {
+		t.Errorf("server metadata: %v", meta)
+	}
+	for _, host := range []string{"localhost:8190", "127.0.0.1:8080", "[::1]:8080", "localhost", "evil.example", "evoleap.example:8443", "shuttle-server-abc.a.run.app"} {
+		for _, p := range []string{"/mcp", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"} {
+			// 偽造的轉送標頭也不能讓 Host 通過
+			rec := on.do(req{method: "GET", path: p, host: host, header: map[string]string{"X-Forwarded-Host": pubHost, "X-Forwarded-Proto": "https"}})
+			if rec.Code != 403 {
+				t.Errorf("Host %s %s: %d", host, p, rec.Code)
+			}
+		}
+		if rec := on.do(req{method: "POST", path: "/oauth/register", host: host, body: `{}`, contentType: "application/json"}); rec.Code != 403 {
+			t.Errorf("Host %s register: %d", host, rec.Code)
+		}
+	}
+	// 設定值的 Host + 偽造的 Origin:/mcp 403;Origin 等於基底網址才往下走(沒權杖 → 401)
+	post := func(origin string) int {
+		h := map[string]string{}
+		if origin != "" {
+			h["Origin"] = origin
+		}
+		return on.do(req{method: "POST", path: "/mcp", host: pubHost, body: `{}`, contentType: "application/json", header: h}).Code
+	}
+	if c := post("http://evoleap.example"); c != 403 {
+		t.Errorf("http Origin: %d", c)
+	}
+	if c := post("https://evil.example"); c != 403 {
+		t.Errorf("跨站 Origin: %d", c)
+	}
+	if c := post(pub); c != 401 {
+		t.Errorf("同源 Origin: %d", c)
+	}
+	if c := post(""); c != 401 {
+		t.Errorf("無 Origin: %d", c)
+	}
+}
+
+// Cloud Run 上沒啟用(MCP=false,main 在沒設對外網址時就是這樣):所有端點 404
+func TestMCPCloudRunDisabled(t *testing.T) {
+	off := newOAuthEnv(t, Config{CloudRun: true})
+	for _, p := range []string{"/mcp", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"} {
+		if rec := off.do(req{method: "GET", path: p, host: "evoleap.example"}); rec.Code != 404 {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+	if rec := off.do(req{method: "POST", path: "/oauth/token", host: "evoleap.example"}); rec.Code != 404 {
+		t.Errorf("token: %d", rec.Code)
+	}
+}
+
+// CloudRun 模式但沒設 MCPPublicURL(不應發生,main 不會這樣開):每個端點都 403,不退回本機位址
+func TestMCPCloudRunWithoutPublicURL(t *testing.T) {
+	e := newOAuthEnv(t, Config{MCP: true, CloudRun: true})
+	if rec := e.do(req{method: "GET", path: "/.well-known/oauth-authorization-server"}); rec.Code != 403 {
+		t.Errorf("localhost: %d", rec.Code)
+	}
+}
+
+// CSRF 金鑰:有 secret 就固定(多實例一致)且不等於 secret 本身;沒有就每次不同
+func TestCSRFKeyFor(t *testing.T) {
+	a, b := csrfKeyFor("s1"), csrfKeyFor("s1")
+	if !bytes.Equal(a, b) || len(a) != 32 || bytes.Equal(a, []byte("s1")) {
+		t.Error("同一個 secret 應導出相同的 32 byte 金鑰")
+	}
+	if bytes.Equal(a, csrfKeyFor("s2")) {
+		t.Error("不同 secret 應不同")
+	}
+	if bytes.Equal(csrfKeyFor(""), csrfKeyFor("")) {
+		t.Error("沒有 secret 時應隨機")
+	}
+}
+
+// 限流用的來源 IP:只取最後一筆 X-Forwarded-For(Google 前端附加的),用戶端自帶的前面幾筆不採信
+func TestClientIPForwardedFor(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "169.254.8.129:5555"
+	r.Header.Set("X-Forwarded-For", "6.6.6.6, 1.2.3.4")
+	if got := clientIP(r); got != "1.2.3.4" {
+		t.Errorf("clientIP = %q", got)
+	}
+	r.Header.Del("X-Forwarded-For")
+	if got := clientIP(r); got != "169.254.8.129" {
+		t.Errorf("沒有 XFF: %q", got)
+	}
 }

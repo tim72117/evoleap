@@ -8,7 +8,7 @@ import (
 )
 
 func TestMCPClientName(t *testing.T) {
-	e := newOAuthEnv(t, Config{LocalMCP: true})
+	e := newOAuthEnv(t, Config{MCP: true})
 	amy := e.member(t, "amy@example.com")
 	_, access, _ := e.grant(t, amy)
 	defer openGitPage(t, adminEnv{h: e.h}, amy)()

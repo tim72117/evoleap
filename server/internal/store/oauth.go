@@ -26,8 +26,12 @@ const (
 	oauthGrantMaxAge = 90 * 24 * time.Hour
 	// oauthGrantsPerUser:一個帳號同時存在的授權數,超過刪最久沒用的
 	oauthGrantsPerUser = 20
-	// MaxOAuthClients:動態註冊的用戶端總數上限
-	MaxOAuthClients = 200
+	// MaxUnusedOAuthClients:還沒有任何授權的動態註冊用戶端上限,超過就拒絕新註冊(有授權的不算)
+	MaxUnusedOAuthClients = 500
+	// oauthClientIdleTTL:註冊後超過這麼久仍沒有授權、也沒有未過期授權碼的用戶端,下次註冊時清掉
+	oauthClientIdleTTL = 24 * time.Hour
+	// oauthClientSweepBatch:每次註冊最多順便清幾筆
+	oauthClientSweepBatch = 100
 )
 
 const (
@@ -105,22 +109,25 @@ func (s *Store) CreateOAuthClient(ctx context.Context, name string, redirects []
 	}
 	row := oauthClientRow{ID: secret, Name: name, RedirectURIs: string(list), CreatedAt: now()}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var n int64
-		if err := tx.Model(&oauthClientRow{}).Count(&n).Error; err != nil {
+		// 順便清掉放太久、從沒用過的用戶端(一次最多 oauthClientSweepBatch 筆)
+		var stale []string
+		err := tx.Model(&oauthClientRow{}).
+			Where("created_at < ? AND id NOT IN (SELECT client_id FROM oauth_grants) AND id NOT IN (SELECT client_id FROM oauth_codes WHERE expires_at > ?)", now().Add(-oauthClientIdleTTL), now()).
+			Limit(oauthClientSweepBatch).Pluck("id", &stale).Error
+		if err != nil {
 			return err
 		}
-		if n >= MaxOAuthClients {
-			// 清掉註冊超過一小時、沒有任何授權的用戶端
-			err := tx.Where("created_at < ? AND id NOT IN (SELECT client_id FROM oauth_grants) AND id NOT IN (SELECT client_id FROM oauth_codes)", now().Add(-time.Hour)).Delete(&oauthClientRow{}).Error
-			if err != nil {
+		if len(stale) > 0 {
+			if err := tx.Where("id IN ?", stale).Delete(&oauthClientRow{}).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&oauthClientRow{}).Count(&n).Error; err != nil {
-				return err
-			}
-			if n >= MaxOAuthClients {
-				return ErrOAuthClientLimit
-			}
+		}
+		var unused int64
+		if err := tx.Model(&oauthClientRow{}).Where("id NOT IN (SELECT client_id FROM oauth_grants)").Count(&unused).Error; err != nil {
+			return err
+		}
+		if unused >= MaxUnusedOAuthClients {
+			return ErrOAuthClientLimit
 		}
 		return tx.Create(&row).Error
 	})

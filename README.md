@@ -138,8 +138,9 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 
 登入的會員在自己的 AI 工具裡模擬操作 git，`/practice/git` 用演員 `fc2-git` 即時演出。只是伺服器記憶體裡的模擬（每個帳號一份、互相隔離，重啟就沒了），不碰任何檔案、不執行 git；同一帳號要切在該頁才能操作。
 
-- 一般會員用**遠端 MCP**（目前只做本機版，Cloud Run 上不開）：AI 工具新增遠端 MCP（HTTP），網址填 `http://localhost:5190/mcp`（dev server；直接用 Go server 是 `http://localhost:8190/mcp`，這時 `web/dist` 要是最新的 build），第一次使用時在瀏覽器登入並按同意。授權可以在 `/practice/git` 撤銷。
-- OAuth（`server/internal/api/oauth.go`，MCP 端點 `mcp.go`）：動態註冊、authorization code + PKCE(S256)、refresh 輪替、撤銷；權杖只能用在 `/mcp`。只認本機位址的 Host。上線前還要處理：固定的對外網址（issuer）、HTTPS、多台執行個體共用狀態、限流。
+- 一般會員用**遠端 MCP**（本機預設開；正式機要設環境變數 `EVOLEAP_MCP_PUBLIC_URL=https://evoleap.io` 才開，部署檔 `deploy-cloudrun.yml` 已設，正式網址是 `https://evoleap.io/mcp`）：AI 工具新增遠端 MCP（HTTP），本機網址填 `http://localhost:5190/mcp`（dev server；直接用 Go server 是 `http://localhost:8190/mcp`，這時 `web/dist` 要是最新的 build），第一次使用時在瀏覽器登入並按同意。授權可以在 `/practice/git` 撤銷。
+- OAuth（`server/internal/api/oauth.go`，MCP 端點 `mcp.go`）：動態註冊、authorization code + PKCE(S256)、refresh 輪替、撤銷；資料存資料庫（`oauth_clients`、`oauth_codes`、`oauth_grants`，連線時 AutoMigrate 建立），多實例共用。權杖只能用在 `/mcp`，而 `/mcp` 只認這種 OAuth 權杖（`evoleap login` 的 CLI 權杖不能打 `/mcp`，回 401）。預設只認本機位址的 Host；要開對外網址時用 `-mcp-public-url` 或環境變數 `EVOLEAP_MCP_PUBLIC_URL`（`https://主機[:埠]`，旗標優先；不能和 `-open-studio` 一起用），Host 與它完全相符才用它當 issuer／resource，其餘 Host 一律 403。Cloud Run 上只認這個設定值（連 localhost 也 403），沒設就不開 MCP（`/mcp`、`/oauth/`、`/.well-known/` 回 404）；同意頁的 CSRF 金鑰由 `JWT_SECRET` 導出，各實例一致。管理員的即時腳本（製片）工具在 Cloud Run 由 `EVOLEAP_LIVE_TOOLS=1` 開（本機預設開）。
+- 正式機的已知限制：Git 練習場、即時腳本的記憶體工作副本、課頁位置回報與 MCP 用戶端名稱都只在單一實例的記憶體裡，而部署是 `--max-instances=2`，同一帳號的請求落在不同實例時會看到不一致（即時腳本的寫回是整份覆蓋，兩個實例同時改同一專案後寫的會蓋掉先寫的）；要避免就把最大實例數改成 1。限流也是每個實例各算。
 - 管理員也可以照舊用 `evoleap mcp`（stdio，接法同上面的即時腳本；更新 CLI 後要重新 `go install` 並開新對話）。
 - 工具：`git_status`、`git_log`、`create_file`、`edit_file`、`delete_file`、`git_add`、`git_unstage`、`git_restore`、`git_commit`、`gitignore_add`、`git_branch`、`git_switch`、`git_merge`、`reset_playground`。兩種 MCP 的工具定義共用 `server/internal/gittools`。
 - 後端 `server/internal/api/gitsandbox.go`（`GET /api/git-sandbox`、`POST /api/git-sandbox/ops`、`GET /api/git-sandbox/events`），stdio 版 `server/cmd/evoleap/mcpgit.go`。`gitRepo.apply` 照抄演員的 `apply`，改演員的動作語意時要一起改。

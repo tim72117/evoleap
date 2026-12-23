@@ -80,19 +80,34 @@ func main() {
 		OpenAdmin: *openStudio,
 		// 只有 -open-studio 同時加 -open-me 才讓 /api/me 在未登入時回本機管理員
 		OpenMe: *openStudio && *openMe,
-		// 遠端 MCP(/mcp + OAuth)目前只做本機版
-		LocalMCP: !onCloudRun,
+		// 遠端 MCP(/mcp + OAuth):本機預設開;Cloud Run 上要設 EVOLEAP_MCP_PUBLIC_URL 才開(見下面)
+		MCP:      !onCloudRun,
+		CloudRun: onCloudRun,
 		// 管理員用遠端 MCP 操作即時腳本編輯器:本機預設開、Cloud Run 預設關;EVOLEAP_LIVE_TOOLS=1/0 可覆蓋
 		LiveTools: liveToolsEnabled(onCloudRun),
 	}
-	if *mcpURL != "" {
+	// 明確指定的對外網址:-mcp-public-url,或環境變數 EVOLEAP_MCP_PUBLIC_URL(旗標優先);都沒給就只認本機位址
+	publicURL := *mcpURL
+	if publicURL == "" {
+		publicURL = strings.TrimSpace(os.Getenv("EVOLEAP_MCP_PUBLIC_URL"))
+	}
+	if publicURL != "" {
 		// 開放給別的裝置連:一定要 https、一定要登入檢查
-		u, err := url.Parse(*mcpURL)
-		if err != nil || u.Scheme != "https" || u.Host == "" || (u.Path != "" && u.Path != "/") || onCloudRun || *openStudio {
-			log.Fatal("-mcp-public-url 要是 https://主機[:埠],而且不能用在 Cloud Run 或和 -open-studio 一起用")
+		u, err := url.Parse(publicURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") || *openStudio {
+			log.Fatal("-mcp-public-url / EVOLEAP_MCP_PUBLIC_URL 要是 https://主機[:埠](不含路徑),而且不能和 -open-studio 一起用")
 		}
 		cfg.MCPPublicURL = "https://" + u.Host
 		cfg.SecureCookie = true
+		// 正式機:設了對外網址才開遠端 MCP,而且只認這個網址(不接受 localhost 類 Host)
+		if onCloudRun {
+			cfg.MCP = true
+		}
+	} else if onCloudRun {
+		log.Print("Cloud Run 上沒有設定 EVOLEAP_MCP_PUBLIC_URL:不開遠端 MCP(/mcp、/oauth/、/.well-known/ 回 404)")
+	}
+	if cfg.LiveTools && !cfg.MCP {
+		cfg.LiveTools = false
 	}
 	// 設定寫錯就讓啟動失敗(不默默放寬或略過)
 	allow, allowErr := store.ParseCliAuthRedirectAllowlist(os.Getenv("CLI_AUTH_REDIRECT_ALLOWLIST"))
@@ -127,6 +142,10 @@ func main() {
 		}
 		cfg.Store = st
 		cfg.Signer = auth.NewSigner(secret, 30*24*time.Hour)
+		// 同意頁 CSRF 金鑰由 JWT_SECRET 導出:正式機各實例共用同一把(本機沒設 JWT_SECRET 時是開發預設值,等於每次相同,只在本機)
+		if onCloudRun {
+			cfg.CSRFSecret = secret
+		}
 		// 匯入端點(evoleap db pull)只在本機、而且資料庫也在本機時開放
 		if !onCloudRun {
 			if local, err := store.NewLocalDB(dsn, *backupDir, *pgContainer); err != nil {
@@ -143,7 +162,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", apiServer.Routes())
-	// 遠端 MCP 與它的 OAuth(只在本機啟用,其他情況回 404)
+	// 遠端 MCP 與它的 OAuth(本機預設啟用;Cloud Run 要設 EVOLEAP_MCP_PUBLIC_URL 才啟用;沒啟用時回 404)
 	mcpRoutes := apiServer.MCPRoutes()
 	for _, p := range []string{"/mcp", "/oauth/", "/.well-known/"} {
 		mux.Handle(p, mcpRoutes)

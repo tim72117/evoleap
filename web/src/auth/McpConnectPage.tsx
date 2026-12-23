@@ -16,6 +16,7 @@ export function McpConnectPage() {
   const { status, user } = useAuth()
   const { pathname, search } = useLocation()
   const [state, setState] = useState<State>({ kind: 'loading' })
+  const [adminConfirmed, setAdminConfirmed] = useState(false)
   const framed = window.top !== window.self
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export function McpConnectPage() {
   const decide = (info: McpAuthorizeInfo, approve: boolean) => {
     setState({ kind: 'sending' })
     mcpAuthApi
-      .decide(search, info.csrf, approve)
+      .decide(search, info.csrf, approve, approve && info.isAdmin && adminConfirmed)
       .then((redirect) => window.location.assign(redirect))
       .catch((e: unknown) => setState({ kind: 'error', message: e instanceof ApiError ? e.message : '送出失敗,請重新整理再試' }))
   }
@@ -55,17 +56,33 @@ export function McpConnectPage() {
     body = (
       <>
         <p className={styles.subtitle}>
-          自稱「<strong>{state.info.clientName}</strong>」的工具想用你的帳號 <strong>{state.info.email}</strong> 操作 Git 練習場(模擬)。
+          同意後會導向:<strong style={{ fontSize: '1.25em', wordBreak: 'break-all' }}>{state.info.redirectHost}</strong>
+          {state.info.local ? '(本機應用程式)' : ''}
         </p>
         <p className={styles.subtitle}>
-          它只能讀取和操作你的練習場,碰不到你的帳號資料、課程進度,也碰不到你電腦上的檔案。同意後會回到 <strong>{state.info.redirectHost}</strong>。
+          自稱「<strong>{state.info.clientName}</strong>」{state.info.verified ? '' : '(未驗證的應用程式,自行註冊)'}
+          的工具想用你的帳號 <strong>{state.info.email}</strong> 操作 Git 練習場(模擬)。名稱是它自己填的,不代表它真的是那個產品。
+        </p>
+        <p className={styles.subtitle}>
+          它只能讀取和操作你的練習場,碰不到你的帳號資料、課程進度,也碰不到你電腦上的檔案。
           如果不是你自己剛剛發起的連線,請按拒絕。
         </p>
         <p className={styles.subtitle}>
           如果你是管理員而且伺服器開著這項功能,它也能讀取和修改你的影片編輯器專案(腳本、素材、設定),但不能執行素材裡的程式。
         </p>
+        {state.info.isAdmin && (
+          <label className={styles.subtitle} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={adminConfirmed} onChange={(e) => setAdminConfirmed(e.target.checked)} />
+            <span>我確認這個應用程式與網域({state.info.redirectHost})是我信任的,它將能使用管理員權限(包含製片工具)</span>
+          </label>
+        )}
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => decide(state.info, true)}>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={state.info.isAdmin && !adminConfirmed}
+            onClick={() => decide(state.info, true)}
+          >
             同意
           </button>
           <button type="button" className={styles.secondary} onClick={() => decide(state.info, false)}>
