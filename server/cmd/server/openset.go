@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"reflect"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ func cachedOpenLessons(open openLessons, ttl time.Duration) openLessons {
 		fresh, err := open(ctx)
 		if err != nil {
 			if has {
+				log.Printf("已開放課程查詢失敗,沿用 %s 前的舊結果:%v", time.Since(at).Round(time.Second), err)
 				mu.Lock()
 				cachedAt = time.Now().Add(openRetryDelay - ttl) // 過 openRetryDelay 才再試
 				mu.Unlock()

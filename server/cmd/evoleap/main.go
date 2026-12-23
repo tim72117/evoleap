@@ -38,6 +38,8 @@
 //	script get -path 路徑 [-out 檔案]
 //	script outline (-path 路徑 [-draft] | -id 腳本ID | -file 本機檔) [-n 旁白字數] [-json]
 //	                                唯讀大綱:一步一行(索引、id、動作、旁白前幾字),demo 項目縮排列出;不必整份下載就看得到結構(scriptoutline.go)
+//	script check [-path 路徑,… | -file 本機檔 | -all] [-draft] [-tags a,b] [-skip-tags a,b] [-rules ID,ID] [-severity error|warn] [-json] | -list
+//	                                腳本靜態檢查(規則+標籤,不開瀏覽器;有 error 結束碼 1;scriptcheck.go)
 //	script delete -id 腳本ID [-force] | -path 路徑 [-force](刪已發布版本;還有課在用會拒絕)
 //	script push -file 檔案 [-path 路徑] [-course ID -lesson ID]
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
@@ -130,6 +132,7 @@ var resources = []resource{
 		{verb: "list", usage: "evoleap script list [-owners]", run: cmdScriptList},
 		{verb: "get", usage: "evoleap script get -path 路徑 [-out 檔案]", run: cmdScriptGet},
 		{verb: "outline", usage: "evoleap script outline (-path 路徑 [-draft] | -id 腳本ID | -file 本機檔) [-n 旁白字數] [-json](唯讀大綱:一步一行,含索引、id、動作、旁白前幾字)", run: cmdScriptOutline},
+		{verb: "check", usage: "evoleap script check [-path 路徑,… | -file 本機檔 | -all] [-draft] [-tags a,b] [-skip-tags a,b] [-rules ID,ID] [-severity error|warn] [-json] | -list(腳本靜態檢查,有 error 結束碼 1;見 internal/scriptcheck/README.md)", run: cmdScriptCheck},
 		{verb: "delete", usage: "evoleap script delete -id 腳本ID [-force](或 -path 路徑;刪已發布版本,還有課在用會拒絕)", run: cmdScriptDelete},
 		{verb: "push", usage: "evoleap script push -file 檔案 [-path 路徑] [-course ID -lesson ID](直接改正式版本)", run: cmdScriptPush},
 		{verb: "drafts", usage: "evoleap script drafts", run: cmdScriptDrafts},

@@ -57,6 +57,7 @@ export const courses: Messages['courses'] = {
     otherPlanned: 'More coming soon',
     seoTitle: 'All Courses: From Zero to Interactive AI Software',
     viewMap: 'View course map',
+    heading: 'All courses',
   },
 
   draftSwitch: {
@@ -76,6 +77,7 @@ export const courses: Messages['courses'] = {
     mcp: 'MCP',
     listLoading: 'Loading course information…',
     listError: 'Course information could not be loaded. Please try again later.',
+    listEmpty: 'No courses are open yet.',
   },
 
   // ---------- 合作課程 onagent 的總覽頁 ----------

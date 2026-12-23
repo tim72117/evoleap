@@ -29,7 +29,7 @@ export const Icon = ({ d, size = 20 }: { d: string; size?: number }) => (
  * 課程清單讀取中、讀不到時的畫面:一張佔位卡(讀取中是幾列灰色骨架,讀不到是一句說明),不用前端寫死的資料頂替。
  * 讀取中標成 role=status、aria-busy(螢幕閱讀器與測試看得到);讀不到用 role=alert。
  */
-export function LessonListStatus({ state }: { state: 'loading' | 'error' }) {
+export function LessonListStatus({ state }: { state: 'loading' | 'error' | 'empty' }) {
   const c = useT().courses.overview
   return state === 'loading' ? (
     <div className={`${styles.group} ${styles.placeholder}`} role="status" aria-busy="true" aria-label={c.listLoading} data-testid="lesson-list-loading">
@@ -42,6 +42,10 @@ export function LessonListStatus({ state }: { state: 'loading' | 'error' }) {
           </span>
         </div>
       ))}
+    </div>
+  ) : state === 'empty' ? (
+    <div className={`${styles.group} ${styles.placeholder}`} role="status" data-testid="lesson-list-empty">
+      <p className={styles.placeholderText}>{c.listEmpty}</p>
     </div>
   ) : (
     <div className={`${styles.group} ${styles.placeholder}`} role="alert" data-testid="lesson-list-error">

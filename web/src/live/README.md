@@ -134,6 +134,10 @@ vp.time / vp.playing
 
 以前有一個內部預覽頁（只畫出某個時間點的畫面、給 Playwright 逐段截圖用），因為播放已經搬到研發基地頁，已經移除。要逐時間點檢查畫面時，在課程頁或研發基地的 `/studio/live-script`（即時腳本頁，AI 工具改後端臨時腳本時自動重新載入）的播放器拖到該時間點，或用 canvas MCP（本文「畫面快速檢查」），或在測試裡直接 `createStage(div)` → `stage.load(script)` → `stage.renderAt(ms)`；互動場景的試做頁（`/studio/actor-interaction/*`）也能播放腳本。
 
+**課程互動場景的 E2E（`@course`，手動執行）**：`e2e/course-interactive.spec.ts` 對「指定的已發布課程」逐一檢查互動場景（播放器 `data-phase="interacting"`）：進入時要有互動呼吸提示（`.attend-ring`，動畫 `attend-wave`，見 `studio/interactive/attend.ts`）、逐步點提示的目標、每步後沒有 console／網路錯誤且演員不空白、提示在畫面內、按「下一段」後影片接著播。預設不執行（沒設 `COURSE` 時整組 skipped，CI 分片不受影響）。用法：`COURSE=launch/0-3 npm run e2e:course`（多課用逗號；`-- --project=desktop|mobile`）；要測真實課程資料時加 `COURSE_BASE=http://localhost:5190`（指到有該課的 server，設了就不另外啟動測試 server）。指定的課不存在、未發布或腳本沒有 `checkpoint` 時會 skip 並說明原因。
+
+**腳本靜態檢查（後端，不開瀏覽器）**：`evoleap script check -path 路徑 [-tags interactive] [-all] [-list]`，規則與標籤架構、如何加規則見 `server/internal/scriptcheck/README.md`（例如互動場景必須設 `trigger` 提示呼吸）；與 `check-script-interface.mjs`（演員介面檢查）是兩套。
+
 ---
 
 ## 2A. 舞台與演員（已實作）
@@ -252,6 +256,11 @@ export default defineActor({
 | `muse-phone` | user、thinking、say、work、panel（checklist、mail、trip、products、goals、video、menu、invite、record、chips 十種卡片）、ask、allow、lock、notify、unlock（有狀態；仿 Meta Muse 手機版，科技新知用；props：time、name、cps、labels；`muse-shared/` 只是共用素材，不是演員） | window、header、avatar、status、composer、send、latest、user、say、panel、ask、allow、deny、notice |
 | `muse-hub` | use、all（有狀態；軟體環繞畫面：中央圓球、八個軟體圖示環繞，代理操作到某個軟體時長出連結線、狀態卡顯示在做什麼；props：apps、idle；畫面只看時間與狀態，沒動作時也緩慢飄動） | window、core、status、app:代號、line:代號 |
 | `muse-board` | brand、tag、compare、fact、source、clear（有狀態；資訊卡畫面：一欄一欄往下加卡片，舊的往上擠出；props：tone（light／dark）） | window、brand、tag、compare、fact:N、fact:last、source |
+| `meet-call` | speaker、roster、claude（有狀態；Google Meet 通話視窗：參與者畫面、說話者高亮、參與者面板；props：title、time、url、me、people、lang；claude 為 idle／hear／think） | window、參與者 |
+| `skill-agent` | load、task、think、read、done、reset、run（有狀態；AI 怎麼用技能文件：吉祥物與繞轉的技能文件） | window、ai、bubble、doc:代號 |
+| `air-fryer-3d` | （無腳本動作；氣炸鍋 3D 互動展示，學員自由操作，props：model） | window |
+| `arch-map` | appear、fade、put、light、block、unblock、send（有狀態；架構圖：節點、連線、封包與擋牆） | window、node:id、link:from>to、packet |
+| `elephant-trunk` | （無腳本動作；大象鼻子肌肉模擬，學員自由操作） | window |
 
 **`macbook` 演員（擬真筆電）**：`actors/macbook/`，示範腳本 `資料庫的 demo/macbook-demo.json`。
 
@@ -272,7 +281,7 @@ export default defineActor({
 - 名稱打錯時載入就報錯，並列出可用的區塊。關掉的區塊量不到位置，鏡頭、圈選、滑鼠不要再指向它。
 - 每位演員有哪些區塊、關掉後長怎樣：`/studio/actor-interaction/showcase`（演員展示：動態展示照示範腳本播放，靜態展示只有舞台、按操作才演出；示範腳本在 `資料庫的 actors/<演員>.json`）。
 
-**演員的可點區（`hotspots`）**：選用。`hotspots(state, props)` 回傳目前可以點什麼：`{ target, label, step }`，或要先打字的 `{ target, label, input: { placeholder, step(text) } }`。演員不處理點擊事件，互動層（目前只有 `/studio/actor-interaction/showcase` 的靜態展示）量出目標位置、疊上透明按鈕，點下去就接一步、重新載入，畫面仍只由時間決定。和腳本的關係見 2A.7（互動腳本的 `spots`；沒寫 `spots` 時問 `hotspots` 仍是規劃）。
+**演員的可點區（`hotspots`）**：選用。`hotspots(state, props)` 回傳目前可以點什麼：`{ target, label, step }`，或要先打字的 `{ target, label, input: { placeholder, step(text) } }`。演員不處理點擊事件，互動層（`/studio/actor-interaction/showcase`，以及正式的 `courses/ClaudePractice.tsx`、`studio/agent-studio/PlayArea.tsx`）量出目標位置、疊上透明按鈕，點下去就接一步、重新載入，畫面仍只由時間決定。和腳本的關係見 2A.7（互動腳本的 `spots`；沒寫 `spots` 時問 `hotspots` 仍是規劃）。
 
 ### 2A.2 舞台腳本
 
@@ -385,7 +394,7 @@ export default {
   `select` 讓檔案反白並記在 `temp.selected`；`drag` 的 `p` 從 0 到 1 時，檔案沿路徑移向 notes（虛擬滑鼠跟著走，見 `cursor`）；`drop` 才真的改動目錄樹並清掉 `temp`。
 - **show／hide 帶動作**：`{ "show": "finder", "open": "practice" }` 會先套用那個動作；一次只能帶一個，多個會報錯。這時 `view.ev.kind` 是 `show`／`hide`，實際動作要從 `view.ev.step` 找。退場淡出的過程中 `view.state` 仍是退場前的狀態，完成後才清空 `temp`。
 - **props 錯誤**：`init` 丟錯時，訊息會帶演員代號。
-- **已知限制（虛擬滑鼠）**：每段移動固定 550ms、inOutCubic；最後一個 move 一律畫成點擊；動作結束滑鼠就消失（`drag` 與 `drop` 之間看不到滑鼠）；`clickAt` 尚未使用。之後讓 `moves` 可帶 `ms`、`ease` 與「按住拖曳」。
+- **已知限制（虛擬滑鼠）**：每段移動固定 550ms、inOutCubic；最後一個 move 一律畫成點擊；動作結束滑鼠就消失（`drag` 與 `drop` 之間看不到滑鼠）；`clickAt`（點擊發生的時間，預設在最後一段移動結束）已由 stage.ts 與多個演員（agent-loop、launch-plan 等）使用。之後讓 `moves` 可帶 `ms`、`ease` 與「按住拖曳」。
 - **與舊介面相容**：沒有 `init` 的演員照舊收到 `events`（2A.1），可以逐步改寫。`claude-desktop` 現在在 `render` 裡自己重播事件（例如 `choose` 去找最後一個待選的 `ask`），改寫後這段邏輯移到 `apply`。
 - **之後的擴充：共用檔案系統**。舞台可以提供一份共用的狀態（虛擬檔案系統），讓 Claude 的 `Write`、`Bash rm` 和所有 Finder 讀寫同一份，腳本不必在兩個演員各寫一次。等 `init`／`apply` 穩定後再做。
 
@@ -992,6 +1001,7 @@ packs/<name>/
 | `interact` | `true`:互動模式的互動區間(播到開頭停下進入互動,互動中旁白播到結尾停);沒寫或 `false`:只是分段,永遠不停 |
 | `initial` | **場景開場**(每個場景都該寫,不管有沒有互動):進入場景那一刻舞台該有的狀態,動作(或動作清單,格式同 demo 的 `do`,`at` 不用寫);蓋在時間軸算出來的狀態上。不寫會警告並退回時間軸的狀態;寫 `[]` 表示「確認開場不用額外動作」,不警告 |
 | `trigger` | **觸發互動的按鈕**(`interact: true` 的場景該寫):CSS 選擇器,或選擇器清單(任一個被點到就算)。進入互動時語音本來就不停(旁白一路播到場景結尾),`trigger` 只在學員先暫停、或旁白已播完時才有作用:點到它才會讓旁白接著播;點其他互動按鈕照常做它自己的事(開 AI、選提示詞、改檔案…),不影響音訊與旁白。進入互動時的提示圈也優先圈它(它還沒出現,例如 AI 面板沒打開,就先圈一般的互動目標,一步步引到它)。寫 `[]` 表示「這個場景沒有按鈕會觸發旁白」(只能靠膠囊的播放鍵與下一段鍵)。沒寫:相容舊課,任何互動按鈕都會讓旁白接著播,載入時 `check-script-interface` 報「警告/scene-no-trigger」 |
+| `entry` | **進場啟動流程**(`interact: true` 的場景該寫,取代 `initial` + 靠 `trigger` 猜目標):`{ "flow": […], "target": "as:ask:changes" }`。`flow` = 進場時依序套用的動作,語彙同 `initial`(任何演員動作、`layout`、`spotlight`,另有舞台層的 `show` / `focus`);**寫絕對狀態**,每次進場(播放走進、拖進度、重播、下一段、返回)都重跑,不假設前場景留下什麼。`target` = 提示呼吸停在哪:`"<演員代號>:<目標名>"`(演員的 `target()`,例如 `as:ask:<提示詞代號>`,ai-assistant 見其 INTERFACE.md `attendTargets`)、`"css:<選擇器>"`,或這些的陣列(全部到齊才算)。沒寫 `trigger` 時預設由 `target` 換算(`css:`、`<演員>:ask:<id>`);換算不出來就維持「任何互動按鈕都算」。`flow` 沒寫就用 `initial` |
 
 規則:
 - 場景之間不能重疊,範圍不能指到不存在的項目(載入與 `check-script-interface` 都會報錯)。
@@ -1004,6 +1014,12 @@ packs/<name>/
 - 起始舞台:`initial` 在三種情況一致套用:播放走進場景、拖進度落在場景中間(先套 `initial`,再接場景內已做的動作)、進入互動時凍結在場景開頭。場景中間遇到 `segment` 的 `reset` 時以重設為準。
 - 和 `segment` 的差別:`segment` 同時管章節、`reset`(演員狀態預設重新開始)與舊的互動區間;場景只管分段、起始配置與互動,`reset` 仍寫在 `segment` 項目上。
 - 實作:`demoEngine.ts`(`checkScenes`、`planScenes`、`sceneScreen`、`chaptersOfPlan`)、`playMode.ts`(`areasFromPlan`);測試 `demoScene.test.ts`、`playMode.test.ts`。
+- **進場啟動流程 `entry`(2026-12-23,P1 前端)**:
+  - 遷移:載入時 `normalizeEntry()` 純函式等價轉換,舊腳本不用改。沒寫 `entry` → `flow = initial`;`trigger` 的每個選擇器變成 `css:<選擇器>` 目標並標 `legacy`(找不到仍退回共用 TARGETS,不標錯誤、不發事件,行為與舊版一致);`trigger` 也沒有 → 沒有進場目標,維持舊行為。互動場景沒寫 `entry` 只在載入時 `console.info` 提示(P2 起由後端 scriptcheck 警告),逐課補。
+  - 執行:flow 走和 `initial` 同一條 `sceneScreen` 路徑(同步瞬間套用),套完後進入「解析目標」:每 120ms 重試,最多等 `ENTRY_WAIT_MS`(1500ms);目標元素要可見、≥4px、沒被蓋住才畫圈。有 `entry`(非 legacy)的場景**只圈 target,不退回共用 TARGETS**。
+  - 找不到:舞台根標 `data-entry="missing"`、`window` 發 `entry-target-missing` 事件(`detail: { scene, targets }`)、`console.error`;草稿預覽(`?draft=1`)與 `?scenes=1` 頁面頂端顯示橫幅且不退回共用目標,學員頁維持舊行為退回共用 TARGETS(互動不卡)。每次進場只通報一次;離開互動或換場景後重新計時。
+  - 演員目標宣告:演員在 INTERFACE.md 的 interface-spec 寫 `attendTargets`(名稱 → `needs` 前置狀態、`doc`),執行期由演員 `target(name)` 解析。目前只有 ai-assistant 實作(`ask:<id>`、`fab`、`prompt`、`send`);editor / browser / claude-desktop 只約定介面(`file:<name>`、`sel:*` / `attend`、`meet.askBtn` 等),P3 實作。演員不會自動切狀態:切狀態一律寫在 flow,契約只宣告前置條件。
+  - 實作:`demoEngine.ts`(`SceneEntry`、`normalizeEntry`、`checkScenes`)、`attend.ts`(`EntryAim`、`update(on, only, entry)`)、`StaticActor.tsx`(`attendEntry`、`onEntryMissing`)、`InteractiveScenePage.tsx`(橫幅)。測試 `entryFlow.test.ts`。
 - 尚未做:上一個/下一個場景跳轉按鈕。
 
 兒童版:腳本(主腳本或子腳本)頂層寫 `"promptOnce": true`,互動時題目只念第一次,點完回到同一題不重念(`kids/KidsPlayer.tsx`)。

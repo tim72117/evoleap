@@ -203,10 +203,11 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
     tabs.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('.nt-tab')) closeTabs()
     })
+    const ac = new AbortController()
     document.addEventListener('pointerdown', (e) => {
       if (!root.isConnected) return
       if (e.target instanceof Node && !tabs.contains(e.target)) closeTabs()
-    })
+    }, { signal: ac.signal })
     const folderBtn = q<HTMLButtonElement>('.nt-folderbtn')
     folderBtn.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -359,7 +360,7 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
       root.addEventListener('pointerdown', (e) => {
         if (e.target instanceof HTMLInputElement && e.target.type === 'range') dragging = e.target
       })
-      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => dragging && release())
+      for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => dragging && release(), { signal: ac.signal })
       root.addEventListener('input', (e) => {
         const range = e.target
         if (range instanceof HTMLInputElement && range.type === 'range') emit(range, `set:${range.dataset.key}=${range.value}`)
@@ -416,6 +417,9 @@ export default defineActor<Kind, Step, TagProps, TagState, string>({
     }
 
     return {
+      destroy() {
+        ac.abort()
+      },
       render(frame, ms) {
         if (!frame.view) return
         const raw = frame.view.ev

@@ -7,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test'
 // 權限本身由另一台照正式設定跑的 server(8199)測試,見 e2e/studio-access.spec.ts。
 // 同時有別的 session 在跑 E2E 時可以用 E2E_PORT 換一組埠(GATED、EDIT 用後面兩個)
 const PORT = Number(process.env.E2E_PORT ?? 8198)
+// 手動課程互動檢查(e2e/course-interactive.spec.ts,@course):COURSE_BASE 指到已經在跑的 server(例如 http://localhost:5190),
+// 設了就不另外啟動測試用 server,baseURL 也改成它;沒設就用上面的測試 server
+const COURSE_BASE = process.env.COURSE_BASE
 const GATED_PORT = PORT + 1
 // 會改課程資料的測試(runtime-lesson.spec.ts)用自己的 server 與資料庫,不影響其他測試
 const EDIT_PORT = PORT + 2
@@ -32,7 +35,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: COURSE_BASE || `http://127.0.0.1:${PORT}`,
     // 網站依瀏覽器語言決定介面語言(src/i18n/locale.ts);測試以繁中為準,英文版另外在 i18n.spec.ts 測
     locale: 'zh-TW',
     trace: 'retain-on-failure',
@@ -43,5 +46,5 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: [server(PORT, ' -open-studio', tmpDb('open')), server(GATED_PORT, '', tmpDb('gated')), server(EDIT_PORT, ' -open-studio', tmpDb('edit'))],
+  webServer: COURSE_BASE ? [] : [server(PORT, ' -open-studio', tmpDb('open')), server(GATED_PORT, '', tmpDb('gated')), server(EDIT_PORT, ' -open-studio', tmpDb('edit'))],
 })

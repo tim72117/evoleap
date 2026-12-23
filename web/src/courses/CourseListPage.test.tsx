@@ -85,6 +85,18 @@ describe('CourseListPage', () => {
     expect(html).toContain('無法讀取課程資訊')
   })
 
+  it('沒有任何開放的課程:顯示空狀態,不是讀取失敗(無 role=alert)', () => {
+    const html = render({ status: 'ready', courses: [] })
+    expect(html).toContain('data-testid="lesson-list-empty"')
+    expect(html).toContain(zh.courses.overview.listEmpty)
+    expect(html).not.toContain('role="alert"')
+    expect(html).not.toContain('lesson-list-error')
+  })
+
+  it('h1 走 i18n 字典', () => {
+    expect(render({ status: 'ready', courses: [item('software', 'S')] })).toContain(`>${zh.courses.list.heading}</h1>`)
+  })
+
   it('以單堂課為單位:只列已開放的課,連到單課網址,不列隱藏單元與規劃中的課', () => {
     const html = render({ status: 'ready', courses: [item('software', 'S', { summary: '簡介文字' })] })
     expect(html.match(/<li[\s>]/g)).toHaveLength(1) // 不能只比 <li:封面插圖的 <linearGradient 也會中

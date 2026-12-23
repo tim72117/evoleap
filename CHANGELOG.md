@@ -2,6 +2,39 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.106.0] - 2026-12-23
+
+後端穩定性修正、腳本靜態檢查工具、互動場景「進場啟動流程」(第一期)與手動課程 e2e。**沒有資料庫結構變更。** 新腳本欄位 `scenes[].entry` 為選填,舊腳本載入時自動遷移,行為不變。
+
+### 新增
+
+- 腳本靜態檢查工具:套件 `server/internal/scriptcheck/`(規則一檔一條、標籤切換面向:interactive、structure、narration,voice/timing/i18n 為骨架)、指令列 `evoleap script check`(`-path/-file/-all/-draft/-tags/-skip-tags/-rules/-severity/-json/-list`,有 error 結束碼為 1),以及管理員專用 API `POST /api/admin/script-check`、`GET /api/admin/script-check/rules`。
+- 互動場景進場啟動流程(第一期):`scenes[].entry = {flow, target}`(`flow` 沿用 `initial` 動作並新增 `show`、`focus`;`target` 為「演員:目標」、`css:選擇器`或陣列);載入時 `normalizeEntry()` 自動遷移舊場景;每次進場(播放、拖進度、重播、下一段、返回)重跑 `flow`,最多等 1.5 秒讓目標出現,提示只圈 `target`;找不到目標時舞台標 `data-entry="missing"`、發 `entry-target-missing` 事件,草稿與管理員頁顯示橫幅,學員頁退回舊行為。ai-assistant 宣告 `attendTargets`(`ask:<id>`、`fab`、`prompt`、`send`)。
+- 腳本檢查新增互動規則:`interact-entry-missing`、`interact-entry-target-unknown`、`interact-entry-flow-last`(error);`interact-entry-legacy`、`interact-entry-no-reset`(warn)。
+- 手動 e2e `@course`(`web/e2e/course-interactive.spec.ts`):預設不執行,`COURSE=launch/0-3 npm run e2e:course` 指定課程,`COURSE_BASE` 指定伺服器。**目前進場判斷尚未調準,結果僅供參考。**
+
+### 修正
+
+- 課程頁快取:不存在的課改用獨立短 TTL 負面快取(上限 256),真課程滿了淘汰最舊;資料庫讀取失敗沿用 10 分鐘內舊快照並記 log;同頁併發以 singleflight 合併;主題頁各課並行讀(最多 3),單課失敗略過。
+- 伺服器加 `ReadHeaderTimeout`/`IdleTimeout` 與 SIGTERM/SIGINT 優雅關閉(不設 `WriteTimeout`,串流不被切斷);沒有英文版的 `/en` 頁回 404;課程頁渲染失敗與沿用舊資料補 log。
+- 語言包重建期間被 clear 不再寫回舊包;發布腳本版本號撞鍵轉 409;草稿列表已發布 hash 改批次查詢。
+- 3 個 3D 列印演員補 `destroy` 清除 document/window 監聽;播放器 `destroy` 清除計時器與 mediaSession 處理器。
+- 課程列表:空清單顯示空狀態(不再是讀取失敗)、標題與 AI 面板、舞台、宣傳片的寫死中文改走翻譯;互動課程載入時顯示載入畫面;補 `invalid_name`、`not_found` 中文鍵。
+
+### 素材
+
+- 示範網頁 `fs1-2a-install`(「安裝說明」,用於 software 1.7-ai)改成官方說明文件的樣子:頂部列、側邊目錄、終端機式指令區、方案卡與付款欄位(假資料);`data-set`/`data-k`/`data-if` 規則不變,腳本選取器照舊。
+- 自動更新粉絲專頁課(profit 1.6-ai)用的素材 `fs26-3a-fb`、`fs26-3a-post` 從 `full-course/site/` 搬到 `fb-autopost/site/`(素材以名稱解析,腳本不用改)。舊版素材 `fs26-3a-post`(已被 `fs26-3a-fb` 取代,沒有腳本使用)一併刪除。
+
+### 文件
+
+- `live/README.md`(clickAt、hotspots、演員總表)、`FLAT-STAGE-DESIGN.md`(§7.9 進場啟動流程)、ai-assistant `INTERFACE.md`、`internal/scriptcheck/README.md`。
+
+### 已知限制
+
+- 腳本檢查只查「有沒有宣告提示」,不查進場時真的圈得到;`launch/0.3` 部分場景進場是否出現呼吸提示尚待用 `entry` 驗證。第三期(editor、browser、claude-desktop 的 `attendTargets`)與第四期(逐課補 `entry`)未做。
+- 審查殘留小項:存草稿的版本撞鍵仍為 500、`known` 淘汰可能擠掉真課程、AI 面板翻譯只在載入時讀一次、主題頁子課讀取無整體逾時。
+
 ## [0.105.1] - 2026-12-22
 
 修正 v0.105.0 被 CI 端對端測試擋下、沒有部署成功:claude-desktop 的 `user` 事件(學員送出的訊息泡泡)在任何情況下都被跳過,課程裡 Claude 對話區看不到學員的提問(`actor.ts` 誤用 `meetCase` 判斷,應為 `isMeetKind`)。會議開著時 `user`/`say` 的分流不變。失敗的測試:`navigation.spec.ts`「靜態演員:互動時影片停止…回答後收起」與「把演員推到主畫面:直接在 Claude 上選指令與按允許」。v0.105.0 沒有部署成功,內容以本版為準。沒有資料庫結構變更。

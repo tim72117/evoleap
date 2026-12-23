@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -201,6 +202,8 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 					if base := lookup(zh); base != nil {
 						w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 						out, err = courses.render(r.Context(), zh, base)
+					} else {
+						err = errNoSuchPage
 					}
 				}
 				if errors.Is(err, errNoSuchPage) {
@@ -208,6 +211,9 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 					return
 				}
 				if err != nil {
+					if !errors.Is(err, errUnavailable) {
+						log.Printf("課程頁 %s 組頁失敗:%v", route, err)
+					}
 					serveUnavailable(w, r)
 					return
 				}

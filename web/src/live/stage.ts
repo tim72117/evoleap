@@ -48,6 +48,7 @@
 //
 // 有狀態的演員(SPEC 2A.5):定義了 init(props)/apply(state, kind, step) 的演員,舞台在 load 時依序推算每一步前後的狀態,
 // render 收到 { events, view: { state, prev, ev } };操作對不上狀態時 apply 丟錯,load 會指出是腳本第幾步。演員退場時清空 state.temp。
+import { messages } from '../i18n/current'
 import { registerStage } from './stageRegistry'
 import { webFontPx } from './webSize'
 import { blockingAt, blockingFor, blockPreroll, checkBlocking, planBlocking, scheduleBlocking, type BlockingSpec, type BlockCue, type Mark } from './blocking'
@@ -396,7 +397,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     bar.dataset.slot = 'rail'
     bar.dataset.expanded = 'false'
     bar.setAttribute('role', 'toolbar')
-    bar.setAttribute('aria-label', '浮動工具')
+    bar.setAttribute('aria-label', messages().player.floatTools)
     bar.setAttribute('aria-orientation', 'vertical')
     // 先藏著,由 renderToolbar 決定顯示(任何路徑讓第一次 render 沒跑到,工具列也不會露出來)
     bar.hidden = true
@@ -409,7 +410,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const open = bar.dataset.expanded !== 'true'
       bar.dataset.expanded = String(open)
       toggle.setAttribute('aria-expanded', String(open))
-      toggle.setAttribute('aria-label', open ? '收合工具列' : '展開工具列')
+      toggle.setAttribute('aria-label', open ? messages().player.toolbarCollapse : messages().player.toolbarExpand)
     })
     $('.st-cam').insertBefore(bar, $('.st-fx'))
     toolBar = bar

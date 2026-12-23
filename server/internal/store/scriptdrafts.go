@@ -125,10 +125,14 @@ func draftInfo(tx *gorm.DB, row scriptDraftRow) (ScriptDraft, error) {
 	if err != nil {
 		return ScriptDraft{}, err
 	}
+	return draftInfoWithHash(row, hash), nil
+}
+
+func draftInfoWithHash(row scriptDraftRow, hash string) ScriptDraft {
 	return ScriptDraft{
 		ScriptID: row.ScriptID, Title: row.Title, Path: row.Path, CourseID: row.CourseID, LessonID: row.LessonID, Bytes: len(row.Content),
 		UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt, New: hash == "", Stale: hash != row.BaseHash,
-	}, nil
+	}
 }
 
 // ScriptDrafts 列出所有草稿,依路徑排序。
@@ -138,13 +142,24 @@ func (s *Store) ScriptDrafts(ctx context.Context) ([]ScriptDraft, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ScriptDraft, 0, len(rows))
+	// 已發布版本的雜湊一次撈完(不要每份草稿查一次)
+	paths := make([]string, 0, len(rows))
 	for _, r := range rows {
-		d, err := draftInfo(db, r)
+		paths = append(paths, r.Path)
+	}
+	hashes := map[string]string{}
+	if len(paths) > 0 {
+		files, err := sb.getFiles(db, fileFilter{Paths: paths})
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, d)
+		for _, f := range files {
+			hashes[f.Path] = contentHash(f.Content)
+		}
+	}
+	out := make([]ScriptDraft, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, draftInfoWithHash(r, hashes[r.Path]))
 	}
 	return out, nil
 }
@@ -237,6 +252,10 @@ func (s *Store) PublishScriptDrafts(ctx context.Context, user string, paths []st
 		return nil
 	})
 	if err != nil {
+		// 同時發布/存草稿撞到版本號唯一鍵:對呼叫端是衝突(409),不是 500
+		if isVersionNumberClash(err) {
+			return nil, fmt.Errorf("%w:同時有人發布,請重試", ErrDraftConflict)
+		}
 		return nil, err
 	}
 	return published, nil
@@ -297,4 +316,10 @@ func (s *Store) DropScriptDraftByID(ctx context.Context, id string) (string, err
 		return "", err
 	}
 	return main, nil
+}
+
+// isVersionNumberClash 判斷是不是撞到 script_versions 的版本號唯一鍵(Postgres 與 SQLite 的訊息不同)
+func isVersionNumberClash(err error) bool {
+	m := err.Error()
+	return strings.Contains(m, "idx_script_versions_number") || strings.Contains(m, "UNIQUE constraint failed: script_versions.")
 }

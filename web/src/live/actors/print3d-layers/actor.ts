@@ -282,9 +282,10 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
       const open = tabs.classList.toggle('is-open')
       tabsToggle.setAttribute('aria-expanded', String(open))
     })
+    const ac = new AbortController()
     document.addEventListener('pointerdown', (e) => {
       if (root.isConnected && e.target instanceof Node && !tabs.contains(e.target)) closeTabs()
-    })
+    }, { signal: ac.signal })
     const dockBtn = document.createElement('button')
     dockBtn.type = 'button'
     dockBtn.setAttribute('aria-expanded', 'true')
@@ -419,6 +420,9 @@ export default defineActor<Kind, Step, Print3dProps, Print3dState, string>({
     })
 
     return {
+      destroy() {
+        ac.abort()
+      },
       render(frame, ms) {
         if (!frame.view) return
         const raw = frame.view.ev

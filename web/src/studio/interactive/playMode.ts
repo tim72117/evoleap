@@ -13,7 +13,7 @@
 // 互動區間來自腳本的場景(areasFromPlans):scenes 裡 interact: true 的場景;沒寫場景的課用大段(segment)當區間。
 // 輸入全部是事件(tick、seek、按鈕…),輸出是新狀態與要執行的動作(effects),所以不用播放器就能測。
 
-export type Area = { from: number; to: number; /** 這個區間裡觸發互動的按鈕選擇器(沒寫 = 任何互動按鈕都算;空陣列 = 沒有按鈕會觸發) */ trigger?: readonly string[] }
+export type Area = { from: number; to: number; /** 這個區間裡觸發互動的按鈕選擇器(沒寫 = 任何互動按鈕都算;空陣列 = 沒有按鈕會觸發) */ trigger?: readonly string[]; /** 場景代號與進場目標(entry.target;legacy = 舊腳本 trigger 遷移) */ id?: string; entry?: { target: readonly string[]; legacy: boolean } }
 export type Mode = 'auto' | 'interact'
 export type Phase = 'auto' | 'waiting' | 'interacting'
 
@@ -220,14 +220,14 @@ export function snapMoved(frozen: boolean, wasFrozen: boolean, snapNow: number |
 
 // ---------- 腳本 → 區間 ----------
 
-export type PlanLike = { scenes?: readonly { from: number; to: number; interact: boolean; trigger?: readonly string[] }[]; starts: readonly number[]; lengths: readonly number[]; segment: readonly string[]; total: number }
+export type PlanLike = { scenes?: readonly { id?: string; from: number; to: number; interact: boolean; trigger?: readonly string[]; entry?: { target: readonly string[]; legacy: boolean } }[]; starts: readonly number[]; lengths: readonly number[]; segment: readonly string[]; total: number }
 
 /**
  * 一個互動環節的區間(絕對時間 = base + 示範內的時間)。
  * 腳本寫了場景(scenes):只有 interact: true 的場景是區間,其他場景只是分段、不停;沒寫場景的課退回用大段(segment,舊章節欄位)當區間
  */
 export function areasFromPlan(plan: PlanLike, base: number): Area[] {
-  if (plan.scenes?.length) return plan.scenes.filter((x) => x.interact).map((x) => ({ from: base + x.from, to: base + x.to, ...(x.trigger ? { trigger: x.trigger } : {}) }))
+  if (plan.scenes?.length) return plan.scenes.filter((x) => x.interact).map((x) => ({ from: base + x.from, to: base + x.to, ...(x.trigger ? { trigger: x.trigger } : {}), ...(x.id ? { id: x.id } : {}), ...(x.entry ? { entry: x.entry } : {}) }))
   const out: Area[] = []
   plan.starts.forEach((start, i) => {
     const end = base + start + plan.lengths[i]

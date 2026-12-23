@@ -10,7 +10,7 @@ package main
 // 英文版只有課程總覽(/en/courses/<課程>):課名有已發布的英文譯文才有;沒有的回中文頁並 noindex(static.go),中文頁也不放 hreflang。
 // 沒翻的個別欄位保留中文(和 ?lang=en 的 API、瀏覽器畫面一致)。譯文只從資料庫讀,讀不到同樣回 503。
 // 只用公開的課程地圖(草稿當成規劃中),和 GET /api/courses/{id}/map 給訪客的內容相同。
-// 每門課的課程地圖在程序內記 courseSEOTTL;過期後讀不到就回 503,不拿舊資料頂替。
+// 每門課的課程地圖在程序內記 courseSEOTTL;過期後讀不到,短期(staleMax)內沿用舊結果並記 log(爬蟲遇到 503 比看到幾分鐘前的資料傷害大,和 openset.go 一致),完全沒有舊結果才回 503。
 
 import (
 	"context"
@@ -25,6 +25,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/tim72117/evoleap/internal/store"
 )
@@ -147,7 +149,8 @@ type courseSnapshot struct {
 	enUnavailable bool
 	m             *store.CourseMap
 	en            *store.CourseMap // nil:沒有英文版
-	at            time.Time
+	at            time.Time        // 快取判斷用(沿用舊結果時會往後挪,讓短時間內不再重讀)
+	born          time.Time        // 實際讀到資料的時間,沿用舊結果的期限從這算
 }
 
 type renderedPage struct {
@@ -174,6 +177,8 @@ type courseSEO struct {
 	// known:讀過資料庫的課程 id → 資料庫有沒有這門課(不過期;資料庫讀不到時,轉址表的舊網址靠它判斷要不要等資料庫,見 knownLesson)
 	known    map[string]bool
 	courses  map[string]*courseSnapshot
+	negative map[string]*courseSnapshot // 資料庫沒有的課/主題(負面結果),上限與期限都比 courses 小
+	flight   singleflight.Group         // 同一個 key 的資料庫讀取只做一次
 	rendered map[string]renderedPage
 }
 
@@ -296,45 +301,111 @@ func (c *courseSEO) lessonShell(p string) *page {
 	return nil
 }
 
-// maxSnapshots 是程序內最多記幾份讀資料庫的結果:網址可以是任何字串,不存在的課也會記(負面結果),不設上限會被亂掃網址撐大記憶體
-const maxSnapshots = 512
+const (
+	// maxSnapshots 是程序內最多記幾份讀資料庫的結果:網址可以是任何字串,不設上限會被亂掃網址撐大記憶體
+	maxSnapshots = 512
+	// 不存在的課(負面結果)另外記:上限小、期限短,滿了淘汰最舊的,亂掃網址佔不到真課程的位置
+	maxNegative = 256
+	negativeTTL = 10 * time.Second
+	// staleMax:快取過期後資料庫讀失敗時,最多沿用多久以前讀到的結果(SEO 上回 503 對爬蟲傷害比短暫的舊資料大)
+	staleMax = 10 * time.Minute
+	// staleRetry:沿用舊結果後,這段時間內不再打資料庫
+	staleRetry = 10 * time.Second
+	// 主題頁讀各課時最多同時幾條(資料庫連線池很小)
+	topicFanout = 3
+)
+
+// cached 回傳 key 還新鮮的快取(fresh),或過期但還能在讀取失敗時沿用的舊結果(stale)
+func (c *courseSEO) cached(key string) (fresh, stale *courseSnapshot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := c.now()
+	if n := c.negative[key]; n != nil && now.Sub(n.at) < negativeTTL {
+		return n, nil
+	}
+	s := c.courses[key]
+	switch {
+	case s == nil:
+	case now.Sub(s.at) < c.ttl:
+		return s, nil
+	case now.Sub(s.born) < staleMax:
+		return nil, s
+	}
+	return nil, nil
+}
+
+// load1 讀一份快取:新鮮的直接用;否則讀資料庫(同一個 key 同時只讀一次),失敗時沿用還不太舊的舊結果,都沒有才回 errUnavailable。
+// 讀取用獨立的逾時,不受第一個請求取消的影響。
+func (c *courseSEO) load1(key string, read func(ctx context.Context) (*courseSnapshot, error)) (*courseSnapshot, error) {
+	if fresh, _ := c.cached(key); fresh != nil {
+		return fresh, nil
+	}
+	v, err, _ := c.flight.Do(key, func() (any, error) {
+		// 等鎖期間別人可能已經讀好
+		fresh, stale := c.cached(key)
+		if fresh != nil {
+			return fresh, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), courseLoadTimeout)
+		defer cancel()
+		snap, err := read(ctx)
+		if err == nil {
+			c.remember(key, snap)
+			return snap, nil
+		}
+		if stale != nil {
+			log.Printf("讀取 %s 失敗,沿用 %s 前的舊結果:%v", key, c.now().Sub(stale.born).Round(time.Second), err)
+			cp := *stale
+			cp.at = c.now().Add(staleRetry - c.ttl)
+			c.remember(key, &cp)
+			return &cp, nil
+		}
+		return nil, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*courseSnapshot), nil
+}
 
 func (c *courseSEO) snapshot(ctx context.Context, id string) (*courseSnapshot, error) {
-	c.mu.Lock()
-	snap := c.courses[id]
-	c.mu.Unlock()
-	if snap != nil && c.now().Sub(snap.at) < c.ttl {
-		return snap, nil
-	}
 	if c.load == nil {
 		return nil, errUnavailable
 	}
-	// 查詢時不握著鎖,資料庫慢時不讓其他頁面排隊
-	ctx, cancel := context.WithTimeout(ctx, courseLoadTimeout)
-	defer cancel()
-	m, en, err := c.load(ctx, id)
-	fresh := &courseSnapshot{at: c.now()}
-	switch {
-	case err == nil:
-		fresh.m, fresh.en = &m, en
-	case errors.Is(err, store.ErrEnglishUnavailable):
-		// 譯文讀不到不影響中文頁;這段快取期間不放英文版連結,英文頁回 503
-		log.Printf("讀取課程 %s:%v", id, err)
-		fresh.m, fresh.enUnavailable = &m, true
-	case !errors.Is(err, store.ErrCourseNotFound):
-		log.Printf("讀取課程 %s 失敗:%v", id, err)
-		return nil, errUnavailable
-	}
-	c.remember(id, fresh)
+	return c.load1("c:"+id, func(ctx context.Context) (*courseSnapshot, error) {
+		m, en, err := c.load(ctx, id)
+		fresh := &courseSnapshot{at: c.now()}
+		fresh.born = fresh.at
+		switch {
+		case err == nil:
+			fresh.m, fresh.en = &m, en
+		case errors.Is(err, store.ErrEnglishUnavailable):
+			// 譯文讀不到不影響中文頁;這段快取期間不放英文版連結,英文頁回 503
+			log.Printf("讀取課程 %s:%v", id, err)
+			fresh.m, fresh.enUnavailable = &m, true
+		case !errors.Is(err, store.ErrCourseNotFound):
+			log.Printf("讀取課程 %s 失敗:%v", id, err)
+			return nil, errUnavailable
+		}
+		c.markKnown(id, fresh.m != nil)
+		return fresh, nil
+	})
+}
+
+// markKnown 記下課程 id 資料庫有沒有;上限滿了先丟掉任意一筆(只是判斷要不要等資料庫的提示)
+func (c *courseSEO) markKnown(id string, exists bool) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.known == nil {
 		c.known = map[string]bool{}
 	}
-	if _, ok := c.known[id]; ok || len(c.known) < maxSnapshots {
-		c.known[id] = fresh.m != nil
+	if _, ok := c.known[id]; !ok && len(c.known) >= maxSnapshots {
+		for k := range c.known {
+			delete(c.known, k)
+			break
+		}
 	}
-	c.mu.Unlock()
-	return fresh, nil
+	c.known[id] = exists
 }
 
 // knownLesson 回報 p 是不是單課網址,而且這門課讀過資料庫、確定存在。資料庫讀不到時,轉址表的舊網址只有這種才要等資料庫(回 503);
@@ -349,72 +420,135 @@ func (c *courseSEO) knownLesson(p string) bool {
 	return c.known[e.Course]
 }
 
-// remember 記下讀到的結果;超過上限先丟掉過期的,還是滿的就這次不記(下次再讀資料庫)
+// remember 記下讀到的結果。負面結果(沒有這門課/主題)進獨立的小表,滿了淘汰最舊;
+// 一般結果滿了先丟掉太舊(連沿用都不行)的,還是滿的淘汰最舊的
 func (c *courseSEO) remember(key string, snap *courseSnapshot) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.negative == nil {
+		c.negative = map[string]*courseSnapshot{}
+	}
+	negative := snap.m == nil && snap.topic == nil
+	if negative {
+		delete(c.courses, key)
+		if _, ok := c.negative[key]; !ok && len(c.negative) >= maxNegative {
+			evictOldest(c.negative)
+		}
+		c.negative[key] = snap
+		return
+	}
+	delete(c.negative, key)
 	if _, ok := c.courses[key]; !ok && len(c.courses) >= maxSnapshots {
 		for k, v := range c.courses {
-			if c.now().Sub(v.at) >= c.ttl {
+			if c.now().Sub(v.born) >= staleMax {
 				delete(c.courses, k)
 			}
 		}
 		if len(c.courses) >= maxSnapshots {
-			return
+			evictOldest(c.courses)
 		}
 	}
 	c.courses[key] = snap
 }
 
+func evictOldest(m map[string]*courseSnapshot) {
+	var oldest string
+	var at time.Time
+	for k, v := range m {
+		if oldest == "" || v.at.Before(at) {
+			oldest, at = k, v.at
+		}
+	}
+	delete(m, oldest)
+}
+
 // pageSnapshot 是主題頁要用的資料(主題與它底下各課的課名),一頁記一份;最舊的來源過期就整份重讀
 func (c *courseSEO) pageSnapshot(ctx context.Context, e courseEntry) (*courseSnapshot, error) {
-	key := "page:" + e.Path
-	c.mu.Lock()
-	snap := c.courses[key]
-	c.mu.Unlock()
-	if snap != nil && c.now().Sub(snap.at) < c.ttl {
-		return snap, nil
-	}
-	fresh := &courseSnapshot{at: c.now(), descs: map[string]string{}}
 	if c.loadTopic == nil {
 		return nil, errUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, courseLoadTimeout)
-	defer cancel()
-	t, err := c.loadTopic(ctx, e.Topic)
-	switch {
-	case err == nil:
-		// 未發佈的主題當成沒有這一頁(404,不透露標題與描述);主題的網址不是這個(例如主題頁就是課程總覽)也沒有這一頁
-		if !t.Draft && (t.Path == "" || t.Path == e.Path) {
-			fresh.topic = &t
-		}
-	case !errors.Is(err, store.ErrTopicNotFound):
-		log.Printf("讀取主題 %s 失敗:%v", e.Topic, err)
-		return nil, errUnavailable
-	}
-	if fresh.topic != nil && c.loadTopicCourses != nil {
-		if fresh.courses, err = c.loadTopicCourses(ctx, t.ID); err != nil {
-			log.Printf("讀取主題 %s 的課失敗:%v", e.Topic, err)
+	return c.load1("page:"+e.Path, func(rctx context.Context) (*courseSnapshot, error) {
+		fresh := &courseSnapshot{at: c.now(), descs: map[string]string{}}
+		fresh.born = fresh.at
+		t, err := c.loadTopic(rctx, e.Topic)
+		switch {
+		case err == nil:
+			// 未發佈的主題當成沒有這一頁(404,不透露標題與描述);主題的網址不是這個(例如主題頁就是課程總覽)也沒有這一頁
+			if !t.Draft && (t.Path == "" || t.Path == e.Path) {
+				fresh.topic = &t
+			}
+		case !errors.Is(err, store.ErrTopicNotFound):
+			log.Printf("讀取主題 %s 失敗:%v", e.Topic, err)
 			return nil, errUnavailable
 		}
-		// 沒有自己的總覽頁的課(例如中階課):課程資訊併進主題頁的結構化資料,描述讀課程地圖
-		for _, lc := range fresh.courses {
-			if lc.Overview != nil && !*lc.Overview {
-				s, err := c.snapshot(ctx, lc.ID)
-				if err != nil {
-					return nil, err
-				}
-				if s.at.Before(fresh.at) {
-					fresh.at = s.at
-				}
-				if s.m != nil {
-					fresh.descs[lc.ID] = firstNonEmpty(s.m.Description, s.m.Summary)
-				}
+		if fresh.topic != nil && c.loadTopicCourses != nil {
+			if fresh.courses, err = c.loadTopicCourses(rctx, t.ID); err != nil {
+				log.Printf("讀取主題 %s 的課失敗:%v", e.Topic, err)
+				return nil, errUnavailable
 			}
+			c.fillDescs(fresh)
+		}
+		return fresh, nil
+	})
+}
+
+// fillDescs 讀沒有自己總覽頁的課(例如中階課)的課程地圖,描述併進主題頁的結構化資料。
+// 各課並行讀(同時 topicFanout 條)、各自獨立逾時;讀不到的課略過並記 log,不拖垮整頁,
+// 這時整份只快取很短的時間,盡快重讀。
+func (c *courseSEO) fillDescs(fresh *courseSnapshot) {
+	type result struct {
+		id   string
+		desc string
+		at   time.Time
+		ok   bool
+	}
+	var ids []string
+	for _, lc := range fresh.courses {
+		if lc.Overview != nil && !*lc.Overview {
+			ids = append(ids, lc.ID)
 		}
 	}
-	c.remember(key, fresh)
-	return fresh, nil
+	results := make([]result, len(ids))
+	sem := make(chan struct{}, topicFanout)
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			s, err := c.snapshot(context.Background(), id)
+			if err != nil {
+				log.Printf("主題頁略過課程 %s:%v", id, err)
+				return
+			}
+			r := result{id: id, at: s.at, ok: true}
+			if s.m != nil {
+				r.desc = firstNonEmpty(s.m.Description, s.m.Summary)
+			}
+			results[i] = r
+		}()
+	}
+	wg.Wait()
+	failed := false
+	for _, r := range results {
+		if !r.ok {
+			failed = true
+			continue
+		}
+		if r.at.Before(fresh.at) {
+			fresh.at = r.at
+		}
+		if r.desc != "" {
+			fresh.descs[r.id] = r.desc
+		}
+	}
+	if failed {
+		// 有課略過:只快取一小段時間
+		if short := c.now().Add(staleRetry - c.ttl); short.Before(fresh.at) {
+			fresh.at = short
+		}
+	}
 }
 
 // composePage 組出主題頁的 SEO 資料;資料庫沒有這個主題時回 false。

@@ -23,6 +23,17 @@ export const player = {
   stopGo: '完成了，繼續',
   /** 章節名稱:學員回答後插進時間軸的段落(腳本裡的名稱固定是「你的回答」) */
   chapterName: (label: string) => label,
+  // ---------- AI 對話框與浮動工具列(live/aiDock.ts、live/stage.ts) ----------
+  aiMenuLabel: '要對 AI 說的話',
+  aiPlaceholder: '點一下，選要對 AI 說的話',
+  aiBusy: 'AI 還在處理上一件事，等它做完再選。',
+  aiEmpty: '現在沒有要問 AI 的事，先看看畫面。',
+  floatTools: '浮動工具',
+  toolbarCollapse: '收合工具列',
+  toolbarExpand: '展開工具列',
+  // ---------- 宣傳影片(record/PromoPlayer.tsx) ----------
+  promoTitle: '宣傳影片',
+  promoFailed: (msg: string) => `無法播放：${msg}`,
 
 
   // ---------- 互動版上課頁(studio/interactive/InteractiveScenePage.tsx 等) ----------

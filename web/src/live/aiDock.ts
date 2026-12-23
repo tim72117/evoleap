@@ -4,6 +4,7 @@
 // 演員只負責:給選項(ask)、選了之後做什麼(onAsk)。開關、選單、回覆計時、事件、收合延遲都在這裡。
 // 頁面(InteractiveScenePage)靠 `.ai-dock` 判斷有沒有對話框,用 window 事件開關與同步狀態:
 //   'course-ai-toggle'(頁面 → 對話框,切換開關)、'course-ai-state'(對話框 → 頁面,detail 是 open)。
+import { messages } from '../i18n/current'
 import './aiDock.css'
 
 export type AiAsk = { id: string; say: string }
@@ -39,7 +40,7 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   el.className = 'ai-dock'
   el.dataset.open = 'false'
   el.dataset.menu = 'false'
-  el.innerHTML = `<div class="ai-menu" role="menu" aria-label="要對 AI 說的話"></div>
+  el.innerHTML = `<div class="ai-menu" role="menu"></div>
     <div class="ai-pill">
       <span class="ai-mark">${opts.icon}</span>
       <button type="button" class="ai-field" aria-haspopup="menu" aria-expanded="false"></button>
@@ -47,7 +48,8 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   host.append(el)
   const field = el.querySelector<HTMLButtonElement>('.ai-field')!
   const menu = el.querySelector<HTMLElement>('.ai-menu')!
-  const placeholder = opts.placeholder ?? '點一下，選要對 AI 說的話'
+  menu.setAttribute('aria-label', messages().player.aiMenuLabel)
+  const placeholder = opts.placeholder ?? messages().player.aiPlaceholder
   field.textContent = placeholder
   let replyTimer = 0
   let busy = false
@@ -60,7 +62,7 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
   let opener: HTMLElement | null = null
   /** 中止過幾次:中止後,先前排好的動作都不再做 */
   let epoch = 0
-  const BUSY_TEXT = 'AI 還在處理上一件事，等它做完再選。'
+  const BUSY_TEXT = messages().player.aiBusy
   const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
   const setMenu = (open: boolean): void => {
@@ -88,7 +90,7 @@ export function mountAiDock(host: HTMLElement, opts: Opts): HTMLElement {
     if (!list.length) {
       menu.className = 'ai-menu ai-reply'
       menu.setAttribute('role', 'status')
-      menu.textContent = opts.emptyText ?? '現在沒有要問 AI 的事，先看看畫面。'
+      menu.textContent = opts.emptyText ?? messages().player.aiEmpty
       return setMenu(true)
     }
     menu.innerHTML = list.map((a) => `<button type="button" role="menuitem" data-ask="${esc(a.id)}">${esc(a.say)}</button>`).join('')

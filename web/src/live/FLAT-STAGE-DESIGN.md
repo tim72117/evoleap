@@ -48,20 +48,20 @@
 | 上方進度條 | 無 | `.phased .staticLayer {top: var(--phase-bottom,100px); padding-top:4px}`(`:1524-1530`) | `.phased .box {top:…}`(`:1523`);舞台縮放後 webSize 的 `floorY` 不知道進度條,兩套各自讓 | `.phased.phoneBare.staticOn .staticLayer.withRail {top:…}`(`:1525`) |
 | 下方控制列 | 外殼畫在畫面下緣,鏡頭目標下緣最多 68%(README `2.1`) | `bottom: max(var(--vp-inset-bottom), 104px)`(`:402-404`) | `--bar-zone: 72px`;`.vp-float` 控制列(`shell.css:229-245`) | `--bar-zone: calc(60px + env(safe-area-inset-bottom))`、`--vp-inset-bottom`(`:838-846`) |
 | 字幕 | `.vp-caption`(`shell.css:220-227,258-266`) | 互動時字幕固定 `bottom:66px !important`(`:405-409`) | 同 R1 | `--vp-inset-bottom` 避開播放條 |
-| 左右工具欄 | 無 | `.staticRail` 絕對定位 left 8px、72px 寬;寬度預留常數 `RAIL_SPACE=84`、`RAIL_STACK_BELOW=700`(`StaticActor.tsx:35-36`、`InteractiveScenePage.module.css:464-473,514-532`);ai-float 時 `.staticLayer` 左右 padding 清 0(`:412`) | ai-float 的 `.af-bar` 右緣 `right:max(0.4em, env(safe-area-inset-right))`(`ai-float/actor.css:29`) | 同左,窄時按鈕列改橫排於卡片上方(`@container max-width:700px`) |
-| 窄畫面抽屜 | — | ai-float 面板 `@container (max-width:640px)` 變底部抽屜、高 82%(`ai-float/actor.css:61-64`);env-tabs 同(`env-tabs/actor.css:53-55`) | 同 | 同 |
+| 左右工具欄 | 無 | `.staticRail` 絕對定位 left 8px、72px 寬;寬度預留常數 `RAIL_SPACE=84`、`RAIL_STACK_BELOW=700`(`StaticActor.tsx:35-36`、`InteractiveScenePage.module.css:464-473,514-532`);ai-float 時 `.staticLayer` 左右 padding 清 0(`:412`) | ai-float 的 `.af-bar` 右緣 `right:max(0.4em, env(safe-area-inset-right))`((已移除)`ai-float/actor.css:29`) | 同左,窄時按鈕列改橫排於卡片上方(`@container max-width:700px`) |
+| 窄畫面抽屜 | — | ai-float 面板 `@container (max-width:640px)` 變底部抽屜、高 82%((已移除)`ai-float/actor.css:61-64`);env-tabs 同(`env-tabs/actor.css:53-55`) | 同 | 同 |
 | `safe-area-inset-*` | `shell.css:29-30,245` 只有全螢幕時用 | 頁面只有底部的 `.modes`、`.bareBar`、`.momentPop`、`.resumeAt` 用(`:841,846,928-929,1045-1046,1264-1272,1500,1514`);**`.staticLayer` 本身沒有用 `env()`** | `webSize.ts:25` 用探針量 `safe-area-inset-top` | 見左 |
-| `--af-reserve`(工具欄佔的寬) | — | `ai-float/actor.ts:272-281` 量 `bar.offsetWidth+14` 與 `document.documentElement.clientWidth`,寫成 `max(1em, calc(Npx + env(safe-area-inset-right)))`;`ai-float/actor.css:20-23,45,51,62-63`、`env-tabs/actor.css:53,55`、`then-now/actor.css:276-278` 讀它 | 同 | 同 |
+| `--af-reserve`(工具欄佔的寬) | — | `ai-float/actor.ts:272-281` 量 `bar.offsetWidth+14` 與 `document.documentElement.clientWidth`,寫成 `max(1em, calc(Npx + env(safe-area-inset-right)))`;(已移除)`ai-float/actor.css:20-23,45,51,62-63`、`env-tabs/actor.css:53,55`、`then-now/actor.css:276-278` 讀它 | 同 | 同 |
 
 ### 1.5 不一致與已知問題(給設計用的證據)
 
-1. **窄畫面門檻不統一**:600(`InteractiveScenePage.module.css:1026,1136,1163…`)、640(ai-float container query `ai-float/actor.css:60`、`:600` 在 css:600)、700(`RAIL_STACK_BELOW` `StaticActor.tsx:36`、`.modes` `css:1518`)、820(`useMedia('(max-width: 820px)')` `InteractiveScenePage.tsx:129`、css:54,838)、500 高(`phoneLandscape` `:131`)、播放器 compact 560(`shell.ts:283`)。
+1. **窄畫面門檻不統一**:600(`InteractiveScenePage.module.css:1026,1136,1163…`)、640(ai-float container query (已移除)`ai-float/actor.css:60`、`:600` 在 css:600)、700(`RAIL_STACK_BELOW` `StaticActor.tsx:36`、`.modes` `css:1518`)、820(`useMedia('(max-width: 820px)')` `InteractiveScenePage.tsx:129`、css:54,838)、500 高(`phoneLandscape` `:131`)、播放器 compact 560(`shell.ts:283`)。
 2. **演員自己量視窗**(違反「演員拿安全區矩形」):`browser/actor.ts:559`(`Math.min(window.innerWidth, window.innerHeight) < 600` 決定畫成手機)、`claude-desktop/actor.ts:621-624`(同樣 600 與 `innerWidth >= 900`)、`ai-float/actor.ts:276`(`documentElement.clientWidth`)、`webSize.ts:11`(`webFontPx` 用 `innerWidth`)。
 3. **標題列/進度條的讓位有兩套**:R4 用 `webSize` 量返回鈕(`webSize.ts:33-37`),R3 用 CSS 固定 60px/`--phase-bottom`(`css:386,1524`);R4 的 PhaseBar 讓位只靠 `.phased .box {top}`,與 `webSize` 的 `paddingTop` 疊加。
 4. **字級兩套**:R3 `--actor-font:16px`、`--u: clamp(9px,2.3cqw,18px)`(`css:439-444`);R4 `fontSize = min(webFontPx,16)/scale`(`webSize.ts:49`);旁邊的卡片 `--u:11px`(`css:594-597`)。
 5. **R3 內仍有縮放**:`fixedSize`(3D 列印等)與 `matchVideo`+`selfPress` 的 `zoomed` 在 R3 內用 `transform: scale`(`StaticActor.tsx:962-1015`),所以「疊層=不縮放」並不完全成立。
 6. **最大寬度**:R3 用腳本 `place.w`(如 window 1728、left 1100、right 620)當 `maxWidth`(`StaticActor.tsx:937-941`),跟影片版面綁在一起;`asPage` 時另用 `PAGE_WIDTH=640` 與 `matchVideoWidth`(`:33,951-961`)。
-7. **ISS-37 全文本機讀不到**(omixor-local 連線失敗),僅能以 software 1.2 的修法 commit `43b2814`(v0.91.0)的改動推斷:`StaticActor.tsx` 新增 `watchRef`(互動模式中照腳本播的段落,`cue.watch`)、`ai-float` `props.toolbar:'used'`、`.af-bar[hidden]{display:none}`(`ai-float/actor.css` 末行)、`.et-views[hidden]{display:none}`(`env-tabs/actor.css`)、`PhaseBar` 寬度 520→880、手機草稿切換時標題讓位(`InteractiveScenePage.module.css:1060-1063`)。**需要使用者確認 ISS-37 原文,才能逐條對照本設計是否涵蓋。**
+7. **ISS-37 全文本機讀不到**(omixor-local 連線失敗),僅能以 software 1.2 的修法 commit `43b2814`(v0.91.0)的改動推斷:`StaticActor.tsx` 新增 `watchRef`(互動模式中照腳本播的段落,`cue.watch`)、`ai-float` `props.toolbar:'used'`、`.af-bar[hidden]{display:none}`((已移除)`ai-float/actor.css` 末行)、`.et-views[hidden]{display:none}`(`env-tabs/actor.css`)、`PhaseBar` 寬度 520→880、手機草稿切換時標題讓位(`InteractiveScenePage.module.css:1060-1063`)。**需要使用者確認 ISS-37 原文,才能逐條對照本設計是否涵蓋。**
 
 ---
 
@@ -122,7 +122,7 @@ A 層 10 份(課號請以 `FLAT-STAGE-SCRIPTS.md` §2 為準):如何獲利 1.12-
 | `--fs-narrow` | 窄畫面旗標(見 3.4) | 取代散落的 600/640/700/820 |
 
 演員取得安全區的方式(擇一或並用,演員**不得**用 `window.*`):
-- **CSS**:`container-type: size` 讓演員 CSS 直接用 `@container fs (max-width: …)`、`cqw/cqh`。目前 `.staticLayer` 已有 `container-type: inline-size`(`css:435-437`),ai-float 與 env-tabs 已經在用 container query(`ai-float/actor.css:60,66`),所以是自然延伸。
+- **CSS**:`container-type: size` 讓演員 CSS 直接用 `@container fs (max-width: …)`、`cqw/cqh`。目前 `.staticLayer` 已有 `container-type: inline-size`(`css:435-437`),ai-float 與 env-tabs 已經在用 container query((已移除)`ai-float/actor.css:60,66`),所以是自然延伸。
 - **JS**:`ctx`/mount 參數新增 `safe: { w, h, narrow, phone }`(從 `.fs-safe` 的 `ResizeObserver` 取),`browser`、`claude-desktop` 用它取代 `window.innerWidth`(`browser/actor.ts:559`、`claude-desktop/actor.ts:621-624`)。
 
 ### 3.3 腳本宣告(新增頂層欄位,向下相容)
@@ -152,7 +152,7 @@ A 層 10 份(課號請以 `FLAT-STAGE-SCRIPTS.md` §2 為準):如何獲利 1.12-
 
 | 語意 | 條件(以 **安全區容器**量,不是視窗) | 行為 |
 |---|---|---|
-| `narrow` | 安全區寬 < 640px | 左側按鈕列改橫排於上方(現 `@container max-width:700px`,`css:514`);ai-float/env-tabs 面板變底部抽屜(現 `ai-float/actor.css:60-64`);`--fs-max-w` 失效改滿寬;演員 `--u` 用 `cqw` 縮 |
+| `narrow` | 安全區寬 < 640px | 左側按鈕列改橫排於上方(現 `@container max-width:700px`,`css:514`);ai-float/env-tabs 面板變底部抽屜(現 (已移除)`ai-float/actor.css:60-64`);`--fs-max-w` 失效改滿寬;演員 `--u` 用 `cqw` 縮 |
 | `phone` | `narrow` 且(觸控或短邊 < 600) | 底部固定工具列(現 `.bareBar`,`css:1271`)並保留 `--fs-bottom = --tool-h`;標題列單行省略;PhaseBar 改為上方一排(現 `.phoneBare.staticOn .staticLayer.withRail` 的處理) |
 
 - `env(safe-area-inset-*)` 一律只在 `.fs-root` 的四個保留值裡出現一次(`max(基本值, env(...))`),頁面其他元素與演員不再自己寫 `env()`(現在散在 `css:841,846,928,1045,1264,1272,1500,1514` 與 `ai-float/actor.ts:278,281`)。
@@ -258,7 +258,7 @@ script.stage === 'scaled' → false
 2. **畫面鎖住**:互動模式快進/`watch` 段落(`StaticActor.tsx` 的 `watchRef`/`ffRef`,43b2814 新增)會 `shell.pause()/seek()`;flat 的外殼若蓋住 `.vp-ui`(`css:391-394` 靠 z-index:1 疊在靜態層上)或把 `pointer-events` 設錯,學員會被鎖在無法操作的狀態。`.staticLayer{pointer-events:none}`(`css:387`)、`.staticRoot[data-self]{pointer-events:auto}`(`:459-461`)這組規則要原封搬入新版。
 3. **ISS-37**:原文讀不到(見 §1.5-7),已知的修法(`watch`、`toolbar:'used'`、`[hidden]` 修正、PhaseBar 寬度、手機草稿切換標題讓位)必須在 flat 下仍成立;尤其 `.af-bar[hidden]{display:none}` 與 `.et-views[hidden]`(43b2814)是「隱藏後仍佔位」類問題,安全區若用 JS 量工具欄寬,隱藏時必須回報 0,否則 `--fs-right` 會殘留。
 4. **演員量測遷移期**:演員仍有 `window.*`(§1.5-2)時,安全區與視窗不一致(例如抽屜開著時 `innerWidth` 不變)會讓手機判斷錯;需要逐演員改,期間用別名與 `ctx.safe` 並存。
-5. **`container-type: size` 的副作用**:size containment 讓元素不再被內容撐開,`.fs-safe` 必須有明確寬高(由 inset 決定,可行),但 `then-now`、`ai-float`(`.af-wrap` 已是 `container-type:size`,`ai-float/actor.css:13`)巢狀 container 命名要避免與 `fs` 衝突;`.staticLayer` 現在是 `inline-size`(`css:435`)——改 `size` 後 `@container (max-width)` 查詢行為相同,但高度查詢是新增能力,需檢查 `ai-float/actor.css:66` 的 `@container (max-height: 500px)` 會改以哪個容器為準。
+5. **`container-type: size` 的副作用**:size containment 讓元素不再被內容撐開,`.fs-safe` 必須有明確寬高(由 inset 決定,可行),但 `then-now`、`ai-float`(`.af-wrap` 已是 `container-type:size`,(已移除)`ai-float/actor.css:13`)巢狀 container 命名要避免與 `fs` 衝突;`.staticLayer` 現在是 `inline-size`(`css:435`)——改 `size` 後 `@container (max-width)` 查詢行為相同,但高度查詢是新增能力,需檢查 (已移除)`ai-float/actor.css:66` 的 `@container (max-height: 500px)` 會改以哪個容器為準。
 6. **字級在大螢幕過大/過小**:R3 的 `--u: clamp(9px, 2.3cqw, 18px)`(`css:441`)與 R4 的 16px 上限是不同行為;統一後某些課的字級會變(需決定基準,§6-3)。
 7. **R4(allLive)課改成 flat 後,版面座標不再是 1920x1080**:`look:'card'` 演員內若有以 px 寫死、仰賴縮放補償的尺寸(`webSize.ts:49` 的 `/ scale`)會變成實際 px,視覺上可能比現在大或小;需逐演員檢查(不在本次視覺檢查範圍)。
 8. **影片版不受影響的保證**:`shell.ts` 的 `fit()`、`.vp-canvas`、`stage.css` 全不動;風險在 `webSize.ts` 與 `freePress.ts` 的共用——要以 `stage==='flat'` 守門,不能在舊路徑改行為。
@@ -439,3 +439,7 @@ script.stage === 'scaled' → false
 工具演員(有 `cast.tool` 按鈕)排在 `base` 版位時,工具列按鈕變綠色、不可關閉(提示「目前是主畫面,無法關閉」),不參加面板互斥;離開 base 後照一般工具開關。
 
 `layout.place` 讓演員出現或消失時淡入/淡出 300ms(`fade.ts`,跟著時間軸;`prefers-reduced-motion` 時直接切換;淡出中不收點擊)。`show`／`hide` 步驟與 AI 面板開合本來就有動畫。
+
+### 7.9 場景進場啟動流程 `entry`(2026-12-23,P1)
+
+互動場景的 `scenes[].entry = { flow, target }`:`flow`(= 舊 `initial`,另有 `show`/`focus` 舞台動詞)每次進場走 `sceneScreen` 重跑;`target`(`<演員>:<目標>` / `css:<選擇器>` / 陣列)是提示呼吸的唯一目標(非 legacy 不退回共用 TARGETS)。舊場景載入時由 `normalizeEntry` 自動轉換(initial→flow、trigger→css 目標、legacy)。目標逾時(1.5s)找不到:舞台根 `data-entry="missing"` + `entry-target-missing` 事件,草稿頁橫幅、學員頁退回舊行為。演員用 interface-spec 的 `attendTargets` 宣告目標與前置狀態(`needs`),目前 ai-assistant 已實作 `ask:<id>`。細節見 README「場景進場啟動流程」。

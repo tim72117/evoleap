@@ -22,6 +22,15 @@ export const player: Messages['player'] = {
   stopBack: 'Watch this part again',
   stopGo: "Done, let's continue",
   chapterName: (label) => CHAPTERS[label] ?? label,
+  aiMenuLabel: 'What to say to the AI',
+  aiPlaceholder: 'Tap to choose what to say to the AI',
+  aiBusy: 'The AI is still working on the last request. Wait until it finishes.',
+  aiEmpty: 'There is nothing to ask the AI right now. Take a look at the screen first.',
+  floatTools: 'Floating tools',
+  toolbarCollapse: 'Collapse toolbar',
+  toolbarExpand: 'Expand toolbar',
+  promoTitle: 'Promo video',
+  promoFailed: (msg) => `Unable to play: ${msg}`,
 
   scene: {
     resume: 'Leave interaction',

@@ -67,11 +67,12 @@ export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: s
     if (typeof on !== 'string' || (on !== actor && !withIds.includes(on))) throw new Error(`「on」寫的演員「${String(on)}」不是 stage.focus「${actor}」也不在 stage.with(${withIds.join('、') || '沒有'})裡`)
     return on
   }
-  for (const sc of scenes) for (const a of [sc.initial ?? []].flat()) {
+  for (const sc of scenes) for (const a of [sc.entry?.flow ?? sc.initial ?? []].flat()) {
     const { at: _at, ...step } = a as Record<string, unknown>
-    if ('layout' in step || 'spotlight' in step) continue
+    // layout / spotlight / show / focus 是舞台層的動詞,不是演員的動作
+    if ('layout' in step || 'spotlight' in step || 'show' in step || 'hide' in step || 'focus' in step) continue
     const who = ownerOf(step)
-    if (!defOf(who)?.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 initial ${JSON.stringify(step)}:「${who}」沒有這個動作`)
+    if (!defOf(who)?.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 ${sc.entry ? 'entry.flow' : 'initial'} ${JSON.stringify(step)}:「${who}」沒有這個動作`)
   }
   // keep:動作接在學員做過的狀態上,做不到就跳過,這裡只檢查演員會不會這個動作;每位演員各自一份狀態
   const states: Record<string, unknown> = {}

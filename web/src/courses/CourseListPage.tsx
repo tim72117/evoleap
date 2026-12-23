@@ -239,7 +239,7 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
   })
   // 每門課的地圖陸續回來:全部讀完(或等夠久、之前畫過)才換掉佔位畫面
   if (!visible) return <CardGridSkeleton />
-  if (cards.length === 0) return <LessonListStatus state="error" />
+  if (cards.length === 0) return <LessonListStatus state="empty" />
   // 課程主題(側欄):照課程清單列,不看卡片到了沒(還在讀的課之後補上,側欄不會消失再出現)
   const topics = sidebarTopics(courses, skipped, UNASSIGNED)
   const inTopic = topic ? cards.filter((c) => c.topicId === topic) : cards
@@ -297,7 +297,7 @@ export function CourseListPage() {
   return (
     <SiteLayout title={pathname === COURSE_LIST.path ? undefined : t.courses.list.seoTitle} wide>
       <div className={styles.container}>
-        <h1 className={styles.srOnly}>{COURSE_LIST.name}</h1>
+        <h1 className={styles.srOnly}>{t.courses.list.heading}</h1>
         {list.status === 'loading' ? (
           <CardGridSkeleton />
         ) : list.status === 'error' ? (

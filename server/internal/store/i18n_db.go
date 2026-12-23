@@ -518,6 +518,7 @@ type cachedPack struct {
 type i18nCache struct {
 	mu    sync.Mutex
 	packs map[string]cachedPack
+	gen   uint64 // clear 一次加一;重建期間被 clear 過的結果不寫回(避免舊譯文蓋掉新的)
 }
 
 func (c *i18nCache) get(lang string) (*LangPack, bool) {
@@ -530,9 +531,19 @@ func (c *i18nCache) get(lang string) (*LangPack, bool) {
 	return e.pack, true
 }
 
-func (c *i18nCache) put(lang string, p *LangPack) {
+func (c *i18nCache) generation() uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.gen
+}
+
+// put 記下 gen(開始重建時的世代)建出的語言包;之後被 clear 過就不記
+func (c *i18nCache) put(lang string, p *LangPack, gen uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if gen != c.gen {
+		return
+	}
 	if c.packs == nil {
 		c.packs = map[string]cachedPack{}
 	}
@@ -543,6 +554,7 @@ func (c *i18nCache) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.packs = nil
+	c.gen++
 }
 
 // LangPack 回傳這個語言的語言包(已發布的譯文),記憶體快取 30 秒、這個行程寫入譯文時立刻失效(別台實例最多慢 30 秒)。
@@ -555,11 +567,12 @@ func (s *Store) LangPack(ctx context.Context, lang string) (*LangPack, error) {
 	if p, ok := s.i18n.get(lang); ok {
 		return p, nil
 	}
+	gen := s.i18n.generation()
 	p, err := s.buildLangPack(ctx, lang)
 	if err != nil {
 		return nil, err
 	}
-	s.i18n.put(lang, p)
+	s.i18n.put(lang, p, gen)
 	return p, nil
 }
 

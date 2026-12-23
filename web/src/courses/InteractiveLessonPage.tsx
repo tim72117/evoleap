@@ -19,6 +19,7 @@ import { withL02Moments } from '../studio/interactive/l0-0.2'
 import { withL0IntroMoments } from '../studio/interactive/l0-intro'
 import styles from '../studio/interactive/InteractiveScenePage.module.css'
 import { LessonAd } from './LessonAd'
+import { LessonLoading } from './LessonLoading'
 import { clearGuestProgress, memberProgress } from './progress'
 
 // 互動版的單課頁:整個視窗都是舞台,學員直接操作演員(見 InteractiveScenePage)。
@@ -127,7 +128,7 @@ export function InteractiveLessonPage({ course, lesson }: Props) {
   }, [status, memberId])
 
   // 還不知道用哪種互動前先不建立播放器(建好再換會整個重來)
-  if (selfContained === null) return null
+  if (selfContained === null) return <LessonLoading />
 
   return (
     <InteractiveScenePage

@@ -831,7 +831,15 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const focused = loaded?.cast[current?.stage?.focus?.split(':')[0] ?? '']
   /** 這個互動點是 git 練習面板:接上後端的練習場 */
   const linked = !embed && (focused?.actor === 'fc2-git' || focused?.actor === 'devtools') && focused.props?.play ? sandbox : undefined
-  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={actorShell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} autoMode={hasAi && !canHandsFree && pm.mode === 'auto'} gated={hasAi && !canHandsFree} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} attendPaused={hasAi && !canHandsFree && inHands} frozen={hasAi && !canHandsFree && interactOn} snap={(ms) => pmRef.current.snapAt ?? ms} snapKey={pm.snapAt} attendOnly={activeArea(areas, pm)?.trigger} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
+  // 進場目標:目前互動區間的 entry.target(有 entry 的場景提示只圈它);草稿/管理員頁找不到時顯示橫幅、不退回共用目標
+  const adminView = !embed && (params.get('scenes') === '1' || params.get('draft') === '1')
+  const [entryMissing, setEntryMissing] = useState<{ scene: string; targets: string[] } | null>(null)
+  const activeSceneArea = activeArea(areas, pm)
+  const attendEntry = useMemo(() => (activeSceneArea?.entry ? { id: `${current?.id ?? ''}/${activeSceneArea.id ?? activeSceneArea.to}`, targets: activeSceneArea.entry.target, legacy: activeSceneArea.entry.legacy } : undefined), [activeSceneArea, current?.id])
+  useEffect(() => {
+    if (!attendEntry) setEntryMissing(null)
+  }, [attendEntry])
+  const staticActor = interaction === 'static' && current?.stage && loaded && <StaticActor sandbox={linked} key={`${current.id}:${actorGen.current}`} shell={actorShell} onPress={() => (pressed.current = current.id)} onTouch={() => setTouchedAt(current.id)} autoMode={hasAi && !canHandsFree && pm.mode === 'auto'} gated={hasAi && !canHandsFree} onDock={embed ? undefined : setDock} script={actorScript!} answers={answers} moment={current} interactive={onActor} matchVideo={autoStart} holdAuto={holdAuto} demo={demo} handsFree={handsFree} attendPaused={hasAi && !canHandsFree && inHands} frozen={hasAi && !canHandsFree && interactOn} snap={(ms) => pmRef.current.snapAt ?? ms} snapKey={pm.snapAt} attendOnly={activeArea(areas, pm)?.trigger} attendEntry={attendEntry} entryFallback={!adminView} onEntryMissing={setEntryMissing} headRef={momentHeadRef} hint={embed || !current.demo || current.keep} hintSlot={embed ? hintSlot : undefined} onAnswer={(a) => answer(current, a)} />
 
   // 段落進度(phases)的課:各段的畫面、學員做過的操作和播放位置分開保留(phaseKeep.ts),切段不重置
   const keptRef = useRef<{ of: unknown; keep: PhaseKeep<Moment> }>({ of: null, keep: newPhaseKeep<Moment>() })
@@ -1069,6 +1077,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
           {staticActor}
         </div>
         <div ref={setHintSlot} className={styles.embedHint} />
+        {adminView && entryMissing && <p className={styles.error} role="alert">場景「{entryMissing.scene}」進場目標找不到:{entryMissing.targets.join('、')}</p>}
         {error && <ScriptError className={styles.error} prefix={L.loadError} error={error} />}
         {pushed && pushHost && <ActorPush key={pushed.id} {...pushHost} aspect={aspect} outside moment={pushed} onAnswer={(a) => answer(pushed, a)} />}
         {current && !onActor && (
@@ -1270,6 +1279,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
         </p>
       )}
 
+      {adminView && entryMissing && <p className={styles.error} role="alert">場景「{entryMissing.scene}」進場目標找不到:{entryMissing.targets.join('、')}</p>}
       {error && <ScriptError className={styles.error} prefix={L.loadError} error={error} />}
 
       {pushed && pushHost && <ActorPush key={pushed.id} {...pushHost} aspect={aspect} outside={compact} moment={pushed} onAnswer={(a) => answer(pushed, a)} />}

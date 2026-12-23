@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { messages } from '../i18n/current'
 import { narrationClips } from '../live/mixPlan'
 import { mountShell } from '../live/shell'
 import { loadMix, loadScript, loadVoice } from '../live/scripts'
@@ -50,7 +51,7 @@ export function PromoPlayer({ script, aspect }: { script: string; aspect: Aspect
     let cancelled = false
     const stageEl = document.createElement('div')
     const stage = createStage(stageEl, { aspect })
-    const vp = mountShell(box, { stage: stageEl, title: '宣傳影片', globalKeys: false, aspect })
+    const vp = mountShell(box, { stage: stageEl, title: messages().player.promoTitle, globalKeys: false, aspect })
     setError(null)
     window.__promoReady = false
     Promise.all([loadScript(script), loadVoice(script).catch(() => null), loadMix(script).catch(() => null)])
@@ -86,7 +87,7 @@ export function PromoPlayer({ script, aspect }: { script: string; aspect: Aspect
   return (
     <div className={aspect === 'portrait' ? `${styles.player} ${styles['player-portrait']}` : styles.player}>
       <div ref={boxRef} className={aspect === 'portrait' ? `${styles.box} ${styles['box-portrait']}` : styles.box} data-testid="promo-player" data-aspect={aspect} />
-      {error && <p role="alert">無法播放：{error}</p>}
+      {error && <p role="alert">{messages().player.promoFailed(error)}</p>}
     </div>
   )
 }

@@ -907,6 +907,16 @@ export function mountShell(container: HTMLElement, opts: ShellOptions): Shell {
       releaseWake()
       audio?.pause()
       narration.destroy()
+      clearTimeout(tapTimer)
+      if ('mediaSession' in navigator) {
+        for (const act of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto'] as const) {
+          try {
+            navigator.mediaSession.setActionHandler(act, null)
+          } catch {
+            /* 部分瀏覽器不支援某些動作 */
+          }
+        }
+      }
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('fullscreenchange', syncFsUi)

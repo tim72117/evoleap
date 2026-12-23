@@ -350,6 +350,8 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
         if (name === 'panel') return panel
         if (name === 'prompt') return input
         if (name === 'send') return send
+        // 提示詞按鈕(場景進場目標 "as:ask:<代號>"):只在面板開著、這個提示詞列出時存在
+        if (name.startsWith('ask:')) return panel.querySelector<HTMLElement>(`.af-chip[data-t="af:ask:${CSS.escape(name.slice(4))}"]`)
         if (name === 'apply') return foot.querySelector<HTMLElement>('.af-main')
         return ui.target(name)
       },

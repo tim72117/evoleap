@@ -12,6 +12,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "e2e:course": "playwright test e2e/course-interactive.spec.ts",
     "record:live": "node scripts/record-live.mjs",
     "canvas:mcp": "node scripts/canvas-mcp.mjs",
     "voice": "node scripts/voice.mjs",

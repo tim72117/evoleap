@@ -39,7 +39,7 @@ cast 寫 `"listens": "<ads-console 代號>"`(來源要實作 `signals()`),ai-ass
 
 ## 4. 目標
 
-`window`、`panel`、`prompt`、`send`、`apply`(套用鈕),其餘交給展示員。`fab`(工具列上的按鈕)、`bar`(整條工具列)由舞台回答,照樣可以寫 `as:fab`。展示員另外回答自己的目標(gemini:`window`、`chat`、`log`、`input`、`send`)。
+`window`、`panel`、`prompt`、`send`、`apply`(套用鈕)、`ask:<代號>`(建議提問的按鈕,場景進場目標寫 `as:ask:<代號>`;面板開著且該提示詞列出時才存在,否則回 `null`),其餘交給展示員。`fab`(工具列上的按鈕)、`bar`(整條工具列)由舞台回答,照樣可以寫 `as:fab`。展示員另外回答自己的目標(gemini:`window`、`chat`、`log`、`input`、`send`)。
 
 ## 5. 展示員(presenter)
 
@@ -77,6 +77,7 @@ registerPresenter('my', {
 |---|---|---|
 | 2026-12-20 | — | 取代已移除的 ai-float:基底與工具內容改為舞台頂層演員 |
 | 2026-12-20 | — | 浮動按鈕(工具列)改由舞台畫:演員不再有 `.aa-bar`,`fab`、`bar` 目標由舞台回答 |
+| 2026-12-23 | — | 場景進場流程 P1:目標 `ask:<代號>`;interface-spec 新增 `attendTargets`(目標名稱 → `needs` 前置動作/狀態,供場景 `entry.target` 與 scriptcheck 檢查;演員只宣告前置條件,不會自動切狀態) |
 | 2026-12-21 | — | 階段 2:`asks.result/resultLabel/resultCue/autoApply/look`、動作 `aiApply`/`aiLook`/`chatMode`、`ai.looks`、目標 `apply`、`hear`(base:ask)、`gemini` 展示員與 `registerPresenter`;`PresenterHandle` 多 `choices`、`setChatMode?` |
 
 ```interface-spec
@@ -103,6 +104,12 @@ registerPresenter('my', {
     "asksOn": { "status": "stable", "fields": [] }
   },
   "targets": ["window", "fab", "bar", "panel", "prompt", "send", "apply"],
+  "attendTargets": {
+    "ask:<id>": { "needs": ["aiOpen", "asksOn:<id>"], "doc": "AI 面板內的提示詞按鈕" },
+    "fab": { "needs": ["aiClose"], "doc": "工具列上的 AI 按鈕(面板關著)" },
+    "prompt": { "needs": ["aiOpen"], "doc": "輸入框" },
+    "send": { "needs": ["aiOpen"], "doc": "送出鈕(提示詞已帶入)" }
+  },
   "targetsOpen": true
 }
 ```

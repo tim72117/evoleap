@@ -43,6 +43,7 @@ export const courses = {
     otherPlanned: '其他規劃中',
     seoTitle: '全部課程：從零基礎到 AI 互動軟體',
     viewMap: '看課程地圖',
+    heading: '全部課程',
   },
 
   // ---------- 單課頁的已發布/草稿切換(DraftSwitch,只有管理員看得到) ----------
@@ -64,6 +65,7 @@ export const courses = {
     mcp: 'MCP',
     listLoading: '正在讀取課程資訊…',
     listError: '無法讀取課程資訊，請稍後再試。',
+    listEmpty: '目前還沒有開放的課程。',
   },
 
   // ---------- 合作課程 onagent 的總覽頁(OnagentOverviewPage);只寫兩課腳本裡真的有的內容 ----------

@@ -236,6 +236,11 @@ type Props = {
   snapKey?: number | null
   /** 目前互動區間裡觸發互動的按鈕選擇器:提示圈優先圈它(場景的 trigger) */
   attendOnly?: readonly string[]
+  /** 目前互動區間的進場目標(場景的 entry.target):提示只圈它;id 換了(換場景、重新進場)重新計時 */
+  attendEntry?: { id: string; targets: readonly string[]; legacy?: boolean }
+  /** 進場目標逾時仍找不到:學員頁退回共用目標(舊行為);草稿/管理員頁不退回,交給 onEntryMissing 顯示橫幅 */
+  entryFallback?: boolean
+  onEntryMissing?: (info: { scene: string; targets: string[] }) => void
   holdAuto?: boolean
   /** 併進主時間軸的示範(moment.demo):at 是它在時間軸上的開始;畫面照播放器目前的位置算(demoEngine.ts) */
   demo?: { plan: DemoPlan; at: number; tail?: DemoTail; shell: () => Shell | undefined; /** 時間軸 ms 的語音音量(0..1,沒有回 null):說話者的呼吸燈跟著它 */ voiceAt?: (ms: number) => number | null } | null
@@ -273,7 +278,7 @@ const VIEW_ONLY = ['mode', 'tab', 'view', 'wire', 'save', 'confirm', 'close', 'f
 
 export type Dock = { moment: string; option: number; label: string; locked: boolean }
 
-export function StaticActor({ handsFree = false, attendPaused = false, frozen = false, snap, snapKey = null, attendOnly, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, autoMode = false, gated = false, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
+export function StaticActor({ handsFree = false, attendPaused = false, frozen = false, snap, snapKey = null, attendOnly, attendEntry, entryFallback = true, onEntryMissing, script, answers, moment, interactive, matchVideo = false, holdAuto = false, sandbox, shell, onPress, onTouch, autoMode = false, gated = false, onDock, demo, headRef, hint: withHint = false, hintSlot, onAnswer, keepAlive = false, parked = false, gone, review = false }: Props) {
   const L = useT().player.scene
   /** 乾淨無縮放的舞台(腳本 "stage": "flat",live/flatStage.ts):這一層就是安全區(和影片舞台同一個矩形),大小、位置都由頁面決定,這裡不再依影片舞台換算 */
   const flat = usesFlatStage(script)
@@ -317,6 +322,12 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   }
   const attendOnlyRef = useRef(attendOnly)
   attendOnlyRef.current = attendOnly
+  const attendEntryRef = useRef(attendEntry)
+  attendEntryRef.current = attendEntry
+  const entryFallbackRef = useRef(entryFallback)
+  entryFallbackRef.current = entryFallback
+  const onEntryMissingRef = useRef(onEntryMissing)
+  onEntryMissingRef.current = onEntryMissing
   const snapRef = useRef(snap)
   snapRef.current = snap
   const snapKeyRef = useRef(snapKey)
@@ -688,7 +699,25 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
       raf = requestAnimationFrame(frame)
       if (now - attendAt > 120) {
         attendAt = now
-        attend?.update(!!rootRef.current?.hasAttribute('data-hands') || attendPausedRef.current, attendOnlyRef.current)
+        const en = attendEntryRef.current
+        attend?.update(
+          !!rootRef.current?.hasAttribute('data-hands') || attendPausedRef.current,
+          attendOnlyRef.current,
+          en
+            ? {
+                id: en.id,
+                targets: en.targets,
+                legacy: en.legacy,
+                fallback: entryFallbackRef.current,
+                elementOf: (ref) => stageRef.current?.element(ref) ?? null,
+                onMissing: (missing) => {
+                  console.error(`場景「${en.id}」進場目標找不到:${missing.join('、')}`)
+                  window.dispatchEvent(new CustomEvent('entry-target-missing', { detail: { scene: en.id, targets: missing } }))
+                  onEntryMissingRef.current?.({ scene: en.id, targets: missing })
+                },
+              }
+            : undefined,
+        )
       }
       const dt = Math.min(250, now - prev)
       prev = now

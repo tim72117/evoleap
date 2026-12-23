@@ -181,9 +181,10 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
       const open = modes!.classList.toggle('is-open')
       modesToggle.setAttribute('aria-expanded', String(open))
     })
+    const ac = new AbortController()
     document.addEventListener('pointerdown', (e) => {
       if (root.isConnected && modes && e.target instanceof Node && !modes.contains(e.target)) closeModes()
-    })
+    }, { signal: ac.signal })
     const dockBtn = document.createElement('button')
     dockBtn.type = 'button'
     dockBtn.setAttribute('aria-expanded', 'true')
@@ -326,6 +327,9 @@ export default defineActor<Kind, Step, DesignProps, DesignState, string>({
     })
 
     return {
+      destroy() {
+        ac.abort()
+      },
       render(frame, ms) {
         const view = frame.view
         if (!view) return

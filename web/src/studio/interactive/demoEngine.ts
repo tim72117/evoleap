@@ -15,9 +15,17 @@ export type DemoAction = ScriptStep & { at?: number }
  * 點其他互動按鈕照常做它自己的事,但不影響音訊與旁白;進入互動時的提示圈也優先圈它。寫 `[]` 表示「這個場景沒有按鈕會觸發旁白」(只能靠播放鍵/下一段鍵);
  * interact: true 的場景沒寫 trigger 會警告,行為退回「任何互動按鈕都會讓旁白接著播」(相容舊課)。
  */
-export type DemoScene = { id: string; title?: string; from: string; to: string; interact?: boolean; initial?: DemoAction | DemoAction[]; trigger?: string | string[] }
+export type DemoScene = { id: string; title?: string; from: string; to: string; interact?: boolean; initial?: DemoAction | DemoAction[]; trigger?: string | string[]; entry?: SceneEntry }
+/**
+ * 互動場景的進場啟動流程(entry,live/README.md「場景進場流程」):
+ * flow = 進場時依序套用的動作(語彙同 initial,另有舞台層的 `show`、`focus`),寫絕對狀態;每次進場都重跑(同 initial 路徑)。
+ * target = 提示呼吸停在哪:"<演員代號>:<目標名>"(演員的 target(),例如 "as:ask:changes")、"css:<選擇器>",或這些的陣列(全部到齊才算)。
+ */
+export type SceneEntry = { flow?: DemoAction | DemoAction[]; target: string | string[] }
+/** 解析後的進場目標;legacy = 由舊腳本的 trigger 自動遷移來的(找不到時仍退回共用 TARGETS,行為同舊版) */
+export type PlanEntry = { target: string[]; legacy: boolean }
 /** 展開後的場景:時間軸上的起訖(相對示範開頭的毫秒)與起始動作 */
-export type PlanScene = { id: string; title?: string; from: number; to: number; interact: boolean; initial: ScriptStep[]; /** 腳本有寫 initial(含 `[]`);沒寫為 false */ declared: boolean; /** 觸發互動的按鈕選擇器;沒寫為 undefined(任何互動按鈕都算),`[]` = 沒有按鈕會觸發 */ trigger?: string[] }
+export type PlanScene = { id: string; title?: string; from: number; to: number; interact: boolean; initial: ScriptStep[]; /** 腳本有寫 initial(含 `[]`);沒寫為 false */ declared: boolean; /** 觸發互動的按鈕選擇器;沒寫為 undefined(任何互動按鈕都算),`[]` = 沒有按鈕會觸發 */ trigger?: string[]; /** 進場目標;沒寫 entry 的舊場景由 trigger 遷移(legacy),trigger 也沒有則 undefined */ entry?: PlanEntry }
 export type DemoItem = {
   /** 固定的代號(學員看到哪裡靠它記) */
   id: string
@@ -120,7 +128,30 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
   return demo as DemoItem[]
 }
 
-const SCENE_FIELDS = ['id', 'title', 'from', 'to', 'interact', 'initial', 'trigger']
+const SCENE_FIELDS = ['id', 'title', 'from', 'to', 'interact', 'initial', 'trigger', 'entry']
+
+const asList = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
+
+/** 進場目標的寫法:`css:<選擇器>` 或 `<演員代號>:<目標名>` */
+export const isEntryTarget = (t: unknown): t is string => typeof t === 'string' && /^[^\s:]+:\S/.test(t)
+
+/**
+ * 場景載入時的等價轉換(純函式):entry 有寫 → flow(沒寫用 initial)、target;沒寫 entry 的舊場景 → flow = initial,
+ * target 由 trigger 遷移(每個選擇器變 `css:<選擇器>`,legacy);trigger 也沒有則沒有進場目標。
+ * 沒寫 trigger 時,有 entry 的場景預設 trigger = target 裡 `css:` 與 `<演員>:ask:<id>` 能換算成選擇器的部分(換算不出來就維持「任何互動按鈕都算」);
+ * 舊場景的 trigger 語意不變。
+ */
+export function normalizeEntry(sc: DemoScene): { flow: DemoAction[]; entry?: PlanEntry; trigger?: string[] } {
+  if (sc.entry) {
+    const target = asList(sc.entry.target)
+    const flow = asList(sc.entry.flow ?? sc.initial)
+    const derived = target.flatMap((t) => (t.startsWith('css:') ? [t.slice(4)] : /^[^\s:]+:ask:(\S+)$/.exec(t) ? [`[data-t$=":ask:${t.replace(/^[^:]+:ask:/, '')}"]`] : []))
+    const trigger = sc.trigger !== undefined ? asList(sc.trigger) : derived.length === target.length && derived.length ? derived : undefined
+    return { flow, entry: { target, legacy: false }, ...(trigger ? { trigger } : {}) }
+  }
+  const trigger = sc.trigger !== undefined ? asList(sc.trigger) : undefined
+  return { flow: asList(sc.initial), ...(trigger?.length ? { entry: { target: trigger.map((x) => `css:${x}`), legacy: true } } : {}), ...(trigger ? { trigger } : {}) }
+}
 
 /** 檢查場景寫法:欄位、id 不重複、from/to 指到存在的展示項目、from 不在 to 後面、場景之間不重疊;不對就丟錯 */
 export function checkScenes(scenes: unknown, demo: DemoItem[], where: string): DemoScene[] {
@@ -164,11 +195,30 @@ export function checkScenes(scenes: unknown, demo: DemoItem[], where: string): D
         }
       }
     }
+    if (sc.entry !== undefined) {
+      const en = sc.entry as SceneEntry
+      if (!en || typeof en !== 'object' || Array.isArray(en)) fail('的 entry 要是 { flow, target }')
+      const extra = Object.keys(en).filter((k) => k !== 'flow' && k !== 'target')
+      if (extra.length) fail(`的 entry 有不認得的欄位 ${extra.join('、')}`)
+      if (en.flow !== undefined) for (const a of [en.flow].flat() as DemoAction[]) if (!a || typeof a !== 'object' || Array.isArray(a)) fail('的 entry.flow 要是動作(或動作清單)')
+      const targets = asList(en.target)
+      if (!targets.length || !targets.every(isEntryTarget)) fail('的 entry.target 要是 "<演員代號>:<目標名>"、"css:<選擇器>"(或這些的清單)')
+      for (const t of targets) {
+        if (!t.startsWith('css:')) continue
+        try {
+          if (typeof document !== 'undefined') document.createDocumentFragment().querySelector(t.slice(4))
+        } catch {
+          fail(`的 entry.target「${t}」不是合法的 CSS 選擇器`)
+        }
+      }
+    }
     const clash = spans.find((x) => from <= x.to && x.from <= to)
     if (clash) fail(`和場景「${clash.id}」的範圍重疊`)
     spans.push({ id: sc.id, from, to })
   })
-  const missing = (scenes as DemoScene[]).filter((s) => s.initial === undefined).map((s) => s.id)
+  const missing = (scenes as DemoScene[]).filter((s) => s.initial === undefined && s.entry?.flow === undefined).map((s) => s.id)
+  const legacy = (scenes as DemoScene[]).filter((s) => s.interact === true && !s.entry).map((s) => s.id)
+  if (legacy.length) console.info(`${where}:scenes 互動場景 ${legacy.map((m) => `「${m}」`).join('、')} 沒有寫 entry(進場啟動流程:flow + target);目前由 initial/trigger 自動遷移,行為不變,請逐課補上`)
   if (missing.length) console.warn(`${where}:scenes 場景 ${missing.map((m) => `「${m}」`).join('、')} 沒有寫 initial(場景開場);每個場景都該定義開場,不寫就用時間軸的狀態`)
   return scenes as DemoScene[]
 }
@@ -179,15 +229,17 @@ export function planScenes(plan: DemoPlan, scenes: readonly DemoScene[]): PlanSc
   return scenes
     .map((sc) => {
       const to = at(sc.to)
+      const norm = normalizeEntry(sc)
       return {
         id: sc.id,
         ...(sc.title !== undefined ? { title: sc.title } : {}),
         from: plan.starts[at(sc.from)],
         to: plan.starts[to] + plan.lengths[to],
         interact: sc.interact === true,
-        declared: sc.initial !== undefined,
-        ...(sc.trigger !== undefined ? { trigger: [sc.trigger].flat() } : {}),
-        initial: [sc.initial ?? []].flat().map((a) => {
+        declared: sc.initial !== undefined || sc.entry?.flow !== undefined,
+        ...(norm.trigger ? { trigger: norm.trigger } : {}),
+        ...(norm.entry ? { entry: norm.entry } : {}),
+        initial: norm.flow.map((a) => {
           const { at: _at, ...step } = a as DemoAction
           return step as ScriptStep
         }),

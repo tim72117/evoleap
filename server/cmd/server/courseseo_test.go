@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -137,7 +139,7 @@ func TestCoursePagesWithoutDatabase(t *testing.T) {
 	}
 }
 
-// 快取:期限內不查資料庫;過期後讀不到回 503,不拿舊資料頂替;恢復後回 200 並用新資料
+// 快取:期限內不查資料庫;過期後讀不到短期沿用舊資料、太舊才回 503;恢復後回 200 並用新資料
 func TestCoursePagesCacheExpiry(t *testing.T) {
 	dist := courseDist()
 	calls := 0
@@ -163,14 +165,18 @@ func TestCoursePagesCacheExpiry(t *testing.T) {
 	want(200, 1, "舊名稱")
 	now = now.Add(2 * time.Second)
 	fail = errors.New("db down")
-	want(503, 2, "暫時無法讀取")
-	want(503, 3, "暫時無法讀取")
+	want(200, 2, "舊名稱") // 讀失敗:沿用舊資料
+	want(200, 2, "舊名稱") // 沿用後一小段時間不再打資料庫
+	now = now.Add(staleRetry + time.Second)
+	want(200, 3, "舊名稱")
+	now = now.Add(staleMax) // 太舊:不再沿用
+	want(503, 4, "暫時無法讀取")
 	fail = nil
-	want(200, 4, "新名稱")
+	want(200, 5, "新名稱")
 	// 課被刪掉:過期後 404
 	now = now.Add(courseSEOTTL)
 	fail = store.ErrCourseNotFound
-	want(404, 5, "not found")
+	want(404, 6, "not found")
 }
 
 // 瀏覽器端換頁讀的端點和 server HTML 是同一份資料
@@ -308,7 +314,7 @@ func TestEnglishCoursePages(t *testing.T) {
 	}
 
 	fail = errors.New("db down")
-	now = now.Add(courseSEOTTL)
+	now = now.Add(courseSEOTTL + staleMax)
 	if rec := get(h, http.MethodGet, "/en/courses/web", nil); rec.Code != 503 || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("讀不到: %d", rec.Code)
 	}
@@ -376,7 +382,7 @@ func TestTopicAndChapterPages(t *testing.T) {
 		}
 	}
 	fail = errors.New("db down")
-	now = now.Add(courseSEOTTL)
+	now = now.Add(courseSEOTTL + staleMax)
 	if rec := get(h, http.MethodGet, "/topics/ai-apps", nil); rec.Code != 503 || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("讀不到: %d", rec.Code)
 	}
@@ -471,7 +477,80 @@ func TestCourseSnapshotsBounded(t *testing.T) {
 	for i := 0; i < maxSnapshots*2; i++ {
 		_, _, _ = c.meta(context.Background(), "/courses/x"+strconv.Itoa(i))
 	}
-	if len(c.courses) > maxSnapshots || len(c.known) > maxSnapshots {
+	if len(c.courses) > maxSnapshots || len(c.negative) > maxNegative || len(c.known) > maxSnapshots {
 		t.Errorf("記太多了: %d %d", len(c.courses), len(c.known))
+	}
+}
+
+// 亂掃不存在的課不會擠掉真課程的快取
+func TestNegativeDoesNotEvictReal(t *testing.T) {
+	var calls atomic.Int32
+	c := newCourseSEO(courseDist(), func(_ context.Context, id string) (store.CourseMap, *store.CourseMap, error) {
+		if id == "web" {
+			calls.Add(1)
+			return store.CourseMap{ID: "web", Title: "網頁"}, nil, nil
+		}
+		return store.CourseMap{}, nil, store.ErrCourseNotFound
+	})
+	if _, err := c.snapshot(context.Background(), "web"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < maxSnapshots*2; i++ {
+		_, _ = c.snapshot(context.Background(), "x"+strconv.Itoa(i))
+	}
+	if _, err := c.snapshot(context.Background(), "web"); err != nil || calls.Load() != 1 {
+		t.Errorf("真課程被擠掉: err=%v calls=%d", err, calls.Load())
+	}
+	if len(c.negative) > maxNegative {
+		t.Errorf("負面結果太多: %d", len(c.negative))
+	}
+}
+
+// 快取過期瞬間的併發請求只查一次資料庫
+func TestSnapshotSingleflight(t *testing.T) {
+	var calls atomic.Int32
+	release := make(chan struct{})
+	c := newCourseSEO(courseDist(), func(context.Context, string) (store.CourseMap, *store.CourseMap, error) {
+		calls.Add(1)
+		<-release
+		return store.CourseMap{ID: "web", Title: "網頁"}, nil, nil
+	})
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := c.snapshot(context.Background(), "web"); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if calls.Load() != 1 {
+		t.Errorf("查了 %d 次", calls.Load())
+	}
+}
+
+// 主題頁:個別課讀不到時略過,整頁照樣出
+func TestTopicPageSkipsFailedCourse(t *testing.T) {
+	c := newCourseSEO(courseDist(), func(_ context.Context, id string) (store.CourseMap, *store.CourseMap, error) {
+		if id == "bad" {
+			return store.CourseMap{}, nil, errors.New("db down")
+		}
+		return store.CourseMap{ID: id, Title: id, Description: "描述 " + id}, nil, nil
+	})
+	no := false
+	fresh := &courseSnapshot{at: c.now(), descs: map[string]string{}, courses: []store.ListedCourse{
+		{ID: "ok", Overview: &no}, {ID: "bad", Overview: &no},
+	}}
+	fresh.born = fresh.at
+	c.fillDescs(fresh)
+	if fresh.descs["ok"] != "描述 ok" || fresh.descs["bad"] != "" {
+		t.Errorf("%v", fresh.descs)
+	}
+	if !fresh.at.Before(c.now()) {
+		t.Errorf("有略過的課應縮短快取: %v", fresh.at)
 	}
 }

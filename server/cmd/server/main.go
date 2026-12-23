@@ -3,13 +3,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/tim72117/evoleap/internal/api"
@@ -182,8 +185,32 @@ func main() {
 	mux.Handle("/", newStaticHandlerWithCourses(dist, access, courses))
 
 	log.Printf("listening on %s", *addr)
-	if err := http.ListenAndServe(*addr, mux); err != nil {
+	// 不設 WriteTimeout/ReadTimeout:MCP SSE 等串流回應會長時間開著,不能被逾時切斷
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+	// Cloud Run 換版時送 SIGTERM,10 秒後強制結束:先停止收新連線、等進行中的請求,最多 8 秒
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	select {
+	case err := <-errc:
 		log.Fatal(err)
+	case <-ctx.Done():
+		stop()
+		log.Printf("收到終止訊號,優雅關閉")
+		sctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			log.Printf("關閉: %v", err)
+		}
+		// 逾時仍未結束的串流連線直接關掉
+		_ = srv.Close()
 	}
 }
 
