@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/tim72117/evoleap/internal/store"
@@ -45,6 +48,14 @@ type livePending struct {
 	gone  []liveGone
 	cur   map[string]string // 使用者 → 目前專案
 	timer *time.Timer
+	// stopped 為 true 後不再排任何寫回(含失敗重試);stop 之後只做最後一次 flush
+	stopped bool
+}
+
+// livePersistGone 判斷寫回失敗是不是「資料庫已經關了或請求已取消」:這種錯重試沒有意義,直接放棄。
+func livePersistGone(err error) bool {
+	return errors.Is(err, sql.ErrConnDone) || errors.Is(err, context.Canceled) ||
+		strings.Contains(err.Error(), "database is closed")
 }
 
 // markDirty 標記這個專案有改動要寫回;immediate 為 true 時馬上排一次(不等合併)。呼叫時要持有這位使用者的鎖。
@@ -101,6 +112,9 @@ func (l *liveScripts) markGone(d *liveDoc) {
 
 // schedule 排一次寫回。呼叫時要持有 pendMu。
 func (l *liveScripts) schedule(immediate bool) {
+	if l.pend.stopped {
+		return
+	}
 	if immediate {
 		if l.pend.timer != nil {
 			l.pend.timer.Stop()
@@ -250,6 +264,9 @@ func (l *liveScripts) flush() {
 	for _, j := range jobs {
 		if err := l.persist.SaveLiveProject(ctx, j.p); err != nil {
 			log.Printf("live: 寫入專案失敗: id=%s err=%v", j.p.ID, err)
+			if livePersistGone(err) {
+				continue // 資料庫已關閉:不再重試
+			}
 			n := retries[j.d] + 1
 			if n < liveFlushRetries {
 				unlock := l.lockUser(j.d.lib.userID)
@@ -275,7 +292,7 @@ func (l *liveScripts) flush() {
 	}
 	if failed {
 		l.pendMu.Lock()
-		if l.pend.timer == nil {
+		if l.pend.timer == nil && !l.pend.stopped {
 			l.pend.timer = time.AfterFunc(5*time.Second, l.flush)
 		}
 		l.pendMu.Unlock()
@@ -286,5 +303,35 @@ func (l *liveScripts) flush() {
 func (s *Server) FlushLive() {
 	if s.live != nil && s.live.persist != nil {
 		s.live.flush()
+	}
+}
+
+// stop 停止背景寫回:先把待寫的改動寫完,之後不再排任何計時器(含失敗重試)。可重複呼叫;
+// 要在資料庫關閉之前呼叫。stop 之後的改動只留在記憶體。
+func (l *liveScripts) stop() {
+	if l == nil || l.persist == nil {
+		return
+	}
+	l.pendMu.Lock()
+	if l.pend.timer != nil {
+		l.pend.timer.Stop()
+		l.pend.timer = nil
+	}
+	l.pendMu.Unlock()
+	l.flush() // 等進行中的寫回(flushMu)結束,再把剩下的寫完;此時還沒 stopped,失敗的重試會排計時器,所以下面再收一次
+	l.pendMu.Lock()
+	l.pend.stopped = true
+	if l.pend.timer != nil {
+		l.pend.timer.Stop()
+		l.pend.timer = nil
+	}
+	l.pendMu.Unlock()
+	l.flush() // 收尾:stopped 之後的 flush 不會再排重試
+}
+
+// StopLive 停止即時腳本的背景寫回(先寫完待寫的),關閉資料庫之前呼叫。
+func (s *Server) StopLive() {
+	if s.live != nil {
+		s.live.stop()
 	}
 }

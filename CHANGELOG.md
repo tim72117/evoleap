@@ -2,6 +2,21 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.107.1] - 2026-12-23
+
+修正 v0.107.0 被 CI 擋下、沒有部署成功:Postgres 版 API 測試(`TestLiveSceneReadWrite`)發生死鎖。製片專案的背景寫回(去抖計時器與失敗後的 5 秒重試)在測試的 Server 結束後仍在跑,撞上下一個測試的 `DROP SCHEMA public CASCADE`;資料庫關閉後寫回對任何錯誤都重試,日誌每 5 秒出現一次「database is closed」。**沒有資料庫結構變更,正式環境行為不變**(去抖寫回、失敗重試、關機先寫回)。
+
+### 修正
+
+- 寫回可以停止:`liveScripts.stop()` / `Server.StopLive()` 先寫完待寫的改動,之後不再排任何計時器(含失敗重試),可重複呼叫。
+- 寫回遇到「資料庫已關閉」或請求已取消(`sql.ErrConnDone`、`context.Canceled`、訊息含 `database is closed`)直接放棄,不再重試;一般錯誤仍最多重試 3 次。
+- 測試輔助 `openTestStore` 在關閉資料庫前停掉所有用到這個 Store 的 Server 的背景寫回(只在測試用的 `newServerHook` 登記,正式環境不用)。
+- 新增 `livestop_test.go`:兩個不需資料庫的單元測試(停止後先寫完且不再排程、資料庫已關閉不重試、一般錯誤仍重試)。
+
+### 已知限制
+
+- 這個修正在本機只用 SQLite 驗證,Postgres 上是否消除死鎖要看 CI 結果。其餘已知限制同 0.107.0。
+
 ## [0.107.0] - 2026-12-23
 
 影片編輯器(製片)的專案存入資料庫、即時腳本工具併入後端 MCP、3D 演員與編輯器 pose 表單、git 演員新增 `revert`、三個新封面與 tripace 貼文課的示範網頁。**有資料庫結構變更:新增三張資料表**(`live_projects`、`live_project_assets`、`live_user_state`,部署時由 AutoMigrate 建立,不改既有資料表)。沒有不相容變更。

@@ -45,8 +45,36 @@ func openTestStore(t *testing.T) *store.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Cleanup 後進先出:先註冊關閉資料庫,再註冊停止寫回,所以停止寫回(先寫完待寫的)在關閉資料庫之前跑
 	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { stopLiveOf(st) })
 	return st
+}
+
+// 測試用:記下每個用到某個 Store 的 Server,測試結束時停掉它們的背景寫回,免得計時器撞上下一個測試重置資料庫。
+var (
+	liveServersMu sync.Mutex
+	liveServers   = map[*store.Store][]*Server{}
+)
+
+func init() {
+	newServerHook = func(s *Server) {
+		if st := s.cfg.Store; st != nil {
+			liveServersMu.Lock()
+			liveServers[st] = append(liveServers[st], s)
+			liveServersMu.Unlock()
+		}
+	}
+}
+
+func stopLiveOf(st *store.Store) {
+	liveServersMu.Lock()
+	list := liveServers[st]
+	delete(liveServers, st)
+	liveServersMu.Unlock()
+	for _, s := range list {
+		s.StopLive()
+	}
 }
 
 // googleServer 回傳可以用假憑證登入的伺服器:憑證內容就是 identities 的 key。

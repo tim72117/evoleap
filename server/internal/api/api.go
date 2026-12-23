@@ -68,6 +68,9 @@ type Server struct {
 	csrfKey                                                       []byte
 }
 
+// newServerHook 只給測試用(正式環境是 nil):讓測試輔助能在結束時停掉每個 Server 的背景寫回。
+var newServerHook func(*Server)
+
 func New(cfg Config) *Server {
 	s := &Server{cfg: cfg, live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
 		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
@@ -77,6 +80,9 @@ func New(cfg Config) *Server {
 		s.live.persist = cfg.Store // 即時腳本的專案存進資料庫(見 livepersist.go)
 	}
 	rand.Read(s.csrfKey)
+	if newServerHook != nil {
+		newServerHook(s)
+	}
 	if cfg.AuthRateLimit > 0 {
 		s.authIP = newRateLimiter(cfg.AuthRateLimit, time.Minute)
 		s.loginEmail = newRateLimiter(loginEmailLimit, time.Minute)
