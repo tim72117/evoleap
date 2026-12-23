@@ -107,7 +107,7 @@ func TestLiveConcurrentUsers(t *testing.T) {
 					sub, _, cancel := l.subscribe(u)
 					_ = sub
 					cancel()
-					l.flush()
+					l.flush(false)
 				}
 			}()
 		}

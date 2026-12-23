@@ -57,7 +57,7 @@ type Server struct {
 	loginEmail *rateLimiter
 	guestOpen  *rateLimiter
 	prune      guestPruner
-	// live 是管理員的即時腳本(livescript.go),只放記憶體
+	// live 是管理員的即時腳本(livescript.go),記憶體為工作副本、專案存進資料庫(livepersist.go)
 	live *liveScripts
 	// git 是 Git 練習場(gitsandbox.go),只放記憶體
 	git *gitSandboxes

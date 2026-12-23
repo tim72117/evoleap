@@ -13,7 +13,7 @@ import (
 )
 
 // 多專案:一個專案 = 一支影片 = 一個 liveDoc(各自有腳本、素材、專案設定檔、風格選擇、報告與時間表)。
-// 每位管理員有一個專案庫(liveLib,只放記憶體),其中一個是「目前開啟的專案」;liveScripts.userOf(userID).cur 永遠指向它,
+// 每位管理員有一個專案庫(liveLib,工作副本在記憶體、存進資料庫),其中一個是「目前開啟的專案」;liveScripts.userOf(userID).cur 永遠指向它,
 // 所以既有的 /api/live-script、/api/live-project 與 MCP 工具都作用在目前專案。
 // 注意:單數的 /api/live-project 是「目前專案的設定檔」;這裡的複數 /api/live-projects 是專案本身的管理。
 //

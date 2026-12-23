@@ -73,7 +73,7 @@ func TestLiveFlushGivesUpWhenDatabaseClosed(t *testing.T) {
 		l := newLiveScripts()
 		l.persist = st
 		touchLive(t, l)
-		l.flush()
+		l.flush(false)
 		l.pendMu.Lock()
 		timer, dirty := l.pend.timer, len(l.pend.dirty)
 		l.pendMu.Unlock()
@@ -87,7 +87,7 @@ func TestLiveFlushGivesUpWhenDatabaseClosed(t *testing.T) {
 	l := newLiveScripts()
 	l.persist = st
 	touchLive(t, l)
-	l.flush()
+	l.flush(false)
 	l.pendMu.Lock()
 	timer, dirty := l.pend.timer, len(l.pend.dirty)
 	l.pendMu.Unlock()

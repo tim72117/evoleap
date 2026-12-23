@@ -153,7 +153,7 @@ func Tools() []Tool {
 		},
 		{
 			Name:        "get_live_project",
-			Description: "讀專案檔(製作設定:風格、對象、品牌、備註;不是腳本內容,不受 set_live_script 影響,頁面沒開也能讀)。開始作畫、寫旁白前先讀;使用者在風格選擇畫面挑的風格也會存在 style。回傳 {version, project}。欄位(皆選填,未知欄位會被拒絕):\n- style:{id(1~40 字,英數與 _ -), name(≤60 字), guide(≤2000 字,作畫與旁白要遵守的風格說明), palette(≤8 個色碼,#rgb 或 #rrggbb)}\n- audience:{level: beginner|intermediate|advanced, age: kids|teen|adult|senior, locale(≤20 字)}\n- brand:{logoAsset(素材名稱 ≤64 字或 null), watermark, intro, outro(布林)}\n- notes:給自己或團隊的備註(≤4000 字)\n- schema:固定 1\n整份上限 64KB;只放記憶體,重啟就沒了。",
+			Description: "讀專案檔(製作設定:風格、對象、品牌、備註;不是腳本內容,不受 set_live_script 影響,頁面沒開也能讀)。開始作畫、寫旁白前先讀;使用者在風格選擇畫面挑的風格也會存在 style。回傳 {version, project}。欄位(皆選填,未知欄位會被拒絕):\n- style:{id(1~40 字,英數與 _ -), name(≤60 字), guide(≤2000 字,作畫與旁白要遵守的風格說明), palette(≤8 個色碼,#rgb 或 #rrggbb)}\n- audience:{level: beginner|intermediate|advanced, age: kids|teen|adult|senior, locale(≤20 字)}\n- brand:{logoAsset(素材名稱 ≤64 字或 null), watermark, intro, outro(布林)}\n- notes:給自己或團隊的備註(≤4000 字)\n- schema:固定 1\n整份上限 64KB;隨專案存進資料庫,重啟不會消失。",
 			InputSchema: obj(map[string]any{}),
 			Run: func(c Client, _ map[string]any) (string, error) {
 				return liveCall(c, "GET", "/api/live-project", nil)

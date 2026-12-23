@@ -98,7 +98,9 @@ func (s *Store) CreatePasswordUser(ctx context.Context, email, name, passwordHas
 // SetUserPassword 設定或更換一位使用者的密碼雜湊(Google 帳號也可以設,之後兩種方式都能登入)。
 // 呼叫端要先確認操作者就是本人(已登入,有舊密碼時還要驗證舊密碼)。
 func (s *Store) SetUserPassword(ctx context.Context, id, passwordHash string) error {
-	res := s.db.WithContext(ctx).Model(&userRow{}).Where("id = ?", id).Updates(map[string]any{"password_hash": passwordHash, "updated_at": now()})
+	t := now()
+	// 同時讓之前發出的登入 cookie 失效(sessions_valid_after);呼叫端要替目前的連線重新簽發 cookie。
+	res := s.db.WithContext(ctx).Model(&userRow{}).Where("id = ?", id).Updates(map[string]any{"password_hash": passwordHash, "sessions_valid_after": t.Unix(), "updated_at": t})
 	if res.Error != nil {
 		return res.Error
 	}

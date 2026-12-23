@@ -38,7 +38,7 @@ ENV VITE_ADSENSE_SLOT=$VITE_ADSENSE_SLOT
 RUN npm run build
 
 # ---- 階段 2:編譯 Go ----
-FROM golang:1.26 AS build
+FROM golang:1.26.12 AS build
 
 # 先單獨複製 go.mod(有 go.sum 時一併)以利 layer 快取。
 COPY server/go.mod server/go.su[m] /src/server/
@@ -61,7 +61,7 @@ RUN cd /src/server && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -
 
 # ---- 課程同步工作(--target course-sync):只編譯 cmd/sync,不建置前端 ----
 # 部署與從 dev 手動同步時以 Cloud Run Job 執行一次:建表、重算翻譯登記表(腳本與課程以資料庫為準,不由映像帶入)。
-FROM golang:1.26 AS sync-build
+FROM golang:1.26.12 AS sync-build
 COPY server/go.mod server/go.su[m] /src/server/
 RUN cd /src/server && go mod download
 COPY server/ /src/server/

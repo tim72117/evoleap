@@ -16,7 +16,7 @@ type passwordSetRequest struct {
 }
 
 // handlePasswordSet 讓登入中的使用者設定或更換自己的密碼,Google 帳號也可以。
-// 設完之後 Google 與 Email 加密碼兩種方式都能登入;其他裝置的登入 cookie 不受影響。
+// 設完之後 Google 與 Email 加密碼兩種方式都能登入;其他裝置先前的登入 cookie 會失效,目前這個連線會換發新的 cookie。
 func (s *Server) handlePasswordSet(w http.ResponseWriter, r *http.Request, user store.User) {
 	var req passwordSetRequest
 	if !decode(w, r, &req) {
@@ -29,6 +29,11 @@ func (s *Server) handlePasswordSet(w http.ResponseWriter, r *http.Request, user 
 	_, hash, err := s.cfg.Store.CredentialsByEmail(r.Context(), user.Email)
 	if err != nil {
 		internalError(w, err)
+		return
+	}
+	if hash != "" && !s.allowLoginEmail("pwset:"+user.ID) {
+		// 驗證目前密碼也算猜密碼:依帳號限流(與登入共用額度設定),不分來源 IP。
+		writeRateLimited(w)
 		return
 	}
 	if hash != "" && auth.VerifyPassword(req.Current, hash) != nil {
@@ -48,5 +53,11 @@ func (s *Server) handlePasswordSet(w http.ResponseWriter, r *http.Request, user 
 		internalError(w, err)
 		return
 	}
+	token, err := s.cfg.Signer.Sign(user.ID)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	http.SetCookie(w, s.cookie(token, int(s.cfg.Signer.TTL().Seconds())))
 	w.WriteHeader(http.StatusNoContent)
 }

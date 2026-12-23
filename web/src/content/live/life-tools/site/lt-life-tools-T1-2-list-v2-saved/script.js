@@ -8,7 +8,7 @@ var hint = document.getElementById('hint');
 var toast = document.getElementById('toast');
 var modal = document.getElementById('modal');
 var pending = null;
-function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function render() {
   if (!items.length) { list.innerHTML = '<li class="empty">清單是空的，先新增一項吧</li>'; return; }
   var h = '';

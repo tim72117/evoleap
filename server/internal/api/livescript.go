@@ -24,8 +24,9 @@ import (
 // 綁帳號:每位管理員一份,AI 工具用哪個帳號登入就改哪一份;而且那個帳號要正切在 /studio/live-script(有 SSE 連著,
 // 分頁藏起來時頁面會斷線),讀和改才收,否則回 409 page_not_open。
 //
-// 臨時腳本只放在這台伺服器的記憶體(每位管理員一份),重啟就沒了;正式環境 Cloud Run 可能有好幾台執行個體、彼此不共用,
-// 所以這是給本機開發用的(正式站也能用,但 MCP 和頁面可能連到不同台)。存成正式的腳本檔要另外用 evoleap script push。
+// 專案以記憶體為工作副本,改動合併後寫回資料庫(見 livepersist.go),重啟後從資料庫讀回;報告、時間表、截圖請求、訂閱者不入庫。
+// 正式環境 Cloud Run 可能有好幾台執行個體、各有各的記憶體副本(目前沒有跨實例的版本比對),MCP 和頁面連到不同台時會互相看不到。
+// 存成正式的腳本檔要另外用 evoleap script push。
 //
 //   GET    /api/live-script               目前的腳本、版本、素材(assets 全文)與頁面回報的載入結果(不含時間表)
 //   PUT    /api/live-script               整份取代 {"script": {...}}
@@ -47,12 +48,12 @@ import (
 //                                          這一版載入失敗時 failed=true 並帶 error)
 //   POST   /api/live-script/control       請頁面控制播放 {"op": "seek|play|pause|select|styles", "at": 毫秒?, "step": 索引(0 起算)?, "ids": 風格代碼?}
 //                                          (styles = 開啟風格選擇畫面,ids 省略就顯示全部風格;不需要腳本有步驟)
-//   POST   /api/live-script/style-choice  頁面回報使用者挑的風格 {"id","name"?,"guide"?,"palette"?}(204;只放記憶體,同時寫進專案檔 project.style)
+//   POST   /api/live-script/style-choice  頁面回報使用者挑的風格 {"id","name"?,"guide"?,"palette"?}(204;存進專案,同時寫進專案檔 project.style)
 //   GET    /api/live-script/style-choice  MCP 讀選擇 ?wait=秒(0~60,預設 0):{"choice": {id,name,guide,at} 或 null};沒選擇就等到有或逾時
 //   GET    /api/live-projects             專案(一支影片)清單與目前開啟的是哪個 {"current","items":[{id,name,steps,version,createdAt,updatedAt,styleName}]};
 //                                          POST 建立並切換 {"name"?,"inherit"?};POST /{id}/open 切換;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
 //                                          其他即時腳本端點都作用在「目前開啟的專案」;每個 snapshot 帶 docId、docName、docs
-//   GET    /api/live-project              專案檔(製作設定:風格、對象、品牌、備註;不屬於腳本,只放記憶體)→ {"version","project"};不需要頁面開著
+//   GET    /api/live-project              專案檔(製作設定:風格、對象、品牌、備註;不屬於腳本,存在專案裡)→ {"version","project"};不需要頁面開著
 //   PUT    /api/live-project              整份取代 {"project": {...}};PATCH 淺合併頂層欄位 {"set": {...}}(null 刪除)。成功會推一則 event: script(腳本版本不變,projectVersion 更新)
 //   POST   /api/live-script/capture       截圖 {"at": 毫秒?, "scope": "svg|stage|actor:<代號>"?}
 
@@ -81,12 +82,14 @@ type liveDoc struct {
 	lib       *liveLib
 	// captures 是等著頁面回傳的截圖請求(id → 結果)
 	captures map[string]chan liveCaptureResult
-	// styleChoice 是使用者在風格選擇畫面挑的風格(只放記憶體);styleWake 在有新選擇時關閉並換新(喚醒等待的 GET)
+	// styleChoice 是使用者在風格選擇畫面挑的風格(存進專案資料庫);styleWake 在有新選擇時關閉並換新(喚醒等待的 GET)
 	styleChoice *liveStyleChoice
 	styleWake   chan struct{}
-	// project 是專案檔(製作設定,不屬於腳本;只放記憶體),projectVersion 每次改它加 1
+	// project 是專案檔(製作設定,不屬於腳本;存進專案資料庫),projectVersion 每次改它加 1
 	project        map[string]any
 	projectVersion int
+	// corrupt 代表資料庫裡這個專案的 JSON 欄位讀不懂(fromStore):只放記憶體、不寫回,保留資料庫原資料
+	corrupt bool
 }
 
 // liveSub 是一個連著的頁面(SSE)。腳本更新與控制/截圖走不同的通道:
@@ -200,7 +203,7 @@ func (t *liveTimeline) clamp() bool {
 type liveSnapshot struct {
 	Version int            `json:"version"`
 	Script  map[string]any `json:"script"`
-	// Assets 是 AI 新增的網頁素材(名稱 → 內容),頁面載入前註冊成 browser 演員可用的網頁版本;只放記憶體。
+	// Assets 是 AI 新增的網頁素材(名稱 → 內容),頁面載入前註冊成 browser 演員可用的網頁版本;隨專案存進資料庫。
 	// 只有 GET /api/live-script 與腳本推播(event: script 的版本更新)帶全文;修改的回應、控制與截圖推播省略
 	Assets *map[string]liveAsset `json:"assets,omitempty"`
 	// AssetNames 是素材名稱(排序過),每種回應都帶
@@ -247,7 +250,7 @@ type liveScripts struct {
 
 func newLiveScripts() *liveScripts {
 	return &liveScripts{users: map[string]*liveUser{},
-		pend: livePending{dirty: map[*liveDoc]int{}, cur: map[string]string{}}}
+		pend: livePending{dirty: map[*liveDoc]int{}, cur: map[string]string{}, curTries: map[string]int{}}}
 }
 
 // userOf 回這位使用者的狀態(沒有就建一個空的);只短暫持有 l.mu。

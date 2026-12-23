@@ -17,7 +17,9 @@ import (
 // 不入庫的是執行期狀態:報告、時間表、截圖請求、SSE 訂閱、等風格選擇的喚醒。
 //
 // 寫回規則:腳本、素材、設定檔、風格選擇改了 → 合併 liveFlushDelay 後寫;建立、改名、刪除、切換 → 馬上寫(背景)。
-// 寫入失敗最多重試 liveFlushRetries 次,仍失敗就記 log 放棄(記憶體仍是最新的,下一次改動會再寫)。
+// 寫入失敗(專案、刪除、目前專案都一樣)最多重試 liveFlushRetries 次,仍失敗就記 log 放棄(記憶體仍是最新的,下一次改動會再寫)。
+// 關機時的 FlushLive 不受次數限制:失敗的批次會再寫一次,仍失敗就記 log 說明丟了哪些。
+// 資料庫裡的 JSON 欄位壞掉的專案(corrupt)只放記憶體、永遠不寫回,免得用預設值蓋掉原資料。
 // 讀取失敗時這位使用者的專案庫先只放記憶體(volatile),不寫回,免得用預設專案蓋掉資料庫裡的東西;
 // 之後的請求隔 liveRetryAfter 會再試著讀,讀成功就換成資料庫的專案庫(訂閱的頁面跟著搬過去)。
 // 只有 volatile 期間已經有人改過(touched)時不再換,免得蓋掉那些只在記憶體的改動。
@@ -40,14 +42,19 @@ type liveStore interface {
 }
 
 // liveGone 是等著從資料庫刪掉的專案。
-type liveGone struct{ userID, id string }
+type liveGone struct {
+	userID, id string
+	tries      int // 已失敗次數
+}
 
 // livePending 是還沒寫進資料庫的改動;一律在持有 pendMu 時讀寫(pendMu 是最內層的鎖,持有時不能再拿使用者鎖)。
 type livePending struct {
 	dirty map[*liveDoc]int // 專案 → 已失敗次數
 	gone  []liveGone
 	cur   map[string]string // 使用者 → 目前專案
-	timer *time.Timer
+	// curTries 是 cur 各筆已失敗的次數(沒有就是 0)
+	curTries map[string]int
+	timer    *time.Timer
 	// stopped 為 true 後不再排任何寫回(含失敗重試);stop 之後只做最後一次 flush
 	stopped bool
 }
@@ -66,6 +73,9 @@ func (d *liveDoc) markDirty(immediate bool) {
 	if d.lib.volatile {
 		d.lib.touched = true
 		return
+	}
+	if d.corrupt {
+		return // 資料庫裡的內容讀不懂,不能用記憶體的預設值蓋掉
 	}
 	l := d.lib.l
 	if l.persist == nil {
@@ -91,6 +101,7 @@ func (l *liveScripts) markCurrent(lib *liveLib, id string) {
 	l.pendMu.Lock()
 	defer l.pendMu.Unlock()
 	l.pend.cur[lib.userID] = id
+	delete(l.pend.curTries, lib.userID)
 	l.schedule(true)
 }
 
@@ -106,7 +117,7 @@ func (l *liveScripts) markGone(d *liveDoc) {
 	l.pendMu.Lock()
 	defer l.pendMu.Unlock()
 	delete(l.pend.dirty, d)
-	l.pend.gone = append(l.pend.gone, liveGone{d.lib.userID, d.id})
+	l.pend.gone = append(l.pend.gone, liveGone{userID: d.lib.userID, id: d.id})
 	l.schedule(true)
 }
 
@@ -119,11 +130,21 @@ func (l *liveScripts) schedule(immediate bool) {
 		if l.pend.timer != nil {
 			l.pend.timer.Stop()
 		}
-		l.pend.timer = time.AfterFunc(0, l.flush)
+		l.pend.timer = time.AfterFunc(0, l.flushTimer)
 		return
 	}
 	if l.pend.timer == nil {
-		l.pend.timer = time.AfterFunc(liveFlushDelay, l.flush)
+		l.pend.timer = time.AfterFunc(liveFlushDelay, l.flushTimer)
+	}
+}
+
+// flushTimer 是計時器觸發的寫回;stop 之後已經排出去、來不及取消的計時器不再寫(stop 自己會做最後一次)。
+func (l *liveScripts) flushTimer() {
+	l.pendMu.Lock()
+	stopped := l.pend.stopped
+	l.pendMu.Unlock()
+	if !stopped {
+		l.flush(false)
 	}
 }
 
@@ -144,19 +165,36 @@ func (d *liveDoc) toStore(position int) store.LiveProject {
 		Version: d.version, SettingsVersion: d.projectVersion, Position: position, CreatedAt: d.createdAt, UpdatedAt: d.updatedAt, Assets: assets}
 }
 
-// fromStore 把資料庫的專案轉回記憶體格式(JSON 壞掉的欄位退回預設值)。
+// fromStore 把資料庫的專案轉回記憶體格式。JSON 欄位壞掉時不默默退回預設值(下次存檔會蓋掉原資料):
+// 記 log、標成 corrupt(只放記憶體、不寫回),原資料留在資料庫。
 func fromStore(lib *liveLib, p store.LiveProject) *liveDoc {
 	d := &liveDoc{id: p.ID, name: p.Name, createdAt: p.CreatedAt, updatedAt: p.UpdatedAt, lib: lib, subs: map[*liveSub]struct{}{},
 		version: p.Version, projectVersion: p.SettingsVersion}
-	if err := json.Unmarshal([]byte(p.Script), &d.script); err != nil || d.script == nil {
+	bad := func(field string, err error) {
+		d.corrupt = true
+		log.Printf("live: 專案 %s 的 %s 欄位不是合法 JSON,改用預設值並停止寫回這個專案(資料庫原資料保留): %v", p.ID, field, err)
+	}
+	if p.Script == "" {
+		d.script = emptyLiveScript()
+	} else if err := json.Unmarshal([]byte(p.Script), &d.script); err != nil {
+		bad("script", err)
+		d.script = emptyLiveScript()
+	} else if d.script == nil {
 		d.script = emptyLiveScript()
 	}
-	if err := json.Unmarshal([]byte(p.Settings), &d.project); err != nil || len(d.project) == 0 {
-		d.project = nil
+	if p.Settings != "" {
+		if err := json.Unmarshal([]byte(p.Settings), &d.project); err != nil {
+			bad("settings", err)
+			d.project = nil
+		} else if len(d.project) == 0 {
+			d.project = nil
+		}
 	}
 	if p.StyleChoice != "" {
 		var c liveStyleChoice
-		if json.Unmarshal([]byte(p.StyleChoice), &c) == nil {
+		if err := json.Unmarshal([]byte(p.StyleChoice), &c); err != nil {
+			bad("style_choice", err)
+		} else {
 			d.styleChoice = &c
 		}
 	}
@@ -226,7 +264,8 @@ func (l *liveScripts) loadUser(userID string, u *liveUser) *liveDoc {
 
 // flush 把累積的改動寫進資料庫;同一時間只跑一個。
 // 先在 pendMu 下取走待寫清單,再逐一專案鎖住它的使用者做快照,最後在不持任何鎖的情況下寫資料庫。
-func (l *liveScripts) flush() {
+// 寫失敗的(專案、刪除、目前專案)放回待寫清單、5 秒後重試,每筆最多 liveFlushRetries 次;final 為 true(關機、測試收尾)時不計次數、不排計時器,由呼叫端決定要不要再跑一次。
+func (l *liveScripts) flush(final bool) {
 	l.flushMu.Lock()
 	defer l.flushMu.Unlock()
 	l.pendMu.Lock()
@@ -236,7 +275,9 @@ func (l *liveScripts) flush() {
 	gone := l.pend.gone
 	l.pend.gone = nil
 	cur := l.pend.cur
+	curTries := l.pend.curTries
 	l.pend.cur = map[string]string{}
+	l.pend.curTries = map[string]int{}
 	l.pendMu.Unlock()
 
 	type job struct {
@@ -246,7 +287,7 @@ func (l *liveScripts) flush() {
 	var jobs []job
 	for d := range retries {
 		unlock := l.lockUser(d.lib.userID)
-		if d.lib.items[d.id] == d { // 這段時間被刪掉的專案不用存(刪除另外記在 gone)
+		if d.lib.items[d.id] == d && !d.corrupt { // 這段時間被刪掉的專案不用存(刪除另外記在 gone)
 			pos := 0
 			for i, id := range d.lib.order {
 				if id == d.id {
@@ -268,7 +309,7 @@ func (l *liveScripts) flush() {
 				continue // 資料庫已關閉:不再重試
 			}
 			n := retries[j.d] + 1
-			if n < liveFlushRetries {
+			if final || n < liveFlushRetries {
 				unlock := l.lockUser(j.d.lib.userID)
 				if j.d.lib.items[j.d.id] == j.d {
 					l.pendMu.Lock()
@@ -283,26 +324,65 @@ func (l *liveScripts) flush() {
 	for _, g := range gone {
 		if err := l.persist.DeleteLiveProject(ctx, g.userID, g.id); err != nil {
 			log.Printf("live: 刪除專案失敗: id=%s err=%v", g.id, err)
+			if livePersistGone(err) {
+				continue
+			}
+			g.tries++
+			if final || g.tries < liveFlushRetries {
+				l.pendMu.Lock()
+				l.pend.gone = append(l.pend.gone, g)
+				l.pendMu.Unlock()
+				failed = true
+			}
 		}
 	}
 	for u, id := range cur {
 		if err := l.persist.SetLiveCurrent(ctx, u, id); err != nil {
 			log.Printf("live: 記錄目前專案失敗: user=%s err=%v", u, err)
+			if livePersistGone(err) {
+				continue
+			}
+			n := curTries[u] + 1
+			if final || n < liveFlushRetries {
+				l.pendMu.Lock()
+				if _, newer := l.pend.cur[u]; !newer { // 期間又切換過就以新的為準
+					l.pend.cur[u] = id
+					l.pend.curTries[u] = n
+				}
+				l.pendMu.Unlock()
+				failed = true
+			}
 		}
 	}
-	if failed {
+	if failed && !final {
 		l.pendMu.Lock()
 		if l.pend.timer == nil && !l.pend.stopped {
-			l.pend.timer = time.AfterFunc(5*time.Second, l.flush)
+			l.pend.timer = time.AfterFunc(5*time.Second, l.flushTimer)
 		}
 		l.pendMu.Unlock()
 	}
 }
 
-// Flush 立刻把還沒寫的改動寫進資料庫(關機前呼叫)。
+// pendingCount 回還沒寫進資料庫的筆數(專案、刪除、目前專案)。
+func (l *liveScripts) pendingCount() int {
+	l.pendMu.Lock()
+	defer l.pendMu.Unlock()
+	return len(l.pend.dirty) + len(l.pend.gone) + len(l.pend.cur)
+}
+
+// FlushLive 立刻把還沒寫的改動寫進資料庫(關機前呼叫)。失敗的批次再寫一次,還是失敗就記 log(說明丟了幾筆)。
 func (s *Server) FlushLive() {
-	if s.live != nil && s.live.persist != nil {
-		s.live.flush()
+	if s.live == nil || s.live.persist == nil {
+		return
+	}
+	l := s.live
+	l.flush(true)
+	if n := l.pendingCount(); n > 0 {
+		log.Printf("live: 關機寫入有 %d 筆失敗,再試一次", n)
+		l.flush(true)
+		if n := l.pendingCount(); n > 0 {
+			log.Printf("live: 關機時仍有 %d 筆專案/刪除/目前專案沒寫進資料庫,會遺失", n)
+		}
 	}
 }
 
@@ -318,7 +398,7 @@ func (l *liveScripts) stop() {
 		l.pend.timer = nil
 	}
 	l.pendMu.Unlock()
-	l.flush() // 等進行中的寫回(flushMu)結束,再把剩下的寫完;此時還沒 stopped,失敗的重試會排計時器,所以下面再收一次
+	l.flush(false) // 等進行中的寫回(flushMu)結束,再把剩下的寫完;此時還沒 stopped,失敗的重試會排計時器,所以下面再收一次
 	l.pendMu.Lock()
 	l.pend.stopped = true
 	if l.pend.timer != nil {
@@ -326,7 +406,7 @@ func (l *liveScripts) stop() {
 		l.pend.timer = nil
 	}
 	l.pendMu.Unlock()
-	l.flush() // 收尾:stopped 之後的 flush 不會再排重試
+	l.flush(true) // 收尾:stopped 之後的 flush 不會再排重試
 }
 
 // StopLive 停止即時腳本的背景寫回(先寫完待寫的),關閉資料庫之前呼叫。

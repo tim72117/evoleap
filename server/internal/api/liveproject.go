@@ -12,7 +12,7 @@ import (
 )
 
 // 專案檔:放在即時腳本「旁邊」的製作設定(風格、對象、品牌、備註),不是播放內容。
-// 不屬於腳本、不受 set_live_script 整份取代影響;只放記憶體,每位管理員一份。
+// 不屬於腳本、不受 set_live_script 整份取代影響;隨專案存進資料庫,每個專案一份。
 //
 //	GET   /api/live-project              {"version":n,"project":{...}}
 //	PUT   /api/live-project              整份取代 {"project": {...}}

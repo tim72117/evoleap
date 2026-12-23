@@ -103,7 +103,7 @@ func TestLiveUsersAreIsolated(t *testing.T) {
 	<-done
 
 	// 寫回資料庫時,每個專案都標著自己的使用者
-	l.flush()
+	l.flush(false)
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	owners := map[string]string{}

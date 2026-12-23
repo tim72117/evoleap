@@ -11,10 +11,11 @@ const DATA = {
 let people = [];
 let drawn = [];
 let splits = 0;
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const label = (p) => {
   if (!p) return 'undefined';
   const twin = people.filter((x) => x.name === p.name).length > 1;
-  return V >= 4 && twin ? `${p.name}<small>（${p.unit}）</small>` : p.name;
+  return V >= 4 && twin ? `${esc(p.name)}<small>（${esc(p.unit)}）</small>` : esc(p.name);
 };
 function parse() {
   people = $('list').value.split('\n').filter((l) => l.trim()).map((l) => {

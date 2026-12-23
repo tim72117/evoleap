@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMeUpdateName(t *testing.T) {
@@ -95,5 +96,27 @@ func TestMeUpdateNameAndLocale(t *testing.T) {
 	}
 	if rec := call(h, http.MethodPatch, "/api/me", `{"locale":"zh-Hant"}`, cookie); !strings.Contains(rec.Body.String(), `"name":"小花"`) || !strings.Contains(rec.Body.String(), `"locale":"zh-Hant"`) {
 		t.Fatalf("locale only: %s", rec.Body)
+	}
+}
+
+// 改密碼後:舊的登入 cookie 失效,回應換發的新 cookie 可用。
+func TestPasswordChangeInvalidatesOldSessions(t *testing.T) {
+	h := newTestServer(t)
+	rec := call(h, http.MethodPost, "/api/auth/register", `{"email":"cy@example.com","password":"secret123","name":"Cy"}`, nil)
+	old := sessionFrom(t, rec)
+	other := sessionFrom(t, call(h, http.MethodPost, "/api/auth/login", `{"email":"cy@example.com","password":"secret123"}`, nil))
+	time.Sleep(1100 * time.Millisecond) // cookie 的簽發時間以秒計,要晚於簽發那一秒才算「之前」
+	rec = call(h, http.MethodPut, "/api/me/password", `{"currentPassword":"secret123","newPassword":"newsecret456"}`, old)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("change password: %d %s", rec.Code, rec.Body)
+	}
+	fresh := sessionFrom(t, rec)
+	for name, c := range map[string]*http.Cookie{"old": old, "other": other} {
+		if rec := call(h, http.MethodGet, "/api/me", "", c); !strings.Contains(rec.Body.String(), `"user":null`) {
+			t.Errorf("%s session still valid after password change: %s", name, rec.Body)
+		}
+	}
+	if rec := call(h, http.MethodGet, "/api/me", "", fresh); !strings.Contains(rec.Body.String(), "cy@example.com") {
+		t.Errorf("fresh session rejected: %s", rec.Body)
 	}
 }

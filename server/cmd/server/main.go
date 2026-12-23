@@ -191,7 +191,7 @@ func main() {
 	// 不設 WriteTimeout/ReadTimeout:MCP SSE 等串流回應會長時間開著,不能被逾時切斷
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           mux,
+		Handler:           secureMiddleware(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
