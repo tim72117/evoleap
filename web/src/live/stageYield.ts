@@ -22,14 +22,14 @@ export const YIELD_LOOK: Readonly<Record<YieldTier, YieldLook>> = {
 }
 
 /** layout.yield 的寫法:true 開始退避(沒有淡化)、false 結束退避並清除淡化、{ fade: true|false } 開關淡化(不結束退避) */
-export type YieldValue = boolean | { fade: boolean; /** 只在 mergeSpec 合併兩步時內部使用(true + { fade } → on: true, fade);腳本不能寫(checkYield 只認 fade) */ on?: boolean }
+export type YieldValue = boolean | { fade: boolean }
 /** 退避的狀態:on 退避中、fade 淡化中(只有 on 時才有意義) */
 export interface YieldState { on: boolean; fade: boolean }
 export const YIELD_OFF: YieldState = { on: false, fade: false }
 
 /** 一個 layout.yield 步驟之後的狀態:布林重設(true = 退避、沒淡化;false = 結束並清除淡化);{ fade } 只改淡化、不結束退避 */
 export function yieldStep(state: YieldState, v: YieldValue): YieldState {
-  return typeof v === 'boolean' ? { on: v, fade: false } : { on: v.on ?? state.on, fade: v.fade }
+  return typeof v === 'boolean' ? { on: v, fade: false } : { on: state.on, fade: v.fade }
 }
 
 /** 檢查 layout.yield 的值(布林或 { fade: 布林 };物件只認 fade);壞了丟出說明 */

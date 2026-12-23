@@ -121,10 +121,8 @@ export function mergeLayout(state: LayoutState, spec: LayoutSpec | null | undefi
 }
 /** 兩個 spec 合成一個(後者蓋前者,inset 逐邊疊);互動頁的觸發式回應用 */
 export function mergeSpec(a: LayoutSpec | null | undefined, b: LayoutSpec): LayoutSpec {
-  // yield 是狀態步驟不是覆蓋值:true 之後的 { fade } 要接在後面(on 保留),不能整個蓋掉
-  const ay = a?.yield, by = b.yield
-  const yieldMerged: Pick<LayoutSpec, 'yield'> = ay === undefined || by === undefined || typeof by === 'boolean' ? {} : { yield: { fade: by.fade, ...(typeof ay === 'boolean' ? { on: ay } : ay.on !== undefined ? { on: ay.on } : {}) } }
-  return { ...a, ...b, ...yieldMerged, ...(a?.inset || b.inset ? { inset: { ...a?.inset, ...b.inset } } : {}), ...(a?.place || b.place ? { place: mergePlaceSpec(a?.place, b.place) } : {}) }
+  // yield 是狀態步驟(true 之後的 { fade } 要接在後面),不是覆蓋值:合併結果的 yield 只是「最後一步」,需要完整狀態的呼叫端自己按步驟走 yieldStep(stage.ts 的 reactYieldState、demoEngine.stageCarry)
+  return { ...a, ...b, ...(a?.inset || b.inset ? { inset: { ...a?.inset, ...b.inset } } : {}), ...(a?.place || b.place ? { place: mergePlaceSpec(a?.place, b.place) } : {}) }
 }
 
 /** 檢查 layout 步驟的內容;壞了就丟出說明(載入時補上是第幾步) */

@@ -2,6 +2,7 @@
 // 載入時併進主時間軸(demoTimeline.ts),播放、暫停、拖曳、速度都是播放器的;這裡是純函式,不認得演員、畫面與瀏覽器:
 // 清單的檢查,以及「示範裡的第幾毫秒,演員該做過哪些動作」。
 import { mergeSpec, type LayoutSpec } from '../../live/stageLayout'
+import { YIELD_OFF, yieldStep, type YieldState } from '../../live/stageYield'
 import type { ScriptStep } from '../../live/types'
 import type { GuidePanel, GuideTask } from '../../gitPractice/courseGuide'
 export type DemoAction = ScriptStep & { at?: number }
@@ -432,17 +433,29 @@ export type DemoView = { segment: string; section?: number; offsetMs: number }
  */
 export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
   let lay: LayoutSpec | undefined
+  let yst: YieldState | undefined // yield 是狀態步驟:合併 spec 只留最後一步會丟掉 true 之後的 { fade },所以另外照步驟算,重送時拆成獨立步驟
   let spot: string | null | undefined
   for (const item of plan.items.slice(0, Math.max(0, upto))) {
     for (const a of actionsOf(item)) {
       const st = a.step as Record<string, unknown>
-      if (st && typeof st === 'object' && 'layout' in st) lay = mergeSpec(lay, st.layout as LayoutSpec)
+      if (st && typeof st === 'object' && 'layout' in st) {
+        const l = st.layout as LayoutSpec
+        lay = mergeSpec(lay, l)
+        if (l.yield !== undefined) yst = yieldStep(yst ?? YIELD_OFF, l.yield)
+      }
       if (st && typeof st === 'object' && 'spotlight' in st) spot = st.spotlight as string | null
     }
   }
   const out: ScriptStep[] = []
   // 重設後瞬間套用:過渡時間 0(layout.ms),不再演一次縮放動畫
-  if (lay !== undefined) out.push({ layout: { ...lay, ms: 0 }, ms: 1, replay: true } as unknown as ScriptStep)
+  if (lay !== undefined) {
+    const { yield: _y, ...rest } = lay
+    out.push({ layout: { ...rest, ms: 0 }, ms: 1, replay: true } as unknown as ScriptStep)
+    if (yst) {
+      out.push({ layout: { yield: yst.on, ms: 0 }, ms: 1, replay: true } as unknown as ScriptStep)
+      if (yst.on && yst.fade) out.push({ layout: { yield: { fade: true }, ms: 0 }, ms: 1, replay: true } as unknown as ScriptStep)
+    }
+  }
   if (spot) out.push({ spotlight: spot, ms: 1 } as unknown as ScriptStep)
   return out
 }

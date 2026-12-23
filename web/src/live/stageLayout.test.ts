@@ -121,15 +121,15 @@ describe('layout 步驟', () => {
     expect(layoutAt(ev, 1500).inset.right).toBe(0) // 回溯
     expect(layoutAt(ev, 1500).rail).toBe(true)
   })
-  it('yield 合併:true 之後的 { fade } 接在後面(on 保留),{ fade } 沒開退避無效果', () => {
+  it('yield 照步驟走:true 之後的 { fade } 接在後面(on 保留),{ fade } 沒開退避無效果', () => {
     const fold = (...specs: LayoutSpec[]) => specs.reduce<LayoutState>((st, sp) => mergeLayout(st, sp), DEFAULT_LAYOUT)
     const steps: LayoutSpec[] = [{ yield: true }, { yield: { fade: true } }]
-    const viaSpec = mergeLayout(DEFAULT_LAYOUT, steps.reduce<LayoutSpec>((m, s) => mergeSpec(m, s), {}))
-    expect([viaSpec.yield, viaSpec.yieldFade]).toEqual([true, true])
     expect([fold(...steps).yield, fold(...steps).yieldFade]).toEqual([true, true])
     expect(fold({ yield: { fade: true } }).yield).toBe(false) // 沒開退避:淡化無效果
-    const merged = steps.reduce<LayoutSpec>((m, s) => mergeSpec(m, s), {})
-    expect(mergeLayout(DEFAULT_LAYOUT, mergeSpec(merged, { yield: false })).yieldFade).toBe(false)
+    expect(fold(...steps, { yield: false }).yieldFade).toBe(false)
+    // 使用者寫 { on } 仍是錯
+    expect(() => checkLayout({ yield: { on: true } })).toThrow(/不認得「on」/)
+    expect(() => checkLayout({ yield: { fade: true, on: true } })).toThrow(/不認得「on」/)
   })
   it('mergeLayout / mergeSpec 不改原物件', () => {
     const base = layoutAt([], 0)

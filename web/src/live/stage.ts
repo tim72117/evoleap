@@ -1250,7 +1250,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     }
     // 版面狀態(layout 步驟):版位 rail 開或關,寫在頁面根節點(.fs-root)的 data-fs-rail,CSS 讀它決定右側要不要保留空間(flatStage.css);
     // 不在 flat 舞台裡沒有版位,不寫。互動(靜態演員層)期間頁面的 data-static 讓 rail 一律開著
-    const layout: LayoutState = mergeLayout(layoutAt(layoutEvents, ms), reactLayout)
+    // react 的 yield 照步驟順序算出的狀態為準(mergeSpec 只保留最後一步,true 之後的 { fade } 會丟掉 on)
+    const merged: LayoutState = mergeLayout(layoutAt(layoutEvents, ms), reactLayout)
+    const layout: LayoutState = reactYields.length ? { ...merged, yield: reactYieldState.on, yieldFade: reactYieldState.fade } : merged
     const fsRoot = root.closest<HTMLElement>('.fs-root')
     // 浮動工具退避:有示範/回應(react)寫的 yield 就以它為準(照它的經過時間演動畫);互動期間(data-static)沒寫就是 0;影片時間軸由 layout 步驟的開始時間決定進度(seek 一致);不在 flat 舞台沒有裝置分級,不退避
     {
