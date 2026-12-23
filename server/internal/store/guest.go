@@ -143,9 +143,9 @@ func (s *Store) OpenGuestView(ctx context.Context, guestID, lesson string, meta 
 	return row.ID, nil
 }
 
-// ReportGuestView 更新這筆紀錄:播放時間、前景時間只會變多(重送或順序錯亂的舊值不會蓋掉新的);
-// 載入時間與載入錯誤只記第一次。紀錄不存在或不屬於這位訪客時回 ErrNotFound。
-func (s *Store) ReportGuestView(ctx context.Context, guestID, viewID string, rep GuestReport) error {
+// viewReportFields 把一次回報換成 UPDATE 的欄位(訪客與會員的造訪紀錄共用):播放時間、前景時間只會變多(重送或順序錯亂的舊值不會蓋掉新的);
+// 載入時間與載入錯誤只記第一次;足跡比存著的長才換。
+func viewReportFields(rep GuestReport) (map[string]any, error) {
 	// SQLite 與 Postgres 的取大值函式不同(max／GREATEST),用 CASE 兩邊都能跑
 	fields := map[string]any{
 		"watched_ms": gorm.Expr("CASE WHEN watched_ms < ? THEN ? ELSE watched_ms END", rep.WatchedMs, rep.WatchedMs),
@@ -161,10 +161,19 @@ func (s *Store) ReportGuestView(ctx context.Context, guestID, viewID string, rep
 	if len(rep.Events) > 0 {
 		b, err := json.Marshal(rep.Events)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		// 足跡只會往後加:比存著的長才換(SQLite 與 Postgres 的 length 都算字數)
 		fields["events"] = gorm.Expr("CASE WHEN length(events) < ? THEN ? ELSE events END", utf8.RuneCount(b), string(b))
+	}
+	return fields, nil
+}
+
+// ReportGuestView 更新這筆紀錄(欄位規則見 viewReportFields)。紀錄不存在或不屬於這位訪客時回 ErrNotFound。
+func (s *Store) ReportGuestView(ctx context.Context, guestID, viewID string, rep GuestReport) error {
+	fields, err := viewReportFields(rep)
+	if err != nil {
+		return err
 	}
 	res := s.db.WithContext(ctx).Model(&guestViewRow{}).
 		Where("id = ? AND guest_id = ?", viewID, guestID).

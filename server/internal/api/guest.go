@@ -125,21 +125,43 @@ func (s *Server) isMember(r *http.Request) bool {
 	return ok
 }
 
-func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Lesson string `json:"lesson"`
-		// Lang 是打開的語言版(zh-Hant、en;沒帶是中文)
-		Lang string `json:"lang"`
-		// From 是前端的 document.referrer(進站來源),伺服器只留網域
-		From string `json:"from"`
-	}
+// viewOpenReq 是「打開一課」的請求內容(訪客與會員的造訪紀錄共用)。
+type viewOpenReq struct {
+	Lesson string `json:"lesson"`
+	// Lang 是打開的語言版(zh-Hant、en;沒帶是中文)
+	Lang string `json:"lang"`
+	// From 是前端的 document.referrer(進站來源),伺服器只留網域
+	From string `json:"from"`
+}
+
+// decodeViewOpen 讀出並驗證「打開一課」的請求;不合法時已回 400。
+func decodeViewOpen(w http.ResponseWriter, r *http.Request) (viewOpenReq, store.GuestMeta, bool) {
+	var req viewOpenReq
 	if !decode(w, r, &req) {
-		return
+		return req, store.GuestMeta{}, false
 	}
 	req.Lesson = strings.TrimSpace(req.Lesson)
 	lang, langOK := store.TrackLang(req.Lang)
 	if !langOK || req.Lesson == "" || utf8.RuneCountInString(req.Lesson) > maxLessonLen {
 		writeError(w, http.StatusBadRequest, "invalid_lesson", "課程資料不正確")
+		return req, store.GuestMeta{}, false
+	}
+	return req, store.GuestMeta{Device: deviceOf(r.UserAgent()), Source: sourceOf(req.From, r.Host), Lang: lang}, true
+}
+
+// pruneViews 在記錄新的一筆時順手清掉過期的訪客與會員造訪紀錄(最短間隔 guestPruneEvery);失敗不影響這次記錄,下次再試。
+func (s *Server) pruneViews(r *http.Request) {
+	if !s.prune.due(time.Now()) {
+		return
+	}
+	before := time.Now().Add(-store.GuestRetention)
+	_, _ = s.cfg.Store.PruneGuestViews(r.Context(), before)
+	_, _ = s.cfg.Store.PruneMemberViews(r.Context(), before)
+}
+
+func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
+	req, meta, ok := decodeViewOpen(w, r)
+	if !ok {
 		return
 	}
 	if s.isMember(r) {
@@ -155,20 +177,17 @@ func (s *Server) handleGuestOpen(w http.ResponseWriter, r *http.Request) {
 		id = store.NewGuestID()
 		http.SetCookie(w, s.guestCookie(id))
 	}
-	meta := store.GuestMeta{Device: deviceOf(r.UserAgent()), Source: sourceOf(req.From, r.Host), Lang: lang}
 	viewID, err := s.cfg.Store.OpenGuestView(r.Context(), id, req.Lesson, meta)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	if s.prune.due(time.Now()) {
-		// 清理失敗不影響這次記錄,下次再試
-		_, _ = s.cfg.Store.PruneGuestViews(r.Context(), time.Now().Add(-store.GuestRetention))
-	}
+	s.pruneViews(r)
 	writeJSON(w, http.StatusOK, map[string]any{"id": viewID})
 }
 
-func (s *Server) handleGuestWatch(w http.ResponseWriter, r *http.Request) {
+// decodeViewReport 讀出並驗證播放時間的回報(訪客與會員共用:WatchedMs 等的範圍、足跡最多幾件、事件代碼長度);不合法時已回 400。
+func decodeViewReport(w http.ResponseWriter, r *http.Request) (store.GuestReport, bool) {
 	var req struct {
 		WatchedMs int `json:"watchedMs"`
 		// 以下是找出「打開了卻沒有播放」原因用的:頁面在前景的時間、播放器多久載入完成、載入失敗的訊息
@@ -179,11 +198,11 @@ func (s *Server) handleGuestWatch(w http.ResponseWriter, r *http.Request) {
 		Events []store.GuestEvent `json:"events"`
 	}
 	if !decode(w, r, &req) {
-		return
+		return store.GuestReport{}, false
 	}
 	if req.WatchedMs < 0 || req.WatchedMs > maxMs || req.VisibleMs < 0 || req.VisibleMs > maxMs || req.ReadyMs < 0 || req.ReadyMs > maxMs {
 		writeError(w, http.StatusBadRequest, "invalid_watched", "播放時間不正確")
-		return
+		return store.GuestReport{}, false
 	}
 	if len(req.Events) > store.MaxGuestEvents {
 		req.Events = req.Events[:store.MaxGuestEvents]
@@ -192,9 +211,23 @@ func (s *Server) handleGuestWatch(w http.ResponseWriter, r *http.Request) {
 		e := &req.Events[i]
 		if e.T < 0 || e.T > maxMs {
 			writeError(w, http.StatusBadRequest, "invalid_events", "足跡資料不正確")
-			return
+			return store.GuestReport{}, false
 		}
 		e.E = truncateRunes(strings.TrimSpace(e.E), store.MaxGuestEventLen)
+	}
+	return store.GuestReport{
+		WatchedMs: req.WatchedMs,
+		VisibleMs: req.VisibleMs,
+		ReadyMs:   req.ReadyMs,
+		LoadError: truncateRunes(strings.TrimSpace(req.Error), maxLoadErrorLen),
+		Events:    req.Events,
+	}, true
+}
+
+func (s *Server) handleGuestWatch(w http.ResponseWriter, r *http.Request) {
+	rep, ok := decodeViewReport(w, r)
+	if !ok {
+		return
 	}
 	if s.isMember(r) {
 		w.WriteHeader(http.StatusNoContent)
@@ -205,13 +238,7 @@ func (s *Server) handleGuestWatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到這筆紀錄")
 		return
 	}
-	err := s.cfg.Store.ReportGuestView(r.Context(), id, r.PathValue("id"), store.GuestReport{
-		WatchedMs: req.WatchedMs,
-		VisibleMs: req.VisibleMs,
-		ReadyMs:   req.ReadyMs,
-		LoadError: truncateRunes(strings.TrimSpace(req.Error), maxLoadErrorLen),
-		Events:    req.Events,
-	})
+	err := s.cfg.Store.ReportGuestView(r.Context(), id, r.PathValue("id"), rep)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到這筆紀錄")
 		return

@@ -66,6 +66,7 @@ type Server struct {
 	authIP     *rateLimiter
 	loginEmail *rateLimiter
 	guestOpen  *rateLimiter
+	memberOpen *rateLimiter
 	prune      guestPruner
 	// live 是管理員的即時腳本(livescript.go),記憶體為工作副本、專案存進資料庫(livepersist.go)
 	live *liveScripts
@@ -108,6 +109,7 @@ func New(cfg Config) *Server {
 		s.authIP = newRateLimiter(cfg.AuthRateLimit, time.Minute)
 		s.loginEmail = newRateLimiter(loginEmailLimit, time.Minute)
 		s.guestOpen = newRateLimiter(guestOpenLimit, time.Minute)
+		s.memberOpen = newRateLimiter(memberOpenLimit, time.Minute)
 	}
 	return s
 }
@@ -126,6 +128,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/me/password", s.limitAuth(s.requireSiteUser(s.handlePasswordSet)))
 	mux.HandleFunc("GET /api/progress", s.requireUser(s.handleProgressGet))
 	mux.HandleFunc("PUT /api/progress", s.requireUser(s.handleProgressPut))
+	mux.HandleFunc("POST /api/member/views", s.requireUser(s.handleMemberViewOpen))
+	mux.HandleFunc("PUT /api/member/views/{id}", s.requireUser(s.handleMemberViewWatch))
 	mux.HandleFunc("GET /api/courses", s.handleCourseList)
 	mux.HandleFunc("GET /api/topics/views", s.handleTopicViews)
 	mux.HandleFunc("GET /api/topics", s.handleTopicList)
@@ -232,6 +236,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/overview", s.requireAdmin(s.handleAdminOverview))
 	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
 	mux.HandleFunc("GET /api/admin/users/{id}/progress", s.requireAdmin(s.handleAdminUserProgress))
+	mux.HandleFunc("GET /api/admin/users/{id}/views", s.requireAdmin(s.handleAdminUserViews))
 	// 本機專用:整份換掉課程資料(evoleap db pull);沒開就不註冊(404)
 	if s.cfg.LocalImport != nil && s.cfg.Store != nil {
 		mux.HandleFunc("GET /api/admin/local-import", localOnlyRequest(s.requireAdmin(s.handleLocalImportInfo)))

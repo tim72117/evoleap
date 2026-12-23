@@ -14,7 +14,7 @@ func TestChildProgressAndLessons(t *testing.T) {
 	b, _ := st.CreateChild(ctx, "parent1", "小明")
 	save := func(childID string, pos, dur int) bool {
 		t.Helper()
-		logged, err := st.SaveChildProgress(ctx, childID, Progress{Lesson: "kids:kids/0.1.json", PositionMs: pos, DurationMs: dur})
+		logged, err := st.SaveChildProgress(ctx, childID, Progress{Lesson: "kids:kids/0.1.json", PositionMs: pos, DurationMs: dur}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

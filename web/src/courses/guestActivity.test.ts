@@ -54,6 +54,21 @@ describe('startGuestView', () => {
     expect(Math.abs(watched.at(-1)! - (10_000 + FLUSH_MS + 5000))).toBeLessThan(200)
   })
 
+  it('onWatched:只在播放中回報每一段實際播放時間(會員餵給進度累計用)', async () => {
+    const { api } = fakeApi()
+    let playing = false
+    const got: number[] = []
+    const stop = startGuestView('live:a.json', () => playing, api, false, (ms) => got.push(ms))
+    vi.advanceTimersByTime(3000)
+    expect(got).toEqual([])
+    playing = true
+    vi.advanceTimersByTime(4000)
+    playing = false
+    vi.advanceTimersByTime(3000)
+    stop()
+    expect(got.reduce((a, b) => a + b, 0)).toBe(4000)
+  })
+
   it('onPlay(展示影片):只打開不記,第一次播放才記一筆', async () => {
     const { api, watched } = fakeApi()
     let playing = false

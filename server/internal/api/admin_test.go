@@ -158,8 +158,8 @@ func TestAdminUsersAndProgress(t *testing.T) {
 			t.Fatalf("PUT: %d %s", rec.Code, rec.Body)
 		}
 	}
-	put(amy, `{"lesson":"l0/0.0.json","positionMs":290000,"durationMs":300000}`)
-	put(amy, `{"lesson":"l0/0.1.json","positionMs":30000,"durationMs":300000}`)
+	put(amy, `{"lesson":"l0/0.0.json","positionMs":290000,"durationMs":300000,"watchedDeltaMs":60000}`)
+	put(amy, `{"lesson":"l0/0.1.json","positionMs":30000,"durationMs":300000,"watchedDeltaMs":30000}`)
 	put(boss, `{"lesson":"l0/0.0.json","positionMs":150000,"durationMs":300000}`)
 
 	if rec := call(h, http.MethodGet, "/api/admin/me", "", boss); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "boss@example.com") {
@@ -188,7 +188,7 @@ func TestAdminUsersAndProgress(t *testing.T) {
 		t.Fatalf("找不到 amy 的 id: %s", rec.Body)
 	}
 	rec = call(h, http.MethodGet, "/api/admin/users/"+id+"/progress", "", boss)
-	if rec.Code != http.StatusOK || strings.Count(rec.Body.String(), `"lesson"`) != 2 {
+	if rec.Code != http.StatusOK || strings.Count(rec.Body.String(), `"lesson"`) != 2 || !strings.Contains(rec.Body.String(), `"watchedMs":60000`) {
 		t.Errorf("user progress: %d %s", rec.Code, rec.Body)
 	}
 	if rec := call(h, http.MethodGet, "/api/admin/users/nope/progress", "", boss); rec.Code != http.StatusNotFound {
@@ -290,5 +290,30 @@ func TestMeGuestOnlyWithOpenMe(t *testing.T) {
 	me := New(Config{Store: st, Signer: signer, OpenAdmin: true, OpenMe: true}).Routes()
 	if rec := call(me, http.MethodGet, "/api/me", "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "open-studio@localhost") {
 		t.Errorf("-open-me 沒登入應該回本機管理員: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAdminUserViews(t *testing.T) {
+	env := newAdminEnv(t, "Boss@Example.com")
+	h := env.h
+	boss := env.googleCookie(t, "boss@example.com")
+	amy := registerCookie(t, h, "amy@example.com")
+	rec := call(h, http.MethodPost, "/api/member/views", `{"lesson":"l0/0.0.json"}`, amy)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body)
+	}
+	vid := between(rec.Body.String(), `"id":"`, `"}`)
+	call(h, http.MethodPut, "/api/member/views/"+vid, `{"watchedMs":7000}`, amy)
+	users := call(h, http.MethodGet, "/api/admin/users", "", boss).Body.String()
+	id := between(users, `"id":"`, `","email":"amy@example.com"`)
+	if rec := call(h, http.MethodGet, "/api/admin/users/"+id+"/views", "", amy); rec.Code != http.StatusForbidden {
+		t.Errorf("非管理員: %d", rec.Code)
+	}
+	rec = call(h, http.MethodGet, "/api/admin/users/"+id+"/views", "", boss)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"watchedMs":7000`) {
+		t.Errorf("views: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(h, http.MethodGet, "/api/admin/users/nope/views", "", boss); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown: %d", rec.Code)
 	}
 }

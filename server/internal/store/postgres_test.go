@@ -73,8 +73,12 @@ func TestPostgresAddLangToProgress(t *testing.T) {
 	if got := pkOf(t, db, "child_progress"); got != "child_id,lang,lesson" {
 		t.Errorf("child_progress 主鍵: %q", got)
 	}
+	// 舊表沒有 watched_ms:AutoMigrate 加上欄位,舊列預設 0、資料不掉
+	if err := db.AutoMigrate(&progressRow{}, &childProgressRow{}); err != nil {
+		t.Fatal(err)
+	}
 	var rows []progressRow
-	if err := db.Order("user_id").Find(&rows).Error; err != nil || len(rows) != 2 || rows[0].Lang != "zh-Hant" || rows[1].PositionMs != 6 {
+	if err := db.Order("user_id").Find(&rows).Error; err != nil || len(rows) != 2 || rows[0].Lang != "zh-Hant" || rows[1].PositionMs != 6 || rows[0].WatchedMs != 0 {
 		t.Fatalf("資料要保留、都是中文: %+v %v", rows, err)
 	}
 	// 新主鍵:同一人同一課可以有兩個語言版,同一語言 upsert 是覆蓋

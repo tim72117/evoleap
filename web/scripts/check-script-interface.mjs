@@ -390,8 +390,9 @@ for (const f of files) {
       const ly = st.layout
       if (!ly || typeof ly !== 'object' || Array.isArray(ly)) add('違規', 'bad-layout', where, 'layout 要寫成物件,例如 { "rail": false } 或 { "inset": { "bottom": 120 } }')
       else for (const [k, v] of Object.entries(ly)) {
-        if (!['rail', 'toolbar', 'inset', 'ms', 'place', 'beside'].includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 rail、toolbar、inset、ms、place、beside)`)
+        if (!['rail', 'toolbar', 'inset', 'ms', 'place', 'beside', 'yield'].includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 rail、toolbar、inset、ms、place、beside、yield)`)
         else if (k === 'beside' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.beside 要寫 true 或 false')
+        else if (k === 'yield' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.yield 要寫 true(浮動工具退避)或 false(還原)')
         else if (k === 'rail' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.rail 要寫 true 或 false')
         else if (k === 'toolbar' && typeof v !== 'boolean' && v !== 'used') add('違規', 'bad-layout', where, 'layout.toolbar 要寫 true、false 或 "used"')
         else if (k === 'ms' && !(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 5000)) add('違規', 'bad-layout', where, 'layout.ms 要寫 0 到 5000 的毫秒數')

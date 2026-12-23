@@ -17,10 +17,12 @@
   /* 控制列膠囊與字幕(字幕在膠囊上方 66px) */
   --fs-chrome-bottom: max(var(--vp-inset-bottom, 0px), 104px);
   --fs-pad: 12px;
+  /* 基底(.fs-safe)左右的留白:預設同 --fs-pad;窄版(手機)設 0 讓基底滿版,其他依賴 --fs-pad 的東西不受影響 */
+  --fs-base-pad: var(--fs-pad);
   --fs-top: calc(max(var(--fs-chrome-top), var(--phase-bottom, 0px), var(--head-bottom, 0px)) + 4px + var(--fs-inset-top));
   --fs-bottom: calc(var(--fs-chrome-bottom) + var(--fs-inset-bottom));
-  --fs-left: calc(max(var(--fs-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
-  --fs-right: calc(max(var(--fs-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));
+  --fs-left: calc(max(var(--fs-base-pad), env(safe-area-inset-left, 0px)) + var(--fs-inset-left));
+  --fs-right: calc(max(var(--fs-base-pad), env(safe-area-inset-right, 0px)) + var(--fs-inset-right));
   /* 版位 rail(右側直立工具列):工具列是舞台自己畫的(stageToolbar.ts,data-slot="rail"),位置與寬度由舞台配置。
      --fs-rail-w = rail 收合時的寬(48px)加間隙(14px),有 rail 版位的頁面才有(下面的 :has);腳本 safeArea.reserve.tools 為 "none" 時 flatVars 把 --fs-tools-on 設 0:不保留。
      安全區右側讓出 --fs-tools;窄畫面(data-fs-narrow,見 watchSafeArea)rail 浮在 base 上面、不保留。工具列自己貼在讓出的那一條裡 */
@@ -54,7 +56,7 @@
 .fs-root[data-fs-rail="off"] { --fs-rail-on: 0; }
 .fs-root[data-static] { --fs-rail-on: 1; --fs-dyn-on: 0; }
 /* 窄畫面(手機):rail 不保留空間,浮在 base 上面 */
-.fs-root[data-fs-narrow] { --fs-narrow-n: 1; --fs-tools: 0px; }
+.fs-root[data-fs-narrow] { --fs-narrow-n: 1; --fs-tools: 0px; --fs-base-pad: 0px; } /* 手機:基底左右滿版,工具列與面板浮在它上面(瀏海的 safe-area 仍讓開) */
 /* 有 rail 版位的頁面才保留 rail 的寬 */
 .fs-root:has([data-slot="rail"]) { --fs-rail-w: 62px; }
 
@@ -152,6 +154,10 @@
 .fs-root .slot[data-place-show='off'] * { visibility: hidden !important; pointer-events: none !important; }
 .fs-root [data-slot="panel"][data-st-away] { translate: calc(var(--st-away, 0) * 110%) 0; filter: opacity(calc(1 - var(--st-away, 0))); }
 .fs-root [data-slot="panel"][data-st-away="full"] { pointer-events: none; }
+/* 浮動工具退避(layout.yield,stageYield.ts):stage.ts 在開著的浮動工具外框(AI 是裡面的 panel,內容工具是演員外框或 pane 層)寫 --st-yield-o(不透明度)與 --st-yield-x(右移,工具自己寬度的 %)。
+   不透明度用 filter、位移用 translate,不碰演員自己與排位寫的 opacity/transform,也不關 pointer-events(聊天與按鈕照常可操作)。窄畫面 AI 面板同時有 data-st-away 時兩者疊加(stage.ts 把滑開乘 (1 − 退避進度),退避滿了就只剩退避的姿態)。沒寫 yield 時整條不存在 */
+[data-st-yield] { translate: var(--st-yield-x, 0%) 0; filter: opacity(var(--st-yield-o, 1)); }
+.fs-root [data-slot="panel"][data-st-away][data-st-yield] { translate: calc(var(--st-away, 0) * 110% + var(--st-yield-x, 0%)) 0; filter: opacity(calc((1 - var(--st-away, 0)) * var(--st-yield-o, 1))); }
 
 /* ---------- 可顯示單位:舞台統一控制演員的呈現(位置、大小、窄版抽屜;見 stageUnits.ts / flatStage.ts) ----------
    演員用屬性宣告自己的單位,CSS 與舞台程式負責一切版面:
@@ -169,7 +175,7 @@
 /* 窄畫面(frame ≤ 640px):底部抽屜。AI 面板近滿高(基底高度減 3em,頂端留一截看得出是浮著;內容自己捲動、輸入列固定在底)。
    選擇器權重要不輸給上面寬畫面的 [data-unit="chat"] 規則(width: var(--pw)) */
 @container (max-width: 640px) {
-  [data-slot="panel"][data-unit] { top: auto; left: 0; right: var(--fs-gap-panel, 1em); bottom: 0; width: auto; height: 82%; }
+  [data-slot="panel"][data-unit] { top: auto; left: calc(-1 * var(--st-ext-l, 0px)); right: var(--fs-gap-panel, 1em); bottom: 0; width: auto; height: 82%; }
   [data-slot="panel"][data-unit="chat"] { bottom: 0.5em; height: calc(100% - 3.5em); min-height: min(100%, 17em); border-radius: 1.6em; box-shadow: 0 -0.4em 1.6em rgb(0 0 0 / 28%); }
 }
 /* 矮畫面(frame ≤ 500px 高):上下各留 0.4em */

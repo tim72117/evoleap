@@ -962,7 +962,7 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
     const main = sub.current ? sub.current.returnAt : time.current
     const pos = Math.round(doneRef.current ? p.duration : toPlain(main, chaptersOf(st), p.chapters, p.duration))
     // 還在開頭不存(重新打開看完的課時,不會把「看完」的紀錄洗掉);位置沒變不重送
-    if (pos < 1000 || pos === lastSaved.current) return
+    if (pos < 1000 || (pos === lastSaved.current && !(store.pendingWatched?.() ?? 0))) return
     lastSaved.current = pos
     store.save(pos, Math.round(p.duration))
   }, [store])

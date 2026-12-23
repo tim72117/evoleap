@@ -78,6 +78,8 @@ export interface ProgressStore {
   load(): Promise<number | null>
   /** 每隔幾秒與離開頁面時呼叫;ms 是目前位置、durationMs 是全長 */
   save(ms: number, durationMs: number): void
+  /** 還沒送出的實際播放毫秒(有的話,位置沒變也該存一次) */
+  pendingWatched?(): number
 }
 
 export interface Shell {

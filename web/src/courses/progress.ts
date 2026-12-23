@@ -2,6 +2,7 @@
 import { ApiError } from '../auth/api'
 import { currentLocale, messages } from '../i18n/current'
 import type { ProgressStore } from '../live/shell'
+import { watchMeter } from './watchMeter'
 
 export interface LessonProgress {
   lesson: string
@@ -9,6 +10,8 @@ export interface LessonProgress {
   lang?: string
   positionMs: number
   durationMs: number
+  /** 這一課這個語言版累計的實際播放毫秒(跨多次造訪相加;拖曳位置不算) */
+  watchedMs?: number
   updatedAt: string
 }
 
@@ -25,13 +28,13 @@ export const progressApi = {
     return ((await res.json()) as { progress: LessonProgress | null }).progress
   },
   /** keepalive:離開頁面時送出的請求不會被瀏覽器中斷 */
-  put: (lesson: string, positionMs: number, durationMs: number, lang: string = currentLocale()): Promise<Response> =>
+  put: (lesson: string, positionMs: number, durationMs: number, lang: string = currentLocale(), watchedDeltaMs = 0): Promise<Response> =>
     fetch('/api/progress', {
       method: 'PUT',
       credentials: 'same-origin',
       keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lesson, lang, positionMs, durationMs }),
+      body: JSON.stringify({ lesson, lang, positionMs, durationMs, ...(watchedDeltaMs > 0 ? { watchedDeltaMs } : {}) }),
     }),
 }
 
@@ -40,6 +43,13 @@ export const progressApi = {
  * 語言在建立時就記下來(預設是目前的語言):換語言會重建播放器,舊播放器 destroy 時的最後一次存檔
  * 仍要記在它自己的語言,不能等到送出時才讀(那時已經是新語言)。呼叫端換語言時要重新建立(useMemo 的依賴含語言)。
  */
+/**
+ * 存檔失敗時要不要把領走的播放毫秒還回去:伺服器沒收到或暫時不收(5xx、401 未登入、429 太頻繁)還,下次再送;
+ * 400 等資料不合(重送一樣會被拒)不還,避免卡死重送。網路例外(含離開頁面 keepalive 的請求失敗)一律還:
+ * 取捨——伺服器可能已處理但回應沒回來,還回去最壞是少量重複計算(單次上限 120 秒);不還則一定少算,選保守的不漏算
+ */
+export const shouldReturnWatched = (status: number): boolean => status >= 500 || status === 401 || status === 429
+
 export function memberProgress(lesson: string, lang: string = currentLocale()): ProgressStore {
   return {
     load: () =>
@@ -47,7 +57,17 @@ export function memberProgress(lesson: string, lang: string = currentLocale()): 
         .get(lesson, lang)
         .then((p) => p?.positionMs ?? null)
         .catch(() => null),
-    save: (ms, durationMs) => void progressApi.put(lesson, ms, durationMs, lang).catch(() => {}),
+    save: (ms, durationMs) => {
+      // 帶上上次存檔以來新增的實際播放時間(計時在 guestActivity.ts,見 watchMeter.ts);送不出去就還回去,下次再送
+      const delta = watchMeter.take(lesson)
+      void progressApi
+        .put(lesson, ms, durationMs, lang, delta)
+        .then((res) => {
+          if (!res.ok && shouldReturnWatched(res.status)) watchMeter.give(lesson, delta)
+        })
+        .catch(() => watchMeter.give(lesson, delta))
+    },
+    pendingWatched: () => watchMeter.peek(lesson),
   }
 }
 

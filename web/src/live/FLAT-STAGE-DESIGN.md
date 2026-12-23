@@ -440,6 +440,24 @@ script.stage === 'scaled' → false
 
 `layout.place` 讓演員出現或消失時淡入/淡出 300ms(`fade.ts`,跟著時間軸;`prefers-reduced-motion` 時直接切換;淡出中不收點擊)。`show`／`hide` 步驟與 AI 面板開合本來就有動畫。
 
+### 窄版基底滿版
+
+手機窄版(`data-fs-narrow`,完整寬 ≤ `FLAT.narrowPx`)基底(安全區 `.fs-safe`)左右滿版:`--fs-pad` 設 0(寬版仍是 12px)、`--fs-tools` 為 0,只讓開瀏海的 `env(safe-area-inset-left/right)`;右側工具列與浮動面板都浮在基底上面,不佔寬、不讓基底縮窄。`data-fs-narrow` 要寫在 `.fs-root` 上(`watchSafeArea(root, …)` 的第一個參數必須是 `.fs-root`,不是它裡面的容器,否則 CSS 套不到)。其他依賴邊距的元素(說明框夾 16px、字卡 max-width 70%、dock 版位夾在基底內)各自有內縮,不靠安全區的 12px。
+
+窄版 AI 面板(底部抽屜)的左緣延伸到「基底左緣 + 間隙」(不貼邊):外框(frame)若離基底左緣比間隙還遠(腳本把 AI 排在矩形上),舞台量出距離(`panelLeftExtend`,stageUnits.ts;間隙 `PANEL_EXT_GAP` = 12px,頁面可用 CSS 變數 `--st-ext-gap` 覆寫)寫 `--st-ext-l`,抽屜規則 `left: calc(-1 * var(--st-ext-l, 0px))`;外框已在間隙內時不延伸(不會比原本窄);右緣與上下不變,角落小視窗、停靠、寬版不套用(逐像素相同)。退避的右移(%)與 `awayOf` 的滑開(110%)都以加寬後的面板寬度算。
+
+### 浮動工具退避 `layout.yield`
+
+浮動工具(AI 面板、工具面板)開著蓋住底下的場景時,腳本用 `{ "layout": { "yield": true } }` 讓**浮動工具自己**退避,`false` 還原;基底場景與其他演員完全不動、不變透明。沒寫就不退避(舊腳本逐像素不變)。同一個參數依裝置分級(完整安全區寬,`fullWidthOf`)呈現,數字都在 `stageYield.ts` 的 `YIELD_LOOK`:
+
+- 桌機(≥ `FLAT.widePx` 900):工具不透明度 0.85,位置不動。
+- 平板(641–899):工具右移 7%(工具自己的寬度)、不透明度 0.8。
+- 手機(≤ `FLAT.narrowPx` 640):工具右移 50%(剩一半在畫面內)、不透明度 0.55。
+
+進度(`yieldProgress`,純函式)由 layout 步驟的開始時間算:切換演 `YIELD_MS`(= `ENTER_MS`)inOutCubic,動畫中途反向從當下進度走;`prefers-reduced-motion` 直接到終點;seek 到哪一格結果都一樣。套用對象(`stage.ts` 的 `applyYield`):AI 助手的面板([data-slot="panel"])、有工具列按鈕的內容工具(演員外框或 pane 層);停靠(dock/rail/overlay/full)或整位排在 base 的不套用。寫 `--st-yield-o`、`--st-yield-x` 與 `data-st-yield`,樣式在 `flatStage.css`:不透明度用 filter、位移用 translate,不碰演員與排位寫的 opacity/transform,**不關 pointer-events**,退避中聊天與按鈕照常可操作。互動期間(`data-static`)沒有時間軸,只看示範寫的 layout、不演動畫;不在 flat 舞台沒有裝置分級,不退避。
+
+與窄畫面 `awayOf`(AI 面板開著、基底在演時面板整個往右滑開)的整合:`yield` 開著時面板改成「剩一半、更透明」的姿態,**取代**整個滑出,不疊加:`awayOf` 的結果乘 `(1 - 進度)`(`awayWhileYield`),CSS 兩者並存時 translate 為 `away × 110% + 退避位移`。進度 0 時原值不變。寬版基底往左讓面板的 `applySlide` 不動(基底仍照原規則讓位)。範例(會議畫面 + AI 面板):AI 面板打開的同時 `{ "layout": { "yield": true } }`,聊完 `{ "layout": { "yield": false } }`。
+
 ### 7.9 場景進場啟動流程 `entry`(2026-12-23,P1)
 
 互動場景的 `scenes[].entry = { flow, target }`:`flow`(= 舊 `initial`,另有 `show`/`focus` 舞台動詞)每次進場走 `sceneScreen` 重跑;`target`(`<演員>:<目標>` / `css:<選擇器>` / 陣列)是提示呼吸的唯一目標(非 legacy 不退回共用 TARGETS)。舊場景載入時由 `normalizeEntry` 自動轉換(initial→flow、trigger→css 目標、legacy)。目標逾時(1.5s)找不到:舞台根 `data-entry="missing"` + `entry-target-missing` 事件,草稿頁橫幅、學員頁退回舊行為。演員用 interface-spec 的 `attendTargets` 宣告目標與前置狀態(`needs`),目前 ai-assistant 已實作 `ask:<id>`。細節見 README「場景進場啟動流程」。

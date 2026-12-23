@@ -85,10 +85,10 @@ func TestProgressLang(t *testing.T) {
 	ctx := context.Background()
 	const old = "live:l0/0.0-tools.json"
 	key := st.TrackKey(ctx, old)
-	if err := st.SaveProgress(ctx, "u1", Progress{Lesson: old, PositionMs: 100, DurationMs: 1000}); err != nil { // 沒帶語言 = 中文
+	if err := st.SaveProgress(ctx, "u1", Progress{Lesson: old, PositionMs: 100, DurationMs: 1000}, 0); err != nil { // 沒帶語言 = 中文
 		t.Fatal(err)
 	}
-	if err := st.SaveProgress(ctx, "u1", Progress{Lesson: old, Lang: "en", PositionMs: 700, DurationMs: 900}); err != nil {
+	if err := st.SaveProgress(ctx, "u1", Progress{Lesson: old, Lang: "en", PositionMs: 700, DurationMs: 900}, 0); err != nil {
 		t.Fatal(err)
 	}
 	if p, err := st.ProgressOf(ctx, "u1", key, "zh-Hant"); err != nil || p.PositionMs != 100 || p.Lang != "zh-Hant" || p.Lesson != key {

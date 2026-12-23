@@ -72,28 +72,35 @@ func (s *Server) handleProgressGet(w http.ResponseWriter, r *http.Request, user 
 }
 
 func (s *Server) handleProgressPut(w http.ResponseWriter, r *http.Request, user store.User) {
-	var req store.Progress
-	if !decode(w, r, &req) {
+	// watchedDeltaMs:這次回報距上次回報新增的實際播放毫秒(選填,沒帶當 0);負數或超過單次上限(store.MaxWatchedDeltaMs)回 400
+	var body struct {
+		store.Progress
+		WatchedDeltaMs int `json:"watchedDeltaMs"`
+	}
+	if !decode(w, r, &body) {
 		return
 	}
+	req := body.Progress
+	delta := body.WatchedDeltaMs
 	req.Lesson = strings.TrimSpace(req.Lesson)
 	lang, langOK := store.TrackLang(req.Lang)
 	req.Lang = lang
 	if !langOK || req.Lesson == "" || utf8.RuneCountInString(req.Lesson) > maxLessonLen ||
 		req.PositionMs < 0 || req.PositionMs > maxMs || req.DurationMs < 0 || req.DurationMs > maxMs ||
-		req.PositionMs > req.DurationMs+posSlackMs {
+		req.PositionMs > req.DurationMs+posSlackMs ||
+		delta < 0 || delta > store.MaxWatchedDeltaMs {
 		writeError(w, http.StatusBadRequest, "invalid_progress", "進度資料不正確")
 		return
 	}
 	if child, kids := s.kidsChild(r, user, true); kids {
-		if _, err := s.cfg.Store.SaveChildProgress(r.Context(), child.ID, req); err != nil {
+		if _, err := s.cfg.Store.SaveChildProgress(r.Context(), child.ID, req, delta); err != nil {
 			internalError(w, err)
 		} else {
 			w.WriteHeader(http.StatusNoContent)
 		}
 		return
 	}
-	if err := s.cfg.Store.SaveProgress(r.Context(), user.ID, req); err != nil {
+	if err := s.cfg.Store.SaveProgress(r.Context(), user.ID, req, delta); err != nil {
 		internalError(w, err)
 		return
 	}

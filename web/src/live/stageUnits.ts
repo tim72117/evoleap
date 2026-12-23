@@ -39,6 +39,36 @@ export function slideAway(away: boolean, wasAway: boolean, local: number | null,
   return away ? kit.ease.inCubic(t) : 1 - kit.ease.outCubic(t)
 }
 
+/** 量 offsetLeft 用的最小介面(HTMLElement 符合) */
+export interface OffsetNode { offsetLeft: number; offsetParent: OffsetNode | null }
+
+/**
+ * el 的左緣離 host 左緣多遠(沿 offsetParent 累加 offsetLeft,不受進場縮放、位移動畫影響)。
+ * 鏈上遇不到 host(el 不在 host 的 offsetParent 鏈上、host 為 null)回 null,呼叫端當作不延伸,不會把整條鏈加起來
+ */
+export function leftWithin(el: OffsetNode, host: OffsetNode | null): number | null {
+  if (!host) return null
+  let x = 0
+  for (let e: OffsetNode | null = el; e; e = e.offsetParent) {
+    if (e === host) return x
+    x += e.offsetLeft
+  }
+  return null
+}
+
+/** 窄版面板左緣離基底左緣留的小間隙(px,與原安全區左右留白 --fs-pad 同值);頁面可用 CSS 變數 --st-ext-gap(px)覆寫 */
+export const PANEL_EXT_GAP = 12
+
+/**
+ * 窄畫面浮動面板(底部抽屜)左緣往左延伸到「基底左緣 + 間隙」:面板的外框(frame)若離基底左緣比間隙還遠(腳本把 AI 排在矩形上),
+ * 回傳要往左多伸的距離(px,= 外框左緣離基底左緣 − 間隙);外框已在間隙內(≤ 間隙)、寬畫面一律 0(不延伸,不會比原本窄)。右緣、上下不變。
+ * 不讀版面,frameLeft 由呼叫端量(offsetLeft,不受進場位移影響);瀏海已經在基底(安全區)之外,不必再處理。
+ */
+export function panelLeftExtend(narrow: boolean, frameLeft: number, gap = PANEL_EXT_GAP): number {
+  const ext = frameLeft - Math.max(0, gap)
+  return narrow && Number.isFinite(ext) && ext > 0 ? Math.round(ext * 100) / 100 : 0
+}
+
 /** 單位的 inline 樣式(舞台每格寫):顯示、不透明度、位移 */
 export function poseStyle(pose: UnitPose, away = 0): { visibility: 'visible' | 'hidden'; opacity: string; transform: string } {
   const slide = pose.slide > 0 ? pose.slide : away

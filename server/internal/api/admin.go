@@ -96,6 +96,7 @@ var adminRanges = map[string]time.Duration{
 	"30m": 30 * time.Minute,
 	"12h": 12 * time.Hour,
 	"1d":  24 * time.Hour,
+	"3d":  3 * 24 * time.Hour,
 	"7d":  7 * 24 * time.Hour,
 }
 

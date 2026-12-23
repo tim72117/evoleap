@@ -26,13 +26,14 @@ type childProgressRow struct {
 	Lang       string `gorm:"primaryKey;size:16;not null;default:'zh-Hant'"`
 	PositionMs int    `gorm:"not null"`
 	DurationMs int    `gorm:"not null"`
+	WatchedMs  int    `gorm:"not null;default:0"`
 	UpdatedAt  time.Time
 }
 
 func (childProgressRow) TableName() string { return "child_progress" }
 
 func (r childProgressRow) toProgress() Progress {
-	return Progress{Lesson: r.Lesson, Lang: r.Lang, PositionMs: r.PositionMs, DurationMs: r.DurationMs, UpdatedAt: r.UpdatedAt}
+	return Progress{Lesson: r.Lesson, Lang: r.Lang, PositionMs: r.PositionMs, DurationMs: r.DurationMs, WatchedMs: r.WatchedMs, UpdatedAt: r.UpdatedAt}
 }
 
 type childLessonRow struct {
@@ -53,7 +54,8 @@ type ChildLesson struct {
 }
 
 // SaveChildProgress 寫入孩子在某一課的進度;這一次從「沒看完」變成「看完」時,另外記一筆上課紀錄(回傳 logged)。
-func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progress) (logged bool, err error) {
+func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progress, watchedDeltaMs int) (logged bool, err error) {
+	delta := ClampWatchedDelta(watchedDeltaMs)
 	p.Lesson = s.TrackKey(ctx, p.Lesson)
 	p.Lang, _ = TrackLang(p.Lang)
 	at := now()
@@ -69,10 +71,11 @@ func (s *Store) SaveChildProgress(ctx context.Context, childID string, p Progres
 			return err
 		}
 		wasFinished := err == nil && finished(prev.PositionMs, prev.DurationMs)
-		row := childProgressRow{ChildID: childID, Lesson: p.Lesson, Lang: p.Lang, PositionMs: p.PositionMs, DurationMs: p.DurationMs, UpdatedAt: at}
+		row := childProgressRow{ChildID: childID, Lesson: p.Lesson, Lang: p.Lang, PositionMs: p.PositionMs, DurationMs: p.DurationMs, WatchedMs: min(delta, watchedCap(p.DurationMs)), UpdatedAt: at}
 		if err := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "child_id"}, {Name: "lesson"}, {Name: "lang"}},
-			DoUpdates: clause.AssignmentColumns([]string{"position_ms", "duration_ms", "updated_at"}),
+			Columns: []clause.Column{{Name: "child_id"}, {Name: "lesson"}, {Name: "lang"}},
+			DoUpdates: append(clause.AssignmentColumns([]string{"position_ms", "duration_ms", "updated_at"}),
+				clause.Assignment{Column: clause.Column{Name: "watched_ms"}, Value: watchedAddExpr("child_progress", delta, watchedCap(p.DurationMs))}),
 		}).Create(&row).Error; err != nil {
 			return err
 		}
@@ -161,5 +164,8 @@ func deleteChildRecords(tx *gorm.DB, childID string) error {
 	if err := tx.Where("child_id = ?", childID).Delete(&childProgressRow{}).Error; err != nil {
 		return err
 	}
-	return tx.Where("child_id = ?", childID).Delete(&childLessonRow{}).Error
+	if err := tx.Where("child_id = ?", childID).Delete(&childLessonRow{}).Error; err != nil {
+		return err
+	}
+	return tx.Where("child_id = ?", childID).Delete(&memberViewRow{}).Error
 }

@@ -90,16 +90,16 @@ export type Inset = Record<InsetSide, number>
 /** 工具列顯示:true 顯示、false 藏起來(位置照留)、"used" 用過才出現 */
 export type ToolbarMode = boolean | 'used'
 /** msSet:腳本明寫過 ms(沒寫過時 dock 的過渡用 DOCK_MS) */
-export type LayoutState = { beside: boolean; rail: boolean; toolbar: ToolbarMode; inset: Inset; ms: number; msSet?: true; place: Record<string, Placement> }
+export type LayoutState = { beside: boolean; yield: boolean; rail: boolean; toolbar: ToolbarMode; inset: Inset; ms: number; msSet?: true; place: Record<string, Placement> }
 /** 腳本寫的 layout 內容(每個欄位都可以不寫) */
-export type LayoutSpec = { beside?: boolean; rail?: boolean; toolbar?: ToolbarMode; inset?: Partial<Inset>; ms?: number; place?: Record<string, Placement | null> }
-export const LAYOUT_KEYS: readonly string[] = ['rail', 'toolbar', 'inset', 'ms', 'place', 'beside']
+export type LayoutSpec = { beside?: boolean; yield?: boolean; rail?: boolean; toolbar?: ToolbarMode; inset?: Partial<Inset>; ms?: number; place?: Record<string, Placement | null> }
+export const LAYOUT_KEYS: readonly string[] = ['rail', 'toolbar', 'inset', 'ms', 'place', 'beside', 'yield']
 export const ZERO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 }
 /** 沒寫 ms 時的過渡時間 */
 export const DEFAULT_LAYOUT_MS = 400
 export const MAX_INSET_PX = 2000
 export const MAX_LAYOUT_MS = 5000
-export const DEFAULT_LAYOUT: LayoutState = { beside: false, rail: true, toolbar: true, inset: ZERO_INSET, ms: DEFAULT_LAYOUT_MS, place: {} }
+export const DEFAULT_LAYOUT: LayoutState = { beside: false, yield: false, rail: true, toolbar: true, inset: ZERO_INSET, ms: DEFAULT_LAYOUT_MS, place: {} }
 
 /** 一個 layout 步驟開始的時間與它設的值(沒寫的欄位沿用前一個狀態) */
 export type LayoutEvent = { start: number; set: LayoutSpec }
@@ -109,6 +109,7 @@ export function mergeLayout(state: LayoutState, spec: LayoutSpec | null | undefi
   if (!spec) return state
   return {
     beside: spec.beside ?? state.beside,
+    yield: spec.yield ?? state.yield,
     rail: spec.rail ?? state.rail,
     toolbar: spec.toolbar ?? state.toolbar,
     inset: spec.inset ? { ...state.inset, ...spec.inset } : state.inset,
@@ -134,6 +135,9 @@ export function checkLayout(spec: unknown): LayoutSpec {
     } else if (k === 'beside') {
       if (typeof v !== 'boolean') throw new Error('layout.beside 要寫 true(AI 與主畫面並排,兩邊都重要且要同時看的段落)或 false(AI 浮在上面,預設)')
       set.beside = v
+    } else if (k === 'yield') {
+      if (typeof v !== 'boolean') throw new Error('layout.yield 要寫 true(浮動工具退避:桌機微透明、平板右移微透明、手機右移一半且更透明,讓底下場景看得到)或 false(還原)')
+      set.yield = v
     } else if (k === 'toolbar') {
       if (typeof v !== 'boolean' && v !== 'used') throw new Error('layout.toolbar 要寫 true(顯示)、false(先藏起來,位置照留)或 "used"(用過才出現)')
       set.toolbar = v

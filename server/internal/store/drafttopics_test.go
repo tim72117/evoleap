@@ -90,6 +90,13 @@ func TestAddTopicDraft(t *testing.T) {
 	if err := addTopicDraft(s.db); err != nil {
 		t.Fatal(err)
 	}
+	// 測試裡先砍欄位再加回,欄位順序變了;Postgres 連線上已快取的 SELECT * 計畫會報
+	// "cached plan must not change result type"。把閒置連線關掉換新的(正式啟動時遷移在任何查詢之前,不會遇到)
+	if sqlDB, err := s.db.DB(); err == nil {
+		n := 2
+		sqlDB.SetMaxIdleConns(0)
+		sqlDB.SetMaxIdleConns(n)
+	}
 	draft := func() bool {
 		t.Helper()
 		got, err := s.TopicOf(ctx, "profit")

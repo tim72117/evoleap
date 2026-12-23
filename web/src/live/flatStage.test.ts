@@ -88,7 +88,7 @@ describe('舞台的可顯示單位樣式(CSS 結構):面板、抽屜、停靠', 
   it('手機:AI 面板近滿高(基底高度減 3.5em,圓角、離底 0.5em)、工具面板 82%;抽屜門檻只有 FLAT.narrowPx', async () => {
     const c = await css()
     expect(c).toMatch(/\[data-unit="chat"\] \{ bottom: 0\.5em; height: calc\(100% - 3\.5em\);[^}]*border-radius: 1\.6em;[^}]*box-shadow/)
-    expect(c).toMatch(/\[data-slot="panel"\]\[data-unit\] \{ top: auto; left: 0;[^}]*width: auto; height: 82%/)
+    expect(c).toMatch(/\[data-slot="panel"\]\[data-unit\] \{ top: auto; left: calc\(-1 \* var\(--st-ext-l, 0px\)\);[^}]*width: auto; height: 82%/)
     const maxes = [...c.matchAll(/@container \(max-width: (\d+)px\)/g)].map((m) => Number(m[1]))
     expect(maxes.length).toBeGreaterThan(0)
     for (const w of maxes) expect(w).toBe(FLAT.narrowPx)

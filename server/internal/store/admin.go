@@ -20,10 +20,12 @@ const completedRatio = 0.9
 // AdminUser 是使用者列表的一列:基本資料加上播放進度概況。
 type AdminUser struct {
 	User
-	LessonCount int        `json:"lessonCount"` // 有進度紀錄的課數
-	Completed   int        `json:"completed"`   // 其中看完的課數
-	WatchedMs   int64      `json:"watchedMs"`   // 各課目前位置加總
-	LastActive  *time.Time `json:"lastActive"`  // 最近一次儲存進度的時間;從未看過為 null
+	LessonCount int   `json:"lessonCount"` // 有進度紀錄的課數
+	Completed   int   `json:"completed"`   // 其中看完的課數
+	WatchedMs   int64 `json:"watchedMs"`   // 各課目前位置加總
+	// ActualWatchedMs 是實際播放時間累計(所有課、所有語言版,progress.watched_ms 加總);和 WatchedMs(位置)不同,拖曳不算
+	ActualWatchedMs int64      `json:"actualWatchedMs"`
+	LastActive      *time.Time `json:"lastActive"` // 最近一次儲存進度的時間;從未看過為 null
 }
 
 // LessonStat 是單一課的整體統計。
@@ -36,6 +38,8 @@ type LessonStat struct {
 	GuestViews     int   `json:"guestViews"`     // 訪客打開這一課的次數
 	GuestVisitors  int   `json:"guestVisitors"`  // 打開過這一課的訪客數(不同的訪客代號)
 	GuestWatchedMs int64 `json:"guestWatchedMs"` // 訪客在這一課累計的播放時間
+	// 會員在這一課累計的實際播放時間(各語言版相加,progress.watched_ms)
+	MemberWatchedMs int64 `json:"memberWatchedMs"`
 	// 訪客漏斗:只算有裝置資料的紀錄(加上這些欄位之後的),爬蟲另外算、不進漏斗
 	GuestBots    int `json:"guestBots"`    // 爬蟲、自動化瀏覽器打開的次數
 	GuestTracked int `json:"guestTracked"` // 真人打開的次數(漏斗的第一層)
@@ -395,11 +399,15 @@ func (s *Store) AdminUsers(ctx context.Context, since time.Time) ([]AdminUser, e
 	if err := sinceScope(s.db.WithContext(ctx), "updated_at", since).Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	actual := map[string]int64{}
+	for _, p := range rows {
+		actual[p.UserID] += int64(p.WatchedMs)
+	}
 	rows = collapseLangs(rows)
 	byUser := make(map[string]*AdminUser, len(users))
 	out := make([]AdminUser, len(users))
 	for i, u := range users {
-		out[i] = AdminUser{User: u.toUser()}
+		out[i] = AdminUser{User: u.toUser(), ActualWatchedMs: actual[u.ID]}
 		byUser[u.ID] = &out[i]
 	}
 	for _, p := range rows {
@@ -448,6 +456,10 @@ func (s *Store) AdminOverview(ctx context.Context, since time.Time) (AdminOvervi
 	var rows []progressRow
 	if err := sinceScope(s.db.WithContext(ctx), "updated_at", since).Find(&rows).Error; err != nil {
 		return AdminOverview{}, err
+	}
+	memberWatched := map[string]int64{}
+	for _, p := range rows {
+		memberWatched[p.Lesson] += int64(p.WatchedMs)
 	}
 	rows = collapseLangs(rows)
 	var views []guestViewRow
@@ -554,7 +566,7 @@ func (s *Store) AdminOverview(ctx context.Context, since time.Time) (AdminOvervi
 			avg = a.percent / float64(a.measured)
 		}
 		stats = append(stats, LessonStat{
-			Lesson: name, Learners: a.learners, Completed: a.completed, AvgPercent: avg,
+			Lesson: name, MemberWatchedMs: memberWatched[name], Learners: a.learners, Completed: a.completed, AvgPercent: avg,
 			GuestViews: a.guestViews, GuestVisitors: len(a.guests), GuestWatchedMs: a.guestWatched,
 			GuestBots: a.bots, GuestTracked: a.tracked, GuestReady: a.ready, GuestFailed: a.failed, GuestPlayed: a.played,
 			GuestIdleVisibleMs: avgOf(a.idleVisible, a.idle), GuestReadyAvgMs: avgOf(a.readySum, a.ready),

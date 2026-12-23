@@ -106,3 +106,62 @@ func TestProgressLang(t *testing.T) {
 		t.Errorf("兩個語言版各一筆,課都是 lesson:<key>: %s", list)
 	}
 }
+
+// watchedDeltaMs:實際播放毫秒,跨次累加;沒帶當 0(舊前端);負數或超過單次上限(120000)回 400。
+func TestProgressWatchedDelta(t *testing.T) {
+	h := newTestServer(t)
+	amy := registerCookie(t, h, "amy@example.com")
+	put := func(extra string) int {
+		return call(h, http.MethodPut, "/api/progress", `{"lesson":"l0/0.0-tools.json","positionMs":5000,"durationMs":300000`+extra+`}`, amy).Code
+	}
+	if c := put(`,"watchedDeltaMs":4000`); c != http.StatusNoContent {
+		t.Fatalf("with delta: %d", c)
+	}
+	if c := put(``); c != http.StatusNoContent { // 舊前端不帶
+		t.Fatalf("no delta: %d", c)
+	}
+	if c := put(`,"watchedDeltaMs":6000`); c != http.StatusNoContent {
+		t.Fatalf("second delta: %d", c)
+	}
+	for _, bad := range []string{`,"watchedDeltaMs":-1`, `,"watchedDeltaMs":120001`} {
+		if c := put(bad); c != http.StatusBadRequest {
+			t.Errorf("%s: want 400, got %d", bad, c)
+		}
+	}
+	for _, url := range []string{"/api/progress?lesson=l0/0.0-tools.json", "/api/progress"} {
+		if rec := call(h, http.MethodGet, url, "", amy); !strings.Contains(rec.Body.String(), `"watchedMs":10000`) {
+			t.Errorf("%s: %s", url, rec.Body)
+		}
+	}
+}
+
+// 會員每次造訪明細:POST 記一筆、PUT 回報;訪客端點遇會員仍不存;別人的紀錄動不了;管理員看得到。
+func TestMemberViewsAPI(t *testing.T) {
+	h := newTestServer(t)
+	amy := registerCookie(t, h, "amy@example.com")
+	bob := registerCookie(t, h, "bob@example.com")
+	if rec := call(h, http.MethodPost, "/api/member/views", `{"lesson":"l0/0.0.json"}`, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("未登入: %d", rec.Code)
+	}
+	if rec := call(h, http.MethodPost, "/api/member/views", `{"lesson":""}`, amy); rec.Code != http.StatusBadRequest {
+		t.Fatalf("空課: %d", rec.Code)
+	}
+	rec := call(h, http.MethodPost, "/api/member/views", `{"lesson":"l0/0.0.json","from":"https://www.google.com/x"}`, amy)
+	id := between(rec.Body.String(), `"id":"`, `"}`)
+	if rec.Code != http.StatusOK || id == "" {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(h, http.MethodPut, "/api/member/views/"+id, `{"watchedMs":-1}`, amy); rec.Code != http.StatusBadRequest {
+		t.Errorf("負數: %d", rec.Code)
+	}
+	if rec := call(h, http.MethodPut, "/api/member/views/"+id, `{"watchedMs":4000,"visibleMs":6000,"events":[{"t":10,"e":"play"}]}`, amy); rec.Code != http.StatusNoContent {
+		t.Fatalf("report: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(h, http.MethodPut, "/api/member/views/"+id, `{"watchedMs":4000}`, bob); rec.Code != http.StatusNotFound {
+		t.Errorf("他人: %d", rec.Code)
+	}
+	// 訪客端點遇會員仍 204 不存
+	if rec := call(h, http.MethodPost, "/api/guest/views", `{"lesson":"l0/0.0.json"}`, amy); rec.Code != http.StatusNoContent {
+		t.Errorf("guest 端點遇會員: %d", rec.Code)
+	}
+}

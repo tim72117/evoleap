@@ -17,6 +17,8 @@ export interface LessonStat {
   guestViews: number
   guestVisitors: number
   guestWatchedMs: number
+  /** 會員在這一課累計的實際播放時間(各語言版相加) */
+  memberWatchedMs?: number
   /** 訪客漏斗(server/internal/store/admin.go):只算有裝置資料的紀錄;爬蟲另外算、不進漏斗 */
   guestBots: number
   /** 真人打開的次數(漏斗第一層) */
@@ -89,7 +91,7 @@ export interface HomeStay {
 }
 
 /** 後台的時間篩選:空字串是全部 */
-export type AdminRange = '' | '30m' | '12h' | '1d' | '7d'
+export type AdminRange = '' | '30m' | '12h' | '1d' | '3d' | '7d'
 
 /** 一次沒有播放的造訪與它的足跡 */
 export interface GuestVisit {

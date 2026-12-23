@@ -157,11 +157,11 @@ func TestKidsModeFlow(t *testing.T) {
 			at = time.Date(2026, 11, 10, 15, 30, 0, 0, store.KidsZone)
 
 			// 兒童模式的播放進度記在孩子身上,看完記一筆上課紀錄;家長本人的進度不動
-			if rec := do(http.MethodPut, "/api/progress", `{"lesson":"kids:kids/0.2.json","positionMs":119000,"durationMs":120000}`, kc); rec.Code != http.StatusNoContent {
+			if rec := do(http.MethodPut, "/api/progress", `{"lesson":"kids:kids/0.2.json","positionMs":119000,"durationMs":120000,"watchedDeltaMs":7000}`, kc); rec.Code != http.StatusNoContent {
 				t.Fatalf("兒童模式存進度: %d %s", rec.Code, rec.Body)
 			}
-			if body := do(http.MethodGet, "/api/progress", "", kc).Body.String(); !strings.Contains(body, "kids/0.2.json") {
-				t.Errorf("兒童模式讀到孩子的進度: %s", body)
+			if body := do(http.MethodGet, "/api/progress", "", kc).Body.String(); !strings.Contains(body, "kids/0.2.json") || !strings.Contains(body, `"watchedMs":7000`) {
+				t.Errorf("兒童模式讀到孩子的進度(含實際播放 7000): %s", body)
 			}
 			if body := do(http.MethodGet, "/api/progress", "").Body.String(); strings.Contains(body, "kids/0.2.json") {
 				t.Errorf("家長本人的進度不該有孩子的: %s", body)

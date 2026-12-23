@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { currentLocale } from '../i18n/current'
 import { useAuth } from '../auth/AuthContext'
+import { watchMeter } from './watchMeter'
 
 /** 展示影片的紀錄名稱前綴(以前在首頁,現在在展示頁 /showcase;名稱沿用 home:):和打開課程頁的紀錄分開算(後台標成「展示影片」) */
 export const HOME_SHOWCASE_PREFIX = 'home:'
@@ -68,33 +69,47 @@ export const MAX_IDLE_BEAT_MS = 5 * 60_000
 /** 兩次檢查的間隔超過這個值就不算(電腦休眠、分頁在背景被節流太久),免得一次加上好幾個小時 */
 const MAX_GAP_MS = 65_000
 
-export const guestApi = {
-  open: async (lesson: string): Promise<string | null> => {
-    const res = await fetch('/api/guest/views', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lesson, lang: currentLocale(), from: document.referrer }),
-    })
-    if (res.status !== 200) return null // 204:其實已登入;503:伺服器沒開放
-    return ((await res.json()) as { id: string }).id
-  },
-  /** keepalive:離開頁面時送出的請求不會被瀏覽器中斷 */
-  watch: (id: string, watchedMs: number, extra?: GuestExtra): Promise<Response> =>
-    fetch(`/api/guest/views/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      credentials: 'same-origin',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        watchedMs: Math.round(watchedMs),
-        visibleMs: Math.round(extra?.visibleMs ?? 0),
-        ...(extra?.readyMs ? { readyMs: Math.max(1, Math.round(extra.readyMs)) } : {}),
-        ...(extra?.error ? { error: extra.error } : {}),
-        ...(extra?.events?.length ? { events: extra.events.map((x) => ({ t: Math.round(x.t), e: x.e })) } : {}),
-      }),
-    }),
+/** 造訪紀錄的伺服器端點:訪客與會員同一套請求內容,只是路徑不同(會員另存在 member_views,見 server/internal/api/memberviews.go) */
+export interface ViewApi {
+  open: (lesson: string) => Promise<string | null>
+  watch: (id: string, watchedMs: number, extra?: GuestExtra) => Promise<Response>
 }
+
+function viewApi(base: string): ViewApi {
+  return {
+    open: async (lesson) => {
+      const res = await fetch(base, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lesson, lang: currentLocale(), from: document.referrer }),
+      })
+      if (res.status !== 200) return null // 204:其實已登入;503:伺服器沒開放
+      return ((await res.json()) as { id: string }).id
+    },
+    /** keepalive:離開頁面時送出的請求不會被瀏覽器中斷 */
+    watch: (id, watchedMs, extra) =>
+      fetch(`${base}/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          watchedMs: Math.round(watchedMs),
+          visibleMs: Math.round(extra?.visibleMs ?? 0),
+          ...(extra?.readyMs ? { readyMs: Math.max(1, Math.round(extra.readyMs)) } : {}),
+          ...(extra?.error ? { error: extra.error } : {}),
+          ...(extra?.events?.length ? { events: extra.events.map((x) => ({ t: Math.round(x.t), e: x.e })) } : {}),
+        }),
+      }),
+  }
+}
+
+export const guestApi: ViewApi = viewApi('/api/guest/views')
+export const memberViewApi: ViewApi = viewApi('/api/member/views')
+
+/** 會員的造訪只記課(不記首頁、課程地圖、登入門檻、展示影片:那些是訪客轉換用的紀錄) */
+export const memberTracked = (lesson: string): boolean => !isPage(lesson) && !isGate(lesson) && !isHomeShowcase(lesson)
 
 /** startGuestView 的回傳值:呼叫它停止記錄;ready()、fail() 回報播放器載入完成或失敗(只記第一次) */
 export type GuestTracker = (() => void) & { ready: (elapsedMs?: number) => void; fail: (message: string) => void; note: (event: string) => void }
@@ -102,8 +117,9 @@ export type GuestTracker = (() => void) & { ready: (elapsedMs?: number) => void;
 /**
  * 開始記錄訪客打開了這一課;isPlaying 回報播放器現在是不是在播放。回傳停止記錄的函式(會補送最後的資料)。
  * onPlay 為 true 時(展示影片),第一次開始播放才記一筆,只打開頁面不記。
+ * onWatched:每累計一段實際播放時間就呼叫(會員用它餵 watchMeter,讓存進度時帶上 watchedDeltaMs)。
  */
-export function startGuestView(lesson: string, isPlaying: () => boolean, api = guestApi, onPlay = false): GuestTracker {
+export function startGuestView(lesson: string, isPlaying: () => boolean, api: ViewApi = guestApi, onPlay = false, onWatched?: (ms: number) => void): GuestTracker {
   let id: string | null = null
   let opened = false
   let watched = 0
@@ -167,7 +183,10 @@ export function startGuestView(lesson: string, isPlaying: () => boolean, api = g
     const playing = isPlaying()
     if (playing && !opened) open()
     // 這次檢查時還在播放,就把上次檢查到現在算進去(剛按播放的那一下最多多算一秒)
-    if (playing && gap > 0 && gap <= MAX_GAP_MS) watched += gap
+    if (playing && gap > 0 && gap <= MAX_GAP_MS) {
+      watched += gap
+      onWatched?.(gap)
+    }
     if (document.visibilityState === 'visible' && gap > 0 && gap <= MAX_GAP_MS) visible += gap
     if (playing && !wasPlaying) mark('play')
     if (wasPlaying && !playing) {
@@ -290,8 +309,12 @@ export function useGuestView(lesson: string | null, isPlaying: () => boolean): G
   const early = useRef<{ lesson: string | null; since: number; readyMs?: number; error?: string; notes?: string[] } | null>(null)
   if (!early.current || early.current.lesson !== lesson) early.current = { lesson, since: lesson ? viewStart() : 0 }
   useEffect(() => {
-    if (!lesson || status !== 'guest') return
-    const t = startGuestView(lesson, () => playing.current(), guestApi, onPlay)
+    // 訪客記在 guest_views;會員(含兒童模式)記在 member_views,並把實際播放時間餵給 watchMeter(進度累計用)
+    const member = status === 'user'
+    if (!lesson || !(status === 'guest' || (member && memberTracked(lesson)))) return
+    const t = member
+      ? startGuestView(lesson, () => playing.current(), memberViewApi, onPlay, (ms) => watchMeter.add(lesson, ms))
+      : startGuestView(lesson, () => playing.current(), guestApi, onPlay)
     tracker.current = t
     if (early.current?.error) t.fail(early.current.error)
     else if (early.current?.readyMs) t.ready(early.current.readyMs)

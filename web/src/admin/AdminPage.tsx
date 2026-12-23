@@ -29,6 +29,7 @@ const RANGES: { value: AdminRange; label: string }[] = [
   { value: '30m', label: '30 分鐘' },
   { value: '12h', label: '12 小時' },
   { value: '1d', label: '1 天' },
+  { value: '3d', label: '3 天' },
   { value: '7d', label: '7 天' },
 ]
 
@@ -134,6 +135,7 @@ function Dashboard({ data, filtered }: { data: Data; filtered: boolean }) {
                 <th>課程</th>
                 <th>學習人數</th>
                 <th>看完人數</th>
+                <th>會員播放</th>
                 <th>平均進度</th>
                 <th>訪客打開</th>
                 <th>訪客人數</th>
@@ -148,6 +150,7 @@ function Dashboard({ data, filtered }: { data: Data; filtered: boolean }) {
                   </td>
                   <td>{l.learners}</td>
                   <td>{l.completed}</td>
+                  <td>{formatDuration(l.memberWatchedMs ?? 0)}</td>
                   <td>{l.learners ? `${Math.round(l.avgPercent)}%` : '—'}</td>
                   <td>{l.guestViews}</td>
                   <td>{l.guestVisitors}</td>

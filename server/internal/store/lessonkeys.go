@@ -105,7 +105,7 @@ func migrateLessonKeys(db *gorm.DB) error {
 		}
 		legacy := "lesson LIKE 'live:%' OR lesson LIKE 'kids:%'"
 		pending := false
-		for _, m := range []any{&progressRow{}, &childProgressRow{}, &childLessonRow{}, &guestViewRow{}} {
+		for _, m := range []any{&progressRow{}, &childProgressRow{}, &childLessonRow{}, &guestViewRow{}, &memberViewRow{}} {
 			if ok, err := exists(tx, m, legacy); err != nil {
 				return err
 			} else if ok {
@@ -127,7 +127,7 @@ func migrateLessonKeys(db *gorm.DB) error {
 			if err := tx.Exec(`DELETE FROM child_progress WHERE lesson = ? AND EXISTS (SELECT 1 FROM child_progress p2 WHERE p2.child_id = child_progress.child_id AND p2.lang = child_progress.lang AND p2.lesson = ?)`, old, key).Error; err != nil {
 				return err
 			}
-			for _, m := range []any{&progressRow{}, &childProgressRow{}, &childLessonRow{}, &guestViewRow{}} {
+			for _, m := range []any{&progressRow{}, &childProgressRow{}, &childLessonRow{}, &guestViewRow{}, &memberViewRow{}} {
 				if err := tx.Model(m).Where("lesson = ?", old).Update("lesson", key).Error; err != nil {
 					return err
 				}

@@ -63,10 +63,11 @@ import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDE
 import { isAiActor } from './aiActors'
 import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
 import { FADE_MS, fadesAt, type LayoutChange } from './fade'
-import { avoidObstacles, baseButtonRects, fullWidthOf, isCompactWidth, slotsOf } from './flatStage'
+import { avoidObstacles, baseButtonRects, FLAT, fullWidthOf, isCompactWidth, slotsOf } from './flatStage'
+import { awayWhileYield, yieldLook, yieldProgress, yieldTier, type YieldEvent, type YieldLook } from './stageYield'
 import { startAt, checkListens, dispatchStep, forwardPlan, MAX_DISPATCH, routesOf, type Dispatch, type DispatchOut } from './stageBridge'
 import { awayOf, exclusivePanels, learnerAt, touchOf, type CatEvent, type PanelCand } from './stagePanels'
-import { DOCK_MS, dockFontPct } from './stageUnits'
+import { DOCK_MS, PANEL_EXT_GAP, dockFontPct, leftWithin, panelLeftExtend, type OffsetNode } from './stageUnits'
 import { markHandled, markLive } from './liveSurface'
 import { checkToolSpec, closeHtml, toolbarHidden, dockedIn, atBase, toolShown, resolveTools, toggledTool, toggleSteps, toolbarHtml, toolbarModel, toolButtonLook, toolIdOf, paneOf, paneOfStep, type ToolItem } from './stageToolbar'
 import type {
@@ -491,6 +492,11 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     for (const d of plan.deliveries) cast[d.to]?.inst.hear?.(d.from, d.signals)
   }
 
+  /** prefers-reduced-motion 的查詢只建一次(MediaQueryList 會跟著系統設定更新) */
+  let reduceMq: MediaQueryList | null = null
+  const reducedMotion = (): boolean => (reduceMq ??= matchMedia('(prefers-reduced-motion: reduce)')).matches
+  /** 浮動工具退避(layout.yield)這一格的進度與樣子(renderAt 先算好;renderToolbar 的 awayOf、applyYield 寫樣式用);沒寫 yield 恆為 p = 0 */
+  let yieldNow: { p: number; look: YieldLook } = { p: 0, look: { opacity: 1, shiftPct: 0 } }
   /** 這一格的「誰最近動過」資料(renderAt 邊走時間軸邊記,renderToolbar 用):touch 演員最近一個動作的開始、openAt 演員最近一次被 layout.place 排成 show:true、cats 已經開始的演員動作(窄畫面面板滑開用) */
   let frameNow: { touch: Record<string, number>; openAt: Record<string, number>; cats: CatEvent[] } = { touch: {}, openAt: {}, cats: [] }
 
@@ -590,7 +596,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       if (t.press && !t.pane && cast[t.id].inst.toolState) {
         const panel = cast[t.id].slot.querySelector<HTMLElement>('[data-slot="panel"]')
         if (panel) {
-          const away = awayOf(narrow, b.open, frameNow.cats)
+          // 浮動工具退避(layout.yield)開著時面板改成「剩一半、更透明」(flatStage.css),不再整個滑走:滑開乘 (1 − 進度);沒寫 yield(進度 0)原值不變
+          const away = awayWhileYield(awayOf(narrow, b.open, frameNow.cats), yieldNow.p)
           const v = away.toFixed(3)
           if (panel.style.getPropertyValue('--st-away') !== v) panel.style.setProperty('--st-away', v)
           const mode = away > 0.99 ? 'full' : away > 0 ? 'part' : null
@@ -1043,7 +1050,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         st.visibility = r.show ? 'visible' : 'hidden'
         st.pointerEvents = r.show ? '' : 'none'
       }
-      st.transition = cont && moveMs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease${of === 'actor' && !(castId in learnerTools) ? '' : `, opacity ${moveMs}ms ease, visibility ${moveMs}ms`}` : 'none'
+      st.transition = cont && moveMs > 0 && !reducedMotion() ? `left ${moveMs}ms ease, top ${moveMs}ms ease, width ${moveMs}ms ease, height ${moveMs}ms ease, font-size ${moveMs}ms ease${of === 'actor' && !(castId in learnerTools) ? '' : `, opacity ${moveMs}ms ease, visibility ${moveMs}ms`}` : 'none'
       el.dataset.placed = ''
       // 演員自己用的(ai-assistant 停靠模式):這位排在哪個版位(rect = 矩形)
       if (isActorRef(ref)) el.dataset.placeSlot = p.slot ?? 'rect'
@@ -1237,6 +1244,22 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 不在 flat 舞台裡沒有版位,不寫。互動(靜態演員層)期間頁面的 data-static 讓 rail 一律開著
     const layout: LayoutState = mergeLayout(layoutAt(layoutEvents, ms), reactLayout)
     const fsRoot = root.closest<HTMLElement>('.fs-root')
+    // 浮動工具退避:互動期間(data-static)沒有時間軸,只看示範(react)寫的值、不演動畫;影片時間軸由 layout 步驟的開始時間決定進度(seek 一致);不在 flat 舞台沒有裝置分級,不退避
+    {
+      const safeY = fsRoot?.querySelector<HTMLElement>('[data-fs-safe]')
+      let p = 0
+      if (fsRoot && safeY) {
+        if (fsRoot.hasAttribute('data-static')) p = reactLayout?.yield ? 1 : 0
+        else {
+          const yEvents: YieldEvent[] = layoutEvents.filter((e) => e.set.yield !== undefined).map((e) => ({ start: e.start, on: e.set.yield === true }))
+          if (yEvents.length) p = yieldProgress(yEvents, ms, reducedMotion())
+        }
+        // 版面還沒排好(寬度 0 或量不到)不分級,退避進度視為 0
+        const fw = fullWidthOf(fsRoot, safeY)
+        if (!(fw > 0)) p = 0
+        yieldNow = { p, look: yieldLook(yieldTier(fw, FLAT.narrowPx, FLAT.widePx), p) }
+      } else yieldNow = { p: 0, look: yieldLook('desktop', 0) }
+    }
     // 同一個頁面(.fs-root)可能有好幾個舞台(影片舞台、互動時的靜態演員層…):只有「這個舞台有 layout 資料,或之前寫過非預設值要還原」才寫,
     // 沒有 layout 資料的舞台(例如互動頁的影片舞台)不去蓋掉別的舞台寫的值
     const hasLayout = layoutEvents.length > 0 || !!reactLayout || timeline.some((ev) => ev.kind === 'layout')
@@ -1326,6 +1349,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     } else applyDuet(drawn, duetIds, false) // 基底在畫之前已經讓過位,再映射一次會縮兩次
     applyFade(drawn, changes, layout.place, duetPlace, Object.fromEntries(drawn.map((id) => [id, vis[id].shown])))
     applySlide(drawn, ms)
+    applyYield(drawn)
+    applyPanelExtend(drawn)
 
     applyParts(partsNow)
 
@@ -1408,7 +1433,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   /** 排位造成的出現/消失淡 300ms(fade.ts);學員互動中被改掉的排位(實際生效和時間軸不一樣)不淡 */
   function applyFade(drawn: readonly string[], changes: readonly LayoutChange[], scripted: LayoutState['place'], effective: LayoutState['place'], shownNow: Readonly<Record<string, boolean>>): void {
     // shownNow:這一格 show／hide 步驟的結果(不是開場的 hidden):已被 hide 藏掉的不會因排位閃出再淡掉,show 叫出的由排位藏掉時照樣淡出
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = reducedMotion()
     const fades = still || !changes.length ? {} : fadesAt(changes, shownNow)
     for (const id of drawn) {
       const slot = cast[id].slot
@@ -1476,7 +1501,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       dx = slideHold?.dx ?? 0
     }
     // 連續播放(或學員剛點)才滑過去;跳時間直接到位
-    const smooth = slideMs >= 0 && ms >= slideMs && ms - slideMs < 400 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const smooth = slideMs >= 0 && ms >= slideMs && ms - slideMs < 400 && !reducedMotion()
     slideMs = ms
     for (const id of drawn) {
       const st = cast[id].slot.style
@@ -1487,6 +1512,71 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const others = st.transition.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => s && s !== 'none' && !s.startsWith('translate'))
       st.transition = [...others, ...(smooth ? ['translate 350ms ease'] : [])].join(', ') || 'none'
       st.translate = value
+    }
+  }
+
+  /** 窄畫面 AI 面板(抽屜)左緣延伸到基底左緣 + 小間隙(PANEL_EXT_GAP):量外框離基底左緣多遠,寫 --st-ext-l(flatStage.css 的抽屜規則用它當 left);寬畫面、外框貼左緣、其他位置(角落小視窗、停靠)不寫 */
+  function applyPanelExtend(drawn: readonly string[]): void {
+    const host = $('.st-cast')
+    const fs = root.closest<HTMLElement>('.fs-root')
+    const safe = fs?.querySelector<HTMLElement>('[data-fs-safe]')
+    const narrow = !!fs && !!safe && isCompactWidth(fullWidthOf(fs, safe))
+    const gapVar = fs ? parseFloat(getComputedStyle(fs).getPropertyValue('--st-ext-gap')) : NaN
+    const gap = Number.isFinite(gapVar) ? gapVar : PANEL_EXT_GAP
+    for (const id of drawn) {
+      if (!isAiActor(cast[id].def.name)) continue
+      const panel = cast[id].slot.querySelector<HTMLElement>('[data-slot="panel"]')
+      if (!panel) continue
+      const frame = panel.offsetParent as HTMLElement | null
+      const left = frame && host ? leftWithin(frame as unknown as OffsetNode, host as unknown as OffsetNode) : null
+      const ext = narrow && left !== null ? panelLeftExtend(true, left, gap) : 0
+      const v = ext ? `${ext}px` : ''
+      if (panel.style.getPropertyValue('--st-ext-l') !== v) {
+        if (v) panel.style.setProperty('--st-ext-l', v)
+        else panel.style.removeProperty('--st-ext-l')
+      }
+    }
+  }
+
+  /**
+   * 浮動工具退避(layout.yield):開著的浮動工具(AI 面板、工具面板、pane 層)依裝置分級半透明、右移(stageYield.ts);基底與停靠/排在 base 的演員完全不動。
+   * 寫 --st-yield-o、--st-yield-x 與 data-st-yield 在工具的外框上(AI 是裡面的 [data-slot="panel"],內容工具是演員外框或 pane 層),樣式在 flatStage.css;
+   * 不碰 pointer-events,聊天與按鈕照常可操作。沒寫 yield(進度 0)時什麼都不寫,已寫的清掉。
+   */
+  let yieldTouched = false
+  function applyYield(drawn: readonly string[]): void {
+    const els = new Set<HTMLElement>()
+    if (yieldNow.p > 0) {
+      const place = duetPlace
+      for (const id of drawn) {
+        const ai = isAiActor(cast[id].def.name)
+        const items = tools.filter((t) => t.id === id)
+        if (!ai && !items.length) continue
+        if (atBase(place, id, true) || dockedIn(place, id, true)) continue
+        const slot = cast[id].slot
+        if (ai) {
+          const panel = slot.querySelector<HTMLElement>('[data-slot="panel"]')
+          if (panel) els.add(panel)
+        } else for (const t of items) {
+          const el = t.pane ? layerOf(`${id}:${t.pane}`) : slot
+          if (el) els.add(el)
+        }
+      }
+    }
+    const o = yieldNow.look.opacity.toFixed(3)
+    const x = `${yieldNow.look.shiftPct.toFixed(3)}%`
+    if (!els.size && !yieldTouched) return
+    yieldTouched = els.size > 0
+    for (const el of root.querySelectorAll<HTMLElement>('[data-st-yield]')) {
+      if (els.has(el)) continue
+      el.removeAttribute('data-st-yield')
+      el.style.removeProperty('--st-yield-o')
+      el.style.removeProperty('--st-yield-x')
+    }
+    for (const el of els) {
+      if (el.style.getPropertyValue('--st-yield-o') !== o) el.style.setProperty('--st-yield-o', o)
+      if (el.style.getPropertyValue('--st-yield-x') !== x) el.style.setProperty('--st-yield-x', x)
+      if (!el.hasAttribute('data-st-yield')) el.setAttribute('data-st-yield', '')
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVOID_STEP, ENTER_MS, EXIT_MS, avoidShift, DOCK_FONT_MAX, DOCK_MS, dockFontPct, dockFontScale, dockRect, panelPose, poseStyle } from './stageUnits'
+import { AVOID_STEP, ENTER_MS, EXIT_MS, avoidShift, DOCK_FONT_MAX, DOCK_MS, dockFontPct, dockFontScale, dockRect, leftWithin, PANEL_EXT_GAP, panelLeftExtend, panelPose, poseStyle } from './stageUnits'
 
 describe('停靠的矩形', () => {
   const wrap = { x: 0, y: 0, w: 1000, h: 600 }
@@ -80,5 +80,44 @@ describe('窄畫面工具列避開基底上的按鈕(avoidShift)', () => {
   it('同樣的輸入同樣的結果', () => {
     const o = [btn(400)]
     expect(avoidShift(bar, H, o)).toBe(avoidShift(bar, H, o))
+  })
+})
+
+describe('panelLeftExtend:窄版面板左緣延伸到基底左緣 + 間隙', () => {
+  it('窄版:往左多伸(外框離左緣 − 間隙),面板左緣停在間隙處', () => {
+    expect(PANEL_EXT_GAP).toBe(12)
+    expect(panelLeftExtend(true, 140.4)).toBeCloseTo(128.4, 5)
+    expect(panelLeftExtend(true, 100, 20)).toBe(80)
+  })
+  it('外框已在間隙內(≤ 間隙)、負數、非數字:0(不延伸、不會變窄)', () => {
+    expect(panelLeftExtend(true, 12)).toBe(0)
+    expect(panelLeftExtend(true, 0)).toBe(0)
+    expect(panelLeftExtend(true, 5)).toBe(0)
+    expect(panelLeftExtend(true, -20)).toBe(0)
+    expect(panelLeftExtend(true, NaN)).toBe(0)
+  })
+  it('寬版一律 0(行為不變)', () => {
+    expect(panelLeftExtend(false, 300)).toBe(0)
+  })
+})
+
+describe('leftWithin:外框離 host 左緣多遠', () => {
+  const node = (offsetLeft: number, offsetParent: any = null) => ({ offsetLeft, offsetParent })
+  it('沿 offsetParent 累加到 host 為止(host 自己的位置不算)', () => {
+    const host = node(50)
+    const slot = node(30, host)
+    const frame = node(10, slot)
+    expect(leftWithin(frame, host)).toBe(40)
+    expect(leftWithin(host, host)).toBe(0)
+  })
+  it('鏈不經過 host、host 為 null:null(不延伸),不會把整條鏈加起來', () => {
+    const other = node(500)
+    const frame = node(10, node(30, other))
+    expect(leftWithin(frame, node(0))).toBeNull()
+    expect(leftWithin(frame, null)).toBeNull()
+  })
+  it('外框已在間隙內:搭配 panelLeftExtend 不延伸', () => {
+    const host = node(0)
+    expect(panelLeftExtend(true, leftWithin(node(8, host), host) ?? 0)).toBe(0)
   })
 })

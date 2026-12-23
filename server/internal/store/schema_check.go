@@ -16,7 +16,7 @@ import (
 // models 是所有資料表的定義:Connect 的 AutoMigrate 與 CheckSchema 共用同一份,新增資料表只要加在這裡。
 func models() []any {
 	return []any{
-		&userRow{}, &progressRow{}, &guestViewRow{},
+		&userRow{}, &progressRow{}, &guestViewRow{}, &memberViewRow{},
 		&topicRow{}, &topicItemRow{}, &topicSectionRow{}, &topicSectionDataRow{}, &topicBlockRow{}, &courseRow{}, &unitRow{}, &lessonRow{},
 		&cliAuthSessionRow{}, &cliTokenRow{}, &courseChangeRow{}, &lessonURLHistoryRow{},
 		&scriptRow{}, &scriptVersionRow{}, &scriptTrackRow{}, &lessonScriptRow{}, &collectionRow{}, &collectionScriptRow{}, &scriptAliasRow{},
