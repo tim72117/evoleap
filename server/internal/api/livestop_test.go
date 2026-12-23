@@ -80,6 +80,7 @@ func TestLiveFlushGivesUpWhenDatabaseClosed(t *testing.T) {
 		if timer != nil || dirty != 0 {
 			t.Errorf("%v: 不該重試 timer=%v dirty=%d", e, timer != nil, dirty)
 		}
+		l.stop()
 	}
 	// 一般錯誤仍要重試(正式機行為不變)
 	st := &countLiveStore{err: errors.New("boom")}
@@ -88,10 +89,12 @@ func TestLiveFlushGivesUpWhenDatabaseClosed(t *testing.T) {
 	touchLive(t, l)
 	l.flush()
 	l.pendMu.Lock()
-	timer := l.pend.timer
+	timer, dirty := l.pend.timer, len(l.pend.dirty)
 	l.pendMu.Unlock()
-	if timer == nil {
-		t.Error("一般錯誤應排重試")
+	// 建立改動時可能已排了一次背景寫回(與這裡的 flush 各算一次嘗試,最多 3 次),所以不能只看計時器:
+	// 只要已經重試過(寫入超過 1 次),或還有重試排著(計時器或待寫清單),都算「一般錯誤仍重試」。
+	if st.count() < 2 && timer == nil && dirty == 0 {
+		t.Errorf("一般錯誤應重試:寫入 %d 次、timer=%v、dirty=%d", st.count(), timer != nil, dirty)
 	}
 	l.stop()
 }
