@@ -6,6 +6,7 @@ import "sort"
 // 新增面向:在這裡加一行,再讓規則的 Tags 用它。沒有規則的面向先留骨架,之後有共同邏輯再加。
 var tagDocs = map[string]string{
 	"interactive": "互動:互動點與互動場景(提示呼吸、觸發按鈕…)",
+	"interface":   "介面:演員、props、動作、參數、目標是否被支援(依各演員 INTERFACE.md,由 ifacespec 內嵌)",
 	"narration":   "旁白:narration / say 的格式與內容",
 	"structure":   "結構:腳本欄位、步驟、id 的基本格式",
 	"voice":       "語音:配音設定、音檔對應(骨架,尚無規則)",

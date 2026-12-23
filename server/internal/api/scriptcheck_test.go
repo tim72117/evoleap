@@ -24,7 +24,7 @@ func TestScriptCheckAPI(t *testing.T) {
 	expect("GET", "/api/admin/script-check/rules", "", boss, 200, "interact-entry-flow-last")
 	expect("POST", "/api/admin/script-check", `{"script":`+bad+`}`, amy, 403, "")
 	expect("POST", "/api/admin/script-check", `{"script":`+bad+`}`, boss, 200, `"ok":false`)
-	expect("POST", "/api/admin/script-check", `{"script":`+bad+`,"skipTags":["interactive"]}`, boss, 200, `"ok":true`)
+	expect("POST", "/api/admin/script-check", `{"script":`+bad+`,"skipTags":["interactive","structure"]}`, boss, 200, `"ok":true`)
 	expect("POST", "/api/admin/script-check", `{"script":`+bad+`,"tags":["typo"]}`, boss, 400, "typo")
 	expect("POST", "/api/admin/script-check", `{"script":`+bad+`}`, boss, 200, "interact-entry-missing")
 	legacy := `{"steps":[{"checkpoint":"c","scenes":[{"id":"s","interact":true,"trigger":["[data-t=\"af:ask:x\"]"]}]}]}`

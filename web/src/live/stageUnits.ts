@@ -69,6 +69,16 @@ export function panelLeftExtend(narrow: boolean, frameLeft: number, gap = PANEL_
   return narrow && Number.isFinite(ext) && ext > 0 ? Math.round(ext * 100) / 100 : 0
 }
 
+/**
+ * 窄畫面浮動面板(抽屜)右緣對齊基底右緣 − 間隙:distRight 是外框右緣離基底右緣的距離(px,呼叫端量,量不到傳 NaN)。
+ * 回傳抽屜規則 right 要用的值(px,可為負:面板右緣在外框之外);窄版預設的 right 是讓出右側工具列的 --fs-gap-panel,這裡改成直接對齊基底右緣,
+ * 工具列(rail)浮在面板上面。寬畫面、量不到回 null(照原本的 right,逐像素不變);距離為負(外框超出基底)當 0。
+ */
+export function panelRightExtend(narrow: boolean, distRight: number, gap = PANEL_EXT_GAP): number | null {
+  if (!narrow || !Number.isFinite(distRight)) return null
+  return Math.round((Math.max(0, gap) - Math.max(0, distRight)) * 100) / 100
+}
+
 /** 單位的 inline 樣式(舞台每格寫):顯示、不透明度、位移 */
 export function poseStyle(pose: UnitPose, away = 0): { visibility: 'visible' | 'hidden'; opacity: string; transform: string } {
   const slide = pose.slide > 0 ? pose.slide : away

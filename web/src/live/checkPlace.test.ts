@@ -135,3 +135,11 @@ describe('demo[].do[] 的 afterPrev', () => {
     expect(check(script('yes')).out).toMatch(/bad-after-prev/)
   })
 })
+
+describe('只有共通欄位的步驟', () => {
+  it('旁白、pause、chapter 的步驟不報 unknown-kind;真的不認得的動作才報', () => {
+    const c = { c: { actor: 'chat', props: { title: '甲' } } }
+    expect(check({ cast: c, steps: [{ narration: '旁白' }, { pause: true }, { chapter: '章' }] }).out).not.toMatch(/unknown-kind/)
+    expect(check({ cast: c, steps: [{ zzz: 1 }] }).out).toMatch(/unknown-kind/)
+  })
+})

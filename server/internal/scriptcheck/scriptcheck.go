@@ -36,6 +36,8 @@ type Issue struct {
 type Script struct {
 	Raw   map[string]any
 	Steps []any
+
+	memo map[string][]Issue // 共用走訪的結果(規則代號 → 問題),見 rule_interface.go 的 analyze
 }
 
 // Parse 解析腳本 JSON(頂層必須是物件)。

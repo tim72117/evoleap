@@ -1,6 +1,6 @@
 # scriptcheck:腳本靜態檢查
 
-只讀腳本 JSON(不開瀏覽器、不改資料),用「規則 + 標籤」架構。與 `web/scripts/check-script-interface.mjs`(檢查演員介面、載入時的欄位)是兩套,先並存,之後可把共同規則逐步搬進來。
+只讀腳本 JSON(不開瀏覽器、不改資料),用「規則 + 標籤」架構。與 `web/scripts/check-script-interface.mjs`(node 版演員介面檢查)是兩套並存;Go 的 `interface` 規則與它讀同一份規範(見下節),node 版還有 tool/listens/safeArea/place 等更細的檢查,尚未搬進來。
 
 ## 架構
 - `Rule{ID, Doc, Tags, Severity(error|warn), Check(*Script) []Issue}`;`Issue` 有 規則、嚴重度、路徑(`steps[1]#git-play.scenes[0:ask]`,`#` 後是步驟 id)、訊息、建議修法。
@@ -40,6 +40,29 @@
 | `interact-entry-no-reset` | warn | flow 只有相對切換(toggle…),沒有絕對狀態 |
 
 與舊規則:有 entry 的場景略過 `interact-scene-needs-attend`、`interact-scene-empty-trigger`;沒 entry 但有 trigger 的舊場景仍照舊規則檢查(另加 legacy warn);沒 entry 也沒 trigger 欄位由 `interact-entry-missing` 報(取代舊「沒有 trigger」error)。
+
+## 演員介面規則(`interface` 標籤)與結構補強
+依各演員 `INTERFACE.md` 的 `interface-spec` 區塊檢查「腳本用到的東西是否被支援」。伺服器映像不一定有 `web/`,所以規範由產生器彙整成 `ifacespec/spec.json`(`go:embed`):
+```
+node web/scripts/gen-interface-spec.mjs           # 重新產生(改了任何 INTERFACE.md 或 lib/interfaceSpec.mjs 後執行並一起提交)
+node web/scripts/gen-interface-spec.mjs --check   # 只比對
+```
+`ifacespec` 的 `TestSpecUpToDate`(`go test` 會跑,沒有 node 或 web/ 時略過)重新產生並與已提交的 spec.json 比對,不一致即失敗。常數(已移除演員、舞台步驟欄位、共通欄位、layout 鍵、browser 區域)集中在 `web/scripts/lib/interfaceSpec.mjs`、`browserRegions.mjs`,node 檢查工具與產生器共用;和 ts 端的一致性由 `aiActors.test.ts`、`browserRegions.test.ts`、`interfaceLists.test.ts` 把關。
+
+| 規則 | 等級 | 內容(路徑用 JSON 指標,如 `/steps[3]/browser/site`;疑似打錯字的 Fix 附「你是不是要寫 X」) |
+|---|---|---|
+| `unknown-actor` | error | cast 的 actor 不是已登記的演員 |
+| `removed-actor` | error | 用了已移除(ai-float)或已併入 browser(devtools)的演員,附取代寫法;props 內的 actor 也查 |
+| `unknown-prop` | error | cast.props 的鍵不在規範內(`propsOpen` 不查);browser 的 `region` 不合法 |
+| `unknown-action` / `ambiguous-action` | error | 步驟的動作沒有任何 cast 演員會 / 好幾位都會卻沒寫 `on` |
+| `unknown-action-param` | error | 動作帶了規範沒列的欄位(含 `show`/`hide` 同步驟帶的動作、`inner` 巢狀) |
+| `unknown-target` | error | focus / callout / spotlight 的目標不符該演員的 `targets` |
+| `unknown-stage-field` | error | 舞台動作(card、callout、move、wait、parts、layout、spotlight)帶了不支援的欄位(checkpoint、show、hide 不查) |
+| `unknown-layout-key` | error | layout 的鍵不是 rail、toolbar、inset、ms、place、beside、yield |
+| `deprecated-interface` | warn | 用了規範標棄用的 props / 動作 |
+| `cast-shape` `cast-ref-exists` `scene-range-exists` `scene-id-unique` `field-types` | error | (structure)cast 形狀、各種參照的 cast 代號存在、場景 from/to 指到同互動點 demo 項目、場景 id 不重複、常見欄位型別 |
+
+略過:規範標 `pending` 的演員(改動中)、沒有 interface-spec 的演員(只查名稱存在)、沒有 `cast` 的舊腳本(不驗參照)。尚未涵蓋:`tool`/`listens`/`safeArea`/`place` 值與 `env-tabs` 內嵌分頁(node 版有前三項)。這些規則**沒有接到上傳/發布流程**,只在 CLI 與 `POST /api/admin/script-check` 跑。
 
 ## CLI
 ```

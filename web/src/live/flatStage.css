@@ -175,7 +175,7 @@
 /* 窄畫面(frame ≤ 640px):底部抽屜。AI 面板近滿高(基底高度減 3em,頂端留一截看得出是浮著;內容自己捲動、輸入列固定在底)。
    選擇器權重要不輸給上面寬畫面的 [data-unit="chat"] 規則(width: var(--pw)) */
 @container (max-width: 640px) {
-  [data-slot="panel"][data-unit] { top: auto; left: calc(-1 * var(--st-ext-l, 0px)); right: var(--fs-gap-panel, 1em); bottom: 0; width: auto; height: 82%; }
+  [data-slot="panel"][data-unit] { top: auto; left: calc(-1 * var(--st-ext-l, 0px)); right: var(--st-ext-r, var(--fs-gap-panel, 1em)); bottom: 0; width: auto; height: 82%; }
   [data-slot="panel"][data-unit="chat"] { bottom: 0.5em; height: calc(100% - 3.5em); min-height: min(100%, 17em); border-radius: 1.6em; box-shadow: 0 -0.4em 1.6em rgb(0 0 0 / 28%); }
 }
 /* 矮畫面(frame ≤ 500px 高):上下各留 0.4em */

@@ -137,10 +137,10 @@ func TestRegistryAndSelect(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if got := names(Options{Tags: []string{"structure"}}); got != "step-id-unique,steps-is-array" {
+	if got := names(Options{Tags: []string{"structure"}}); got != "cast-ref-exists,cast-shape,field-types,scene-id-unique,scene-range-exists,step-id-unique,steps-is-array,yield-unclosed,yield-unopened" {
 		t.Fatalf("tags 篩選:%s", got)
 	}
-	if got := names(Options{SkipTags: []string{"structure", "narration"}}); got != allInteractive {
+	if got := names(Options{SkipTags: []string{"structure", "narration", "interface"}}); got != allInteractive {
 		t.Fatalf("skip:%s", got)
 	}
 	if got := names(Options{RuleIDs: []string{"narration-is-text"}}); got != "narration-is-text" {

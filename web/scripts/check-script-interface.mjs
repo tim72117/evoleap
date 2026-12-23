@@ -11,41 +11,21 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveBrowserScript } from './lib/browserRegions.mjs'
 import { demoSpeakerLines, narrationLines } from './lib/narrationLines.mjs'
+import { REMOVED_ACTORS, COMMON as COMMON_LIST, STAGE, STAGE_FIELDS, LAYOUT_KEYS, loadSpecs as loadInterfaceSpecs } from './lib/interfaceSpec.mjs'
 import { TOOL_ICON_NAMES, TOOL_FIELDS, SLOTS, parsePlaceNames } from './lib/interfaceLists.mjs'
 
-// 已移除的演員 → 取代寫法(和 src/live/aiActors.ts 的 REMOVED_ACTORS 同一份;mjs 不能 import ts,test 檢查兩邊一致)
-const REMOVED_ACTORS = {
-  'ai-float': '演員 ai-float 已移除:基底、工具內容、展示的 AI 畫面都改成舞台頂層演員(各自寫在 cast,用 stage.with 載入、layout.place 排位、動作用 on 指定演員);AI 助手改用 ai-assistant(見 web/src/live/actors/ai-assistant/INTERFACE.md)',
-}
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const ACTORS_DIR = path.resolve(HERE, '../src/live/actors')
-const COMMON = new Set(['narration', 'chapter', 'lessonStep', 'ms', 'pause', 'selectable', 'focus', 'on', 'foreground', 'shot', 'transition'])
-const STAGE = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
-const STAGE_FIELDS = { card: ['eyebrow', 'sub', 'fx'], callout: ['text'], show: [], hide: [], move: ['to'], checkpoint: ['body', 'options'], wait: [], parts: ['set'], layout: [], spotlight: [] }
+const COMMON = new Set(COMMON_LIST)
 
 const args = process.argv.slice(2)
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
 const flag = (n) => args.includes(n)
 
 // ---------- 規範 ----------
+// 規範與共通常數來自 lib/interfaceSpec.mjs(同時是 Go 端 spec.json 的產生來源)
 function loadSpecs() {
-  const specs = {}
-  for (const d of fs.readdirSync(ACTORS_DIR)) {
-    const f = path.join(ACTORS_DIR, d, 'INTERFACE.md')
-    if (!fs.existsSync(f)) continue
-    const m = fs.readFileSync(f, 'utf8').replace(/\r/g, '').match(/```interface-spec\n([\s\S]*?)\n```/)
-    if (!m) { console.error(`警告:${d}/INTERFACE.md 沒有 interface-spec 區塊`); continue }
-    try { const s = JSON.parse(m[1]); specs[s.actor || d] = s } catch (e) { console.error(`警告:${d}/INTERFACE.md 的 interface-spec 不是合法 JSON:${e.message}`) }
-  }
-  // browser 的區域實作(actors/browser/<區域>/INTERFACE.md,例如 devtools):腳本寫 browser + region,改寫後用區域的規範檢查
-  const regionsDir = path.join(ACTORS_DIR, 'browser')
-  for (const d of fs.readdirSync(regionsDir, { withFileTypes: true })) {
-    const f = path.join(regionsDir, d.name, 'INTERFACE.md')
-    if (!d.isDirectory() || !fs.existsSync(f)) continue
-    const m = fs.readFileSync(f, 'utf8').replace(/\r/g, '').match(/```interface-spec\n([\s\S]*?)\n```/)
-    if (!m) { console.error(`警告:browser/${d.name}/INTERFACE.md 沒有 interface-spec 區塊`); continue }
-    try { const s = JSON.parse(m[1]); specs[s.actor || d.name] = s } catch (e) { console.error(`警告:browser/${d.name}/INTERFACE.md 的 interface-spec 不是合法 JSON:${e.message}`) }
-  }
+  const { specs, warnings } = loadInterfaceSpecs()
+  for (const w of warnings) console.error('警告:' + w)
   return specs
 }
 // cast.place / move 的語意位置名稱:直接讀 src/live/place.ts 的 PLACES.landscape 表的鍵(mjs 不能 import ts,也不複製名單)
@@ -106,6 +86,29 @@ for (const f of files) {
     viol.push({ sev, rule, file: rel, where, msg })
   }
   // 頂層 stage / safeArea(乾淨無縮放的舞台,src/live/flatStage.ts 的 checkFlatSpec)
+  // 浮動工具退避(layout.yield)起訖:頂層步驟(到下一個 checkpoint 為止)與每個 checkpoint 自己的 demo[].do[] 依序;scenes 的 initial/entry 是絕對狀態,場景結束會自動結束,不查
+  {
+    const yScope = (list, label) => {
+      let open = null
+      const feed = (v, where) => {
+        if (v === true) open = where
+        else if (v === false) { if (!open) add('警告', 'yield-unopened', where, 'layout.yield 關閉前沒有開啟'); open = null }
+        else if (v && typeof v === 'object' && 'fade' in v && !open) add('警告', 'yield-unopened', where, 'layout.yield 的淡化開關前沒有開啟退避')
+      }
+      for (const [w, st] of list) if (st?.layout && 'yield' in st.layout) feed(st.layout.yield, w)
+      if (open) add('警告', 'yield-unclosed', open, 'layout.yield 開了沒有在同一個 checkpoint(或頂層段落)內關閉;場景結束雖會自動結束退避,仍建議寫 false')
+    }
+    let top = []
+    ;(Array.isArray(s.steps) ? s.steps : []).forEach((st, i) => {
+      if (st && typeof st === 'object' && 'checkpoint' in st) {
+        yScope(top, 'top'); top = []
+        const list = []
+        ;(Array.isArray(st.demo) ? st.demo : []).forEach((d, di) => (Array.isArray(d?.do) ? d.do : []).forEach((o, oi) => list.push([`steps[${i}].demo[${di}].do[${oi}].layout.yield`, o])))
+        yScope(list, 'cp')
+      } else top.push([`steps[${i}].layout.yield`, st])
+    })
+    yScope(top, 'top')
+  }
   if ('stage' in s && s.stage !== 'flat' && s.stage !== 'scaled') add('違規', 'bad-stage', 'stage', `stage 只能寫 "flat" 或 "scaled"`)
   // ai-assistant 一律用乾淨舞台(版位 rail/panel/dock 由舞台配置),不支援縮放舞台
   if (s.stage === 'scaled' && Object.values(cast).some((c) => c.actor === 'ai-assistant')) add('違規', 'ai-assistant-needs-flat', 'stage', 'ai-assistant 不能寫 "stage": "scaled"(它的右側工具列與面板版位由乾淨舞台配置)')
@@ -390,9 +393,14 @@ for (const f of files) {
       const ly = st.layout
       if (!ly || typeof ly !== 'object' || Array.isArray(ly)) add('違規', 'bad-layout', where, 'layout 要寫成物件,例如 { "rail": false } 或 { "inset": { "bottom": 120 } }')
       else for (const [k, v] of Object.entries(ly)) {
-        if (!['rail', 'toolbar', 'inset', 'ms', 'place', 'beside', 'yield'].includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 rail、toolbar、inset、ms、place、beside、yield)`)
+        if (!LAYOUT_KEYS.includes(k)) add('違規', 'unknown-field', where, `layout 不認得「${k}」(只有 ${LAYOUT_KEYS.join('、')})`)
         else if (k === 'beside' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.beside 要寫 true 或 false')
-        else if (k === 'yield' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.yield 要寫 true(浮動工具退避)或 false(還原)')
+        else if (k === 'yield') {
+          if (v && typeof v === 'object' && !Array.isArray(v)) {
+            for (const yk of Object.keys(v)) if (yk !== 'fade') add('違規', 'bad-layout', where, `layout.yield 不認得「${yk}」(物件只有 fade)`)
+            if (typeof v.fade !== 'boolean') add('違規', 'bad-layout', where, 'layout.yield.fade 要寫 true 或 false')
+          } else if (typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.yield 要寫 true(開始退避)、false(結束退避)或 { "fade": true|false }(退避中開關淡化)')
+        }
         else if (k === 'rail' && typeof v !== 'boolean') add('違規', 'bad-layout', where, 'layout.rail 要寫 true 或 false')
         else if (k === 'toolbar' && typeof v !== 'boolean' && v !== 'used') add('違規', 'bad-layout', where, 'layout.toolbar 要寫 true、false 或 "used"')
         else if (k === 'ms' && !(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 5000)) add('違規', 'bad-layout', where, 'layout.ms 要寫 0 到 5000 的毫秒數')
@@ -425,6 +433,7 @@ for (const f of files) {
       const anyNoSpec = cand.some((i) => !specs[cast[i].actor])
       if (stageKind || anyNoSpec) return
       const extra = Object.keys(st).filter((k) => !COMMON.has(k))
+      if (!extra.length) return // 只有共通欄位(旁白、pause…)的步驟不是動作
       return add('違規', 'unknown-kind', where, `沒有演員會這個動作(欄位:${extra.join('、')})`)
     }
     const id = owners[0], a = cast[id].actor, sp = specs[a]

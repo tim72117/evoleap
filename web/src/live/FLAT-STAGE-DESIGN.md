@@ -444,17 +444,25 @@ script.stage === 'scaled' → false
 
 手機窄版(`data-fs-narrow`,完整寬 ≤ `FLAT.narrowPx`)基底(安全區 `.fs-safe`)左右滿版:`--fs-pad` 設 0(寬版仍是 12px)、`--fs-tools` 為 0,只讓開瀏海的 `env(safe-area-inset-left/right)`;右側工具列與浮動面板都浮在基底上面,不佔寬、不讓基底縮窄。`data-fs-narrow` 要寫在 `.fs-root` 上(`watchSafeArea(root, …)` 的第一個參數必須是 `.fs-root`,不是它裡面的容器,否則 CSS 套不到)。其他依賴邊距的元素(說明框夾 16px、字卡 max-width 70%、dock 版位夾在基底內)各自有內縮,不靠安全區的 12px。
 
-窄版 AI 面板(底部抽屜)的左緣延伸到「基底左緣 + 間隙」(不貼邊):外框(frame)若離基底左緣比間隙還遠(腳本把 AI 排在矩形上),舞台量出距離(`panelLeftExtend`,stageUnits.ts;間隙 `PANEL_EXT_GAP` = 12px,頁面可用 CSS 變數 `--st-ext-gap` 覆寫)寫 `--st-ext-l`,抽屜規則 `left: calc(-1 * var(--st-ext-l, 0px))`;外框已在間隙內時不延伸(不會比原本窄);右緣與上下不變,角落小視窗、停靠、寬版不套用(逐像素相同)。退避的右移(%)與 `awayOf` 的滑開(110%)都以加寬後的面板寬度算。
+窄版 AI 面板(底部抽屜)的左緣延伸到「基底左緣 + 間隙」(不貼邊):外框(frame)若離基底左緣比間隙還遠(腳本把 AI 排在矩形上),舞台量出距離(`panelLeftExtend`,stageUnits.ts;間隙 `PANEL_EXT_GAP` = 12px,頁面可用 CSS 變數 `--st-ext-gap` 覆寫)寫 `--st-ext-l`,抽屜規則 `left: calc(-1 * var(--st-ext-l, 0px))`;外框已在間隙內時不延伸(不會比原本窄);右緣與上下不變,角落小視窗、停靠、寬版不套用(逐像素相同)。右緣同樣對齊「基底右緣 − 間隙」:舞台量外框右緣離基底右緣的距離(`panelRightExtend`)寫 `--st-ext-r`,抽屜規則 `right: var(--st-ext-r, var(--fs-gap-panel, 1em))`(原本讓出右側工具列的寬);量不到、寬版不寫(照原本的 right)。右側工具列 `.st-bar`(z 8)浮在面板(演員層)上面,按鈕仍可點。量外框位置時若演員外框直接排在 host 裡,用排位寫的終點(px)而不是過渡中途的位置。退避的右移(%)與 `awayOf` 的滑開(110%)都以加寬後的面板寬度算。
 
 ### 浮動工具退避 `layout.yield`
 
-浮動工具(AI 面板、工具面板)開著蓋住底下的場景時,腳本用 `{ "layout": { "yield": true } }` 讓**浮動工具自己**退避,`false` 還原;基底場景與其他演員完全不動、不變透明。沒寫就不退避(舊腳本逐像素不變)。同一個參數依裝置分級(完整安全區寬,`fullWidthOf`)呈現,數字都在 `stageYield.ts` 的 `YIELD_LOOK`:
+浮動工具(AI 面板、工具面板)開著蓋住底下的場景時,腳本用 layout 步驟讓**浮動工具自己**退避;基底場景與其他演員完全不動、不變透明。沒寫就不退避(舊腳本逐像素不變)。退避是**有開始、有結束**的一段狀態,透明度另有「淡化」開關:
 
-- 桌機(≥ `FLAT.widePx` 900):工具不透明度 0.85,位置不動。
-- 平板(641–899):工具右移 7%(工具自己的寬度)、不透明度 0.8。
-- 手機(≤ `FLAT.narrowPx` 640):工具右移 50%(剩一半在畫面內)、不透明度 0.55。
+- `{ "layout": { "yield": true } }` 開始退避(沒有淡化);`false` 結束退避並清除淡化(相容舊寫法)。
+- `{ "layout": { "yield": { "fade": true } } }` 退避中開始淡化、`{ "fade": false }` 關閉淡化,都不結束退避;物件目前只認 `fade`(布林),其他鍵檢查器報錯。退避沒開時的 `{ fade }` 不產生效果。
+- **自動結束**:所屬 checkpoint 場景結束時退避自動結束(時間軸:下一個 `checkpoint` 步驟開始時;示範/回應 react:場景切換 `unreact` 清掉回應時),腳本結束同理;scenes 的 `initial`/`entry` 是進場的絕對狀態,沒寫 yield 就是未退避。仍建議明寫 `false`:檢查器警告 `yield-unclosed`(開了沒在同一 checkpoint 內關閉)與 `yield-unopened`(關閉或淡化前沒有開啟);範圍是頂層步驟(到下一個 checkpoint)與各 checkpoint 的 `demo[].do[]`,不查 scenes 的 initial/entry;都只是警告。
 
-進度(`yieldProgress`,純函式)由 layout 步驟的開始時間算:切換演 `YIELD_MS`(= `ENTER_MS`)inOutCubic,動畫中途反向從當下進度走;`prefers-reduced-motion` 直接到終點;seek 到哪一格結果都一樣。套用對象(`stage.ts` 的 `applyYield`):AI 助手的面板([data-slot="panel"])、有工具列按鈕的內容工具(演員外框或 pane 層);停靠(dock/rail/overlay/full)或整位排在 base 的不套用。寫 `--st-yield-o`、`--st-yield-x` 與 `data-st-yield`,樣式在 `flatStage.css`:不透明度用 filter、位移用 translate,不碰演員與排位寫的 opacity/transform,**不關 pointer-events**,退避中聊天與按鈕照常可操作。互動期間(`data-static`)沒有時間軸,只看示範寫的 layout、不演動畫;不在 flat 舞台沒有裝置分級,不退避。
+依裝置分級(完整安全區寬,`fullWidthOf`)呈現,數字都在 `stageYield.ts` 的 `YIELD_LOOK`;**退避只管位置、淡化只管透明度**:
+
+- 手機(≤ `FLAT.narrowPx` 640):退避 = 面板**左緣移到基底寬度的 50%**(`edgeFrac`,不是以面板自己寬度算;面板被基底右緣裁掉),不透明度維持 1;淡化 = 不透明度 0.70。
+- 平板(641–899):退避 = 右移 7%(面板自己的寬度),不透明度 1;淡化 0.85。
+- 桌機(≥ `FLAT.widePx` 900):退避 = 位置不動(沒有視覺變化);淡化 0.90。
+
+退避與淡化各有一條進度(`yieldProgress` 的 `on` / `fade`,純函式;`yieldEvents` 把步驟與自動結束邊界排成時間表)由 layout 步驟的開始時間算:切換演 `YIELD_MS`(= `ENTER_MS`)inOutCubic,動畫中途反向從當下進度走;`prefers-reduced-motion` 直接到終點;seek 到哪一格結果都一樣。套用對象(`stage.ts` 的 `applyYield`):AI 助手的面板([data-slot="panel"])、有工具列按鈕的內容工具(演員外框或 pane 層);停靠(dock/rail/overlay/full)或整位排在 base 的不套用。寫 `--st-yield-o`、`--st-yield-x` 與 `data-st-yield`,樣式在 `flatStage.css`:不透明度用 filter、位移用 translate,不碰演員與排位寫的 opacity/transform,**不關 pointer-events**,退避中聊天與按鈕照常可操作。示範(`demo[].do[]`)與學員回應寫的 `layout.yield` 走 react:不論頁面是不是 `data-static`(示範還在演、學員還沒接手時不是),只要回應裡有 yield 就以它為準,依該步驟的經過時間演動畫、重演的舊步驟直接到終點;互動期間(`data-static`)沒有時間軸,只看示範寫的 layout、不演動畫;不在 flat 舞台沒有裝置分級,不退避。
+
+**退避中面板自己演出時自動復原**:`yield` 是狀態旗標,實際退避與淡化進度 = 各自旗標進度 × `workShare`(`stagePanels.ts`,和 `awayOf` 同一份事件分類 chat/work 與時間表):面板演員自己的「演出」(需要注意力的動作:對話型 say/user/aiOpen:true(單純打開)/aiSend/aiChoose/aiApply 與成果呈現 meetWork/meetDoc/meetBoard…)演出時復原到前面;伴隨基底說話的**被動顯示更新不算演出**,不打斷退避(**面板動作分三級**:被動〔不打斷退避〕/ **只退出淡化**〔`PANEL_FADE_ONLY_KINDS` = aiSend:位移維持退避,只把淡化關掉,內容看清楚;`fadeShare`,基底再開口淡化回來〕/ 完整復原〔位移+淡化都復原〕;**帶代號的 `aiOpen`〔把提示詞填進輸入框〕是語音/旁白帶入,算被動**,`isPanelAttention`;`stagePanels.ts` 的 `PANEL_PASSIVE_KINDS`:asksOn、aiLook、chatMode;`PANEL_PASSIVE_AI_KEYS`:transcript、meetNotice、meetSide、meetAdd、meetHome、meet、meetTab、meetFocus、meetSelect、meetPick;沒列的保守算演出;其他有 toolState 的演員所有動作都算演出;`awayOf` 的分類不變)(不透明、不右移),輪到基底或其他演員(work)才退避回去;種類換的那一步在開頭演過渡(min(EXIT/ENTER_MS, 步驟長度)),連續同類不重複。沒有任何演員動作時照旗標退避;旗標關一律 0;時間軸、react(示範/回應)、互動期間三條路徑用同一個計算。
 
 與窄畫面 `awayOf`(AI 面板開著、基底在演時面板整個往右滑開)的整合:`yield` 開著時面板改成「剩一半、更透明」的姿態,**取代**整個滑出,不疊加:`awayOf` 的結果乘 `(1 - 進度)`(`awayWhileYield`),CSS 兩者並存時 translate 為 `away × 110% + 退避位移`。進度 0 時原值不變。寬版基底往左讓面板的 `applySlide` 不動(基底仍照原規則讓位)。範例(會議畫面 + AI 面板):AI 面板打開的同時 `{ "layout": { "yield": true } }`,聊完 `{ "layout": { "yield": false } }`。
 

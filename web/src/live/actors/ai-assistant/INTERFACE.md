@@ -26,7 +26,7 @@ AI 助手的「流程」:對話面板、建議提問、送出、回覆演到哪�
 
 ## 3. 動作
 
-`ai`(對話多一則)、`aiOpen`(打開;帶代號就填入提示詞)、`aiClose`、`aiSend`(送出並回覆;`auto` 學員點的整段帶入)、`aiChoose`(按確認卡;`auto`)、`aiApply`(套用結果:`true` = 目前等著套用的那句,或寫代號;套用後面板收合,`result` 每項在這一步之後由舞台演在目標演員上)、`aiLook`(換外觀,對話清空)、`chatMode`(`true`/`false`:聊天模式就地切換,轉給展示員,對話不動;claude-desktop 自己的 `chatMode` 動作仍可直接用,但要在 AI 面板裡切就寫這個)、`asksOn`(換現在可以列出的建議提問)。
+`ai`(對話多一則)、`aiOpen`(打開;帶代號就填入提示詞,對 `layout.yield` 算被動〔語音帶入〕,`aiOpen:true` 才算面板演出)、`aiClose`、`aiSend`(送出並回覆;對 `layout.yield` 是「只退出淡化」:位移維持退避、淡化關掉;`auto` 學員點的整段帶入)、`aiChoose`(按確認卡;`auto`)、`aiApply`(套用結果:`true` = 目前等著套用的那句,或寫代號;套用後面板收合,`result` 每項在這一步之後由舞台演在目標演員上)、`aiLook`(換外觀,對話清空)、`chatMode`(`true`/`false`:聊天模式就地切換,轉給展示員,對話不動;claude-desktop 自己的 `chatMode` 動作仍可直接用,但要在 AI 面板裡切就寫這個)、`asksOn`(換現在可以列出的建議提問)。
 同一個動作有多位演員會時,步驟要寫 `on: "<演員代號>"`。
 
 ## 3.1 接基底的詢問(hear)

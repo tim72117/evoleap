@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVOID_STEP, ENTER_MS, EXIT_MS, avoidShift, DOCK_FONT_MAX, DOCK_MS, dockFontPct, dockFontScale, dockRect, leftWithin, PANEL_EXT_GAP, panelLeftExtend, panelPose, poseStyle } from './stageUnits'
+import { AVOID_STEP, ENTER_MS, EXIT_MS, avoidShift, DOCK_FONT_MAX, DOCK_MS, dockFontPct, dockFontScale, dockRect, leftWithin, panelRightExtend, PANEL_EXT_GAP, panelLeftExtend, panelPose, poseStyle } from './stageUnits'
 
 describe('停靠的矩形', () => {
   const wrap = { x: 0, y: 0, w: 1000, h: 600 }
@@ -119,5 +119,19 @@ describe('leftWithin:外框離 host 左緣多遠', () => {
   it('外框已在間隙內:搭配 panelLeftExtend 不延伸', () => {
     const host = node(0)
     expect(panelLeftExtend(true, leftWithin(node(8, host), host) ?? 0)).toBe(0)
+  })
+})
+
+describe('panelRightExtend:窄版面板右緣對齊基底右緣 − 間隙', () => {
+  it('外框貼著基底右緣(距離 0):right = 間隙;外框離右緣 40:right = 間隙 − 40(面板往外伸)', () => {
+    expect(panelRightExtend(true, 0)).toBe(12)
+    expect(panelRightExtend(true, 40)).toBe(-28)
+    expect(panelRightExtend(true, 5, 20)).toBe(15)
+  })
+  it('距離為負(外框超出基底)當 0;量不到(NaN)與寬版回 null(照原本的 right)', () => {
+    expect(panelRightExtend(true, -30)).toBe(12)
+    expect(panelRightExtend(true, NaN)).toBeNull()
+    expect(panelRightExtend(true, Infinity)).toBeNull()
+    expect(panelRightExtend(false, 0)).toBeNull()
   })
 })

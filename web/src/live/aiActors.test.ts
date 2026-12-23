@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import checker from '../../scripts/check-script-interface.mjs?raw'
+import checker from '../../scripts/lib/interfaceSpec.mjs?raw'
 import { isAiActor, REMOVED_ACTORS } from './aiActors'
 
 describe('aiActors', () => {

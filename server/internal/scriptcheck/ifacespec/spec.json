@@ -1,0 +1,2257 @@
+{
+ "_generated": "由 web/scripts/gen-interface-spec.mjs 產生,不要手改;改演員的 INTERFACE.md 後重跑(node web/scripts/gen-interface-spec.mjs)",
+ "knownActors": [
+  "ads-console",
+  "agent-loop",
+  "agent-office",
+  "agent-studio",
+  "ai-assistant",
+  "ai-tools-reel",
+  "air-fryer-3d",
+  "arch-map",
+  "archify-reel",
+  "bill-method",
+  "bobo",
+  "box-size",
+  "browser",
+  "chat",
+  "claude-desktop",
+  "claude-mobile",
+  "desk",
+  "devtools",
+  "doctor-reel",
+  "editor",
+  "elephant-seeds",
+  "elephant-trunk",
+  "env-tabs",
+  "fable-scene",
+  "fable-sky",
+  "fable-world",
+  "fc1-terminal",
+  "fc2-git",
+  "fc3-flow",
+  "fc3-table",
+  "file-ai",
+  "finder",
+  "fx",
+  "kid-day-scene",
+  "kid-hub",
+  "kid-life",
+  "kid-mail",
+  "kid-reel",
+  "kid-reel-cards",
+  "kid-tree",
+  "kid-web",
+  "launch-pick",
+  "launch-plan",
+  "lt10-magic",
+  "lt11-helper",
+  "lt8-kid-page",
+  "lt9-wear",
+  "mac-screen",
+  "macbook",
+  "mangrove-mudflat",
+  "manual-office",
+  "medbag-reel",
+  "meet-call",
+  "muse-board",
+  "muse-hub",
+  "muse-phone",
+  "net-trip",
+  "notes",
+  "object-3d",
+  "person",
+  "phone-frame",
+  "pickai-reel",
+  "picture-card",
+  "print3d-design",
+  "print3d-layers",
+  "print3d-nametag",
+  "print3d-promo",
+  "print3d-promo-back",
+  "read-along",
+  "remote-reel",
+  "salon-agent",
+  "sessions-reel",
+  "sheets-reel",
+  "skill-agent",
+  "svg",
+  "then-now",
+  "trellis-reel",
+  "voice-reel"
+ ],
+ "removedActors": {
+  "ai-float": "演員 ai-float 已移除:基底、工具內容、展示的 AI 畫面都改成舞台頂層演員(各自寫在 cast,用 stage.with 載入、layout.place 排位、動作用 on 指定演員);AI 助手改用 ai-assistant(見 web/src/live/actors/ai-assistant/INTERFACE.md)"
+ },
+ "browserRegions": {
+  "page": "browser",
+  "tabs": "env-tabs",
+  "devtools": "devtools",
+  "console": "ads-console"
+ },
+ "mergedIntoBrowser": {
+  "devtools": "devtools"
+ },
+ "wrappers": {
+  "player": "base",
+  "device": "props",
+  "ipad": "props",
+  "phone-frame": "props"
+ },
+ "common": [
+  "narration",
+  "chapter",
+  "lessonStep",
+  "ms",
+  "pause",
+  "selectable",
+  "focus",
+  "on",
+  "foreground",
+  "shot",
+  "transition"
+ ],
+ "stage": [
+  "card",
+  "callout",
+  "show",
+  "hide",
+  "move",
+  "checkpoint",
+  "wait",
+  "parts",
+  "layout",
+  "spotlight"
+ ],
+ "stageFields": {
+  "card": [
+   "eyebrow",
+   "sub",
+   "fx"
+  ],
+  "callout": [
+   "text"
+  ],
+  "show": [],
+  "hide": [],
+  "move": [
+   "to"
+  ],
+  "checkpoint": [
+   "body",
+   "options"
+  ],
+  "wait": [],
+  "parts": [
+   "set"
+  ],
+  "layout": [],
+  "spotlight": []
+ },
+ "layoutKeys": [
+  "rail",
+  "toolbar",
+  "inset",
+  "ms",
+  "place",
+  "beside",
+  "yield"
+ ],
+ "specs": {
+  "ai-assistant": {
+   "actor": "ai-assistant",
+   "status": "pending",
+   "props": {
+    "presenter": "experimental",
+    "ai": "stable",
+    "asks": "stable",
+    "place": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "at"
+   ],
+   "kinds": {
+    "ai": {
+     "status": "stable",
+     "fields": []
+    },
+    "aiOpen": {
+     "status": "stable",
+     "fields": []
+    },
+    "aiClose": {
+     "status": "stable",
+     "fields": []
+    },
+    "aiSend": {
+     "status": "stable",
+     "fields": [
+      "auto"
+     ]
+    },
+    "aiChoose": {
+     "status": "experimental",
+     "fields": [
+      "auto"
+     ]
+    },
+    "aiApply": {
+     "status": "experimental",
+     "fields": [
+      "auto"
+     ]
+    },
+    "aiLook": {
+     "status": "experimental",
+     "fields": []
+    },
+    "chatMode": {
+     "status": "experimental",
+     "fields": []
+    },
+    "asksOn": {
+     "status": "stable",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "fab",
+    "bar",
+    "panel",
+    "prompt",
+    "send",
+    "apply"
+   ],
+   "attendTargets": {
+    "ask:<id>": {
+     "needs": [
+      "aiOpen",
+      "asksOn:<id>"
+     ],
+     "doc": "AI 面板內的提示詞按鈕"
+    },
+    "fab": {
+     "needs": [
+      "aiClose"
+     ],
+     "doc": "工具列上的 AI 按鈕(面板關著)"
+    },
+    "prompt": {
+     "needs": [
+      "aiOpen"
+     ],
+     "doc": "輸入框"
+    },
+    "send": {
+     "needs": [
+      "aiOpen"
+     ],
+     "doc": "送出鈕(提示詞已帶入)"
+    }
+   },
+   "targetsOpen": true
+  },
+  "air-fryer-3d": {
+   "actor": "air-fryer-3d",
+   "status": "experimental",
+   "props": {
+    "model": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "view": {
+     "status": "experimental",
+     "fields": [
+      "arrange",
+      "explode",
+      "section",
+      "flow",
+      "reset"
+     ]
+    }
+   },
+   "targets": [
+    "window"
+   ],
+   "targetsOpen": false
+  },
+  "arch-map": {
+   "actor": "arch-map",
+   "status": "experimental",
+   "props": {
+    "title": "experimental",
+    "minScale": "experimental",
+    "maxScale": "experimental",
+    "maxWidth": "experimental",
+    "maxHeight": "experimental",
+    "look": "experimental",
+    "zones": "experimental",
+    "nodes": "experimental",
+    "links": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "appear": {
+     "status": "experimental",
+     "fields": []
+    },
+    "fade": {
+     "status": "experimental",
+     "fields": []
+    },
+    "put": {
+     "status": "experimental",
+     "fields": [
+      "screen",
+      "mode",
+      "badge",
+      "sub"
+     ]
+    },
+    "light": {
+     "status": "experimental",
+     "fields": [
+      "tone",
+      "badge",
+      "sub"
+     ]
+    },
+    "block": {
+     "status": "experimental",
+     "fields": [
+      "label"
+     ]
+    },
+    "unblock": {
+     "status": "experimental",
+     "fields": [
+      "label"
+     ]
+    },
+    "send": {
+     "status": "experimental",
+     "fields": [
+      "label",
+      "payload",
+      "tone"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "node:*",
+    "link:*",
+    "packet"
+   ],
+   "targetsOpen": false
+  },
+  "browser": {
+   "actor": "browser",
+   "status": "stable",
+   "props": {
+    "site": "stable",
+    "width": "stable",
+    "url": "stable",
+    "look": "stable",
+    "fill": "experimental",
+    "contentMaxWidth": "experimental",
+    "maxWidth": "experimental",
+    "chrome": "experimental",
+    "stageCues": "experimental",
+    "followPreview": "experimental",
+    "regions": "experimental",
+    "layout": "experimental",
+    "weights": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "site": {
+     "status": "stable",
+     "fields": []
+    },
+    "width": {
+     "status": "stable",
+     "fields": []
+    },
+    "scroll": {
+     "status": "stable",
+     "fields": []
+    },
+    "go": {
+     "status": "stable",
+     "fields": []
+    },
+    "click": {
+     "status": "stable",
+     "fields": []
+    },
+    "fill": {
+     "status": "stable",
+     "fields": []
+    },
+    "reload": {
+     "status": "stable",
+     "fields": []
+    },
+    "probe": {
+     "status": "experimental",
+     "fields": []
+    },
+    "in": {
+     "status": "experimental",
+     "fields": [
+      "do"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "tab",
+    "addressbar",
+    "content",
+    "viewport",
+    "section:*",
+    "sel:*",
+    "devtools/*",
+    "tabs/*",
+    "console/*"
+   ],
+   "targetsOpen": false
+  },
+  "chat": {
+   "actor": "chat",
+   "status": "stable",
+   "props": {
+    "title": "stable",
+    "look": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "receive": {
+     "status": "stable",
+     "fields": [
+      "from"
+     ]
+    },
+    "reply": {
+     "status": "stable",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "msg:*"
+   ],
+   "targetsOpen": false
+  },
+  "claude-desktop": {
+   "actor": "claude-desktop",
+   "status": "pending",
+   "props": {
+    "title": "stable",
+    "folder": "stable",
+    "branch": "stable",
+    "mode": "stable",
+    "model": "experimental",
+    "sessions": "stable",
+    "lang": "experimental",
+    "labels": "stable",
+    "cps": "stable",
+    "dark": "stable",
+    "noframe": "experimental",
+    "look": "stable",
+    "plain": "experimental",
+    "chat": "experimental",
+    "try": "experimental",
+    "meeting": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "in"
+   ],
+   "kinds": {
+    "user": {
+     "status": "stable",
+     "fields": []
+    },
+    "thinking": {
+     "status": "stable",
+     "fields": []
+    },
+    "say": {
+     "status": "stable",
+     "fields": []
+    },
+    "tool": {
+     "status": "stable",
+     "fields": [
+      "arg",
+      "result",
+      "out",
+      "tone"
+     ]
+    },
+    "edit": {
+     "status": "stable",
+     "fields": [
+      "lines"
+     ]
+    },
+    "todos": {
+     "status": "stable",
+     "fields": []
+    },
+    "ask": {
+     "status": "stable",
+     "fields": [
+      "q",
+      "where",
+      "preview",
+      "note",
+      "options",
+      "select",
+      "denied",
+      "approve"
+     ]
+    },
+    "choose": {
+     "status": "stable",
+     "fields": [
+      "hover"
+     ]
+    },
+    "mode": {
+     "status": "experimental",
+     "fields": []
+    },
+    "chatMode": {
+     "status": "experimental",
+     "fields": []
+    },
+    "modeMenu": {
+     "status": "experimental",
+     "fields": []
+    },
+    "newSession": {
+     "status": "stable",
+     "fields": [
+      "branch"
+     ]
+    },
+    "session": {
+     "status": "stable",
+     "fields": []
+    },
+    "menu": {
+     "status": "stable",
+     "fields": []
+    },
+    "fork": {
+     "status": "stable",
+     "fields": [
+      "branch"
+     ]
+    },
+    "state": {
+     "status": "stable",
+     "fields": []
+    },
+    "tell": {
+     "status": "experimental",
+     "fields": [
+      "message",
+      "open"
+     ]
+    },
+    "panel": {
+     "status": "experimental",
+     "fields": []
+    },
+    "remote": {
+     "status": "experimental",
+     "fields": []
+    },
+    "sideMore": {
+     "status": "experimental",
+     "fields": [
+      "hover",
+      "pick"
+     ]
+    },
+    "meetHome": {
+     "status": "experimental",
+     "fields": [
+      "tab"
+     ]
+    },
+    "meetList": {
+     "status": "experimental",
+     "fields": [
+      "tab",
+      "connected"
+     ]
+    },
+    "meetTab": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetSelect": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetAdd": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meet": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetSide": {
+     "status": "experimental",
+     "fields": []
+    },
+    "transcript": {
+     "status": "experimental",
+     "fields": [
+      "who"
+     ]
+    },
+    "meetChat": {
+     "status": "experimental",
+     "fields": [
+      "who"
+     ]
+    },
+    "meetNotice": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetFocus": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetAnswer": {
+     "status": "experimental",
+     "fields": [
+      "sees",
+      "pick"
+     ]
+    },
+    "meetPick": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetWork": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetDoc": {
+     "status": "experimental",
+     "fields": [
+      "date",
+      "blocks"
+     ]
+    },
+    "meetBoard": {
+     "status": "experimental",
+     "fields": [
+      "boxes",
+      "arrows"
+     ]
+    },
+    "meetSlides": {
+     "status": "experimental",
+     "fields": [
+      "title",
+      "page"
+     ]
+    },
+    "meetPage": {
+     "status": "experimental",
+     "fields": []
+    },
+    "meetDash": {
+     "status": "experimental",
+     "fields": [
+      "cards",
+      "charts"
+     ]
+    }
+   },
+   "targets": [
+    "composer",
+    "input",
+    "send",
+    "mode",
+    "model",
+    "head",
+    "sidebar",
+    "log",
+    "latest",
+    "ask",
+    "user",
+    "say",
+    "tool",
+    "edit",
+    "todos",
+    "option:*",
+    "new",
+    "sessions",
+    "session:*",
+    "more:*",
+    "menu",
+    "menuitem:*",
+    "panel",
+    "panelbtn",
+    "remote",
+    "sent",
+    "inbox",
+    "meet",
+    "sideMore",
+    "sideMenu",
+    "sideItem:*",
+    "addBtn",
+    "meetRow",
+    "meetSide",
+    "transcript",
+    "meetChat",
+    "answer",
+    "answerBtn",
+    "skipBtn",
+    "work",
+    "doc",
+    "board",
+    "slides",
+    "dash"
+   ],
+   "targetsOpen": false
+  },
+  "device": {
+   "actor": "device",
+   "status": "experimental",
+   "props": {
+    "actor": "experimental",
+    "props": "experimental",
+    "device": "experimental",
+    "breakpoints": "experimental",
+    "orientation": "experimental",
+    "homeBar": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "inner": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "frame",
+    "screen"
+   ],
+   "targetsOpen": true
+  },
+  "devtools": {
+   "actor": "devtools",
+   "status": "experimental",
+   "props": {
+    "url": "stable",
+    "title": "stable",
+    "console": "stable",
+    "play": "stable",
+    "assistant": "stable",
+    "asks": "stable",
+    "open": "experimental",
+    "tab": "experimental",
+    "look": "experimental",
+    "dom": "experimental",
+    "expanded": "experimental",
+    "requests": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "open": {
+     "status": "stable",
+     "fields": []
+    },
+    "tab": {
+     "status": "stable",
+     "fields": []
+    },
+    "pick": {
+     "status": "stable",
+     "fields": []
+    },
+    "hover": {
+     "status": "stable",
+     "fields": []
+    },
+    "inspect": {
+     "status": "stable",
+     "fields": []
+    },
+    "click": {
+     "status": "stable",
+     "fields": []
+    },
+    "error": {
+     "status": "stable",
+     "fields": [
+      "src"
+     ]
+    },
+    "reload": {
+     "status": "stable",
+     "fields": []
+    },
+    "request": {
+     "status": "stable",
+     "fields": []
+    },
+    "pane": {
+     "status": "stable",
+     "fields": []
+    },
+    "chat": {
+     "status": "stable",
+     "fields": []
+    },
+    "reset": {
+     "status": "stable",
+     "fields": []
+    },
+    "close": {
+     "status": "experimental",
+     "fields": []
+    },
+    "expand": {
+     "status": "experimental",
+     "fields": []
+    },
+    "collapse": {
+     "status": "experimental",
+     "fields": []
+    },
+    "log": {
+     "status": "experimental",
+     "fields": [
+      "src"
+     ]
+    },
+    "warn": {
+     "status": "experimental",
+     "fields": [
+      "src"
+     ]
+    },
+    "clear": {
+     "status": "experimental",
+     "fields": []
+    },
+    "run": {
+     "status": "experimental",
+     "fields": []
+    },
+    "fix": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "page",
+    "panel",
+    "picker",
+    "reload",
+    "close",
+    "menu",
+    "styles",
+    "console",
+    "console:last",
+    "clear",
+    "network",
+    "detail",
+    "ai",
+    "cmd",
+    "tab:*",
+    "el:*",
+    "node:*",
+    "request:*"
+   ],
+   "targetsOpen": false
+  },
+  "editor": {
+   "actor": "editor",
+   "status": "experimental",
+   "props": {
+    "project": "stable",
+    "files": "stable",
+    "look": "experimental",
+    "theme": "experimental",
+    "draft": "experimental",
+    "status": "experimental",
+    "empty": "experimental",
+    "plays": "experimental",
+    "terminal": "experimental",
+    "buttons": "experimental",
+    "git": "experimental",
+    "bug": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "cps",
+    "pause",
+    "lead",
+    "tail"
+   ],
+   "kinds": {
+    "open": {
+     "status": "stable",
+     "fields": []
+    },
+    "type": {
+     "status": "stable",
+     "fields": []
+    },
+    "paste": {
+     "status": "stable",
+     "fields": []
+    },
+    "suggest": {
+     "status": "stable",
+     "fields": []
+    },
+    "accept": {
+     "status": "stable",
+     "fields": []
+    },
+    "write": {
+     "status": "experimental",
+     "fields": []
+    },
+    "play": {
+     "status": "experimental",
+     "fields": []
+    },
+    "run": {
+     "status": "experimental",
+     "fields": []
+    },
+    "look": {
+     "status": "experimental",
+     "fields": []
+    },
+    "mend": {
+     "status": "experimental",
+     "fields": []
+    },
+    "change": {
+     "status": "experimental",
+     "fields": []
+    },
+    "create": {
+     "status": "experimental",
+     "fields": []
+    },
+    "remove": {
+     "status": "experimental",
+     "fields": []
+    },
+    "add": {
+     "status": "experimental",
+     "fields": []
+    },
+    "unstage": {
+     "status": "experimental",
+     "fields": []
+    },
+    "restore": {
+     "status": "experimental",
+     "fields": []
+    },
+    "ignore": {
+     "status": "experimental",
+     "fields": []
+    },
+    "unignore": {
+     "status": "experimental",
+     "fields": []
+    },
+    "commit": {
+     "status": "experimental",
+     "fields": []
+    },
+    "revert": {
+     "status": "experimental",
+     "fields": []
+    },
+    "branch": {
+     "status": "experimental",
+     "fields": []
+    },
+    "switch": {
+     "status": "experimental",
+     "fields": []
+    },
+    "merge": {
+     "status": "experimental",
+     "fields": []
+    },
+    "tag": {
+     "status": "experimental",
+     "fields": []
+    },
+    "view": {
+     "status": "experimental",
+     "fields": []
+    },
+    "term": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "code",
+    "caret",
+    "ghost",
+    "status",
+    "tab:*",
+    "scm",
+    "graph",
+    "term",
+    "msg",
+    "submit",
+    "file:*",
+    "commit:*",
+    "view:*",
+    "note",
+    "keys",
+    "line:*",
+    "key:*"
+   ],
+   "targetsOpen": false
+  },
+  "elephant-trunk": {
+   "actor": "elephant-trunk",
+   "status": "experimental",
+   "props": {},
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {},
+   "targets": [
+    "window"
+   ],
+   "targetsOpen": false
+  },
+  "env-tabs": {
+   "actor": "env-tabs",
+   "status": "stable",
+   "props": {
+    "tabs": "stable",
+    "runs": "experimental",
+    "stages": "experimental",
+    "bar": "experimental",
+    "float": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "env"
+   ],
+   "kinds": {
+    "user": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "thinking": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "say": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "tool": {
+     "status": "stable",
+     "fields": [
+      "arg",
+      "result",
+      "out",
+      "tone",
+      "in"
+     ]
+    },
+    "edit": {
+     "status": "stable",
+     "fields": [
+      "lines",
+      "in"
+     ]
+    },
+    "todos": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "ask": {
+     "status": "stable",
+     "fields": [
+      "q",
+      "where",
+      "preview",
+      "note",
+      "options",
+      "select",
+      "denied",
+      "approve",
+      "in"
+     ]
+    },
+    "choose": {
+     "status": "stable",
+     "fields": [
+      "hover",
+      "in"
+     ]
+    },
+    "mode": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "modeMenu": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "newSession": {
+     "status": "stable",
+     "fields": [
+      "branch"
+     ]
+    },
+    "session": {
+     "status": "experimental",
+     "fields": []
+    },
+    "menu": {
+     "status": "experimental",
+     "fields": []
+    },
+    "fork": {
+     "status": "experimental",
+     "fields": [
+      "branch"
+     ]
+    },
+    "state": {
+     "status": "stable",
+     "fields": [
+      "in"
+     ]
+    },
+    "tell": {
+     "status": "experimental",
+     "fields": [
+      "message",
+      "open",
+      "in"
+     ]
+    },
+    "panel": {
+     "status": "experimental",
+     "fields": []
+    },
+    "remote": {
+     "status": "experimental",
+     "fields": []
+    },
+    "site": {
+     "status": "stable",
+     "fields": []
+    },
+    "width": {
+     "status": "stable",
+     "fields": []
+    },
+    "scroll": {
+     "status": "stable",
+     "fields": []
+    },
+    "go": {
+     "status": "stable",
+     "fields": []
+    },
+    "click": {
+     "status": "stable",
+     "fields": []
+    },
+    "fill": {
+     "status": "stable",
+     "fields": []
+    },
+    "reload": {
+     "status": "stable",
+     "fields": []
+    },
+    "type": {
+     "status": "stable",
+     "fields": [
+      "out",
+      "tone",
+      "cps",
+      "paste"
+     ]
+    },
+    "print": {
+     "status": "stable",
+     "fields": [
+      "tone"
+     ]
+    },
+    "secret": {
+     "status": "stable",
+     "fields": []
+    },
+    "clear": {
+     "status": "experimental",
+     "fields": []
+    },
+    "restart": {
+     "status": "experimental",
+     "fields": []
+    },
+    "receive": {
+     "status": "stable",
+     "fields": [
+      "from"
+     ]
+    },
+    "reply": {
+     "status": "stable",
+     "fields": []
+    },
+    "pane": {
+     "status": "stable",
+     "fields": [
+      "signal"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "tabs",
+    "tab:*",
+    "composer",
+    "input",
+    "send",
+    "mode",
+    "model",
+    "head",
+    "panel",
+    "panelbtn",
+    "remote",
+    "sidebar",
+    "log",
+    "latest",
+    "ask",
+    "option:*",
+    "user",
+    "say",
+    "tool",
+    "edit",
+    "todos",
+    "new",
+    "sessions",
+    "session:*",
+    "more:*",
+    "menu",
+    "menuitem:*",
+    "sent",
+    "inbox",
+    "tab",
+    "addressbar",
+    "content",
+    "viewport",
+    "section:*",
+    "sel:*",
+    "screen",
+    "prompt",
+    "cmd:*",
+    "out:*",
+    "msg:*"
+   ],
+   "targetsOpen": false
+  },
+  "fc1-terminal": {
+   "actor": "fc1-terminal",
+   "status": "stable",
+   "props": {
+    "os": "stable",
+    "cwd": "stable",
+    "user": "stable",
+    "title": "stable",
+    "embed": "stable",
+    "look": "stable",
+    "commands": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "type": {
+     "status": "stable",
+     "fields": [
+      "out",
+      "tone",
+      "cps",
+      "paste"
+     ]
+    },
+    "print": {
+     "status": "stable",
+     "fields": [
+      "tone"
+     ]
+    },
+    "secret": {
+     "status": "stable",
+     "fields": []
+    },
+    "clear": {
+     "status": "experimental",
+     "fields": []
+    },
+    "restart": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "screen",
+    "prompt",
+    "cmd:*",
+    "out:*"
+   ],
+   "targetsOpen": false
+  },
+  "finder": {
+   "actor": "finder",
+   "status": "stable",
+   "props": {
+    "tree": "stable",
+    "open": "stable",
+    "title": "experimental",
+    "sidebar": "experimental",
+    "titles": "experimental",
+    "view": "experimental",
+    "theme": "experimental",
+    "pathBar": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "open": {
+     "status": "stable",
+     "fields": []
+    },
+    "mkdir": {
+     "status": "stable",
+     "fields": []
+    },
+    "create": {
+     "status": "stable",
+     "fields": []
+    },
+    "delete": {
+     "status": "experimental",
+     "fields": []
+    },
+    "rename": {
+     "status": "stable",
+     "fields": []
+    },
+    "select": {
+     "status": "experimental",
+     "fields": []
+    },
+    "drag": {
+     "status": "experimental",
+     "fields": []
+    },
+    "drop": {
+     "status": "experimental",
+     "fields": []
+    },
+    "highlight": {
+     "status": "stable",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "path",
+    "file:*",
+    "item:*",
+    "crumb:*"
+   ],
+   "targetsOpen": false
+  },
+  "ipad": {
+   "actor": "ipad",
+   "status": "experimental",
+   "props": {
+    "actor": "experimental",
+    "props": "experimental",
+    "orientation": "experimental",
+    "homeBar": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "inner": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "frame",
+    "screen"
+   ],
+   "targetsOpen": true
+  },
+  "ipad-screen": {
+   "actor": "ipad-screen",
+   "status": "experimental",
+   "props": {
+    "time": "experimental",
+    "wallpaper": "experimental",
+    "dock": "experimental",
+    "orientation": "experimental",
+    "homeBar": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "clock": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "frame",
+    "screen",
+    "dock"
+   ],
+   "targetsOpen": false
+  },
+  "iphone-screen": {
+   "actor": "iphone-screen",
+   "status": "experimental",
+   "props": {
+    "time": "experimental",
+    "wallpaper": "experimental",
+    "dock": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "clock": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "status",
+    "dock"
+   ],
+   "targetsOpen": false
+  },
+  "lt10-magic": {
+   "actor": "lt10-magic",
+   "status": "stable",
+   "props": {
+    "title": "stable",
+    "emoji": "stable",
+    "note": "stable",
+    "buttons": "stable",
+    "things": "stable",
+    "box": "stable",
+    "dice": "stable",
+    "rules": "stable",
+    "drawer": "stable"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "press": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "snap": {
+     "status": "stable",
+     "fields": [
+      "into",
+      "tap"
+     ]
+    },
+    "edit": {
+     "status": "stable",
+     "fields": [
+      "say",
+      "add",
+      "roll",
+      "paint",
+      "is",
+      "tap"
+     ]
+    },
+    "fill": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "reload": {
+     "status": "experimental",
+     "fields": [
+      "tap"
+     ]
+    },
+    "guess": {
+     "status": "experimental",
+     "fields": []
+    },
+    "check": {
+     "status": "stable",
+     "fields": [
+      "answer"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "page",
+    "code",
+    "drawer",
+    "title",
+    "note",
+    "box",
+    "boxname",
+    "num",
+    "dice",
+    "guess",
+    "bubble",
+    "reload",
+    "button:*",
+    "thing:*",
+    "rule:*",
+    "when:*",
+    "do:*",
+    "if:*",
+    "block:*"
+   ],
+   "targetsOpen": false
+  },
+  "lt11-helper": {
+   "actor": "lt11-helper",
+   "status": "stable",
+   "props": {
+    "page": "stable",
+    "cards": "stable",
+    "goal": "stable",
+    "paper": "stable",
+    "sketch": "stable",
+    "templates": "experimental",
+    "palette": "experimental",
+    "compose": "experimental",
+    "starsOf": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "ask": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "pick": {
+     "status": "experimental",
+     "fields": [
+      "tap"
+     ]
+    },
+    "unpick": {
+     "status": "experimental",
+     "fields": [
+      "tap"
+     ]
+    },
+    "clear": {
+     "status": "experimental",
+     "fields": []
+    },
+    "send": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "make": {
+     "status": "stable",
+     "fields": [
+      "reply",
+      "mood",
+      "star"
+     ]
+    },
+    "reply": {
+     "status": "stable",
+     "fields": [
+      "mood",
+      "star"
+     ]
+    },
+    "deal": {
+     "status": "stable",
+     "fields": []
+    },
+    "mark": {
+     "status": "stable",
+     "fields": [
+      "same"
+     ]
+    },
+    "compare": {
+     "status": "stable",
+     "fields": []
+    },
+    "check": {
+     "status": "stable",
+     "fields": [
+      "answer"
+     ]
+    },
+    "sketch": {
+     "status": "experimental",
+     "fields": [
+      "tap"
+     ]
+    },
+    "draw": {
+     "status": "experimental",
+     "fields": [
+      "tap"
+     ]
+    },
+    "split": {
+     "status": "experimental",
+     "fields": []
+    },
+    "press": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "cheer": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "helper",
+    "chat",
+    "page",
+    "paper",
+    "tray",
+    "compose",
+    "send",
+    "stars",
+    "part:*",
+    "goal:*",
+    "box:*",
+    "card:*",
+    "tpl:*",
+    "tool:*"
+   ],
+   "targetsOpen": false
+  },
+  "lt8-kid-page": {
+   "actor": "lt8-kid-page",
+   "status": "experimental",
+   "props": {
+    "title": "stable",
+    "items": "stable",
+    "pages": "stable",
+    "start": "experimental",
+    "pool": "stable",
+    "tools": "stable",
+    "cards": "experimental",
+    "side": "stable",
+    "labels": "experimental",
+    "broken": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "guide"
+   ],
+   "kinds": {
+    "turn": {
+     "status": "experimental",
+     "fields": [
+      "into",
+      "tap"
+     ]
+    },
+    "pull": {
+     "status": "stable",
+     "fields": [
+      "entry",
+      "tap"
+     ]
+    },
+    "swap": {
+     "status": "experimental",
+     "fields": [
+      "a",
+      "b"
+     ]
+    },
+    "add": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "pick": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "use": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "write": {
+     "status": "stable",
+     "fields": [
+      "text"
+     ]
+    },
+    "follow": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "labels": {
+     "status": "stable",
+     "fields": []
+    },
+    "broken": {
+     "status": "stable",
+     "fields": []
+    },
+    "readout": {
+     "status": "experimental",
+     "fields": []
+    },
+    "inspect": {
+     "status": "experimental",
+     "fields": []
+    },
+    "mark": {
+     "status": "stable",
+     "fields": [
+      "ok"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "page",
+    "side",
+    "tools",
+    "readout",
+    "part:*",
+    "entry:*",
+    "block:*",
+    "tool:*",
+    "pool:*",
+    "node:*"
+   ],
+   "targetsOpen": false
+  },
+  "lt9-wear": {
+   "actor": "lt9-wear",
+   "status": "experimental",
+   "props": {
+    "title": "stable",
+    "parts": "stable",
+    "cards": "experimental",
+    "look": "stable",
+    "tools": "stable",
+    "meter": "stable",
+    "goals": "stable",
+    "ordered": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "guide"
+   ],
+   "kinds": {
+    "pick": {
+     "status": "stable",
+     "fields": [
+      "tap"
+     ]
+    },
+    "wear": {
+     "status": "stable",
+     "fields": [
+      "color",
+      "bg",
+      "size",
+      "bold",
+      "border",
+      "pad",
+      "margin",
+      "dir",
+      "align",
+      "tap"
+     ]
+    },
+    "outfit": {
+     "status": "stable",
+     "fields": [
+      "name"
+     ]
+    },
+    "reset": {
+     "status": "stable",
+     "fields": []
+    },
+    "boxes": {
+     "status": "stable",
+     "fields": []
+    },
+    "note": {
+     "status": "stable",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "page",
+    "panel",
+    "goals",
+    "meter",
+    "note",
+    "part:*",
+    "row:*",
+    "tool:*",
+    "mini:*"
+   ],
+   "targetsOpen": false
+  },
+  "mac-screen": {
+   "actor": "mac-screen",
+   "status": "experimental",
+   "props": {
+    "appName": "experimental",
+    "time": "experimental",
+    "wallpaper": "experimental",
+    "dock": "experimental",
+    "desktop": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "app": {
+     "status": "experimental",
+     "fields": []
+    },
+    "clock": {
+     "status": "experimental",
+     "fields": []
+    },
+    "browse": {
+     "status": "experimental",
+     "fields": []
+    },
+    "closeWindow": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "menubar",
+    "dock",
+    "dock:*",
+    "item:*",
+    "win",
+    "win:addressbar",
+    "win:close",
+    "win:content"
+   ],
+   "targetsOpen": false
+  },
+  "meet-call": {
+   "actor": "meet-call",
+   "status": "pending",
+   "props": {
+    "title": "experimental",
+    "time": "experimental",
+    "url": "experimental",
+    "me": "experimental",
+    "people": "experimental",
+    "lang": "experimental"
+   },
+   "propsOpen": false,
+   "kinds": {
+    "speaker": {
+     "status": "experimental",
+     "fields": []
+    },
+    "roster": {
+     "status": "experimental",
+     "fields": []
+    },
+    "claude": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "grid",
+    "roster",
+    "bar",
+    "tile:*"
+   ],
+   "targetsOpen": false
+  },
+  "object-3d": {
+   "actor": "object-3d",
+   "status": "experimental",
+   "props": {
+    "shape": "experimental",
+    "color": "experimental",
+    "flat": "experimental",
+    "spin": "experimental",
+    "model": "experimental",
+    "fov": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "pose": {
+     "status": "experimental",
+     "fields": [
+      "rotate",
+      "shift",
+      "scale",
+      "color",
+      "camera",
+      "ease"
+     ]
+    }
+   },
+   "targets": [
+    "window"
+   ],
+   "targetsOpen": false
+  },
+  "person": {
+   "actor": "person",
+   "status": "stable",
+   "props": {
+    "name": "stable",
+    "look": "stable"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "say": {
+     "status": "stable",
+     "fields": [
+      "mood"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "face",
+    "bubble"
+   ],
+   "targetsOpen": false
+  },
+  "phone-frame": {
+   "actor": "phone-frame",
+   "status": "experimental",
+   "props": {
+    "actor": "experimental",
+    "props": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "inner": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "frame",
+    "screen"
+   ],
+   "targetsOpen": true
+  },
+  "player": {
+   "actor": "player",
+   "status": "experimental",
+   "props": {
+    "look": "experimental",
+    "chapters": "experimental",
+    "progress": "experimental",
+    "total": "experimental",
+    "label": "experimental",
+    "tools": "experimental",
+    "ai": "experimental",
+    "base": "experimental",
+    "controls": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "play": {
+     "status": "experimental",
+     "fields": []
+    },
+    "pause": {
+     "status": "experimental",
+     "fields": []
+    },
+    "seek": {
+     "status": "experimental",
+     "fields": []
+    },
+    "jump": {
+     "status": "experimental",
+     "fields": []
+    },
+    "tap": {
+     "status": "experimental",
+     "fields": []
+    },
+    "inner": {
+     "status": "experimental",
+     "fields": []
+    },
+    "tools": {
+     "status": "experimental",
+     "fields": []
+    },
+    "controls": {
+     "status": "experimental",
+     "fields": []
+    },
+    "playMode": {
+     "status": "experimental",
+     "fields": []
+    },
+    "hands": {
+     "status": "experimental",
+     "fields": []
+    },
+    "leave": {
+     "status": "experimental",
+     "fields": []
+    },
+    "breathe": {
+     "status": "experimental",
+     "fields": []
+    },
+    "scriptHere": {
+     "status": "experimental",
+     "fields": []
+    },
+    "demoOpen": {
+     "status": "experimental",
+     "fields": []
+    },
+    "demoClose": {
+     "status": "experimental",
+     "fields": []
+    },
+    "demoSuggest": {
+     "status": "experimental",
+     "fields": []
+    },
+    "demoAi": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "screen",
+    "base",
+    "bar",
+    "knob",
+    "chapters",
+    "capsule",
+    "tools",
+    "aiPanel",
+    "aiInput",
+    "aiSend",
+    "aiChip",
+    "chapter:*",
+    "btn:*"
+   ],
+   "targetsOpen": false
+  },
+  "skill-agent": {
+   "actor": "skill-agent",
+   "status": "experimental",
+   "props": {
+    "docs": "experimental",
+    "task": "experimental",
+    "result": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "load": {
+     "status": "experimental",
+     "fields": []
+    },
+    "task": {
+     "status": "experimental",
+     "fields": []
+    },
+    "think": {
+     "status": "experimental",
+     "fields": []
+    },
+    "read": {
+     "status": "experimental",
+     "fields": []
+    },
+    "done": {
+     "status": "experimental",
+     "fields": []
+    },
+    "reset": {
+     "status": "experimental",
+     "fields": []
+    },
+    "run": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "ai",
+    "bubble",
+    "doc:*"
+   ],
+   "targetsOpen": false
+  },
+  "then-now": {
+   "actor": "then-now",
+   "status": "experimental",
+   "props": {
+    "task": "experimental",
+    "text": "experimental",
+    "tally": "experimental",
+    "fix": "experimental",
+    "write": "experimental",
+    "agent": "experimental",
+    "tour": "experimental",
+    "externalPreview": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [
+    "cps",
+    "pause",
+    "want"
+   ],
+   "kinds": {
+    "handwrite": {
+     "status": "experimental",
+     "fields": []
+    },
+    "replay": {
+     "status": "experimental",
+     "fields": []
+    },
+    "look": {
+     "status": "experimental",
+     "fields": []
+    },
+    "mend": {
+     "status": "experimental",
+     "fields": []
+    },
+    "turn": {
+     "status": "experimental",
+     "fields": []
+    },
+    "tell": {
+     "status": "experimental",
+     "fields": []
+    },
+    "craft": {
+     "status": "experimental",
+     "fields": []
+    },
+    "tally": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "code",
+    "preview",
+    "note",
+    "meter",
+    "keys",
+    "next",
+    "tally",
+    "line:*",
+    "key:*",
+    "tab:*"
+   ],
+   "targetsOpen": false
+  }
+ }
+}
