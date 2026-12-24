@@ -4,7 +4,7 @@
 //
 // props:
 //   model   模型網址(選填);只接受同站 .glb 檔名,或 https://storage.googleapis.com/shuttle-voice/3d/ 底下的 .glb;
-//           沒寫用預設 https://storage.googleapis.com/shuttle-voice/3d/airfryer/airfryer.v1.glb
+//           沒寫用預設 https://storage.googleapis.com/shuttle-voice/3d/airfryer/airfryer.v3.glb
 //
 // 目標:window
 // 模型不放在專案裡,載入失敗(網址不合法、逾時、CORS、缺少必要零件)在畫面中央用純文字顯示原因。
@@ -15,8 +15,8 @@ import './actor.css'
 import { DEFAULT_MODEL, loadModel, pickModelUrl } from './model'
 
 export type AirFryerProps = { model?: string }
-export type AirFryerStep = { view: true; arrange?: 'both' | 'flat' | 'star'; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean }
-export type AirFryerState = { layout: 'both' | 'flat' | 'star'; explode: boolean; section: boolean; flow: boolean; resets: number }
+export type AirFryerStep = { view: true; arrange?: 'both' | 'flat' | 'star'; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean; focus?: 'all' | 'fan' | 'basket' | 'plate' | 'drawer' }
+export type AirFryerState = { layout: 'both' | 'flat' | 'star'; explode: boolean; section: boolean; flow: boolean; resets: number; focus: 'all' | 'fan' | 'basket' | 'plate' | 'drawer' }
 
 const urlOf = (props: unknown): string | null => pickModelUrl((props as AirFryerProps | undefined)?.model)
 
@@ -24,13 +24,14 @@ export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, '
   name: 'air-fryer-3d',
   kinds: ['view'],
   duration: () => 0,
-  init: () => ({ layout: 'both', explode: false, section: false, flow: true, resets: 0 }),
+  init: () => ({ layout: 'both', explode: false, section: true, flow: true, resets: 0, focus: 'all' }),
   apply: (st, _k, step) => ({
     layout: step.arrange ?? st.layout,
     explode: step.explode ?? st.explode,
     section: step.section ?? st.section,
     flow: step.flow ?? st.flow,
     resets: st.resets + (step.reset ? 1 : 0),
+    focus: step.focus ?? st.focus,
   }),
   // 腳本的切換不打斷影片
   interrupts: () => false,
@@ -75,12 +76,12 @@ export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, '
     let doneResets = 0
     const sync = (): void => {
       if (!handle || !want) return
-      const key = JSON.stringify([want.layout, want.explode, want.section, want.flow])
+      const key = JSON.stringify([want.layout, want.explode, want.section, want.flow, want.focus])
       const reset = want.resets !== doneResets
       if (key === applied && !reset) return
       applied = key
       doneResets = want.resets
-      handle.set({ layout: want.layout, explode: want.explode, section: want.section, flow: want.flow, reset })
+      handle.set({ layout: want.layout, explode: want.explode, section: want.section, flow: want.flow, focus: want.focus, reset })
     }
     const url = urlOf(props)
     if (!url) say('模型載入失敗', '網址不在允許範圍（只接受同站 .glb 檔名或 GCS shuttle-voice/3d/ 目錄）')

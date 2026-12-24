@@ -8,6 +8,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type Pt = [number, number]
@@ -17,18 +18,21 @@ type Flow = {
   H: HotP[]; W: WetP[]; O: OilP[]
   spawnWet: (w: WetP) => void; spawnOil: (o: OilP) => void
   hotMist: THREE.Points; wetMist: THREE.Points; hotTr: Trail; wetTr: Trail
+  streamHot: THREE.Mesh; streamWet: THREE.Mesh; smokeHot: THREE.Points; smokeWet: THREE.Points
 }
 type HotP = { loop: Poly; s: number; v: number; th: number; ctr: boolean; pr: number; jr: number; jy: number; ch: number; cj: number }
 type WetP = { kind: string; age: number; s: number; v: number; th: number; info: Poly; life: number; r: number; y: number; dth: number; dr: number; ch: number; cj: number }
 type OilP = { on: boolean; a: number; r: number; y: number; vy: number; wait: number }
-type Trail = { ls: THREE.LineSegments; count: number; T: number; hist: Float32Array; acc: number; primed: boolean }
+type Trail = { ls: THREE.Mesh; halfW: number; count: number; T: number; hist: Float32Array; acc: number; primed: boolean }
 type Unit = {
   root: THREE.Group; parts: Record<string, THREE.Group>; nuggets: THREE.Mesh[]; star: boolean; cx: number
   topCrisp: number; botCrisp: number; bottom: number; top: number; flow: Flow
 }
 type Layout = 'both' | 'flat' | 'star'
 
-export type AirFryerView = { layout?: Layout; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean }
+export type FlowStyle = 'particles' | 'streams' | 'both' | 'smoke' | 'heat'
+export type Focus = 'all' | 'fan' | 'basket' | 'plate' | 'drawer'
+export type AirFryerView = { layout?: Layout; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean; focus?: Focus }
 
 export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void; set(v: AirFryerView): void } {
   const TAU = Math.PI * 2
@@ -69,6 +73,14 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     b.dataset.l = l
     layBtns.push(b)
   }
+  const fsBtns: HTMLButtonElement[] = []
+  for (const [v, t] of [['particles', '粒子'], ['streams', '流線'], ['both', '兩者'], ['smoke', '煙霧'], ['heat', '熱浪']] as const) {
+    const b = el('button', v === 'particles' ? 'fs on' : 'fs', t, bot)
+    b.type = 'button'
+    b.dataset.fs = v
+    b.title = '氣流表現:' + t
+    fsBtns.push(b)
+  }
   const kBoxes: [HTMLInputElement, 'hot' | 'wet' | 'oil'][] = []
   for (const [key, color, text] of [['hot', '#ff7a1a', '熱氣'], ['wet', '#3ec6ff', '水氣'], ['oil', '#ffd23f', '油脂']] as const) {
     const lb = el('label', undefined, undefined, bot)
@@ -101,6 +113,28 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100)
   const composer = track(new EffectComposer(renderer))
   composer.addPass(new RenderPass(scene, camera))
+  // 熱浪:對整個畫面做細微的波動扭曲(像熱空氣讓後面景物晃動),只在各機器腔體的螢幕範圍內生效,越往上越強;只有「熱浪」模式開啟
+  const heatUni = { tDiffuse: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uAmp: { value: 0.0042 }, uR0: { value: new THREE.Vector4(0, 0, 0, 0) }, uR1: { value: new THREE.Vector4(0, 0, 0, 0) } }
+  const heatPass = new ShaderPass({
+    uniforms: heatUni,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float uTime, uAmp; uniform vec4 uR0, uR1; varying vec2 vUv;
+      float mask(vec4 r, vec2 uv){
+        if (r.z <= r.x) return 0.0;
+        vec2 c = (r.xy + r.zw) * 0.5, h = max((r.zw - r.xy) * 0.5, vec2(1e-3));
+        vec2 d = abs(uv - c) / h;
+        float m = (1.0 - smoothstep(0.75, 1.0, d.x)) * (1.0 - smoothstep(0.75, 1.0, d.y));
+        return m * (0.35 + 0.65 * smoothstep(r.y, r.w, uv.y));
+      }
+      void main(){
+        float m = max(mask(uR0, vUv), mask(uR1, vUv));
+        vec2 off = vec2(sin(vUv.y * 48.0 + uTime * 3.0) + 0.6 * sin(vUv.y * 120.0 - uTime * 5.0 + vUv.x * 18.0), 0.5 * sin(vUv.x * 64.0 + uTime * 2.2)) * uAmp * m;
+        gl_FragColor = texture2D(tDiffuse, vUv + off);
+      }`,
+  })
+  heatPass.enabled = false
+  composer.addPass(heatPass)
   const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.28, 0.7, 0.95)
   composer.addPass(bloom)
   composer.addPass(new OutputPass())
@@ -120,52 +154,15 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     shield: '隔熱反射罩', coil: '電熱管（加熱圈）', blades: '循環風扇葉片', guard: '防護網罩', body: '機身外殼',
     basket: '內炸籃', drawer: '外鍋抽屜', plate: '', base: '底座與防滑腳墊',
   }
-  const OFFS: Record<string, number> = { panel: 3.4, pcb: 2.9, cfan: 2.45, motor: 2.0, shield: 1.55, coil: 1.15, blades: 0.75, guard: 0.35, housing: 0.9, body: 0, plate: -0.4, basket: -1.1, drawer: -1.9, base: -2.8 }
-  const MIDY: Record<string, number> = { panel: 3.12, pcb: 3.0, cfan: 2.88, motor: 2.6, shield: 2.35, coil: 2.22, blades: 2.1, guard: 1.97, housing: 2.5, body: 1.0, plate: 0.2, basket: 0.5, drawer: 0.45, base: -0.1 }
+  const OFFS: Record<string, number> = { panel: 3.4, pcb: 2.9, cfan: 2.45, motor: 2.0, shield: 1.55, coil: 1.15, blades: 0.75, guard: 0.35, housing: 0.9, body: 0, basket: -0.4, plate: -1.1, drawer: -1.9, base: -2.8 }
+  const MIDY: Record<string, number> = { panel: 3.12, pcb: 3.0, cfan: 2.88, motor: 2.6, shield: 2.35, coil: 2.22, blades: 2.1, guard: 1.97, housing: 2.5, body: 1.0, plate: 0.2, basket: 0.65, drawer: 0.45, base: -0.1 }
   // 兩種底盤食物同高(底 0.30):海星墊在肋條(y 0.13–0.30)上;平底盤以實心厚墊(PAD)抬高到同高
-  const foodTopBottom = (_star: boolean): { bottom: number; top: number } => { const base = 0.3; return { bottom: base, top: base + 0.26 } }
+  const foodTopBottom = (_star: boolean): { bottom: number; top: number } => { const base = 0.37; return { bottom: base, top: base + 0.26 } }
 
-  // 海星底盤 5 條彎肋條(程式產生,依真實底盤照片):中心線為對數螺旋 θc(r)=RIB_PH+RIB_KAP·ln(RIB_RT/r)+i·72°,r 越小 θ 越大(往中心同向轉),
-  // 肋條粒子旋轉與肋條造型共用同一組參數,所以粒子沿肋條間通道走。肋條 y 0.13–0.30,尖端 r=RIB_RT,根部 r≈0.17 埋在中央圓台(r≤0.2)內
-  const RIB_N = 5, RIB_RT = 0.72, RIB_RR = 0.17, RIB_KAP = 1.2, RIB_PH = 0.3, RIB_SEC = TAU / RIB_N
-  const ribHalfW = (r: number): number => 0.04 + 0.07 * Math.pow((RIB_RT - r) / (RIB_RT - RIB_RR), 0.7)
-  const ribTheta = (r: number): number => RIB_PH + RIB_KAP * Math.log(RIB_RT / r)
-  function buildRibGeometry(): THREE.BufferGeometry {
-    const shapes: THREE.Shape[] = []
-    const K = 28
-    for (let i = 0; i < RIB_N; i++) {
-      const L: [number, number][] = [], R: [number, number][] = []
-      for (let k = 0; k <= K; k++) {
-        const r = RIB_RT + (RIB_RR - RIB_RT) * (k / K)
-        const th = ribTheta(r) + i * RIB_SEC
-        const r2 = r - 0.004, th2 = ribTheta(r2) + i * RIB_SEC
-        let tx = r2 * Math.cos(th2) - r * Math.cos(th), tz = r2 * Math.sin(th2) - r * Math.sin(th)
-        const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl
-        const w = ribHalfW(r), px = r * Math.cos(th), pz = r * Math.sin(th)
-        L.push([px - tz * w, pz + tx * w]); R.push([px + tz * w, pz - tx * w])
-      }
-      // 尖端圓頭
-      const pts: [number, number][] = [...L]
-      const tipC = [RIB_RT * Math.cos(ribTheta(RIB_RT) + i * RIB_SEC), RIB_RT * Math.sin(ribTheta(RIB_RT) + i * RIB_SEC)]
-      const a0 = Math.atan2(L[0][1] - tipC[1], L[0][0] - tipC[0])
-      const w0 = ribHalfW(RIB_RT)
-      const mx = (L[1][0] + R[1][0]) / 2 - tipC[0], mz = (L[1][1] + R[1][1]) / 2 - tipC[1]
-      const sideOf = (sgn: number): number => Math.cos(a0 + sgn * Math.PI / 2) * mx + Math.sin(a0 + sgn * Math.PI / 2) * mz
-      const tipSign = sideOf(1) < sideOf(-1) ? 1 : -1 // 半圓往遠離肋條本體的那一側繞
-      for (let q = 1; q < 6; q++) { const a = a0 + tipSign * (Math.PI * q / 6); pts.push([tipC[0] + Math.cos(a) * w0, tipC[1] + Math.sin(a) * w0]) }
-      pts.push(...R)
-      // 世界 (x,z) → 形狀 (x,-z):rotateX(-90°) 後對回世界
-      const sh = new THREE.Shape()
-      pts.forEach(([x, z], k) => (k ? sh.lineTo(x, -z) : sh.moveTo(x, -z)))
-      shapes.push(sh)
-    }
-    const bev = 0.012
-    const geo = new THREE.ExtrudeGeometry(shapes, { depth: 0.17 - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 6 })
-    geo.rotateX(-Math.PI / 2)
-    geo.translate(0, 0.13 + bev, 0)
-    geo.computeVertexNormals()
-    return geo
-  }
+  // 海星底盤(依 Philips TurboStar 實品):GLB v2 的 plate__star__ribs 是盤面塑出的 4 道旋轉寬脊,脊線相位 θ = RIB_K·r + i·90°(Blender make.py 同一組參數),
+  // 導流溝在兩脊之間((i+0.5)·90°)。粒子旋轉與盤面造型共用這組參數,所以粒子從外緣被導成漩渦狀往中心。
+  const RIB_N = 4, RIB_RT = 0.88, RIB_K = 1.7, RIB_SEC = TAU / RIB_N
+  const ribTheta = (r: number): number => RIB_K * r
 
   type PhysMat = THREE.MeshStandardMaterial & { clearcoat?: number; envMapIntensity: number }
   function buildUnit(star: boolean, cx: number): Omit<Unit, 'flow'> {
@@ -202,39 +199,19 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     const nuggets: THREE.Mesh[] = []
     const { bottom } = foodTopBottom(star)
     if (!star) {
-      // 平底:把盤做成較厚的平盤(同盤半徑 0.88、頂面平、邊緣微圓角),盤頂從 0.125 墊到食物底 0.30;材質為平底盤真實材質 clone
+      // 平底:把盤做成較厚的平盤(同盤半徑 0.88、頂面平、邊緣微圓角),盤頂 0.28;材質為平底盤真實材質 clone
       let pm: THREE.Material | null = null
       parts.plate.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !pm) pm = m.material as THREE.Material })
       if (pm) {
-        const R = 0.88, Y0 = 0.12, rr = 0.03
-        const prof: THREE.Vector2[] = [new THREE.Vector2(0, Y0), new THREE.Vector2(R, Y0), new THREE.Vector2(R, bottom - rr)]
-        for (let i = 1; i <= 4; i++) { const t = (i / 4) * Math.PI / 2; prof.push(new THREE.Vector2(R - rr + Math.cos(t) * rr, bottom - rr + Math.sin(t) * rr)) }
-        prof.push(new THREE.Vector2(0, bottom))
+        const R = 0.88, Y0 = 0.12, rr = 0.03, padTop = 0.28 // 平底盤頂面在網籃底(0.34)下方,與海星盤脊頂(0.30)相近
+        const prof: THREE.Vector2[] = [new THREE.Vector2(0, Y0), new THREE.Vector2(R, Y0), new THREE.Vector2(R, padTop - rr)]
+        for (let i = 1; i <= 4; i++) { const t = (i / 4) * Math.PI / 2; prof.push(new THREE.Vector2(R - rr + Math.cos(t) * rr, padTop - rr + Math.sin(t) * rr)) }
+        prof.push(new THREE.Vector2(0, padTop))
         const padMat = track((pm as THREE.Material).clone()) as THREE.MeshStandardMaterial
         padMat.side = THREE.DoubleSide
         const pad = new THREE.Mesh(track(new THREE.LatheGeometry(prof, 72)), padMat)
         pad.name = 'flatPad'
         parts.plate.add(pad)
-      }
-    }
-    if (star) {
-      // 海星:GLB 的 plate__star__ribs 設不可見(REQUIRED 節點不刪),改顯示程式產生的 5 條彎肋條 + 中央圓台,材質為原肋條材質 clone
-      let rm: THREE.Material | null = null
-      parts.plate.traverse((o) => {
-        if (o.name !== 'plate__star__ribs') return
-        o.visible = false
-        o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && !rm) rm = m.material as THREE.Material })
-      })
-      if (rm) {
-        const rmat = track((rm as THREE.Material).clone()) as THREE.MeshStandardMaterial
-        rmat.side = THREE.DoubleSide
-        const ribs = new THREE.Mesh(track(buildRibGeometry()), rmat)
-        ribs.name = 'curvedRibs'
-        parts.plate.add(ribs)
-        const hub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, 0.17, 40)), rmat)
-        hub.position.y = 0.215
-        hub.name = 'ribHub'
-        parts.plate.add(hub)
       }
     }
     const N = 7
@@ -248,7 +225,7 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       m.position.set(Math.cos(a) * 0.52, bottom + 0.1, Math.sin(a) * 0.52)
       m.rotation.y = -a + rnd(-0.4, 0.4)
       m.scale.setScalar(rnd(0.95, 1.12))
-      parts.plate.add(m)
+      parts.basket.add(m) // 食物在網籃上,爆炸時跟著網籃
       nuggets.push(m)
     }
     return { root, parts, nuggets, star, cx, topCrisp: 0, botCrisp: 0, ...foodTopBottom(star) }
@@ -289,15 +266,22 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     m.frustumCulled = false
     return m
   }
-  function makeTrail(count: number, T: number): Trail {
+  // 尾線做成面向相機的細帶(WebGL 的線寬固定 1px,加不寬):每段一個四邊形,寬度從頭到尾遞減
+  function makeTrail(count: number, T: number, halfW: number): Trail {
     const geo = track(new THREE.BufferGeometry())
-    const segs = count * (T - 1) * 2
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 3), 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(segs * 3), 3))
-    const ls = new THREE.LineSegments(geo, track(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+    const segs = count * (T - 1)
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 4 * 3), 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(segs * 4 * 3), 3))
+    const idx = new Uint32Array(segs * 6)
+    for (let q = 0; q < segs; q++) { const v = q * 4; idx.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], q * 6) }
+    geo.setIndex(new THREE.BufferAttribute(idx, 1))
+    const ls = new THREE.Mesh(geo, track(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })))
     ls.frustumCulled = false
-    return { ls, count, T, hist: new Float32Array(count * T * 3), acc: 0, primed: false }
+    return { ls, halfW, count, T, hist: new Float32Array(count * T * 3), acc: 0, primed: false }
   }
+  const P_BRIGHT = 0.5 // 熱氣/水氣粒子(含霧氣、尾線,三者共用頂點色)整體亮度倍率;1 = 原亮度
+  const TRAIL_K = 0.65 // 尾線相對粒子顏色的亮度係數(加法混合,尾線疊在一起處較亮,故略低於粒子)
+  const camLocal = new THREE.Vector3()
   function stepTrail(tr: Trail, src: THREE.Points, run: number): void {
     tr.acc += run
     const { count, T, hist } = tr
@@ -313,15 +297,24 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       tr.primed = true
     }
     const gp = tr.ls.geometry.attributes.position, gc = tr.ls.geometry.attributes.color
+    camLocal.copy(camera.position); tr.ls.worldToLocal(camLocal)
     let q = 0
     for (let i = 0; i < count; i++) {
-      const o = i * T * 3, r = C.getX(i) * 0.8, g = C.getY(i) * 0.8, b = C.getZ(i) * 0.8
+      const o = i * T * 3, r = C.getX(i) * TRAIL_K, g = C.getY(i) * TRAIL_K, b = C.getZ(i) * TRAIL_K
       for (let j = 0; j < T - 1; j++) {
         const a = o + j * 3, c2 = o + (j + 1) * 3
-        const jump = Math.hypot(hist[a] - hist[c2], hist[a + 1] - hist[c2 + 1], hist[a + 2] - hist[c2 + 2]) > 0.7
+        const dx = hist[c2] - hist[a], dy = hist[c2 + 1] - hist[a + 1], dz = hist[c2 + 2] - hist[a + 2]
+        const jump = Math.hypot(dx, dy, dz) > 0.7
         const f1 = jump ? 0 : Math.pow(1 - j / (T - 1), 1.6), f2 = jump ? 0 : Math.pow(1 - (j + 1) / (T - 1), 1.6)
-        gp.setXYZ(q, hist[a], hist[a + 1], hist[a + 2]); gc.setXYZ(q, r * f1, g * f1, b * f1); q++
-        gp.setXYZ(q, hist[c2], hist[c2 + 1], hist[c2 + 2]); gc.setXYZ(q, r * f2, g * f2, b * f2); q++
+        // 側向 = 線段方向 × 視線方向(單位化),兩端各乘遞減的半寬
+        const vx = (hist[a] + hist[c2]) / 2 - camLocal.x, vy = (hist[a + 1] + hist[c2 + 1]) / 2 - camLocal.y, vz = (hist[a + 2] + hist[c2 + 2]) / 2 - camLocal.z
+        let sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx
+        const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl
+        const w1 = tr.halfW * (0.25 + 0.75 * f1), w2 = tr.halfW * (0.25 + 0.75 * f2)
+        gp.setXYZ(q, hist[a] - sx * w1, hist[a + 1] - sy * w1, hist[a + 2] - sz * w1); gc.setXYZ(q, r * f1, g * f1, b * f1); q++
+        gp.setXYZ(q, hist[a] + sx * w1, hist[a + 1] + sy * w1, hist[a + 2] + sz * w1); gc.setXYZ(q, r * f1, g * f1, b * f1); q++
+        gp.setXYZ(q, hist[c2] - sx * w2, hist[c2 + 1] - sy * w2, hist[c2 + 2] - sz * w2); gc.setXYZ(q, r * f2, g * f2, b * f2); q++
+        gp.setXYZ(q, hist[c2] + sx * w2, hist[c2 + 1] + sy * w2, hist[c2 + 2] + sz * w2); gc.setXYZ(q, r * f2, g * f2, b * f2); q++
       }
     }
     gp.needsUpdate = gc.needsUpdate = true
@@ -355,38 +348,166 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   const PRE: Pt[] = [[0.12, 2.2], [0.55, 2.2], [0.96, 2.12], [0.965, 1.97], [0.965, 1.2], [1.01, 0.97], [1.01, 0.38]]
   const PRE_F = [1.7, 1.7, 0.7, 0.7, 0.9, 1.2]
   const route = (pts: Pt[], f: number[]): Poly => polyInfo([...PRE, ...pts], [...PRE_F, ...f])
-  const LOOP_STAR_C = route([[0.93, 0.24], [0.6, 0.21], [0.33, 0.22], [0.26, 0.27], [0.21, 0.47], [0.31, 0.88], [0.3, 1.26], [0.24, 1.51], [0.1, 1.9], [0.1, 2.25], [0.12, 2.2]], [0.71, 0.45, 0.56, 0.76, 0.88, 0.61, 0.42, 0.49, 1.6, 1.4, 1])
   const LOOP_STAR_G = route([[0.93, 0.33], [0.81, 0.38], [0.78, 0.56], [0.71, 0.78], [0.69, 1.28], [0.63, 1.58], [0.51, 1.74], [0.12, 1.92], [0.1, 2.25], [0.12, 2.2]], [0.9, 0.77, 0.76, 0.52, 0.37, 0.34, 0.35, 1.6, 1.4, 1])
-  const LOOP_FLAT = route([[0.93, 0.32], [0.81, 0.37], [0.79, 0.56], [0.69, 0.84], [0.62, 1.35], [0.55, 1.56], [0.41, 1.73], [0.12, 1.91], [0.1, 2.25], [0.12, 2.2]], [0.97, 1, 1.15, 0.68, 0.4, 0.36, 0.43, 1.6, 1.4, 1])
+  // 平底盤:熱氣到底部後橫向攤開,在整個盤面各半徑垂直均勻上升(不繞圈、不亂流),近風扇入口才收攏
+  // 海星:熱氣沿旋轉脊間通道貼底向心,到各自的半徑 rc 後在整個烹調腔(各半徑)螺旋上升,近風扇入口才收攏;rc 各粒子不同,所以不會擠成一束
+  const starRise = (rc: number): Poly => route([[0.93, 0.24], [(0.93 + rc) / 2, 0.21], [rc, 0.22], [rc, 0.36], [rc, 1.55], [0.12, 1.92], [0.1, 2.25], [0.12, 2.2]], [0.71, 0.5, 0.5, 0.7, 0.5, 1.6, 1.4, 1])
+  const flatRise = (rr: number): Poly => route([[0.93, 0.32], [rr, 0.34], [rr, 1.62], [0.12, 1.91], [0.1, 2.25], [0.12, 2.2]], [0.9, 0.8, 0.5, 1.6, 1.4, 1])
   // 海星中央路線(約 4 成)的旋轉:肋條通道內 dθ=κ·|dr|/r(對數螺旋,κ=tanα≈1.2,5 條肋條同向),出肋條後角動量近守恆再被黏滯衰減:Ω=COL_OM0·(0.26/r)·e^(-(y-0.27)/COL_DECAY)(rad/單位時間,風道流速=1),r 越小越快、設上限
-  const COL_OM0 = 5, COL_DECAY = 0.6, COL_OM_MAX = 8
-  const STAR_CENTER_SHARE = 0.6 // 教學示意:氣流模擬 v2 約 4 成(且僅中心無食物時),此處刻意提高到 6 成以凸顯海星導流的氣旋
+  const COL_OM0 = 6, COL_DECAY = 1.1, COL_OM_MAX = 10
+  const STAR_VORTEX = 0.65 // 海星熱氣/水氣走中央旋渦(半徑 0.1–0.5)的比例,其餘在外圈散開
+  const STAR_CENTER_SHARE = 1 // 教學示意:海星導流的熱氣全部走旋渦路線(經旋轉的脊間通道向心,再沿中央柱螺旋上升)
+
+  // ---------- 流線(水流感):沿與粒子完全相同的路線畫一條條面向相機的細帶,帶面用著色器做沿流向移動的亮帶 ----------
+  // 曲線是用 stepHot / stepWetPath 預先模擬出來的(一次性),所以海星的旋渦、平底盤的垂直上升都和粒子一致。
+  // 一個機器的熱氣流線合併成 1 個網格、水氣流線 1 個網格(各 1 個 draw call),亮帶由時間 uniform 推動(暫停/速度跟著走)。
+  const streamTime = { value: 0 }
+  const STREAM_W = 0.028 // 帶半寬(世界單位)
+  const STREAM_FREQ = 0.9 // 亮帶密度(每單位弧長的亮帶數)
+  type Curve = { p: number[]; seed: number }
+  function curveHot(u: Unit, loop: Poly, th0: number, cj: number, seed: number): Curve {
+    const h: HotP = { loop, s: 0, v: 1.4, th: th0, ctr: u.star, pr: -1, jr: 0, jy: 0, ch: 0, cj }
+    const p: number[] = []
+    for (let n = 0; n < 4000; n++) {
+      const prev = h.s
+      stepHot(u, h, 0.02)
+      if (h.s < prev) break
+      p.push(HOUT.x, HOUT.y, HOUT.z)
+    }
+    return { p, seed }
+  }
+  function curveWet(u: Unit, w: WetP, seed: number): Curve {
+    const p: number[] = []
+    for (let n = 0; n < 4000 && w.s < w.info.len - 1e-3; n++) {
+      stepWetPath(u, w, 0.02)
+      p.push(Math.cos(w.th) * tmp[0], tmp[1], Math.sin(w.th) * tmp[0])
+    }
+    return { p, seed }
+  }
+  function buildStreamMesh(curves: Curve[], color: [number, number, number]): THREE.Mesh {
+    let verts = 0
+    for (const c of curves) verts += (c.p.length / 3) * 2
+    const pos = new Float32Array(verts * 3), tan = new Float32Array(verts * 3), info = new Float32Array(verts * 4)
+    const idx: number[] = []
+    let vi = 0
+    for (const c of curves) {
+      const n = c.p.length / 3
+      if (n < 2) continue
+      const sAbs = new Float32Array(n)
+      for (let i = 1; i < n; i++) sAbs[i] = sAbs[i - 1] + Math.hypot(c.p[i * 3] - c.p[i * 3 - 3], c.p[i * 3 + 1] - c.p[i * 3 - 2], c.p[i * 3 + 2] - c.p[i * 3 - 1])
+      const total = sAbs[n - 1] || 1
+      const base = vi
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1)
+        let tx = c.p[b * 3] - c.p[a * 3], ty = c.p[b * 3 + 1] - c.p[a * 3 + 1], tz = c.p[b * 3 + 2] - c.p[a * 3 + 2]
+        const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl
+        for (const side of [-1, 1]) {
+          pos.set([c.p[i * 3], c.p[i * 3 + 1], c.p[i * 3 + 2]], vi * 3)
+          tan.set([tx, ty, tz], vi * 3)
+          info.set([side, sAbs[i], sAbs[i] / total, c.seed], vi * 4)
+          vi++
+        }
+      }
+      for (let i = 0; i < n - 1; i++) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3) }
+    }
+    const geo = track(new THREE.BufferGeometry())
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('aTan', new THREE.BufferAttribute(tan, 3))
+    geo.setAttribute('aInfo', new THREE.BufferAttribute(info, 4))
+    geo.setIndex(idx)
+    const mat = track(new THREE.ShaderMaterial({
+      uniforms: { uTime: streamTime, uWidth: { value: STREAM_W }, uFreq: { value: STREAM_FREQ }, uBright: { value: P_BRIGHT * 1.7 }, uColor: { value: new THREE.Vector3(...color) } },
+      vertexShader: `
+        attribute vec3 aTan; attribute vec4 aInfo;
+        uniform float uWidth;
+        varying float vSide; varying float vS; varying float vFrac; varying float vSeed;
+        #include <clipping_planes_pars_vertex>
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          vec3 t = normalize((modelViewMatrix * vec4(aTan, 0.0)).xyz);
+          vec2 n = normalize(vec2(-t.y, t.x) + vec2(1e-5));
+          mvPosition.xy += n * aInfo.x * uWidth;
+          vSide = aInfo.x; vS = aInfo.y; vFrac = aInfo.z; vSeed = aInfo.w;
+          gl_Position = projectionMatrix * mvPosition;
+          #include <clipping_planes_vertex>
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uTime; uniform float uBright; uniform float uFreq;
+        varying float vSide; varying float vS; varying float vFrac; varying float vSeed;
+        #include <clipping_planes_pars_fragment>
+        void main() {
+          #include <clipping_planes_fragment>
+          float edge = smoothstep(0.0, 1.0, 1.0 - abs(vSide));
+          float ph = fract(vS * uFreq - uTime * 0.8 + vSeed);
+          float band = pow(0.5 + 0.5 * cos(6.28318 * ph), 4.0);
+          float ends = smoothstep(0.0, 0.05, vFrac) * (1.0 - smoothstep(0.93, 1.0, vFrac));
+          float a = (0.22 + 0.78 * band) * edge * ends * uBright;
+          gl_FragColor = vec4(uColor * a, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
+    }))
+    const m = new THREE.Mesh(geo, mat)
+    m.frustumCulled = false
+    m.visible = false
+    return m
+  }
+  function buildStreams(u: Omit<Unit, 'flow'>, spawnWet: (w: WetP) => void): { streamHot: THREE.Mesh; streamWet: THREE.Mesh } {
+    const uu = u as Unit
+    const G = 0.61803
+    const hot: Curve[] = []
+    if (u.star) {
+      for (let i = 0; i < 9; i++) hot.push(curveHot(uu, starRise(Math.sqrt(0.01 + ((i + 0.5) / 9) * 0.24)), TAU * ((i * G) % 1), (((i * G * 3) % 1) - 0.5) * 1.2, (i * G) % 1))
+      for (let i = 0; i < 5; i++) hot.push(curveHot(uu, starRise(Math.sqrt(0.25 + ((i + 0.5) / 5) * 0.4556)), TAU * (((i + 9) * G) % 1), ((((i + 9) * G * 3) % 1) - 0.5) * 1.2, ((i + 9) * G) % 1))
+    } else {
+      for (let i = 0; i < 12; i++) hot.push(curveHot(uu, flatRise(0.12 + 0.72 * Math.sqrt((i + 0.5) / 12)), TAU * ((i * G) % 1), 0, (i * G) % 1))
+    }
+    const wet: Curve[] = []
+    for (let i = 0, guard = 0; wet.length < 10 && guard < 200; guard++) {
+      const w = {} as WetP
+      spawnWet(w)
+      if (w.kind === 'trap') continue
+      w.s = 0
+      wet.push(curveWet(uu, w, (i++ * G) % 1))
+    }
+    const streamHot = buildStreamMesh(hot, [0.95, 0.42, 0.06])
+    const streamWet = buildStreamMesh(wet, [0.22, 0.68, 1.0])
+    u.root.add(streamHot, streamWet)
+    return { streamHot, streamWet }
+  }
 
   function makeFlow(u: Omit<Unit, 'flow'>): Flow {
-    const hotN = 300, wetN = 190, oilN = 36
+    const hotN = 300, wetN = 380, oilN = 36
     const hot = makePoints(hotN, 0.11), wet = makePoints(wetN, 0.1), oil = makePoints(oilN, 0.1)
     u.root.add(hot, wet, oil)
     const hotMist = mistOf(hot, 0.9, 0.1), wetMist = mistOf(wet, 0.75, 0.16)
-    const hotTr = makeTrail(130, 18), wetTr = makeTrail(70, 16)
+    const hotTr = makeTrail(130, 30, 0.009), wetTr = makeTrail(140, 26, 0.0075)
     u.root.add(hotMist, wetMist, hotTr.ls, wetTr.ls)
     const H: HotP[] = [], W: WetP[] = [], O: OilP[] = []
     for (let i = 0; i < hotN; i++) {
       const ctr = u.star && Math.random() < STAR_CENTER_SHARE
-      const loop = !u.star ? LOOP_FLAT : ctr ? LOOP_STAR_C : LOOP_STAR_G
-      H.push({ loop, s: rnd(0, 12) % loop.len, v: rnd(1.1, 1.8), th: rnd(0, TAU), ctr, pr: -1, jr: rnd(-0.05, 0.05), jy: rnd(-0.04, 0.04), ch: 0, cj: rnd(-0.08, 0.08) })
+      const rr = 0.12 + 0.72 * Math.sqrt(Math.random()) // 平底盤:出風沿整個盤面均勻上升(面積均勻分布)
+      // 海星:65% 走中央旋渦(rc 0.1–0.5,面積均勻),35% 在外圈散開(rc 0.5–0.84)
+      const rc = Math.random() < STAR_VORTEX ? Math.sqrt(0.01 + Math.random() * 0.24) : Math.sqrt(0.25 + Math.random() * 0.4556)
+      const loop = !u.star ? flatRise(rr) : ctr ? starRise(rc) : LOOP_STAR_G
+      H.push({ loop, s: rnd(0, 12) % loop.len, v: rnd(1.1, 1.8), th: rnd(0, TAU), ctr, pr: -1, jr: rnd(-0.05, 0.05), jy: rnd(-0.04, 0.04), ch: 0, cj: u.star ? rnd(-0.6, 0.6) : rnd(-0.08, 0.08) }) // 海星:通道內角度散開(±0.6 rad,通道寬 π/2),各粒子錯開相位
     }
     const spawnWet = (w: WetP): void => {
       const kind = Math.random() < 0.58 ? 'top' : 'bot'
       w.kind = kind; w.age = 0; w.s = 0; w.v = rnd(0.7, 1.1)
       const a = rnd(0, TAU), r0 = rnd(0.25, 0.78)
       if (kind === 'top') {
-        w.th = a; w.info = polyInfo([[r0, u.top + 0.02], [r0 * 0.7, 0.95], [0.12, 1.4], [0.1, 2.25], [0.14, 2.9], [0.2, 3.45]]); w.life = w.info.len / w.v
+        w.th = a
+        const rt = u.star ? (Math.random() < STAR_VORTEX ? Math.sqrt(0.01 + Math.random() * 0.24) : Math.sqrt(0.25 + Math.random() * 0.4556)) : r0 * 0.7
+        w.info = polyInfo([[r0, u.top + 0.02], [rt, 0.95], [u.star ? rt : 0.12, 1.4], [0.12, 1.75], [0.1, 2.25], [0.14, 2.9], [0.2, 3.45]]); w.life = w.info.len / w.v
       } else if (u.star) {
         // 海星底面水氣:在肋條通道內(y 0.17–0.27)貼底向心,到 r≈0.26 後沿中央柱上升(同熱氣中央路線,不穿肋條與圓台)
         const rb = rnd(0.3, 0.75)
+        const rcw = Math.random() < STAR_VORTEX ? Math.sqrt(0.01 + Math.random() * 0.24) : Math.sqrt(0.25 + Math.random() * 0.4556)
         w.ch = Math.floor(rnd(0, RIB_N)); w.cj = rnd(-0.08, 0.08)
         w.th = ribTheta(rb) + (w.ch + 0.5) * RIB_SEC + w.cj
-        w.info = polyInfo([[rb, 0.17], [0.4, 0.2], [0.3, 0.24], [0.26, 0.27], [0.22, 0.47], [0.18, 0.88], [0.1, 1.3], [0.1, 2.25], [0.14, 2.9], [0.2, 3.45]]); w.life = w.info.len / w.v
+        w.info = polyInfo([[rb, 0.17], [(rb + rcw) / 2, 0.2], [rcw, 0.24], [rcw, 0.4], [rcw, 1.4], [0.12, 1.75], [0.1, 2.25], [0.14, 2.9], [0.2, 3.45]]); w.life = w.info.len / w.v
       } else {
         w.kind = 'trap'; w.th = a; w.r = r0 + 0.05; w.y = rnd(0.31, 0.34); w.life = rnd(7, 13); w.v = 0
         w.dth = rnd(-0.12, 0.12); w.dr = rnd(-0.03, 0.03)
@@ -398,10 +519,29 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       if (u.star) { o.r = rnd(0.22, 0.7); o.a = ribTheta(o.r) + (Math.floor(rnd(0, RIB_N)) + 0.5) * RIB_SEC + rnd(-0.06, 0.06) }
       o.y = u.bottom; o.vy = 0; o.wait = rnd(0, 3) }
     for (let i = 0; i < oilN; i++) { const o = {} as OilP; spawnOil(o); o.y = rnd(u.star ? 0.13 : 0.05, u.bottom); o.vy = -rnd(0.2, 0.6); O.push(o) }
-    return { hot, wet, oil, H, W, O, spawnWet, spawnOil, hotMist, wetMist, hotTr, wetTr }
+    // 煙霧:另開兩組大而柔的雲狀點(共用粒子位置,一般混合、低不透明度),熱氣偏暖灰、水氣偏冷白;只在「煙霧」模式顯示
+    const mkSmoke = (src: THREE.Points, n: number, rgb: [number, number, number], size: number, op: number): THREE.Points => {
+      const g = track(new THREE.BufferGeometry())
+      g.setAttribute('position', src.geometry.attributes.position)
+      const c = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) c.set(rgb, i * 3)
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3))
+      const p = new THREE.Points(g, track(new THREE.PointsMaterial({ size, map: CLOUD, vertexColors: true, transparent: true, opacity: op, depthWrite: false, sizeAttenuation: true })))
+      p.frustumCulled = false
+      p.visible = false
+      return p
+    }
+    const smokeHot = mkSmoke(hot, hotN, [0.62, 0.58, 0.54], 2.4, 0.1)
+    const smokeWet = mkSmoke(wet, wetN, [0.72, 0.8, 0.88], 1.8, 0.06)
+    u.root.add(smokeHot, smokeWet)
+    return { hot, wet, oil, H, W, O, spawnWet, spawnOil, hotMist, wetMist, hotTr, wetTr, smokeHot, smokeWet, ...buildStreams(u, spawnWet) }
   }
 
-  const st = { explode: 0, expTarget: 0, section: false, flow: true, play: true, speed: 1, layout: 'both' as Layout, fit: 0, layers: { hot: true, wet: true, oil: true } }
+  const TRI_AMP = 0.24, TRI_TWIST = 1.1
+  const HOUT = { x: 0, y: 0, z: 0, r: 0, rr: 0, ry: 0 } // stepHot 的輸出
+  const tmp = [0, 0, 0] // sample() 的輸出;流線在建立單位時就會用到,所以放在 units 之前
+  const SWIRL = 1.5
+  const st = { focus: 'all' as Focus, flowStyle: 'particles' as FlowStyle, explode: 0, expTarget: 0, section: false, flow: true, play: true, speed: 1, layout: 'both' as Layout, fit: 0, layers: { hot: true, wet: true, oil: true } }
   const units: Unit[] = [false, true].map((star, i) => {
     const base = buildUnit(star, i ? 2.9 : -2.9)
     return { ...base, flow: makeFlow(base) } as Unit
@@ -441,11 +581,64 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     cap(gBody, LINER_RI, LINER_RO, LINER_Y0, LINER_Y1)
     gBody.visible = gHousing.visible = false
     wallCaps.set(u, [gBody, gHousing])
-    for (const o of [u.flow.hot, u.flow.wet, u.flow.oil, u.flow.hotMist, u.flow.wetMist, u.flow.hotTr.ls, u.flow.wetTr.ls]) o.renderOrder = 2
+    for (const o of [u.flow.hot, u.flow.wet, u.flow.oil, u.flow.hotMist, u.flow.wetMist, u.flow.hotTr.ls, u.flow.wetTr.ls, u.flow.streamHot, u.flow.streamWet, u.flow.smokeHot, u.flow.smokeWet]) o.renderOrder = 2
   }
-  const tmp = [0, 0, 0]
-  const SWIRL = 1.5
   const pale = new THREE.Color(0xeed39a), gold = new THREE.Color(0x9a4f12), cT = new THREE.Color(), cB = new THREE.Color(), cc0 = new THREE.Color()
+  // 水氣粒子沿路徑一步(非 trap 型):更新 w.s、w.th,tmp 留下目前路徑上的 (r, y);粒子與流線共用
+  // 海星的旋流軌道壓成三角形:半徑隨角度三瓣起伏(頂點外凸、邊中凹),三角形隨高度扭轉,看起來是三角形截面的螺旋柱
+  function triWarp(r: number, y: number, th: number): number {
+    if (r > 0.9 || y < 0.3 || y > 1.8) return 1
+    const edge = Math.min(1, (y - 0.3) / 0.15, (1.8 - y) / 0.2, (0.9 - r) / 0.15)
+    return 1 + TRI_AMP * edge * (Math.cos(3 * (th - TRI_TWIST * y)) - 0.3)
+  }
+  function stepWetPath(u: Unit, w: WetP, run: number): void {
+    w.s = Math.min(w.info.len, w.s + w.v * run)
+    sample(w.info, w.s, tmp)
+    if (!u.star) w.th += (SWIRL * 0.6 / (tmp[0] + 0.3)) * run
+    else if (tmp[1] < 0.31 && tmp[0] > 0.2 && tmp[0] < RIB_RT + 0.12) {
+      // 肋條通道:角度貼肋條中心線(與熱氣同公式),粒子不會落在肋條實體上
+      const target = ribTheta(tmp[0]) + (w.ch + 0.5) * RIB_SEC + w.cj
+      const d = ((target - w.th + Math.PI) % TAU + TAU) % TAU - Math.PI
+      w.th += d * Math.min(1, 30 * run)
+    } else if (tmp[0] < 0.9 && tmp[1] > 0.3 && tmp[1] < 1.9) w.th += Math.min(COL_OM_MAX * 0.6, COL_OM0 * 0.6 * Math.exp(-Math.max(0, tmp[1] - 0.27) / COL_DECAY) * (0.26 / Math.max(tmp[0], 0.08))) * w.v * run * 0.7 // 與熱氣同向的旋渦(約 0.6 倍),中心快、外圍慢
+    else w.th += (SWIRL * 0.6 / (tmp[0] + 0.3)) * run
+  }
+  // 熱氣粒子一步:更新 h(線上位置 s、角度 th)並把結果寫到 HOUT。粒子迴圈與流線曲線共用同一份,所以流線和粒子走一模一樣的路
+  function stepHot(u: Unit, h: HotP, run: number): void {
+        // 各段速度倍率來自氣流模擬(外送段快、風道上段 0.7、下段變窄加速、烹調腔上升慢、近風扇入口收攏加速)
+        sample(h.loop, h.s, tmp) // 先取目前所在線段的速度倍率
+        const prevS = h.s
+        h.s = (h.s + h.v * run * h.loop.f![tmp[2]]) % h.loop.len
+        if (h.s < prevS) h.pr = -1
+        sample(h.loop, h.s, tmp)
+        const turb = false && !u.star && tmp[1] < u.top + 0.3 && tmp[0] > 0.5 && tmp[0] < 0.9 // 平底盤改為均勻上升,不再亂流; 只作用在炸籃內(風道下段 r≈1.01 不算),對照才公平
+        const dtc = h.v * run * 0.7 // 模擬時間單位(風道上段流速=1)
+        if (h.ctr && tmp[1] < 0.31 && tmp[0] < RIB_RT + 0.12 && tmp[0] > 0.2) {
+          // 肋條通道:進入時選最近的一條通道,之後角度貼著肋條中心線(同一組螺旋參數)加半個扇區,r 變小 θ 同向增加
+          const base = ribTheta(tmp[0])
+          if (h.pr < 0 || h.pr > RIB_RT + 0.12) h.ch = Math.round((h.th - base) / RIB_SEC - 0.5)
+          const target = base + (h.ch + 0.5) * RIB_SEC + h.cj
+          const d = ((target - h.th + Math.PI) % TAU + TAU) % TAU - Math.PI
+          h.th += d * Math.min(1, 30 * run)
+        } else if (h.ctr && tmp[0] < 0.9 && tmp[1] > 0.3 && tmp[1] < 1.75) {
+          // 中央上升柱(食物環中心孔,r≈0.3 以內):同向續轉,Ω=COL_OM0·(0.26/r)·e^(-(y-0.27)/COL_DECAY)(受 COL_OM_MAX 限制),r 越小越快、隨高度衰減
+          h.th += Math.min(COL_OM_MAX, COL_OM0 * Math.exp(-Math.max(0, tmp[1] - 0.27) / COL_DECAY) * (0.26 / Math.max(tmp[0], 0.08))) * dtc
+        }
+        else if (!u.star && tmp[0] < 0.9) { /* 平底盤:烹調腔內不繞圈,垂直均勻上升 */ }
+        else h.th += (SWIRL / (tmp[0] + 0.3)) * run * (turb ? 0.2 : tmp[0] > 0.8 && tmp[1] > 0.7 ? 0.05 : 0.4) // 非肋條導流的氣流只剩風扇殘餘旋轉;風道內少繞圈,避免軌跡斜劃過烹調腔
+        h.pr = tmp[0]
+        if (turb) { h.th += rnd(-1, 1) * 0.5 * run; h.jr = Math.max(-0.14, Math.min(0.14, h.jr + rnd(-0.02, 0.02))); h.jy = Math.max(-0.1, Math.min(0.1, h.jy + rnd(-0.015, 0.015))) }
+        // 風道壓縮權重:r 0.8→0.95 平滑由 0 到 1(不硬切,位置與抖動都連續,trail 不會被判瞬移)
+        const wd = Math.min(1, Math.max(0, (tmp[0] - 0.8) / 0.15)), wg = wd * wd * (3 - 2 * wd)
+        let r = Math.max(0.02, tmp[0] + h.jr * (1 - 0.6 * wg))
+        if (u.star && h.ctr) r *= triWarp(tmp[0], tmp[1], h.th)
+        const y = tmp[1] + h.jy
+        if (false && u.star && y > u.bottom - 0.03 && y < u.top + 0.04 && r > 0.3 && r < 0.78) r = r < 0.54 ? 0.29 : 0.78 // 食物環(r≈0.3–0.74)不穿透:被推到內側中央柱或外側窄縫
+        // 風道內的熱氣只放在保留的後半邊,且靠近切面兩側(|z|≤0.55r):切掉的前半邊沒有牆,不該有粒子飄在腔體前面;兩側風道才讀得出是通道
+        // 壓縮方向與原方向按 wg 混合,連續過渡
+        const sn = Math.abs(Math.sin(h.th)) * 0.55, cs = Math.sqrt(1 - sn * sn) * (Math.cos(h.th) < 0 ? -1 : 1)
+        HOUT.x = (Math.cos(h.th) + (cs - Math.cos(h.th)) * wg) * r; HOUT.y = y; HOUT.z = (Math.sin(h.th) + (-sn - Math.sin(h.th)) * wg) * r; HOUT.r = r; HOUT.rr = tmp[0]; HOUT.ry = tmp[1]
+  }
   function updateUnit(u: Unit, dt: number): void {
     const k = 1 - Math.min(1, st.explode * 6)
     // 粒子在機殼內:非剖面時機殼不透明看不到;展開時已隱藏。只有氣流+剖面+未展開才更新/繪製
@@ -455,57 +648,39 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     const shell = st.section && k > 0.02
     liners.get(u)!.visible = shell
     for (const g of wallCaps.get(u)!) g.visible = shell
-    f.hot.visible = f.hotMist.visible = f.hotTr.ls.visible = vis && st.layers.hot
-    f.wet.visible = f.wetMist.visible = f.wetTr.ls.visible = vis && st.layers.wet
+    const fsv = st.flowStyle
+    const showP = fsv === 'particles' || fsv === 'both', showS = fsv === 'streams' || fsv === 'both', showSm = fsv === 'smoke', showH = fsv === 'heat'
+    f.hot.visible = f.hotTr.ls.visible = vis && st.layers.hot && showP
+    f.wet.visible = f.wetTr.ls.visible = vis && st.layers.wet && showP
+    f.hotMist.visible = vis && st.layers.hot && (showP || showH)
+    f.wetMist.visible = vis && st.layers.wet && (showP || showH)
+    f.streamHot.visible = vis && st.layers.hot && showS
+    f.streamWet.visible = vis && st.layers.wet && showS
+    f.smokeHot.visible = vis && st.layers.hot && showSm
+    f.smokeWet.visible = vis && st.layers.wet && showSm
     f.oil.visible = vis && st.layers.oil
     const run = st.play ? dt * st.speed : 0
     if (st.play && st.flow) {
       u.topCrisp = Math.min(1, u.topCrisp + run * 0.04)
       u.botCrisp = Math.min(1, u.botCrisp + run * (u.star ? 0.036 : 0.004))
     }
-    if (vis) {
+    const upd = vis && (showP || showSm || showH)
+    if (upd) {
       const pos = f.hot.geometry.attributes.position, col = f.hot.geometry.attributes.color
       for (let i = 0; i < f.H.length; i++) {
         const h = f.H[i]
-        // 各段速度倍率來自氣流模擬(外送段快、風道上段 0.7、下段變窄加速、烹調腔上升慢、近風扇入口收攏加速)
-        sample(h.loop, h.s, tmp) // 先取目前所在線段的速度倍率
-        const prevS = h.s
-        h.s = (h.s + h.v * run * h.loop.f![tmp[2]]) % h.loop.len
-        if (h.s < prevS) h.pr = -1
-        sample(h.loop, h.s, tmp)
-        const turb = !u.star && tmp[1] < u.top + 0.3 && tmp[0] > 0.5 && tmp[0] < 0.9 // 只作用在炸籃內(風道下段 r≈1.01 不算),對照才公平
-        const dtc = h.v * run * 0.7 // 模擬時間單位(風道上段流速=1)
-        if (h.ctr && tmp[1] < 0.31 && tmp[0] < RIB_RT + 0.12 && tmp[0] > 0.2) {
-          // 肋條通道:進入時選最近的一條通道,之後角度貼著肋條中心線(同一組螺旋參數)加半個扇區,r 變小 θ 同向增加
-          const base = ribTheta(tmp[0])
-          if (h.pr < 0 || h.pr > RIB_RT + 0.12) h.ch = Math.round((h.th - base) / RIB_SEC - 0.5)
-          const target = base + (h.ch + 0.5) * RIB_SEC + h.cj
-          const d = ((target - h.th + Math.PI) % TAU + TAU) % TAU - Math.PI
-          h.th += d * Math.min(1, 30 * run)
-        } else if (h.ctr && tmp[0] < 0.4) {
-          // 中央上升柱(食物環中心孔,r≈0.3 以內):同向續轉,Ω=COL_OM0·(0.26/r)·e^(-(y-0.27)/COL_DECAY)(受 COL_OM_MAX 限制),r 越小越快、隨高度衰減
-          h.th += Math.min(COL_OM_MAX, COL_OM0 * Math.exp(-Math.max(0, tmp[1] - 0.27) / COL_DECAY) * (0.26 / Math.max(tmp[0], 0.08))) * dtc
-        }
-        else h.th += (SWIRL / (tmp[0] + 0.3)) * run * (turb ? 0.2 : tmp[0] > 0.8 && tmp[1] > 0.7 ? 0.05 : 0.4) // 非肋條導流的氣流只剩風扇殘餘旋轉;風道內少繞圈,避免軌跡斜劃過烹調腔
-        h.pr = tmp[0]
-        if (turb) { h.th += rnd(-1, 1) * 0.5 * run; h.jr = Math.max(-0.14, Math.min(0.14, h.jr + rnd(-0.02, 0.02))); h.jy = Math.max(-0.1, Math.min(0.1, h.jy + rnd(-0.015, 0.015))) }
-        // 風道壓縮權重:r 0.8→0.95 平滑由 0 到 1(不硬切,位置與抖動都連續,trail 不會被判瞬移)
-        const wd = Math.min(1, Math.max(0, (tmp[0] - 0.8) / 0.15)), wg = wd * wd * (3 - 2 * wd)
-        let r = Math.max(0.02, tmp[0] + h.jr * (1 - 0.6 * wg))
-        const y = tmp[1] + h.jy
-        if (y > u.bottom - 0.03 && y < u.top + 0.04 && r > 0.3 && r < 0.78) r = r < 0.54 ? 0.29 : 0.78 // 食物環(r≈0.3–0.74)不穿透:被推到內側中央柱或外側窄縫
-        // 風道內的熱氣只放在保留的後半邊,且靠近切面兩側(|z|≤0.55r):切掉的前半邊沒有牆,不該有粒子飄在腔體前面;兩側風道才讀得出是通道
-        // 壓縮方向與原方向按 wg 混合,連續過渡
-        const sn = Math.abs(Math.sin(h.th)) * 0.55, cs = Math.sqrt(1 - sn * sn) * (Math.cos(h.th) < 0 ? -1 : 1)
-        pos.setXYZ(i, (Math.cos(h.th) + (cs - Math.cos(h.th)) * wg) * r, y, (Math.sin(h.th) + (-sn - Math.sin(h.th)) * wg) * r)
+        stepHot(u, h, run)
+        const y = HOUT.y, r = HOUT.r
+        pos.setXYZ(i, HOUT.x, y, HOUT.z)
+        const tmpR = HOUT.rr, tmpY = HOUT.ry
         const heat = Math.min(1, Math.max(0.35, (y - 0.9) / 1.3 + 0.35))
-        const sb = tmp[0] > 0.8 && tmp[1] > 0.7 ? (tmp[1] > 2.0 ? 0.5 : 1.8) : 1 // 側邊風道段提亮;頂部罩內橫向段降亮
+        const sb = tmpR > 0.8 && tmpY > 0.7 ? (tmpY > 2.0 ? 0.5 : 1.8) : 1 // 側邊風道段提亮;頂部罩內橫向段降亮
         const cb = h.ctr && r < 0.4 && y < 1.5 ? 1.35 : 1 // 中央旋轉柱粒子略亮,方便看出螺旋
-        col.setXYZ(i, k * 0.85 * sb * cb, k * (0.2 + 0.3 * (1 - heat)) * sb * cb, k * 0.03 * sb * cb)
+        col.setXYZ(i, k * P_BRIGHT * 0.85 * sb * cb, k * P_BRIGHT * (0.2 + 0.3 * (1 - heat)) * sb * cb, k * P_BRIGHT * 0.03 * sb * cb)
       }
       pos.needsUpdate = col.needsUpdate = true
     }
-    if (vis) {
+    if (upd) {
       const pos = f.wet.geometry.attributes.position, col = f.wet.geometry.attributes.color
       for (let i = 0; i < f.W.length; i++) {
         const w = f.W[i]
@@ -518,23 +693,16 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
           w.r = Math.min(0.95, Math.max(0.2, w.r + w.dr * run + rnd(-0.005, 0.005)))
           x = Math.cos(w.th) * w.r; z = Math.sin(w.th) * w.r; y = w.y + Math.sin(w.age * 3 + i) * 0.015; b = 1.25 * fade
         } else {
-          w.s = Math.min(w.info.len, w.s + w.v * run)
-          sample(w.info, w.s, tmp)
-          if (w.kind === 'top' || !u.star) w.th += (SWIRL * 0.6 / (tmp[0] + 0.3)) * run
-          else if (tmp[1] < 0.31 && tmp[0] > 0.2 && tmp[0] < RIB_RT + 0.12) {
-            // 肋條通道:角度貼肋條中心線(與熱氣同公式),粒子不會落在肋條實體上
-            const target = ribTheta(tmp[0]) + (w.ch + 0.5) * RIB_SEC + w.cj
-            const d = ((target - w.th + Math.PI) % TAU + TAU) % TAU - Math.PI
-            w.th += d * Math.min(1, 30 * run)
-          } else if (tmp[0] < 0.4) w.th += Math.min(COL_OM_MAX * 0.4, COL_OM0 * 0.4 * Math.exp(-Math.max(0, tmp[1] - 0.27) / COL_DECAY) * (0.26 / Math.max(tmp[0], 0.08))) * w.v * run * 0.7 // 中央柱同向、較弱的旋轉
-          x = Math.cos(w.th) * tmp[0]; z = Math.sin(w.th) * tmp[0]; y = tmp[1]; b = fade
+          stepWetPath(u, w, run)
+          const tw = u.star ? triWarp(tmp[0], tmp[1], w.th) : 1
+          x = Math.cos(w.th) * tmp[0] * tw; z = Math.sin(w.th) * tmp[0] * tw; y = tmp[1]; b = fade
         }
         pos.setXYZ(i, x, y, z)
-        col.setXYZ(i, k * 0.24 * b, k * 0.78 * b, k * 1.0 * b)
+        col.setXYZ(i, k * P_BRIGHT * 0.24 * b, k * P_BRIGHT * 0.78 * b, k * P_BRIGHT * 1.0 * b)
       }
       pos.needsUpdate = col.needsUpdate = true
     }
-    if (vis) {
+    if (upd && showP) {
       stepTrail(f.hotTr, f.hot, run)
       stepTrail(f.wetTr, f.wet, run)
     } else f.hotTr.primed = f.wetTr.primed = false // 重新可見時由現有暖機機制從當前位置接起
@@ -579,7 +747,15 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   const DIR = new THREE.Vector3(0.28, 0.22, 1).normalize()
   function fitCamera(snap: boolean): void {
     const e = st.explode, w = st.layout === 'both' ? 8.8 : 3.6
-    const topY = 3.3 + 3.4 * e + 0.5, botY = -0.35 - 2.8 * e, h = topY - botY
+    let topY = 3.3 + 3.4 * e + 0.5, botY = -0.35 - 2.8 * e
+    // 腳本講到某個部件時:拉開後把鏡頭推近到那一層(風扇組、炸籃、底盤、抽屜),不是整台
+    if (st.focus !== 'all' && e > 0.3) {
+      const fy = { fan: 2.15, basket: 0.65, plate: 0.2, drawer: 0.45 }[st.focus]
+      const half = st.focus === 'fan' ? 1.3 : 0.9
+      const m = Math.min(1, (e - 0.3) / 0.4)
+      topY += (fy + half - topY) * m; botY += (fy - half - botY) * m
+    }
+    const h = topY - botY
     const cy = (topY + botY) / 2, a = camera.aspect, tf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
     const d = Math.max(h / 2 / tf, w / 2 / (tf * a)) * 1.18
     const target = new THREE.Vector3(0, cy, 0)
@@ -666,10 +842,27 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   // ---------- UI ----------
   const listeners: [EventTarget, string, EventListener][] = []
   const on = (t: EventTarget, type: string, fn: EventListener): void => { t.addEventListener(type, fn); listeners.push([t, type, fn]) }
+  // 氣流表現切換:粒子 / 流線 / 兩者。「兩者」時粒子與其霧氣、尾線只畫一半(用 drawRange,不重建),避免和流線疊太亮
+  const setFlowStyle = (v: FlowStyle): void => {
+    st.flowStyle = v
+    heatPass.enabled = v === 'heat'
+    fsBtns.forEach((b) => b.classList.toggle('on', b.dataset.fs === v))
+    const half = v === 'both'
+    for (const u of units) {
+      const f = u.flow
+      for (const p of [f.hot, f.hotMist]) p.geometry.setDrawRange(0, half ? f.H.length >> 1 : Infinity)
+      for (const p of [f.wet, f.wetMist]) p.geometry.setDrawRange(0, half ? f.W.length >> 1 : Infinity)
+      f.hotTr.ls.geometry.setDrawRange(0, half ? (f.hotTr.count >> 1) * (f.hotTr.T - 1) * 6 : Infinity)
+      f.wetTr.ls.geometry.setDrawRange(0, half ? (f.wetTr.count >> 1) * (f.wetTr.T - 1) * 6 : Infinity)
+      f.hotTr.primed = f.wetTr.primed = false
+    }
+  }
   const setSection = (v: boolean): void => { st.section = v; renderer.clippingPlanes = v ? [secPlane] : []; renderer.localClippingEnabled = false; bSec.classList.toggle('on', v) }
   on(bExp, 'click', () => { st.expTarget = st.expTarget > 0.5 ? 0 : 1; bExp.classList.toggle('on', st.expTarget > 0.5); rExp.value = String(st.expTarget) })
   on(rExp, 'input', () => { st.expTarget = st.explode = +rExp.value; st.fit = 1.5; bExp.classList.toggle('on', st.expTarget > 0.5) })
   on(bSec, 'click', () => setSection(!st.section))
+  setSection(true) // 預設就是剖面
+  for (const b of fsBtns) on(b, 'click', () => setFlowStyle(b.dataset.fs as FlowStyle))
   on(bFlow, 'click', () => { st.flow = !st.flow; bFlow.classList.toggle('on', st.flow) })
   on(bPlay, 'click', () => { st.play = !st.play; bPlay.textContent = st.play ? '暫停' : '播放'; bPlay.classList.toggle('on', st.play) })
   on(rSpd, 'input', () => { st.speed = +rSpd.value })
@@ -697,8 +890,25 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     if (Math.abs(st.explode - st.expTarget) > 0.001) { st.explode += (st.expTarget - st.explode) * Math.min(1, dt * 4); st.fit = 1.5; rExp.value = String(st.explode) }
     else st.explode = st.expTarget
     if (st.fit > 0) { fitCamera(false); st.fit -= dt }
+    if (st.play) streamTime.value += dt * st.speed
     units.forEach((u) => updateUnit(u, dt))
     controls.update()
+    if (heatPass.enabled) {
+      heatUni.uTime.value += dt * st.speed
+      // 各機器腔體在畫面上的範圍(正規化座標,y 向上):用機器根節點的包圍盒投影
+      const rects = [heatUni.uR0.value, heatUni.uR1.value]
+      units.forEach((u, i) => {
+        const r = rects[i]
+        if (!u.root.visible) { r.set(0, 0, 0, 0); return }
+        const x = u.root.position.x
+        let x0 = 9, y0 = 9, x1 = -9, y1 = -9
+        for (const px of [x - 1.1, x + 1.1]) for (const py of [0.3, 2.3]) for (const pz of [-1.1, 1.1]) {
+          const v = new THREE.Vector3(px, py, pz).project(camera)
+          x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y)
+        }
+        r.set((x0 + 1) / 2, (y0 + 1) / 2, (x1 + 1) / 2, (y1 + 1) / 2)
+      })
+    }
     composer.render()
     updateLabels()
   }
@@ -711,6 +921,7 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       if (v.explode !== undefined) { st.expTarget = v.explode ? 1 : 0; bExp.classList.toggle('on', v.explode); rExp.value = String(st.expTarget) }
       if (v.section !== undefined && v.section !== st.section) setSection(v.section)
       if (v.flow !== undefined && v.flow !== st.flow) { st.flow = v.flow; bFlow.classList.toggle('on', v.flow) }
+      if (v.focus && v.focus !== st.focus) { st.focus = v.focus; st.fit = 1.5 }
       if (v.reset) { units.forEach((u) => { u.topCrisp = u.botCrisp = 0 }); fitCamera(true); st.fit = 1.5 }
     },
     dispose() {

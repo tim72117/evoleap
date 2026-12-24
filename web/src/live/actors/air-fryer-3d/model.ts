@@ -1,7 +1,7 @@
 // air-fryer-3d 的模型載入:網址白名單、必要節點驗證、40 秒逾時。GLTFLoader 與 meshopt 動態載入,不進主 bundle。
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-export const DEFAULT_MODEL = 'https://storage.googleapis.com/shuttle-voice/3d/airfryer/airfryer.v1.glb'
+export const DEFAULT_MODEL = 'https://storage.googleapis.com/shuttle-voice/3d/airfryer/airfryer.v3.glb'
 const ALLOW = 'https://storage.googleapis.com/shuttle-voice/3d/'
 const REQUIRED = ['nugget', 'body__shell', 'housing__shell', 'plate__flat__base', 'plate__star__ribs', 'blades__blades', 'coil__tube']
 const TIMEOUT_MS = 40000

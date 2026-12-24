@@ -6,7 +6,8 @@
   font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 .A-air-fryer-3d *, .A-air-fryer-3d *::before, .A-air-fryer-3d *::after { box-sizing: border-box; }
-.A-air-fryer-3d .af-host { position: absolute; inset: 0; }
+.A-air-fryer-3d .af-host { position: absolute; inset: 0; pointer-events: auto; }
+.A-air-fryer-3d .af-bar, .A-air-fryer-3d .af-tip { pointer-events: auto; } /* 舞台的 slot 與 st-cast 是 pointer-events: none,互動的部分要自己開,不然拖曳與按鈕都點不到 */
 .A-air-fryer-3d .af-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .A-air-fryer-3d .af-bar { position: absolute; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 10px; z-index: 5; max-height: 38%; overflow-y: auto; }
 .A-air-fryer-3d .af-top { top: 0; }
