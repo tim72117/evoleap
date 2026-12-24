@@ -1,0 +1,35 @@
+.A-photo-album{position:absolute;inset:0;font-family:-apple-system,"SF Pro Text","Hiragino Sans","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:#000}
+.A-photo-album *{box-sizing:border-box}
+.A-photo-album .pa-shell{position:absolute;inset:0;overflow:hidden;background:#000}
+/* 照片滿版、幾乎無縫,可從頂部標題與底部玻璃下捲過 */
+.A-photo-album .pa-scroll{position:absolute;inset:0;overflow:hidden}
+.A-photo-album .pa-grid{display:grid;gap:1px;padding:0 0 5.5em}
+.A-photo-album .pa-cell{position:relative;aspect-ratio:1/1;overflow:hidden;background:#2c2c2e}
+.A-photo-album .pa-cell svg{display:block;width:100%;height:100%}
+/* 灰色半透明玻璃:強模糊、細亮邊 */
+.A-photo-album .pa-pill,.A-photo-album .pa-seg,.A-photo-album .pa-toast{background:rgba(110,110,116,.42);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.2),inset 0 -1px 0 rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.25)}
+.A-photo-album .pa-head{position:absolute;z-index:3;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;padding:.7em .8em 2.4em;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.25) 55%,transparent);pointer-events:none}
+.A-photo-album .pa-title{font-size:2.3em;font-weight:800;letter-spacing:.01em;line-height:1.1;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.A-photo-album .pa-sub{font-size:.95em;font-weight:700;margin-top:.15em;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.A-photo-album .pa-btns{display:flex;gap:.45em;margin-top:.2em}
+.A-photo-album .pa-pill{display:inline-flex;align-items:center;justify-content:center;height:2.5em;padding:0 1.1em;border-radius:999px;font-size:.95em;font-weight:600;color:#fff}
+.A-photo-album .pa-round{width:2.5em;padding:0}
+.A-photo-album .pa-menu{width:1.1em;height:.8em;border-top:2px solid #fff;border-bottom:2px solid #fff;position:relative}
+.A-photo-album .pa-menu::after{content:"";position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:2px solid #fff}
+.A-photo-album .pa-bar{position:absolute;z-index:3;left:.8em;right:.8em;bottom:.5em;display:flex;align-items:center;gap:.5em}
+.A-photo-album .pa-circle{flex:none;width:3em;height:3em;padding:0}
+.A-photo-album .pa-albums i{width:1.3em;height:1.05em;border-radius:.2em;border:2px solid #5fd8e8;background:rgba(95,216,232,.35)}
+.A-photo-album .pa-search i{width:1em;height:1em;border:2px solid #fff;border-radius:50%;position:relative;margin:-.15em 0 0 -.15em}
+.A-photo-album .pa-search i::after{content:"";position:absolute;width:.5em;border-top:2px solid #fff;right:-.45em;bottom:-.2em;transform:rotate(45deg);transform-origin:right center}
+.A-photo-album .pa-seg{flex:1;display:flex;height:3em;padding:.25em;border-radius:999px;font-size:.9em;font-weight:600}
+.A-photo-album .pa-seg span{flex:1;display:flex;align-items:center;justify-content:center;border-radius:999px;color:rgba(255,255,255,.9)}
+.A-photo-album .pa-seg .on{background:rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+/* 框選:藍框+白內框+勾 */
+.A-photo-album .pa-check{position:absolute;right:.35em;bottom:.35em;width:1.4em;height:1.4em;border-radius:50%;background:#0a84ff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:none}
+.A-photo-album .pa-check::after{content:"";position:absolute;left:.42em;top:.17em;width:.3em;height:.58em;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.A-photo-album .pa-cell.picked{outline:3px solid #0a84ff;outline-offset:-3px;z-index:1;box-shadow:inset 0 0 0 5px rgba(255,255,255,.85)}
+.A-photo-album .pa-cell.picked .pa-check{display:block}
+/* 上傳提示:浮在底部玻璃列上方的膠囊 */
+.A-photo-album .pa-toast{position:absolute;z-index:4;left:9%;right:9%;bottom:4.9em;padding:.8em 1em;border-radius:999px;color:#fff;font-size:.85em;font-weight:600;text-align:center;opacity:0;pointer-events:none}
+.A-photo-album .pa-toast.on{opacity:1}
+.A-photo-album .pa-toast.done{background:rgba(48,160,96,.55)}

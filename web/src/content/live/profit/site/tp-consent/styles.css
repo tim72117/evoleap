@@ -1,0 +1,20 @@
+#tp-consent{position:absolute;inset:0;overflow-y:auto;font-family:-apple-system,"Hiragino Sans","Noto Sans TC","PingFang TC",sans-serif;color:#efe6d8;background:#1b1714}
+#tp-consent *{box-sizing:border-box}
+#tp-consent .screen{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;background:radial-gradient(ellipse at 50% 0%,#3a2622 0%,#1b1714 60%)}
+#tp-consent .welcome{width:100%;max-width:380px;text-align:center;margin-bottom:24px}
+#tp-consent .logo{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:18px;font-size:15px;font-weight:700;letter-spacing:.02em;color:#efe6d8;text-decoration:none}
+#tp-consent .logo svg{color:#e8604c}
+#tp-consent .title{position:relative;margin:0 0 8px;padding-top:14px;font-family:'ShipporiSerif',"Noto Serif TC",serif;font-size:26px;font-weight:700;color:#fff}
+#tp-consent .title::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:28px;height:2px;background:#e8604c}
+#tp-consent .subtitle{margin:0;font-size:14px;line-height:1.7;color:#b8ad9d}
+#tp-consent .subtitle strong{color:#efe6d8}
+#tp-consent .card{width:100%;max-width:380px;background:#26201c;border:1px solid #3a322b;border-radius:16px;box-shadow:0 20px 50px -16px rgba(0,0,0,.6);padding:24px;display:flex;flex-direction:column;gap:4px}
+#tp-consent .scopes{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+#tp-consent .scopes li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.5;background:#2f2823}
+#tp-consent .scopes .mark{font-weight:700}
+#tp-consent .scopes .ok .mark{color:#9cc698}
+#tp-consent .scopes .no .mark{color:#d9766a}
+#tp-consent .warn{margin:4px 0 14px;font-size:12.5px;line-height:1.6;color:#8b8073}
+#tp-consent button{height:42px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#tp-consent .btn-primary{border:1px solid #e8604c;background:#e8604c;color:#fff}
+#tp-consent .btn-secondary{margin-top:8px;border:1px solid #4a4037;background:transparent;color:#efe6d8}
