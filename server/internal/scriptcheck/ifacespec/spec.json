@@ -370,6 +370,7 @@
     "look": "stable",
     "fill": "experimental",
     "contentMaxWidth": "experimental",
+    "fullWidth": "experimental",
     "maxWidth": "experimental",
     "chrome": "experimental",
     "stageCues": "experimental",
@@ -2044,6 +2045,40 @@
     "screen"
    ],
    "targetsOpen": true
+  },
+  "photo-album": {
+   "actor": "photo-album",
+   "status": "experimental",
+   "props": {
+    "title": "experimental",
+    "count": "experimental",
+    "cols": "experimental",
+    "heroAt": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "scroll": {
+     "status": "experimental",
+     "fields": []
+    },
+    "pick": {
+     "status": "experimental",
+     "fields": []
+    },
+    "upload": {
+     "status": "experimental",
+     "fields": []
+    }
+   },
+   "targets": [
+    "window",
+    "grid",
+    "street",
+    "teahouse",
+    "tea"
+   ],
+   "targetsOpen": false
   },
   "player": {
    "actor": "player",

@@ -126,6 +126,11 @@ func (w *walker) loadCast() {
 				w.add("cast-shape", p+"/hidden", "hidden 要是 true 或 false", "")
 			}
 		}
+		if st, has := c["stack"]; has {
+			if sv, isStr := st.(string); !isStr || sv != "free" {
+				w.add("cast-shape", p+"/stack", "stack 只能寫 free(字串):浮動工具(ai-assistant)不自動堆在基底之上、照 layout.place 的 z 字面意義;不需要時整個欄位拿掉", `"stack": "free"`)
+			}
+		}
 		if pl, has := c["place"]; has {
 			switch pl.(type) {
 			case string, map[string]any:

@@ -23,7 +23,7 @@ func init() {
 		{"unknown-stage-field", "舞台動作(card、callout、move…)帶的欄位必須是該舞台動作支援的欄位或共通欄位", []string{"interface"}, SeverityError},
 		{"unknown-layout-key", "layout 步驟的鍵必須是支援的(rail、toolbar、inset、ms、place、beside、yield)", []string{"interface"}, SeverityError},
 		{"deprecated-interface", "用了規範標為棄用的 props 或動作", []string{"interface"}, SeverityWarn},
-		{"cast-shape", "cast 要是物件,每位演員要有 actor 字串,props 是物件、hidden 是布林、place 是字串或物件", []string{"structure"}, SeverityError},
+		{"cast-shape", "cast 要是物件,每位演員要有 actor 字串,props 是物件、hidden 是布林、stack 只能是 free、place 是字串或物件", []string{"structure"}, SeverityError},
 		{"cast-ref-exists", "步驟的 on / show / hide / move / focus / callout / spotlight / layout.place / stage.with 指到的 cast 代號必須存在", []string{"structure"}, SeverityError},
 		{"scene-range-exists", "scenes[].from / to 必須是同一個互動點 demo 的項目 id,且 from 不在 to 後面", []string{"structure"}, SeverityError},
 		{"scene-id-unique", "同一個互動點的場景 id 不可重複", []string{"structure"}, SeverityError},

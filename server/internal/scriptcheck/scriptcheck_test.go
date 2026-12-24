@@ -137,7 +137,7 @@ func TestRegistryAndSelect(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if got := names(Options{Tags: []string{"structure"}}); got != "cast-ref-exists,cast-shape,field-types,scene-id-unique,scene-range-exists,step-id-unique,steps-is-array,yield-unclosed,yield-unopened" {
+	if got := names(Options{Tags: []string{"structure"}}); got != "cast-ref-exists,cast-shape,cover-valid,field-types,scene-id-unique,scene-range-exists,step-id-unique,steps-is-array,yield-unclosed,yield-unopened" {
 		t.Fatalf("tags 篩選:%s", got)
 	}
 	if got := names(Options{SkipTags: []string{"structure", "narration", "interface"}}); got != allInteractive {
@@ -190,5 +190,52 @@ func TestRunSeverityAndStructure(t *testing.T) {
 	}
 	if len(Tags()) != len(tagDocs) {
 		t.Fatal("Tags() 要列出全部標籤")
+	}
+}
+
+func TestCoverValidOrderStable(t *testing.T) {
+	only := Options{RuleIDs: []string{"cover-valid"}}
+	src := []byte(`{"title":"t","cover":{"zz":"x","art":"kids-tree","play":1,"aa":"x","title":2,"label":3},"steps":[{"card":"hi"}]}`)
+	want := "cover.label,cover.title,cover.play,cover.aa,cover.zz"
+	for i := 0; i < 30; i++ {
+		var paths []string
+		for _, is := range run(t, src, only) {
+			paths = append(paths, is.Path)
+		}
+		if got := strings.Join(paths, ","); got != want {
+			t.Fatalf("第 %d 次順序不固定:%s", i, got)
+		}
+	}
+}
+
+func TestCoverValid(t *testing.T) {
+	only := Options{RuleIDs: []string{"cover-valid"}}
+	base := func(cover string) []byte {
+		c := ""
+		if cover != "" {
+			c = `"cover":` + cover + `,`
+		}
+		return []byte(`{"title":"t",` + c + `"steps":[{"card":"hi"}]}`)
+	}
+	for name, c := range map[string]struct{ cover, want string }{
+		"沒有 cover 照舊通過": {"", ""},
+		"完整封面通過":        {`{"art":"kids-tree","label":"第 0.2 課","title":"t","subtitle":"s","play":"開始"}`, ""},
+		"只有 art 通過":     {`{"art":"kids-tree"}`, ""},
+		"cover 不是物件":    {`"kids-tree"`, "不是物件"},
+		"沒有 art":        {`{"title":"t"}`, "沒有 art"},
+		"插圖代號不認得":       {`{"art":"nope"}`, "沒有「nope」"},
+		"不認得的欄位":        {`{"art":"kids-tree","image":"x"}`, "不認得的欄位"},
+		"欄位不是文字":        {`{"art":"kids-tree","title":3}`, "文字"},
+	} {
+		got := run(t, base(c.cover), only)
+		if c.want == "" {
+			if len(got) != 0 {
+				t.Errorf("%s:應通過,得到 %v", name, got)
+			}
+			continue
+		}
+		if len(got) == 0 || !strings.Contains(got[0].Message, c.want) {
+			t.Errorf("%s:要含「%s」,得到 %v", name, c.want, got)
+		}
 	}
 }
