@@ -1,0 +1,172 @@
+/* 課前封面:鋪滿課程頁、蓋在播放器上面。顏色用自己的變數(插圖 CoverArt.tsx 共用),取課程頁的 --accent 等當底。 */
+
+.cover {
+  --cv-accent: var(--accent, #d97757);
+  --cv-ink: #3a2c22;
+  --cv-card: #fffefc;
+  --cv-line: #e2ccb8;
+  --cv-soft: #ecdccb;
+  --cv-tint: color-mix(in srgb, var(--cv-accent) 14%, #fffefc);
+  --cv-warm: #f5c04a;
+  --cv-cat: #f0954a;
+  --cv-cat-dark: #b8561f;
+
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 4vw, 56px);
+  /* 上方留出課程頁的標題列(返回連結) */
+  padding: 72px clamp(24px, 6vw, 96px) 40px;
+  border: 0;
+  background:
+    radial-gradient(circle at 75% 40%, color-mix(in srgb, var(--cv-accent) 16%, transparent), transparent 60%),
+    linear-gradient(160deg, #fff6e8, #f9e7d0);
+  color: var(--cv-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.art {
+  order: 2;
+  display: block;
+  min-width: 0;
+}
+
+.art svg {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  transition: transform 0.4s ease;
+}
+
+.cover:hover .art svg {
+  transform: scale(1.02);
+}
+
+.text {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.label {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--cv-accent);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.title {
+  font-size: clamp(36px, 5.2vw, 64px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+
+.subtitle {
+  max-width: 28em;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 600;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 18px 40px 18px 30px;
+  border-radius: 999px;
+  background: var(--cv-accent);
+  box-shadow:
+    0 0 0 10px color-mix(in srgb, var(--cv-accent) 22%, transparent),
+    0 14px 34px color-mix(in srgb, var(--cv-accent) 45%, transparent);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.play svg {
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+}
+
+.cover:hover .play {
+  transform: scale(1.04);
+}
+
+.cover[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.cover[aria-disabled='true'] .play {
+  opacity: 0.7;
+}
+
+.cover:focus-visible {
+  outline: 4px solid var(--cv-accent);
+  outline-offset: -6px;
+}
+
+/* 窄版:插圖在上、文字與按鈕在下,按鈕撐滿寬 */
+@media (max-width: 640px) {
+  .cover {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, auto) auto;
+    align-content: center;
+    gap: 12px;
+    padding: 64px 20px 28px;
+    overflow-y: auto;
+  }
+
+  .art {
+    order: 1;
+  }
+
+  .art svg {
+    max-height: 36vh;
+    margin: 0 auto;
+  }
+
+  .text {
+    order: 2;
+    gap: 12px;
+  }
+
+  .label {
+    font-size: 16px;
+  }
+
+  .play {
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art svg,
+  .play {
+    transition: none;
+  }
+
+  .cover:hover .art svg,
+  .cover:hover .play {
+    transform: none;
+  }
+}

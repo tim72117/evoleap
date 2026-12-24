@@ -17,6 +17,9 @@ import { memberProgress } from '../courses/progress'
 import { useAuth } from '../auth/AuthContext'
 import { useLocale, useT } from '../i18n/I18nProvider'
 import { resumeChapter, toPlain, type Chapter } from './resume'
+import { coverShouldShow, parseCover, type LessonCover as Cover } from '../live/cover'
+import { LessonCover } from '../live/cover/LessonCover'
+import { runProgressGate } from '../live/cover/progressGate'
 
 // 兒童版播放器殼層(試做):給 9 歲孩子用,不用 live/shell.ts 的外殼,舞台與腳本引擎照舊。
 // - 只有大按鈕:播放／暫停、上一段、下一段、重來、旁白、全螢幕;沒有時間軸、倍速與快捷鍵選單。
@@ -336,6 +339,11 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  // 課前封面(腳本頂層 cover,見 live/cover.ts):只在全頁浮動版出現;沒有 cover 的腳本這些狀態都不起作用
+  const [cover, setCover] = useState<Cover | null>(null)
+  const [coverDismissed, setCoverDismissed] = useState(false)
+  /** 會員的上次進度讀過、套用過了(沒有進度存取的訪客一開始就算) */
+  const [progressChecked, setProgressChecked] = useState(false)
   const [playing, setPlaying] = useState(false)
   /** 目前是不是在播(轉向重建舞台時,載入完要不要接著播) */
   const playingRef = useRef(false)
@@ -463,6 +471,7 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
     loadScript(path)
       .then(async (sc) => {
         base.current = sc
+        setCover(parseCover(sc.cover))
         mainVoice.current = await loadVoice(path)
         moments.current = momentsOf(sc)
         subEntries.current = Object.fromEntries(
@@ -974,29 +983,36 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
   }, [store])
   useEffect(() => {
     if (!store || !ready || resumed.current) return
-    let alive = true
-    void store.load().then((saved) => {
-      if (!alive) return
-      resumed.current = true
-      const p = plain.current
-      const st = stage.current
-      if (!p || !st || playingRef.current || sub.current || time.current >= 1000 || Object.keys(answers.current).length) return
-      const c = resumeChapter(saved, p.chapters, p.duration)
-      const to = c && st.chapters.find((x) => x.label === c.label)?.at
-      if (to == null) return
-      // 那一段之前的題目當成走過了、子腳本算走完了
-      for (const x of st.stops) {
-        if (x.at >= to) continue
-        if (subEntries.current[x.title]) subsDone.current.add(x.title)
-        else passed.current.add(x.title)
-      }
-      lastSaved.current = Math.round(saved ?? -1)
-      draw(to)
+    const cancel = runProgressGate(() => store.load(), {
+      onSettled: () => setProgressChecked(true),
+      onLoaded: (saved) => {
+        resumed.current = true
+        const p = plain.current
+        const st = stage.current
+        if (!p || !st || playingRef.current || sub.current || time.current >= 1000 || Object.keys(answers.current).length) return
+        const c = resumeChapter(saved, p.chapters, p.duration)
+        const to = c && st.chapters.find((x) => x.label === c.label)?.at
+        if (to == null) return
+        // 那一段之前的題目當成走過了、子腳本算走完了
+        for (const x of st.stops) {
+          if (x.at >= to) continue
+          if (subEntries.current[x.title]) subsDone.current.add(x.title)
+          else passed.current.add(x.title)
+        }
+        lastSaved.current = Math.round(saved ?? -1)
+        draw(to)
+      },
     })
-    return () => {
-      alive = false
-    }
+    return cancel
   }, [store, ready, draw])
+
+  // 課前封面:腳本與(會員的)進度都處理好之前蓋著、不能按;處理好後,已有進度(接著看)或已經在播就不蓋,按下才開始播
+  const coverReady = ready && (!store || progressChecked)
+  const showCover = floating && layout === 'page' && !!cover && !error && !coverDismissed && (!coverReady || coverShouldShow(cover, { timeMs: now, playing, dismissed: false }))
+  useEffect(() => {
+    // 帶著進度回來、或沒按封面就開始播(例如轉向重建後接著播):之後暫停回開頭也不再蓋
+    if (cover && coverReady && !coverDismissed && !showCover) setCoverDismissed(true)
+  }, [cover, coverReady, coverDismissed, showCover])
 
   // 播放時每 10 秒存一次;暫停、停在題目、看完、切到背景、離開頁面時補存
   useEffect(() => {
@@ -1195,7 +1211,7 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
           </>
         )}
       </p>
-      <div className={s.box} ref={boxRef} style={fit === 'page' ? undefined : { height: H * scale }} data-sub={inSub !== null ? 'true' : 'false'}>
+      <div className={s.box} ref={boxRef} inert={showCover || undefined} style={fit === 'page' ? undefined : { height: H * scale }} data-sub={inSub !== null ? 'true' : 'false'}>
         <div className={s.scaler} style={{ width: W, height: H, transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }} data-aspect={aspect}>
           <div ref={stageRef} className={s.stage} hidden={inSub !== null} />
           <div ref={subRef} className={s.stage} hidden={inSub === null} />
@@ -1257,7 +1273,7 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
               )}
             </div>
           )}
-          {!playing && !ask && ready && (
+          {!playing && !ask && ready && !showCover && (
             <button type="button" className={s.bigPlay} aria-label={done ? t.kids.bigReplay : t.kids.bigPlay} onClick={play}>
               {done ? '↺' : '▶'}
             </button>
@@ -1286,6 +1302,20 @@ export function KidsPlayer({ script: path, chaptersSlot, chapterInfo, size = 'ki
       )}
 
       {controls}
+      {cover && showCover && (
+        <LessonCover
+          cover={cover}
+          title={base.current?.title ?? ''}
+          ready={coverReady}
+          playLabel={t.kids.bigPlay}
+          loadingLabel={t.common.loading}
+          onStart={() => {
+            setCoverDismissed(true)
+            // 在按下的當下開始播(手機瀏覽器只讓使用者的點擊啟動聲音)
+            play()
+          }}
+        />
+      )}
       {chaptersSlot && menuOutside ? createPortal(menu, chaptersSlot) : null}
     </div>
   )
