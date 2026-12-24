@@ -27,6 +27,7 @@
 | `url` | string | 空字串(2026-12-17 起;原本預設 bakery 路徑已移除,腳本自己寫) | 否 | 穩定 | 網址列文字;頁面裡有 `data-bw-url` 時以頁面為準 | `actor.ts:416`、`:470`、`:496` |
 | `look` | `card`/`board` | 無(舊式視窗) | 否 | 穩定(`card`);實驗(`board`) | `card`:網頁照畫面寬度排版、學員可直接捲動點擊,窄畫面只做響應式排版(不自動變手機;要手機外觀用 phone-frame 包覆);`board`:不畫瀏覽器框,鋪淡格線畫布(架構圖用)。其他值 mount 丟錯。env-tabs 的網頁分頁固定傳 `card`(分頁寫 `look: "board"` 才是 board) | `actor.ts:408-415`、`../env-tabs/actor.ts:76-81` |
 | `contentMaxWidth` | number(像素) | 無(滿寬) | 否 | 實驗 | 只對 `look: card`:網頁內容欄最大寬度,版面寬度超過它時 `.bw-body` 限寬並置中(視窗仍滿寬);窄畫面不受影響 |
+| `fullWidth` | boolean | false | 否 | 實驗 | 只對 `look: card` 且 `width: desktop`:網頁版面寬度等於視窗實際寬度,不封頂 1280(寬視窗不留左右白邊;窄於 1280 行為不變);phone、tablet 維持裝置寬;沒寫維持 1280 上限(其他課不變)。與 `contentMaxWidth`、`maxWidth` 可並用 | `actor.ts` |
 | `maxWidth` | number(像素,需 > 0) | 無(維持原行為) | 否 | 實驗 | 只對 `look: card`(非 board):瀏覽器視窗外框(`.bw-window`)最大寬度,超過時鎖在此寬度並靠左(margin-right:auto),窄畫面維持滿寬;以 class `has-max-w` 與 CSS 變數 `--bw-max-w` 實作,優先於 `fill` 的 `max-width:none`。與 `contentMaxWidth`(視窗裡網頁內容欄限寬)是兩件事。非正數 init 丟錯 | `actor.ts`、`actor.css` |
 | `chrome` | boolean | `true` | 否 | 實驗 | `false` = 只畫「網頁內容區」:沒有視窗標題列、紅黃綠、分頁標籤、網址列,也沒有視窗外框(邊框、圓角、陰影、最大寬度、置中邊距)與卡片的內距,內容直接貼滿容器、捲動條在容器內側;給外面已經有視窗的地方嵌入用(例如 `mac-screen` 的桌面瀏覽器視窗,2026-12-18)。不是布林 → init 丟錯。以 class `no-chrome` 實作 | `actor.ts`、`actor.css` |
 | `fill` | boolean | false | 否 | 實驗 | 只對 `look: card`:視窗不限最大寬度、填滿容器(`max-width:none`,共通 class `fill`);沒寫維持 64em 上限置中 | `actor.ts`、`actor.css` |
@@ -101,7 +102,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 
 | 動作 | 欄位 | 時間(ms) | 前置條件 | 錯誤行為 | 狀態 | 依據 |
 |---|---|---|---|---|---|---|
-| `site` | 版本代號字串 | 600(新頁淡入前 250ms 由 0.15 淡到 1) | 版本必須存在(且已 `load`) | 非字串或找不到 → 丟錯;成功後從頁首開始、清掉點擊、`loads+1`(等於重新載入) | 穩定 | `actor.ts:342-345`、`:283`、`:604` |
+| `site` | 版本代號字串 | 600(`look` 非 card 時新頁淡入前 250ms 由 0.15 淡到 1;card 不淡入) | 版本必須存在(且已 `load`) | 非字串或找不到 → 丟錯;成功後從頁首開始、清掉點擊、`loads+1`(等於重新載入) | 穩定 | `actor.ts:342-345`、`:283`、`:604` |
 | `width` | `phone`/`tablet`/`desktop` | 1200(`inOutCubic` 插值) | 無 | 其他值 → 丟錯;不重新載入、不清點擊,只重新套用 `@media` | 穩定 | `actor.ts:346-349`、`:581-584` |
 | `scroll` | 區塊 id 字串、`"top"`、`"bottom"` 或像素數字 | 1200 | 無 | 其他型別 → 丟錯;**id 找不到時當 0(捲到頁首),不報錯** | 穩定 | `actor.ts:350-353`、`:537-546`、`:657-663` |
 | `go` | 區塊 id | 2100(0.8s 滑鼠點下,之後捲動 1.1s) | 導覽裡要有 `a[href="#id"]` 才有滑鼠動畫 | 非字串或空 → 丟錯;沒有那個連結只是滑鼠找不到目標,仍照 id 捲動 | 穩定 | `actor.ts:354-357`、`:390` |
@@ -205,7 +206,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 {
   "actor": "browser",
   "status": "stable",
-  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "fill": "experimental", "contentMaxWidth": "experimental", "maxWidth": "experimental", "chrome": "experimental", "stageCues": "experimental", "followPreview": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
+  "props": { "site": "stable", "width": "stable", "url": "stable", "look": "stable", "fill": "experimental", "contentMaxWidth": "experimental", "fullWidth": "experimental", "maxWidth": "experimental", "chrome": "experimental", "stageCues": "experimental", "followPreview": "experimental", "regions": "experimental", "layout": "experimental", "weights": "experimental" },
   "propsOpen": false,
   "stepFields": [],
   "kinds": {

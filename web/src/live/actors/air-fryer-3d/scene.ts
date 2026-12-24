@@ -913,7 +913,9 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       f.hotTr.primed = f.wetTr.primed = false
     }
   }
-  const setSection = (v: boolean): void => { st.section = v; renderer.clippingPlanes = v ? [secPlane] : []; renderer.localClippingEnabled = false; bSec.classList.toggle('on', v) }
+  // 展示零件(only 列出零件、或 cam.at 指向零件)時零件要完整:剖面切面暫時不套用,不然只剩一半;回到整台(only/cam.at 清掉)就恢復剖面
+  const clipNow = (): boolean => st.section && !st.only && !st.cam?.at && !(st.focus !== 'all' && st.explode > 0.3)
+  const setSection = (v: boolean): void => { st.section = v; renderer.clippingPlanes = clipNow() ? [secPlane] : []; renderer.localClippingEnabled = false; bSec.classList.toggle('on', v) }
   on(bExp, 'click', () => { st.expTarget = st.expTarget > 0.5 ? 0 : 1; bExp.classList.toggle('on', st.expTarget > 0.5); rExp.value = String(st.expTarget) })
   on(rExp, 'input', () => { st.expTarget = st.explode = +rExp.value; st.fit = 1.5; bExp.classList.toggle('on', st.expTarget > 0.5) })
   on(bSec, 'click', () => setSection(!st.section))
@@ -946,6 +948,7 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     if (Math.abs(st.explode - st.expTarget) > 0.001) { st.explode += (st.expTarget - st.explode) * Math.min(1, dt * st.rate); st.fit = Math.max(st.fit, 1.5); rExp.value = String(st.explode) }
     else st.explode = st.expTarget
     camK = 1 - Math.exp(-st.rate * 2.4 * dt)
+    { const want = clipNow(); if (want !== (renderer.clippingPlanes.length > 0)) renderer.clippingPlanes = want ? [secPlane] : [] }
     if (st.fit > 0) { fitCamera(false); st.fit -= dt; if (st.fit <= 0) st.camDir = null }
     if (st.play) streamTime.value += dt * st.speed
     syncOther()

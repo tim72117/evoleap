@@ -266,6 +266,20 @@ export function resolvePlacement(p: Placement, slots: Slots, safe: { w: number; 
   return { rect, z: p.z ?? 1, show: p.show ?? true }
 }
 
+/**
+ * 浮動工具類演員的外框 z:基底類(其他演員與它們的層)當下最大 z + 1 起算,腳本的 z 只決定浮動工具之間的順序(同 z 依演員表順序)。停靠中的(排進 base/dock/rail/overlay/full)算基底,不在結果裡。
+ * effective = 實際生效的排位(互動期間已回預設);raw = 腳本原本的排位(互動期間仍用它的 z 排浮動工具之間的順序)。free = 關掉自動堆疊的演員,不在結果裡
+ */
+export function stackFloats(effective: LayoutState['place'], raw: LayoutState['place'], candidates: readonly string[], free: ReadonlySet<string> = new Set()): Record<string, number> {
+  // 停靠中(排在 base/dock/rail/overlay/full 版位且沒藏)就是基底畫面本身,照腳本的 z,不算浮動工具
+  const floats = candidates.filter((id) => !(effective[id]?.slot && effective[id].slot !== 'panel' && effective[id].show !== false))
+  const isFloat = new Set(floats)
+  let top = 0
+  for (const [ref, p] of Object.entries(effective)) if (!isFloat.has(ref.split(':')[0])) top = Math.max(top, p.z ?? 1)
+  const order = floats.filter((id) => !free.has(id)).map((id, i) => ({ id, z: (raw[id] ?? effective[id])?.z ?? 1, i })).sort((a, b) => a.z - b.z || a.i - b.i)
+  return Object.fromEntries(order.map((o, k) => [o.id, top + 1 + k]))
+}
+
 // ---------- spotlight 步驟(舞台層級聚光) ----------
 
 /** 一個 spotlight 步驟開始的時間與它設的目標(演員代號:目標名稱,或只有演員代號;null = 收起) */

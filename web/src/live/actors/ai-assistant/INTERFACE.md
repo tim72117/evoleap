@@ -76,6 +76,7 @@ registerPresenter('my', {
 | 日期 | 版本 | 內容 |
 |---|---|---|
 | 2026-12-20 | — | 取代已移除的 ai-float:基底與工具內容改為舞台頂層演員 |
+| 2026-12-25 | — | 浮動面板的外框 z 由舞台保證在所有基底之上(`floating`;腳本 z 只排浮動工具之間,`cast.<代號>.stack: "free"` 關閉),腳本不用為此算 z |
 | 2026-12-20 | — | 浮動按鈕(工具列)改由舞台畫:演員不再有 `.aa-bar`,`fab`、`bar` 目標由舞台回答 |
 | 2026-12-23 | — | 場景進場流程 P1:目標 `ask:<代號>`;interface-spec 新增 `attendTargets`(目標名稱 → `needs` 前置動作/狀態,供場景 `entry.target` 與 scriptcheck 檢查;演員只宣告前置條件,不會自動切狀態) |
 | 2026-12-21 | — | 階段 2:`asks.result/resultLabel/resultCue/autoApply/look`、動作 `aiApply`/`aiLook`/`chatMode`、`ai.looks`、目標 `apply`、`hear`(base:ask)、`gemini` 展示員與 `registerPresenter`;`PresenterHandle` 多 `choices`、`setChatMode?` |

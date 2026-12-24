@@ -59,7 +59,7 @@ import { ACTORS } from './actors'
 import { REMOVED_ACTORS } from './aiActors'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
-import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
+import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, stackFloats, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
 import { isAiActor } from './aiActors'
 import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
 import { FADE_MS, fadesAt, type LayoutChange } from './fade'
@@ -200,6 +200,8 @@ interface Member {
   place: Place
   props: Record<string, unknown>
   hidden: boolean
+  /** cast.<代號>.stack:"free" = 浮動工具不自動堆在基底之上 */
+  stack?: 'free'
   /** 登場時的區塊設定(沒寫的區塊照常顯示) */
   parts: Record<string, boolean>
 }
@@ -683,7 +685,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const inst = def.mount(slot, c.props || {})
       // 自由操作(README「自由操作」):每次載入重建的 slot 都在這裡標好
       if (inst.press && (c.free || c.props?.look === 'card' || def.selfPress)) slot.dataset.free = ''
-      cast[id] = { def, inst, slot, place, props: c.props || {}, hidden: !!c.hidden, parts: {} }
+      cast[id] = { def, inst, slot, place, props: c.props || {}, hidden: !!c.hidden, stack: c.stack === 'free' ? 'free' : undefined, parts: {} }
       cast[id].parts = checkParts(id, c.parts)
     }
     mountTabs(castEl, script.cast)
@@ -1014,7 +1016,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     if (of === 'actor') lastPlaceMs = ms
     const next = new Set<HTMLElement>()
     const isActorRef = (ref: string): boolean => !ref.includes(':')
-    const entries = Object.entries(effectivePlace(place, learnerTools, fsRoot.hasAttribute('data-static'))).filter(([ref]) => isActorRef(ref) === (of === 'actor'))
+    const effective = effectivePlace(place, learnerTools, fsRoot.hasAttribute('data-static'))
+    const entries = Object.entries(effective).filter(([ref]) => isActorRef(ref) === (of === 'actor'))
     for (const [ref, p] of entries) {
       const el = layerOf(ref)
       const castId = ref.split(':')[0]
@@ -1063,6 +1066,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       delete el.dataset.placed
       delete el.dataset.placeShow
       delete el.dataset.placeSlot
+    }
+    // 浮動工具(Actor.floating)的層級由舞台決定:在所有基底之上(影片與互動一致;沒有排位的也算),腳本的 z 只排浮動工具之間的順序
+    if (of === 'actor') {
+      const floats = castOrder.filter((id) => cast[id].def.floating)
+      const zs = stackFloats(effective, place, floats, new Set(floats.filter((id) => cast[id].stack === 'free')))
+      for (const [id, z] of Object.entries(zs)) cast[id].slot.style.zIndex = String(z)
     }
     // 層與演員分兩次畫(演員的位置、透明度每格先由舞台寫,排位在它之後蓋上去):這一次只更新自己那一類
     placedEls = new Set([...placedEls].filter((el) => el.classList.contains('slot') !== (of === 'actor')).concat([...next]))

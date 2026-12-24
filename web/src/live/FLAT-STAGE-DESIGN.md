@@ -370,6 +370,9 @@ script.stage === 'scaled' → false
 - **層級表(2026-12-22,工具列永遠最上層)**:根因是工具列(`.st-bar`,z 8)與演員外框(排位 z 可到 ±50、調度 mark.z)在 `.st-cam` 同一層疊情境,演員 z 一大就蓋住工具列。現在 `.st-cast` 自成層疊情境(`z-index: 0; isolation: isolate`),演員、層、排位 z 不論多大都只在演員層內比。由下而上:演員層 `.st-cast` 0(內含所有演員與排位 z)< 頁籤 `.st-tabs` 5 < 工具列 `.st-bar` 8 < 效果 `.st-fx` 10(示範游標、說明泡泡、聚光,仍在工具列之上)< 疊加 `.st-over` 20(章節卡)。測試:`stageZ.test.ts`。
 - **與舊 ai-float 工具列沒有差異**:按鈕、停靠中、避開、展開收合、`toolbar:'used'`(`layout.toolbar:"used"`)都已對應。
 
+### 7.7.1 浮動工具的層級由舞台決定(2026-12-25)
+**問題**:腳本把基底 z 寫 30、AI 寫 20,基底就壓住浮動面板;互動模式 `effectivePlace` 又丟掉 AI 的 `{show,z}`,基底被 focus 排最後而更高。**決定**:`Actor.floating`(ai-assistant 設)的演員,外框 z 由 `stackFloats(effective, raw, floats, free)` 算:基底類(非浮動演員及其層)最大 z + 1,腳本 z 只排浮動工具之間(同 z 依 cast 順序);沒有排位的浮動工具(互動期間被丟掉的)也套用。逃生口 `cast.<代號>.stack: "free"`。層級常數不變(.st-cast 0 < tabs 5 < bar 8 < fx 10 < over 20,`stageZ.test.ts`)。
+
 ### 7.8 對照舊 ai-float 的查漏(2026-12-20):已對應、刻意不做、還漏的
 對照依據:ai-float 的 INTERFACE/actor.ts/model.ts/actor.css(備份在 scratchpad `ai-float-removed-backup/`)。
 - **已對應**:工具列(按鈕、展開收合、停靠中、`toolbar:"used"`、窄畫面避開基底按鈕)→ 舞台 7.7;AI 面板位置/置中/窄版抽屜/矮畫面 → `flatStage.css`;動作 `ai`、`aiOpen`、`aiClose`、`aiSend`、`aiChoose`、`asksOn` → ai-assistant;`base`、`tool`、`toolOpen/Close/Dock/Float` → 腳本直接 `on` 演員與 `layout.place`(panel / dock 版位,過渡 `layout.ms`);目標 `window/panel/prompt/send/fab/bar` 與 `<代號>:…`;`asks` 的 prompt/label/reply/when/cue、`bw:cue`、基底的 `controls()`;`place:"center"`。

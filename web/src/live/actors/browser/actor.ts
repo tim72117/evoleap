@@ -265,6 +265,8 @@ export interface BrowserProps {
   fill?: boolean
   /** 只對 look: card:網頁內容欄的最大寬度(像素),寬畫面時置中、不再隨視窗無限拉寬;沒寫維持滿寬 */
   contentMaxWidth?: number
+  /** 只對 look: card + width: desktop:網頁版面寬度等於視窗實際寬度,不封頂 1280(寬視窗不留白邊);phone、tablet 不受影響;沒寫維持 1280 上限 */
+  fullWidth?: boolean
   /** 瀏覽器視窗外框的最大寬度(像素);視窗寬度超過時鎖在這個寬度並靠左,窄畫面維持滿寬;沒寫維持原行為。不影響手機外框 */
   maxWidth?: number
   /** false = 只畫網頁內容區(沒有標題列、紅黃綠、網址列、視窗外框),給外面已經有視窗的地方嵌入用(mac-screen 的桌面視窗);沒寫或 true 維持原本的瀏覽器視窗 */
@@ -278,6 +280,12 @@ export interface BrowserProps {
 }
 /** props.maxWidth 要是大於 0 的有限數字 */
 export const validMaxWidth = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+/** card 模式網頁版面寬度(舞台縮放後的實際像素):預設封頂在裝置寬(桌面 1280);fullWidth 且為 desktop 時不封頂,等於視窗寬 */
+export const cardAcross = (screenW: number, deviceW: number, fullWidth: boolean, width: BrowserWidth): number =>
+  fullWidth && width === 'desktop' ? screenW : Math.min(screenW, deviceW)
+/** 換網頁時的淡入(0.15 → 1,250ms)。card 不淡入:舞台時間停住(互動期間、暫停跳轉)時 local 卡在剛開始,整頁會一直停在發白的 0.15 */
+export const siteFade = (kind: string | null, local: number, card: boolean): number =>
+  kind === 'site' && !card ? 0.15 + 0.85 * Math.min(1, Math.max(0, local / 250)) : 1
 /** 填表單:選擇器 → 值 */
 type Fill = Record<string, string>
 /** 滑到哪裡:區塊 id、"top"、"bottom" 或像素 */
@@ -709,7 +717,10 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // card:網頁的寬高就是這塊畫面在螢幕上的大小(舞台縮放倍率乘回來),版面跟著真的螢幕寬度走
         const canvas = card ? root.closest<HTMLElement>('.live-stage') : null
         const shrink = canvas?.offsetWidth ? canvas.getBoundingClientRect().width / canvas.offsetWidth : 1
-        const across = Math.min(vw * shrink, kit.lerp(from.w, to.w, wp))
+        // 寬度轉場中前後各自算一次再插值(只看目的寬度會讓 phone/tablet → desktop 第一幀就跳到全寬)
+        const fromAcross = cardAcross(vw * shrink, from.w, !!props.fullWidth, k === 'width' ? prev.width : state.width)
+        const toAcross = cardAcross(vw * shrink, to.w, !!props.fullWidth, state.width)
+        const across = kit.lerp(fromAcross, toAcross, wp)
         const lw = card ? across : kit.lerp(from.w, to.w, wp)
         const lh = card ? vh * shrink : kit.lerp(from.h, to.h, wp)
         const m = card ? 0 : kit.lerp(marginOf(k === 'width' ? prev.width : state.width), marginOf(state.width), wp)
@@ -721,7 +732,7 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
           left: `${((vw - lw * scale) / 2).toFixed(1)}px`,
           top: `${((vh - lh * scale) / 2).toFixed(1)}px`,
           transform: `scale(${scale.toFixed(4)})`,
-          opacity: k === 'site' ? kit.lerp(0.15, 1, kit.progress(local, 0, 250)).toFixed(3) : '1',
+          opacity: siteFade(k, local, card).toFixed(3),
         })
         const fl = k === 'reload' ? Math.sin(Math.PI * kit.progress(local, 0, T.reload)) : 0
         kit.css(flash, { opacity: (fl * 0.9).toFixed(3) })

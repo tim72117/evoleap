@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkLayout, checkSpotlight, computeSlots, DEFAULT_LAYOUT, DEFAULT_LAYOUT_MS, layoutAt, mergeLayout, mergeSpec, resolvePlacement, SLOT_NAMES, spotlightAt, type LayoutSpec, type LayoutState } from './stageLayout'
+import { checkLayout, effectivePlace, stackFloats, checkSpotlight, computeSlots, DEFAULT_LAYOUT, DEFAULT_LAYOUT_MS, layoutAt, mergeLayout, mergeSpec, resolvePlacement, SLOT_NAMES, spotlightAt, type LayoutSpec, type LayoutState } from './stageLayout'
 
 describe('computeSlots', () => {
   it('桌機:rail 在 base 右邊、不重疊,overlay 涵蓋兩者', () => {
@@ -249,5 +249,44 @@ describe('baseOverlay:工具列壓在安全區內時基底讓開的寬', () => {
     expect(baseOverlay({ ...on, barShown: false })).toBe(0)
     expect(baseOverlay({ ...on, railOn: false })).toBe(0)
     expect(baseOverlay({ ...on, railW: -4 })).toBe(0)
+  })
+})
+
+describe('stackFloats:浮動工具的外框 z 由舞台算', () => {
+  it('在所有基底(含層)最大 z 之上,基底 z 比 AI 大也一樣', () => {
+    const place = { ph: { slot: 'base', z: 30 }, 'web:bar': { slot: 'base', z: 12 }, as: { slot: 'panel', z: 20 } } as LayoutState['place']
+    expect(stackFloats(place, place, ['as'])).toEqual({ as: 31 })
+  })
+  it('沒有基底排位也在預設層(0)之上;沒寫 z 的基底算 1', () => {
+    expect(stackFloats({}, {}, ['as'])).toEqual({ as: 1 })
+    expect(stackFloats({ web: { slot: 'base' } }, { web: { slot: 'base' } }, ['as'])).toEqual({ as: 2 })
+  })
+  it('多個浮動工具:腳本 z 排順序,同 z 依演員表順序', () => {
+    const place = { web: { slot: 'base', z: 5 }, a: { slot: 'panel', z: 9 }, b: { slot: 'panel', z: 3 }, c: { slot: 'panel', z: 3 } } as LayoutState['place']
+    expect(stackFloats(place, place, ['a', 'b', 'c'])).toEqual({ b: 6, c: 7, a: 8 })
+  })
+  it('互動模式:effectivePlace 丟掉浮動工具的排位,仍在基底之上,順序仍用腳本的 z', () => {
+    const raw = { ph: { slot: 'base', z: 30 }, a: { slot: 'panel', z: 20 }, b: { slot: 'panel', z: 10 } } as LayoutState['place']
+    const eff = effectivePlace(raw, {}, true)
+    expect(eff.a).toBeUndefined()
+    expect(stackFloats(eff, raw, ['a', 'b'])).toEqual({ b: 31, a: 32 })
+  })
+  it('stack: "free" 的不處理(照腳本 z),也不佔順序', () => {
+    const place = { ph: { slot: 'base', z: 30 }, a: { slot: 'panel', z: 20 }, b: { slot: 'panel', z: 10 } } as LayoutState['place']
+    expect(stackFloats(place, place, ['a', 'b'], new Set(['a']))).toEqual({ b: 31 })
+  })
+  it('停靠中(排在 base)的浮動工具演員算基底,不抬高', () => {
+    const place = { web: { slot: 'base', z: 5 }, as: { slot: 'base', z: 0 } } as LayoutState['place']
+    expect(stackFloats(place, place, ['as'])).toEqual({})
+    const hidden = { web: { slot: 'base', z: 5 }, as: { slot: 'base', z: 0, show: false } } as LayoutState['place']
+    expect(stackFloats(hidden, hidden, ['as'])).toEqual({ as: 6 })
+  })
+  it('層級殘留回歸:浮動→停靠/free 時 stackFloats 不再回傳它,舞台改寫的是排位項目的腳本 z(renderPlacements 對每個排位項目一律 style.zIndex = 腳本 z),不是先前的高 z', () => {
+    const floating = { web: { slot: 'base', z: 5 }, as: { slot: 'panel', z: 2 } } as LayoutState['place']
+    expect(stackFloats(floating, floating, ['as'])).toEqual({ as: 6 })
+    const docked = { web: { slot: 'base', z: 5 }, as: { slot: 'dock', z: 3 } } as LayoutState['place']
+    expect(stackFloats(docked, docked, ['as'])).toEqual({})
+    expect(resolvePlacement(docked.as, computeSlots({ safe: { w: 800, h: 600 }, rail: 62, narrow: false }), { w: 1920, h: 1080 }).z).toBe(3)
+    expect(stackFloats(floating, floating, ['as'], new Set(['as']))).toEqual({})
   })
 })

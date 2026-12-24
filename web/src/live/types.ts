@@ -35,6 +35,8 @@ export interface CastEntry {
   listens?: string | string[]
   /** 頁籤名稱:寫了的演員(兩位以上、look: "card"、同一個位置)上方出現切換頁籤,學員隨時可以切(README「自由操作」) */
   tab?: string
+  /** 浮動工具類演員(Actor.floating)的層級:不寫 = 由舞台保證在所有基底之上;"free" = 照 layout.place 的 z 字面意義(刻意要基底蓋住它時才用) */
+  stack?: 'free'
 }
 
 /** 目標:「演員代號:目標名稱」,只寫代號表示整個演員 */
@@ -108,6 +110,8 @@ export interface StageScript {
   /** flat 舞台的安全區覆寫(都選填;標題列、進度列、字幕、控制列由舞台自動讓開,不用寫) */
   safeArea?: SafeAreaSpec
   camera?: 'auto'
+  /** 課前封面(選填):學員進入單課、按下播放前看到的畫面,按下才開始播;已有進度(續播)時不蓋。沒寫就完全不變。見 cover.ts */
+  cover?: { art: string; label?: string; title?: string; subtitle?: string; play?: string }
   /** 調度:幾位演員共用一塊位置時的前後景輪替(見 blocking.ts) */
   blocking?: BlockingSpecJson | { landscape?: BlockingSpecJson; portrait?: BlockingSpecJson }
   cast: Record<string, CastEntry>
@@ -252,6 +256,8 @@ export interface Actor<K extends string = string, S extends object = object, P e
   pressClass?(name: string): 'view' | 'advance'
   /** 選用:這個演員在右側浮動工具列的預設按鈕(腳本不用在 cast 寫 tool;label 可由 props 決定);按下去交給演員的 press(press 名稱) */
   toolbar?(props: P): ToolDefault
+  /** 選用:浮動工具類演員(ai-assistant 的浮動面板):舞台渲染時外框 z = 所有基底類演員當下最大 z + 1 起算,腳本的 z 只決定浮動工具之間的順序;cast.<代號>.stack: "free" 可關閉(README「浮動工具的層級」) */
+  floating?: boolean
   /**
    * 選用:這個動作要把結果送給別的演員演(結果派送,見 stageBridge.ts):回傳 [{ to: 目標演員代號, action: 目標演員的動作 }],
    * 舞台在這一步之後多演一步 { ...action, on: to }(載入腳本時就展開進時間軸;學員互動的 react 也展開)。state 是這個動作演完後的狀態;沒有要送回傳空陣列

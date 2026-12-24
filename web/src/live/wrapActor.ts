@@ -84,9 +84,9 @@ export function wrapInterrupts(step: object): boolean {
   return def?.interrupts ? def.interrupts(inner) : true
 }
 
-/** 外層的畫面(frame.view)換成被包覆演員的 view */
+/** 外層的畫面(frame.view)換成被包覆演員的 view(舞台自己的 show/hide 事件沒有 inner,不轉給被包覆的演員) */
 export function innerView(who: string, def: AnyActor, view: ActorView<WrapState> | null): ActorView<unknown> | null {
-  return view ? { state: view.state.inner, prev: view.prev.inner, ev: view.ev ? innerEvent(who, def, view.ev) : null } : null
+  return view ? { state: view.state.inner, prev: view.prev.inner, ev: view.ev?.kind === 'inner' ? innerEvent(who, def, view.ev) : null } : null
 }
 
 /** 把被包覆演員掛進 host,回傳轉發 render/target/press 的實例(外框的特別目標由 extraTarget 先處理) */
@@ -95,7 +95,7 @@ export function mountWrapped(who: string, host: HTMLElement, props: WrapProps, e
   const inst = def.mount(host, props.props ?? {}) as ActorInstance<unknown>
   const result: ActorInstance<WrapState> = {
     render(frame, ms) {
-      inst.render({ events: frame.events.map((e) => innerEvent(who, def, e)), view: innerView(who, def, frame.view as ActorView<WrapState> | null) }, ms)
+      inst.render({ events: frame.events.filter((e) => e.kind === 'inner').map((e) => innerEvent(who, def, e)), view: innerView(who, def, frame.view as ActorView<WrapState> | null) }, ms)
     },
     target(name, view) {
       const own = extraTarget(name)

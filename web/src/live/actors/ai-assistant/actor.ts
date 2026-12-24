@@ -23,6 +23,8 @@ const actor = defineActor<Kind, Step, AiAssistantProps, AiState, string>({
   kinds: KINDS,
   page: true,
   bare: true,
+  // 浮動工具:舞台保證外框 z 在所有基底之上(stageLayout.stackFloats)
+  floating: true,
   selfPress: true,
   // 操作分類:開關面板、收合是觀看類;送出、提示詞、選項是觸發腳本類
   pressClass: (name) => (name === 'af:open' || name === 'af:close' ? 'view' : 'advance'),
