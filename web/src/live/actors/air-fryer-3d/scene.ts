@@ -32,7 +32,13 @@ type Layout = 'both' | 'flat' | 'star'
 
 export type FlowStyle = 'particles' | 'streams' | 'both' | 'smoke' | 'heat'
 export type Focus = 'all' | 'fan' | 'basket' | 'plate' | 'drawer'
-export type AirFryerView = { layout?: Layout; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean; focus?: Focus }
+/** 鏡頭:at 看哪個零件(NAMES 的 key,沒寫沿用 focus 或整台),zoom 倍率(1=剛好框住),yaw/pitch 視角度數(0,0=正面),spin 自動繞行(度/秒,0=停) */
+export type Cam = { at?: string; zoom?: number; yaw?: number; pitch?: number; spin?: number }
+export type AirFryerView = {
+  layout?: Layout; explode?: boolean | number; section?: boolean; flow?: boolean; reset?: boolean; focus?: Focus
+  only?: string[] | null; ghost?: string[]; cam?: Cam | null; speed?: number; play?: boolean; crisp?: number
+  style?: FlowStyle; tags?: string[] | null; ui?: boolean; ms?: number
+}
 
 export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void; set(v: AirFryerView): void } {
   const TAU = Math.PI * 2
@@ -67,7 +73,7 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   const bCam = el('button', undefined, '重設視角', top)
   for (const b of [bSec, bFlow, bPlay, bReset, bCam]) b.type = 'button'
   const layBtns: HTMLButtonElement[] = []
-  for (const [l, t, on] of [['both', '並排對照', true], ['flat', '只看平底盤', false], ['star', '只看海星底盤', false]] as const) {
+  for (const [l, t, on] of [['star', '海星導流底盤', true], ['flat', '平底盤', false]] as const) {
     const b = el('button', on ? 'lay on' : 'lay', t, bot)
     b.type = 'button'
     b.dataset.l = l
@@ -541,7 +547,9 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   const HOUT = { x: 0, y: 0, z: 0, r: 0, rr: 0, ry: 0 } // stepHot 的輸出
   const tmp = [0, 0, 0] // sample() 的輸出;流線在建立單位時就會用到,所以放在 units 之前
   const SWIRL = 1.5
-  const st = { focus: 'all' as Focus, flowStyle: 'particles' as FlowStyle, explode: 0, expTarget: 0, section: false, flow: true, play: true, speed: 1, layout: 'both' as Layout, fit: 0, layers: { hot: true, wet: true, oil: true } }
+  const st = { focus: 'all' as Focus, flowStyle: 'particles' as FlowStyle, explode: 0, expTarget: 0, section: false, flow: true, play: true, speed: 1, layout: 'star' as Layout, fit: 0, only: null as string[] | null, ghost: [] as string[], cam: {} as Cam, camDir: null as THREE.Vector3 | null, tags: null as string[] | null, rate: 4, layers: { hot: true, wet: true, oil: true } }
+  const partShown = (key: string): boolean => !st.only || st.only.includes(key)
+  const ghostOf = (key: string): number => (st.ghost.includes(key) ? 0.12 : 1)
   const units: Unit[] = [false, true].map((star, i) => {
     const base = buildUnit(star, i ? 2.9 : -2.9)
     return { ...base, flow: makeFlow(base) } as Unit
@@ -731,39 +739,77 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     }
     for (const [key, g] of Object.entries(u.parts)) g.position.y = OFFS[key] * st.explode
     const ghost = Math.min(1 - 0.7 * Math.min(1, st.explode * 4), st.section ? 0.3 : 1)
-    for (const key of ['body', 'housing']) for (const m of u.parts[key].userData.ghosts as THREE.Material[]) { m.opacity = ghost; m.depthWrite = ghost > 0.95 }
+    for (const key of ['body', 'housing']) for (const m of u.parts[key].userData.ghosts as THREE.Material[]) { const o = ghost * ghostOf(key); m.opacity = o; m.depthWrite = o > 0.95 }
     u.parts.blades.rotation.y += (st.play ? run : 0) * 9
   }
 
   // ---------- 版面 / 相機 ----------
   let W = 1, H = 1
+  // 畫面上只有一台機身(st.layout 選哪一種底盤);另一種底盤的零件只在爆炸展開時擺在機身左側,方便對照
+  const PLATE_GAP = -2.6
+  const activeUnit = (): Unit => (st.layout === 'flat' ? units[0] : units[1])
+  const otherUnit = (): Unit => (st.layout === 'flat' ? units[1] : units[0])
   function applyLayout(): void {
-    units[0].root.visible = st.layout !== 'star'
-    units[1].root.visible = st.layout !== 'flat'
-    units[0].root.position.x = st.layout === 'both' ? -2.9 : 0
-    units[1].root.position.x = st.layout === 'both' ? 2.9 : 0
+    const act = activeUnit(), oth = otherUnit()
+    act.root.position.x = 0
+    oth.root.position.x = PLATE_GAP
     st.fit = 1.5
   }
-  const DIR = new THREE.Vector3(0.28, 0.22, 1).normalize()
-  function fitCamera(snap: boolean): void {
-    const e = st.explode, w = st.layout === 'both' ? 8.8 : 3.6
-    let topY = 3.3 + 3.4 * e + 0.5, botY = -0.35 - 2.8 * e
-    // 腳本講到某個部件時:拉開後把鏡頭推近到那一層(風扇組、炸籃、底盤、抽屜),不是整台
-    if (st.focus !== 'all' && e > 0.3) {
-      const fy = { fan: 2.15, basket: 0.65, plate: 0.2, drawer: 0.45 }[st.focus]
-      const half = st.focus === 'fan' ? 1.3 : 0.9
-      const m = Math.min(1, (e - 0.3) / 0.4)
-      topY += (fy + half - topY) * m; botY += (fy - half - botY) * m
+  // 零件顯示:only 列出的才顯示(沒寫就全部);另一種底盤只在展開時出現,且要 plate 沒被隱藏
+  const syncOther = (): void => {
+    const act = activeUnit(), oth = otherUnit()
+    oth.root.visible = st.explode > 0.2 && partShown('plate')
+    act.root.visible = true
+    for (const [key, g] of Object.entries(act.parts)) g.visible = partShown(key)
+    for (const [key, g] of Object.entries(oth.parts)) g.visible = key === 'plate'
+  }
+  // 淡化(ghost)的零件:只留輪廓般的半透明,方便把其他零件講清楚;body/housing 的透明度由 updateUnit 每格乘上 ghostOf
+  const applyGhost = (): void => {
+    for (const u of units) for (const [key, g] of Object.entries(u.parts)) {
+      if (key === 'body' || key === 'housing') continue
+      const f = ghostOf(key)
+      g.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          const x = mat as THREE.Material & { opacity: number }
+          if (f < 1) { x.transparent = true; x.opacity = f; x.depthWrite = false } else { x.opacity = 1; x.depthWrite = true; x.transparent = false }
+          x.needsUpdate = true
+        }
+      })
     }
+  }
+  const DIR = new THREE.Vector3(0.28, 0.22, 1).normalize()
+  // 零件鏡頭用的半高(框住那一層需要的垂直範圍);沒列到的 0.7
+  const HALF: Record<string, number> = { panel: 0.5, pcb: 0.5, cfan: 0.6, motor: 0.7, shield: 0.7, coil: 0.6, blades: 0.6, guard: 0.5, housing: 1.0, body: 1.2, basket: 0.8, plate: 0.6, drawer: 0.8, base: 0.5 }
+  const LEGACY_FOCUS: Record<string, string> = { fan: 'fan', basket: 'basket', plate: 'plate', drawer: 'drawer' }
+  let camK = 0.15
+  function fitCamera(snap: boolean): void {
+    const e = st.explode
+    let wide = Math.min(1, e) // 展開時多留左邊給另一種底盤;推近到某一層時只看機身這一層,不留
+    let topY = 3.3 + 3.4 * e + 0.5, botY = -0.35 - 2.8 * e
+    // 腳本講到某個零件時:鏡頭推近到那一層(cam.at,或舊的 focus:風扇組、炸籃、底盤、抽屜);沒展開時也能用
+    const at = st.cam.at ?? (st.focus !== 'all' ? LEGACY_FOCUS[st.focus] : undefined)
+    if (at) {
+      let fy: number, half: number
+      if (at === 'fan') { fy = 2.15; half = 1.3 } else { fy = (MIDY[at] ?? 1.0) + (OFFS[at] ?? 0) * e; half = HALF[at] ?? 0.7 }
+      // 舊 focus 只在拉開後才推近;cam.at 隨時推近
+      const m = st.cam.at ? 1 : Math.min(1, Math.max(0, (e - 0.3) / 0.4))
+      topY += (fy + half - topY) * m; botY += (fy - half - botY) * m
+      if (at !== 'plate') wide *= 1 - m
+    }
+    const zoom = Math.max(0.2, st.cam.zoom ?? 1)
+    const w = 3.6 + 3.6 * wide
     const h = topY - botY
     const cy = (topY + botY) / 2, a = camera.aspect, tf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-    const d = Math.max(h / 2 / tf, w / 2 / (tf * a)) * 1.18
-    const target = new THREE.Vector3(0, cy, 0)
+    const d = (Math.max(h / 2 / tf, w / 2 / (tf * a)) * 1.18) / zoom
+    const target = new THREE.Vector3(PLATE_GAP / 2 * wide, cy, 0)
     const dir = camera.position.clone().sub(controls.target).normalize()
-    if (snap) dir.copy(DIR)
-    controls.target.lerp(target, snap ? 1 : 0.15)
+    if (snap) dir.copy(st.camDir ?? DIR)
+    else if (st.camDir) dir.lerp(st.camDir, camK).normalize()
+    controls.target.lerp(target, snap ? 1 : camK)
     const cur = camera.position.distanceTo(controls.target)
-    const nd = snap ? d : cur + (d - cur) * 0.15
+    const nd = snap ? d : cur + (d - cur) * camK
     camera.position.copy(controls.target).addScaledVector(dir, nd)
   }
   let pr = 0
@@ -789,7 +835,8 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
 
   // ---------- 標籤 ----------
   const mk = (cls: string, text: string): HTMLDivElement => el('div', cls, text, overlay)
-  const titles = [mk('title', '平底盤（對照）'), mk('title', '海星導流底盤')]
+  const titles = [mk('title', '平底盤'), mk('title', '海星導流底盤')]
+  const otherTag = mk('tag', '')
   const bars: HTMLElement[][] = []
   const huds = units.map(() => {
     const d = el('div', 'hud', undefined, overlay)
@@ -813,8 +860,9 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   }
   function updateLabels(): void {
     const e = st.explode
+    const act = activeUnit(), oth = otherUnit()
     units.forEach((u, i) => {
-      const vis = u.root.visible
+      const vis = u === act
       titles[i].style.display = vis ? '' : 'none'
       huds[i].style.display = vis ? '' : 'none'
       if (!vis) return
@@ -826,16 +874,24 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       bars[i][0].style.width = u.topCrisp * 100 + '%'
       bars[i][1].style.width = u.botCrisp * 100 + '%'
     })
-    const lab = st.layout === 'flat' ? units[0] : units[1]
+    const lab = act
     for (const k of Object.keys(partTags)) partTags[k].style.display = 'none'
-    if (e > 0.4) {
-      for (const k of Object.keys(partTags)) {
-        const t = partTags[k]
-        t.textContent = k === 'plate' ? (lab.star ? '海星導流底盤' : '平底盤') : NAMES[k]
-        t.style.opacity = String(Math.min(1, (e - 0.4) * 3))
-        const side = lab.root.position.x + (st.layout === 'both' ? 1.4 : 1.5)
-        if (proj(side, MIDY[k] + OFFS[k] * e, 0, t)) t.style.display = ''
-      }
+    otherTag.style.display = 'none'
+    if (oth.root.visible) {
+      otherTag.textContent = (oth.star ? '海星導流底盤' : '平底盤') + '（另一種）'
+      otherTag.style.opacity = String(Math.min(1, (e - 0.2) * 3))
+      if (proj(oth.root.position.x, MIDY.plate + OFFS.plate * e - 0.5, 0, otherTag)) otherTag.style.display = ''
+    }
+    // 標籤:腳本用 tags 指定要標哪些(沒展開也標);沒指定就是展開後全標
+    const want = st.tags ?? (e > 0.4 ? Object.keys(partTags) : [])
+    const fade = st.tags ? 1 : Math.min(1, (e - 0.4) * 3)
+    for (const k of want) {
+      const t = partTags[k]
+      if (!t || !partShown(k)) continue
+      t.textContent = k === 'plate' ? (lab.star ? '海星導流底盤' : '平底盤') : NAMES[k]
+      t.style.opacity = String(fade)
+      const side = lab.root.position.x + 1.5
+      if (proj(side, MIDY[k] + OFFS[k] * e, 0, t)) t.style.display = ''
     }
   }
 
@@ -887,10 +943,12 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
     // 舞台縮放比例改變時(全螢幕、轉向)重設畫布解析度
     const scale = host.getBoundingClientRect().width / host.clientWidth
     if (Math.abs(Math.min(2, Math.max(0.1, ratioNow() * scale)) - pr) > 0.02) resize()
-    if (Math.abs(st.explode - st.expTarget) > 0.001) { st.explode += (st.expTarget - st.explode) * Math.min(1, dt * 4); st.fit = 1.5; rExp.value = String(st.explode) }
+    if (Math.abs(st.explode - st.expTarget) > 0.001) { st.explode += (st.expTarget - st.explode) * Math.min(1, dt * st.rate); st.fit = Math.max(st.fit, 1.5); rExp.value = String(st.explode) }
     else st.explode = st.expTarget
-    if (st.fit > 0) { fitCamera(false); st.fit -= dt }
+    camK = 1 - Math.exp(-st.rate * 2.4 * dt)
+    if (st.fit > 0) { fitCamera(false); st.fit -= dt; if (st.fit <= 0) st.camDir = null }
     if (st.play) streamTime.value += dt * st.speed
+    syncOther()
     units.forEach((u) => updateUnit(u, dt))
     controls.update()
     if (heatPass.enabled) {
@@ -899,7 +957,7 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
       const rects = [heatUni.uR0.value, heatUni.uR1.value]
       units.forEach((u, i) => {
         const r = rects[i]
-        if (!u.root.visible) { r.set(0, 0, 0, 0); return }
+        if (u !== activeUnit()) { r.set(0, 0, 0, 0); return }
         const x = u.root.position.x
         let x0 = 9, y0 = 9, x1 = -9, y1 = -9
         for (const px of [x - 1.1, x + 1.1]) for (const py of [0.3, 2.3]) for (const pz of [-1.1, 1.1]) {
@@ -917,11 +975,36 @@ export function startAirFryer(host: HTMLElement, GLTF: GLTF): { dispose(): void;
   return {
     // 腳本控制:把狀態套到畫面(和學員按按鈕同一條路);沒寫的欄位不動
     set(v) {
-      if (v.layout && v.layout !== st.layout) { layBtns.forEach((x) => x.classList.toggle('on', x.dataset.l === v.layout)); st.layout = v.layout; applyLayout() }
-      if (v.explode !== undefined) { st.expTarget = v.explode ? 1 : 0; bExp.classList.toggle('on', v.explode); rExp.value = String(st.expTarget) }
+      const lay: Layout | undefined = v.layout === 'both' ? 'star' : v.layout // 舊腳本的 both(並排)改成預設的海星底盤
+      if (lay && lay !== st.layout) { layBtns.forEach((x) => x.classList.toggle('on', x.dataset.l === lay)); st.layout = lay; applyLayout() }
+      if (v.ms !== undefined) st.rate = 3 / Math.max(0.2, v.ms / 1000) // 轉場時間:約 ms 毫秒走完 95%(展開與鏡頭共用)
+      if (v.explode !== undefined) {
+        const x = typeof v.explode === 'number' ? Math.min(1, Math.max(0, v.explode)) : v.explode ? 1 : 0
+        st.expTarget = x; st.fit = Math.max(st.fit, 1.5, (v.ms ?? 0) / 1000 * 1.2); bExp.classList.toggle('on', x > 0.5); rExp.value = String(x)
+      }
+      if (v.only !== undefined) st.only = v.only && v.only.length ? v.only : null
+      if (v.ghost) { st.ghost = v.ghost; applyGhost() }
+      if (v.only !== undefined || v.ghost) { st.fit = Math.max(st.fit, 1.5); syncOther() }
+      if (v.tags !== undefined) st.tags = v.tags && v.tags.length ? v.tags : null
+      if (v.cam !== undefined) {
+        const c = v.cam ?? {}
+        st.cam = c
+        controls.autoRotate = !!c.spin
+        controls.autoRotateSpeed = (c.spin ?? 0) / 6 // OrbitControls:2 = 每圈 30 秒 = 12 度/秒
+        if (c.yaw !== undefined || c.pitch !== undefined) {
+          const y = THREE.MathUtils.degToRad(c.yaw ?? 0), pt = THREE.MathUtils.degToRad(c.pitch ?? 12)
+          st.camDir = new THREE.Vector3(Math.sin(y) * Math.cos(pt), Math.sin(pt), Math.cos(y) * Math.cos(pt)).normalize()
+        } else st.camDir = null
+        st.fit = Math.max(st.fit, 1.5, (v.ms ?? 0) / 1000 * 1.2)
+      }
+      if (v.speed !== undefined) { st.speed = v.speed; rSpd.value = String(v.speed) }
+      if (v.play !== undefined && v.play !== st.play) { st.play = v.play; bPlay.textContent = st.play ? '暫停' : '播放'; bPlay.classList.toggle('on', st.play) }
+      if (v.crisp !== undefined) units.forEach((u) => { u.topCrisp = u.botCrisp = Math.min(1, Math.max(0, v.crisp as number)) })
+      if (v.style) setFlowStyle(v.style)
+      if (v.ui !== undefined) { top.style.display = bot.style.display = v.ui ? '' : 'none' }
       if (v.section !== undefined && v.section !== st.section) setSection(v.section)
       if (v.flow !== undefined && v.flow !== st.flow) { st.flow = v.flow; bFlow.classList.toggle('on', v.flow) }
-      if (v.focus && v.focus !== st.focus) { st.focus = v.focus; st.fit = 1.5 }
+      if (v.focus && v.focus !== st.focus) { st.focus = v.focus; st.fit = Math.max(st.fit, 1.5) }
       if (v.reset) { units.forEach((u) => { u.topCrisp = u.botCrisp = 0 }); fitCamera(true); st.fit = 1.5 }
     },
     dispose() {

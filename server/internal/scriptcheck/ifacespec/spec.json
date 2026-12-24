@@ -270,7 +270,17 @@
       "section",
       "flow",
       "focus",
-      "reset"
+      "reset",
+      "only",
+      "ghost",
+      "cam",
+      "speed",
+      "play",
+      "crisp",
+      "style",
+      "tags",
+      "ui",
+      "ms"
      ]
     }
    },

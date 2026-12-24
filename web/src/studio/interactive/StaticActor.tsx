@@ -299,8 +299,8 @@ export function StaticActor({ handsFree = false, attendPaused = false, frozen = 
   /** 同一格畫面裡可能連演好幾步:下一步要看得到上一步的結果,不能等 React 重畫 */
   const historyRef = useRef(history)
   // 帶著做(學員做過的結果保留,只往前演,GuideLayer):git、DevTools 這類練習面板。env-tabs(網頁版課)的畫面只看播放位置,
-  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-assistant(浮動 AI)、then-now(做法怎麼改變)同 env-tabs
-  const TIMELINE_ACTORS = ['env-tabs', 'ai-assistant', 'then-now']
+  // 往回拖、重播、跳章節才跟得上旁白,走下面的示範時間線;頁面上(播完留在演員上、分章節)仍照 moment.keep。ai-assistant(浮動 AI)、then-now(做法怎麼改變)、air-fryer-3d(氣炸鍋 3D,腳本用 view 帶著旁白操作畫面)同 env-tabs
+  const TIMELINE_ACTORS = ['env-tabs', 'ai-assistant', 'then-now', 'air-fryer-3d']
   // 主角之外 stage.with 載入的演員(例如 AI 助手)也算:有它們的畫面一樣只看播放位置
   const timelineIds = [moment.interact?.cast[0] ?? moment.stage?.focus?.split(':')[0] ?? '', ...(moment.stage?.with ?? [])]
   const guided = !!moment.keep && !timelineIds.some((id) => TIMELINE_ACTORS.includes(script.cast[id]?.actor ?? ''))

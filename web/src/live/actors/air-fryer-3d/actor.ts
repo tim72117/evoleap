@@ -15,8 +15,17 @@ import './actor.css'
 import { DEFAULT_MODEL, loadModel, pickModelUrl } from './model'
 
 export type AirFryerProps = { model?: string }
-export type AirFryerStep = { view: true; arrange?: 'both' | 'flat' | 'star'; explode?: boolean; section?: boolean; flow?: boolean; reset?: boolean; focus?: 'all' | 'fan' | 'basket' | 'plate' | 'drawer' }
-export type AirFryerState = { layout: 'both' | 'flat' | 'star'; explode: boolean; section: boolean; flow: boolean; resets: number; focus: 'all' | 'fan' | 'basket' | 'plate' | 'drawer' }
+type Focus = 'all' | 'fan' | 'basket' | 'plate' | 'drawer'
+type Cam = import('./scene').Cam
+type Style = import('./scene').FlowStyle
+export type AirFryerStep = {
+  view: true; arrange?: 'both' | 'flat' | 'star'; explode?: boolean | number; section?: boolean; flow?: boolean; reset?: boolean; focus?: Focus
+  only?: string[] | null; ghost?: string[]; cam?: Cam | null; speed?: number; play?: boolean; crisp?: number; style?: Style; tags?: string[] | null; ui?: boolean; ms?: number
+}
+export type AirFryerState = {
+  layout: 'both' | 'flat' | 'star'; explode: boolean | number; section: boolean; flow: boolean; resets: number; focus: Focus
+  only: string[] | null; ghost: string[]; cam: Cam | null; speed: number; play: boolean; crisp: number | null; style: Style; tags: string[] | null; ui: boolean; ms: number | null
+}
 
 const urlOf = (props: unknown): string | null => pickModelUrl((props as AirFryerProps | undefined)?.model)
 
@@ -24,7 +33,7 @@ export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, '
   name: 'air-fryer-3d',
   kinds: ['view'],
   duration: () => 0,
-  init: () => ({ layout: 'both', explode: false, section: true, flow: true, resets: 0, focus: 'all' }),
+  init: () => ({ layout: 'star', explode: false, section: true, flow: true, resets: 0, focus: 'all', only: null, ghost: [], cam: null, speed: 1, play: true, crisp: null, style: 'particles', tags: null, ui: true, ms: null }),
   apply: (st, _k, step) => ({
     layout: step.arrange ?? st.layout,
     explode: step.explode ?? st.explode,
@@ -32,6 +41,16 @@ export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, '
     flow: step.flow ?? st.flow,
     resets: st.resets + (step.reset ? 1 : 0),
     focus: step.focus ?? st.focus,
+    only: step.only !== undefined ? step.only : st.only,
+    ghost: step.ghost ?? st.ghost,
+    cam: step.cam !== undefined ? step.cam : st.cam,
+    speed: step.speed ?? st.speed,
+    play: step.play ?? st.play,
+    crisp: step.crisp ?? st.crisp,
+    style: step.style ?? st.style,
+    tags: step.tags !== undefined ? step.tags : st.tags,
+    ui: step.ui ?? st.ui,
+    ms: step.ms ?? null, // 轉場時間只對這一步有效
   }),
   // 腳本的切換不打斷影片
   interrupts: () => false,
@@ -73,15 +92,17 @@ export default defineActor<'view', AirFryerStep, AirFryerProps, AirFryerState, '
     let handle: { dispose(): void; set(v: import('./scene').AirFryerView): void } | null = null
     let want: AirFryerState | null = null
     let applied = ''
+    let lastCrisp: number | null = null // 酥脆度只在腳本改了值時才設,不然每換一步就把演到一半的進度蓋回去
     let doneResets = 0
     const sync = (): void => {
       if (!handle || !want) return
-      const key = JSON.stringify([want.layout, want.explode, want.section, want.flow, want.focus])
+      const key = JSON.stringify([want.layout, want.explode, want.section, want.flow, want.focus, want.only, want.ghost, want.cam, want.speed, want.play, want.crisp, want.style, want.tags, want.ui])
       const reset = want.resets !== doneResets
       if (key === applied && !reset) return
       applied = key
       doneResets = want.resets
-      handle.set({ layout: want.layout, explode: want.explode, section: want.section, flow: want.flow, focus: want.focus, reset })
+      handle.set({ layout: want.layout, explode: want.explode, section: want.section, flow: want.flow, focus: want.focus, only: want.only, ghost: want.ghost, cam: want.cam, speed: want.speed, play: want.play, style: want.style, tags: want.tags, ui: want.ui, ms: want.ms ?? undefined, ...(want.crisp !== null && want.crisp !== lastCrisp ? { crisp: want.crisp } : {}), reset })
+      lastCrisp = want.crisp
     }
     const url = urlOf(props)
     if (!url) say('模型載入失敗', '網址不在允許範圍（只接受同站 .glb 檔名或 GCS shuttle-voice/3d/ 目錄）')
