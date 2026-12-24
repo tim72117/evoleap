@@ -2,6 +2,38 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.110.0] - 2026-12-25
+
+**課前封面（`cover`）、舞台決定浮動工具層級、瀏覽器演員 `fullWidth`、手機相簿演員 `photo-album`、氣炸鍋 3D 新增底盤與氣流表現，以及 profit 課程的 tripace 模擬頁面。** 沒有移除或改名的公開符號，沒有資料庫變更；沒有 `cover` 的腳本與沒寫 `stack` 的腳本行為不變。**行為變更**：包覆演員只轉送 inner 事件、card 模式換頁不再淡入（見下）。
+
+### 新增
+
+- 課前封面：腳本頂層選填 `cover`（`art`、`label`、`title`、`subtitle`、`play`），學員進單課、按下播放前看到一張整塊可按的畫面，按下才開始播放（手機才有聲音）；載入完成前顯示「載入中」。目前只有兒童課播放器接了封面；有續播進度或已播過就不再蓋。邏輯在 `live/cover.ts`、元件在 `live/cover/`；插圖 `kids-tree` 用在 kids/0.2。
+- 腳本檢查器規則 `cover-valid`（structure）：檢查 `cover` 格式與 `art` 是否在內建清單；新增 `cover_arts_sync_test.go`，確認 server 的封面名稱清單與前端 `COVER_ART_NAMES` 同步。
+- 舞台決定浮動工具層級：演員可宣告 `floating`（目前是 `ai-assistant` 的浮動面板），外框 z 由舞台算成「所有基底當下最大 z + 1」，腳本 z 只排浮動工具彼此順序；影片與互動模式一致。刻意要基底蓋住時在該 cast 寫 `"stack": "free"`；檢查器 `cast.stack` 只認 `"free"`，其他值報 `cast-shape` 錯誤。
+- 瀏覽器演員 `fullWidth`：只對 `look: card` 且 `width: desktop`，網頁版面寬度等於視窗實際寬度、不封頂 1280；沒寫維持原狀。
+- 手機相簿演員 `photo-album`：iOS 26 玻璃風格，動作 `scroll`、`pick`、`upload`；詳見其 `INTERFACE.md`。
+- 氣炸鍋 3D：畫面只留一台機身並可切換海星導流／平底盤、新海星底座與漩渦氣流、尾流與亮度調整、氣流表現切換（粒子／流線／兩者／煙霧／熱浪）；`view` 新增 `focus`、`only`、`ghost`、`tags`、`cam`、`speed`、`play`、`crisp`、`style`、`ui`、`ms` 等欄位；剖面預設開（先前兩個 commit 已提交，此版一併發布）。
+- 首頁（課程列表）篩選條件改放網址，重新整理與分享連結會保留；新增首頁封面 kids/0.2（改版）與 profit/1.15-ai。
+- profit 課程的 tripace 模擬頁面：從 `full-course/site` 搬到 `web/src/content/live/profit/site/`（含新增的 kk 系列頁面）；`full-course` 底下已不再使用的 tp 系列頁面同步移除。
+
+### 變更
+
+- 包覆演員（wrapActor）只轉送 inner 事件，不再把自己的事件送進 inner。
+- 瀏覽器演員 card 模式換頁不淡入：舞台時間停住（互動期間、暫停）時整頁不會卡在發白的 0.15。
+- 瀏覽器演員寬度轉場：前後寬度各自算一次再插值，phone／tablet → desktop 不再第一幀就跳到全寬。
+- 氣炸鍋 3D 展示零件（`only` 等）時剖面暫時關閉。
+
+### 修正
+
+- 課前封面載入卡住：腳本與時間軸載好之前以 `progressGate` 擋住按鈕，避免按下後沒反應。
+- 檢查器 `cover` 欄位順序固定，輸出穩定。
+
+### 已知限制
+
+- 封面只有兒童課播放器（`KidsPlayer`）接上，`LivePlayer`、`InteractiveScenePage` 會忽略 `cover`。
+- `photo-album` 與 `fullWidth` 為實驗階段，尚未有已發布課程使用；手機實機排版未逐課驗證。
+
 ## [0.109.1] - 2026-12-24
 
 **修正 0.109.0 的迴歸:互動示範先寫 `yield: true`、後寫 `yield: {fade: true}` 時,整個互動演員載入失敗(「layout.yield 不認得「on」」)。** 沒有不相容變更、沒有資料庫變更;0.109.0 尚未部署到正式站。

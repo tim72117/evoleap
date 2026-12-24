@@ -309,6 +309,7 @@ export default defineActor({
 
 - **位置** `place`：`window`（預設）、`full`、`left`、`right`、`center`，或 `{ x, y, w, h }`（1920×1080 的 px 或百分比，`h` 可省略）。
 - **演員的動作**交給演員表中會這個動作的演員；演員表裡有多個演員都會時（例如兩個 `claude-desktop`），必須加 `"on": "代號"`，否則載入時報錯。
+- **浮動工具的層級(stack)**：浮動工具類演員(`Actor.floating`,目前是 `ai-assistant` 的浮動面板)的外框 z 由舞台算:所有基底類(其他演員與它們的層)當下最大 z + 1 起算,腳本寫的 z 只決定浮動工具彼此的順序(同 z 依 cast 順序),所以基底 z 寫 0 或 30 都不用為了「AI 要在上面」去算。影片與互動模式(data-static)一致,互動期間不會被 focus 抬高的基底蓋住。仍在 `.st-cast` 之內,低於 bar/fx/over。刻意要基底蓋住 AI 時,在那位的 cast 寫 `"stack": "free"`(照 layout.place 的 z 字面意義;`stack` 只認 `"free"`,寫成別的值腳本檢查器會報 cast-shape 錯誤)。實作 `stageLayout.stackFloats`、`stage.ts renderPlacements`。
 - **舞台的動作**：`card`、`callout`、`show`、`hide`、`move`（移到新位置；`{ "move": "finder", "to": "center" }`，或一次移動好幾位演員 `{ "move": { "web": "left", "tree": "right" } }`，同一段時間一起滑過去，例如疊在一起再往兩旁分開）、`checkpoint`、`wait`、`parts`（切換區塊顯示）、`layout`（版面狀態；`{ "layout": { "place": { "ws:player": { "slot": "base", "z": 10 } } } }` 把演員裡可排位的一層〔容器標 `data-layer`〕放到版位或矩形、指定前後順序 z 與顯示，基底也是一層，見 FLAT-STAGE-DESIGN.md「排位」；`{ "layout": { "rail": false } }` 關閉版位 rail〔右側工具列〕並不再保留位置,`true` 還原;`{ "layout": { "inset": { "bottom": 160 }, "ms": 600 } }` 把基底往內縮讓出空間〔px,四邊各自、逐邊沿用,ms 為過渡〕;版位 `full` = 整個播放頁矩形,見 FLAT-STAGE-DESIGN.md 7.2;舞台配置版位,見 `FLAT-STAGE-DESIGN.md` 第 7 節與 `stageLayout.ts`;依時間算狀態、可回溯;互動期間一律開；右側浮動工具列由舞台畫〔cast.<代號>.tool 宣告按鈕,寫物件=一顆、清單=多顆(每顆 label/icon/pane/when/show/panelShow),`false` 關掉預設;面板同時只開一個、窄畫面 AI 面板自動滑開,見 FLAT-STAGE-DESIGN.md 7.9;`{ "layout": { "yield": true } }` 浮動工具退避(有開始有結束:`true` 開始、`false` 結束,所屬 checkpoint 場景結束時自動結束;退避中 `{ "yield": { "fade": true|false } }` 開關淡化,不結束退避;手機面板左緣移到基底寬度一半、平板右移 7%、桌機不動,淡化才半透明〔0.70/0.85/0.90〕;退避中面板自己有「演出」(對話型與成果呈現)時自動復原,分三級:被動更新(逐字稿、通知、分頁切換、帶代號的 aiOpen)不算、`aiSend` 只退出淡化(位移維持)、其餘完整復原;seek 一致,見 FLAT-STAGE-DESIGN.md「浮動工具退避」與 `stageYield.ts`);`{ "layout": { "toolbar": false } }` 先藏起來位置照留,`true` 顯示,`"used"` 用過才出現;演員停靠(base/dock/rail/overlay/full 版位)時他的按鈕自動轉綠色並標「停靠中」,浮動(矩形、panel、沒排位)維持原樣,舞台依目前排位自動算、腳本不用寫,見 7.7〕,是 rail 版位,會跟著淡出,見 FLAT-STAGE-DESIGN.md 7.7）、`spotlight`（舞台層級聚光:`{ "spotlight": "演員代號:目標" }` 開、`null` 收起,持續到下一個 spotlight 步驟;可標任何演員的目標,時間軸算狀態可回溯;與一次性的 `callout` 不同）。
 - **每一步都能加**：`narration`、`chapter`、`lessonStep`、`ms`、`pause`、`focus`、`selectable`。
 - **選取文字**：舞台上的文字預設不能用滑鼠選取。某一步寫 `"selectable": true` 後，從那一步開始可以選取，直到另一步寫 `"selectable": false`；播放中由外殼的手勢層接收點擊，暫停時才選得到。
@@ -863,6 +864,18 @@ packs/<name>/
 ```
 
 `say` 是對話泡泡,`line` 是旁白。載入腳本時(`scripts.ts` 的 `loadScript`,`teacher.ts` 的 `withTeacher`)展開成:老師登場 → 共用的招呼「嗨，我是 Lena。」(一對一的口吻,不說「大家好」)→ `line` → 退場,放在所有步驟前面;演員表不能再用 `teacher` 這個代號。老師的名字、造型、位置與招呼語都在 `teacher.json`,`scripts/voice.mjs`、`scripts/mix.mjs` 讀同一份;共用的招呼語在同一個資料夾只產生一次音檔,其他腳本直接沿用。演員表裡多了一位 person,原本沒寫 `on` 的 `say`(例如 Claude 的回覆)要加 `"on"`。
+
+## 課前封面
+
+腳本頂層選填 `cover`:學員進入單課、按下播放前看到的一張畫面,整塊可按,按下去拿掉封面並開始播放(播放在按下的當下呼叫,手機才有聲音);腳本與時間軸載好之前顯示「載入中」、不能按。沒有 `cover` 的腳本行為完全不變。
+
+```json
+"cover": { "art": "kids-tree", "label": "第 0.2 課", "title": "網頁是一棵樹", "subtitle": "一句話說明", "play": "開始" }
+```
+
+`art` 必填,是內建插圖代號(`cover/CoverArt.tsx` 的 `COVER_ART`,只用圖形不放字;目前只有 `kids-tree`);`label`(課號標籤)、`title`(沒寫用課名)、`subtitle`、`play`(按鈕文字,沒寫用播放器的「播放」)選填。新增插圖要同步 `cover.ts` 的 `COVER_ART_NAMES` 與 server 檢查器 `rule_structure.go` 的 `coverArts`。
+
+目前只有兒童課播放器(`kids/KidsPlayer.tsx` 的全頁浮動版 `layout="page" floating`)接了封面,其他播放器(`LivePlayer`、`InteractiveScenePage`)會忽略 `cover`。只在「還在開頭」時蓋:會員有續播進度(播放位置 ≥ 1 秒)、或已經開始播過,就不再蓋封面;按過一次後同一次造訪不再出現(含暫停、拖回開頭)。邏輯在 `cover.ts`(`parseCover`、`coverShouldShow`,有單元測試)。腳本檢查器規則 `cover-valid`(structure)檢查格式。
 
 ## 調度(試做)
 
