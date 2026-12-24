@@ -1,0 +1,34 @@
+/* 封面 profit/1.15-ai「旅行照片，AI 幫你寫成遊記」專屬樣式,改這裡不會影響其他封面 */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.phone { fill: #1b2236; stroke: #8da0d6; stroke-width: 1.4; }
+.screen { fill: #0f1424; }
+.notch { fill: #3a456b; }
+.flow { fill: none; stroke: #ffd36b; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.editor { fill: #231a17; stroke: #b9a89a; stroke-width: 1.2; }
+.bar { fill: #3a2c26; }
+.dot { fill: #8d6b58; }
+.hero { fill: #c98b5b; }
+.sun { fill: #ffd9a0; }
+.hill { fill: #7a4b3c; }
+.titleLine { fill: #f3e6d6; }
+.textLine { fill: #8d786a; }
+.chip { fill: #e8553d; }
+.chipText { fill: #fff; font-size: 5.4px; font-weight: 800; }
+
+.spark { fill: #ffd36b; }
+.glow { fill: #ffd36b; opacity: 0.18; }
+
+.coinGlow { fill: #ffb26b; opacity: 0.18; }
+.coin { fill: #f5b73a; stroke: #ffe39a; stroke-width: 0.6; }
+.coinRim { fill: none; stroke: #b9791a; stroke-width: 0.8; }
+.coinText { fill: #8a5410; font-size: 8px; font-weight: 800; }
+.plus { fill: #2f9d7a; stroke: #d8f5e6; stroke-width: 0.5; }
+.plusText { fill: #f2fff8; font-size: 4.2px; font-weight: 800; }

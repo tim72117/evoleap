@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useCourseList, type CourseListItem } from '../content/courseList'
 import { useCourseMapStates, type CourseArtKind } from '../content/courseMap'
@@ -202,8 +202,37 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
   })
   // 從課程返回首頁時還原篩選條件與捲動位置(listReturn.ts)
   const [saved] = useState(readListReturn)
-  const [topic, setTopic] = useState(saved?.topic ?? '')
-  const [tag, setTag] = useState(saved?.tag ?? '')
+  // 選到的主題與標籤放在網址(?topic=&tag=):重新整理不會掉、可以分享、上一頁會回到上一個篩選
+  const seeded = useRef(false)
+  const [params, setParams] = useSearchParams()
+  const hasFilter = params.has('topic') || params.has('tag')
+  const fromSaved = !seeded.current && !hasFilter ? saved : null
+  const topicParam = params.get('topic') ?? fromSaved?.topic ?? ''
+  const tag = params.get('tag') ?? fromSaved?.tag ?? ''
+  const setFilter = (next: { topic?: string; tag?: string }) =>
+    setParams((prev) => {
+      const q = new URLSearchParams(prev)
+      for (const [k, v] of Object.entries(next)) {
+        if (v) q.set(k, v)
+        else q.delete(k)
+      }
+      return q
+    }, { preventScrollReset: true })
+  const setTopic = (id: string) => setFilter({ topic: id, tag: '' })
+  const setTag = (v: string) => setFilter({ tag: v })
+  // 從課程返回(網址沒帶篩選)時,把存下的篩選寫回網址一次,之後都只看網址
+  useEffect(() => {
+    if (seeded.current) return
+    seeded.current = true
+    if (saved && !hasFilter && (saved.topic || saved.tag)) {
+      setParams((prev) => {
+        const q = new URLSearchParams(prev)
+        if (saved.topic) q.set('topic', saved.topic)
+        if (saved.tag) q.set('tag', saved.tag)
+        return q
+      }, { replace: true, preventScrollReset: true })
+    }
+  }, [])
   const restored = useRef(false)
   useLayoutEffect(() => {
     if (!saved || !visible || restored.current) return
@@ -242,6 +271,8 @@ function LessonGrid({ courses }: { courses: CourseListItem[] }) {
   if (cards.length === 0) return <LessonListStatus state="empty" />
   // 課程主題(側欄):照課程清單列,不看卡片到了沒(還在讀的課之後補上,側欄不會消失再出現)
   const topics = sidebarTopics(courses, skipped, UNASSIGNED)
+  // 網址帶了不存在的主題:當成全部
+  const topic = topics.some(([id]) => id === topicParam) ? topicParam : ''
   const inTopic = topic ? cards.filter((c) => c.topicId === topic) : cards
   const tags = hotTags(inTopic)
   const activeTag = tags.some((x) => x.tag === tag) ? tag : ''
