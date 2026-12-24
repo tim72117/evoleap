@@ -18,6 +18,7 @@
   "claude-desktop",
   "claude-mobile",
   "desk",
+  "device",
   "devtools",
   "doctor-reel",
   "editor",
@@ -34,6 +35,9 @@
   "file-ai",
   "finder",
   "fx",
+  "ipad",
+  "ipad-screen",
+  "iphone-screen",
   "kid-day-scene",
   "kid-hub",
   "kid-life",
@@ -62,8 +66,10 @@
   "object-3d",
   "person",
   "phone-frame",
+  "photo-album",
   "pickai-reel",
   "picture-card",
+  "player",
   "print3d-design",
   "print3d-layers",
   "print3d-nametag",
@@ -97,6 +103,16 @@
   "device": "props",
   "ipad": "props",
   "phone-frame": "props"
+ },
+ "propEnums": {
+  "device": {
+   "device": [
+    "auto",
+    "mac",
+    "ipad",
+    "iphone"
+   ]
+  }
  },
  "common": [
   "narration",

@@ -51,7 +51,7 @@ node web/scripts/gen-interface-spec.mjs --check   # 只比對
 
 | 規則 | 等級 | 內容(路徑用 JSON 指標,如 `/steps[3]/browser/site`;疑似打錯字的 Fix 附「你是不是要寫 X」) |
 |---|---|---|
-| `unknown-actor` | error | cast 的 actor 不是已登記的演員 |
+| `unknown-actor` | error | cast 的 actor 不是已登記的演員(含 device、ipad、phone-frame、player 包覆的演員名稱) |
 | `removed-actor` | error | 用了已移除(ai-float)或已併入 browser(devtools)的演員,附取代寫法;props 內的 actor 也查 |
 | `unknown-prop` | error | cast.props 的鍵不在規範內(`propsOpen` 不查);browser 的 `region` 不合法 |
 | `unknown-action` / `ambiguous-action` | error | 步驟的動作沒有任何 cast 演員會 / 好幾位都會卻沒寫 `on` |

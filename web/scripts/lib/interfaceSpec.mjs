@@ -21,6 +21,8 @@ export const STAGE_FIELDS = { card: ['eyebrow', 'sub', 'fx'], callout: ['text'],
 export const LAYOUT_KEYS = ['rail', 'toolbar', 'inset', 'ms', 'place', 'beside', 'yield']
 // 包覆演員:device、ipad、phone-frame 包覆 props.actor,player 的基底是 props.base
 export const WRAPPERS = { player: 'base', device: 'props', ipad: 'props', 'phone-frame': 'props' }
+// 有固定選項的 props(演員 → 欄位 → 可用值;值要與 actor 程式的常數一致):檢查器報不合法的值
+export const PROP_ENUMS = { device: { device: ['auto', 'mac', 'ipad', 'iphone'] } }
 
 const SPEC_RE = /```interface-spec\n([\s\S]*?)\n```/
 
@@ -52,8 +54,12 @@ export function loadActorNames(srcDir = SRC_DIR) {
       else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')) {
         const t = fs.readFileSync(p, 'utf8')
         if (!t.includes('defineActor')) continue
+        // name 可直接寫字串,或寫常數(name: WHO,上面有 const WHO = 'xxx')
         const m = t.match(/^ {2}name: '([a-z0-9-]+)'/m)
-        if (m) names.add(m[1])
+        if (m) { names.add(m[1]); continue }
+        const v = t.match(/^ {2}name: ([A-Za-z_]\w*),/m)
+        const c = v && t.match(new RegExp(`^const ${v[1]} = '([a-z0-9-]+)'`, 'm'))
+        if (c) names.add(c[1])
       }
     }
   }

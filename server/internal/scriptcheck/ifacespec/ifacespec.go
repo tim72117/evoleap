@@ -34,16 +34,17 @@ type Spec struct {
 
 // Data 是整份內嵌規範。
 type Data struct {
-	KnownActors       []string            `json:"knownActors"`
-	RemovedActors     map[string]string   `json:"removedActors"`
-	BrowserRegions    map[string]string   `json:"browserRegions"`
-	MergedIntoBrowser map[string]string   `json:"mergedIntoBrowser"`
-	Wrappers          map[string]string   `json:"wrappers"`
-	Common            []string            `json:"common"`
-	Stage             []string            `json:"stage"`
-	StageFields       map[string][]string `json:"stageFields"`
-	LayoutKeys        []string            `json:"layoutKeys"`
-	Specs             map[string]*Spec    `json:"specs"`
+	KnownActors       []string                       `json:"knownActors"`
+	RemovedActors     map[string]string              `json:"removedActors"`
+	BrowserRegions    map[string]string              `json:"browserRegions"`
+	MergedIntoBrowser map[string]string              `json:"mergedIntoBrowser"`
+	Wrappers          map[string]string              `json:"wrappers"`
+	PropEnums         map[string]map[string][]string `json:"propEnums"`
+	Common            []string                       `json:"common"`
+	Stage             []string                       `json:"stage"`
+	StageFields       map[string][]string            `json:"stageFields"`
+	LayoutKeys        []string                       `json:"layoutKeys"`
+	Specs             map[string]*Spec               `json:"specs"`
 }
 
 var (

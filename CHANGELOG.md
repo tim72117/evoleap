@@ -2,6 +2,15 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.110.1] - 2026-12-25
+
+**腳本檢查器認得 `device`、`photo-album` 等用常數命名的演員。** 沒有移除或改名的公開符號；之前這些演員在檢查器被誤報 `unknown-actor`，擋住含手機外框的課程（如 profit/1.15-ai）發布。
+
+### 修正
+
+- 規格產生腳本（`gen-interface-spec.mjs`）的演員名稱掃描除了 `name: '字串'`，也認 `name: 常數`；`knownActors` 補上 `device`、`photo-album`、`ipad`、`ipad-screen`、`iphone-screen`、`player`。
+- 檢查器新增：包覆演員（`device`、`ipad`、`phone-frame`、`player`）裡被包的演員不存在報 `unknown-actor`（路徑如 `/cast/ph/props/actor`）；`device` 的值只能是 `auto`、`mac`、`ipad`、`iphone`，其他報 `unknown-prop`（選項清單 `PROP_ENUMS` 輸出到 `spec.json` 的 `propEnums`，需與前端 `DEVICE_MODES` 手動保持一致）。
+
 ## [0.110.0] - 2026-12-25
 
 **課前封面（`cover`）、舞台決定浮動工具層級、瀏覽器演員 `fullWidth`、手機相簿演員 `photo-album`、氣炸鍋 3D 新增底盤與氣流表現，以及 profit 課程的 tripace 模擬頁面。** 沒有移除或改名的公開符號，沒有資料庫變更；沒有 `cover` 的腳本與沒寫 `stack` 的腳本行為不變。**行為變更**：包覆演員只轉送 inner 事件、card 模式換頁不再淡入（見下）。

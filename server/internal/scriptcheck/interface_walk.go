@@ -144,8 +144,52 @@ func (w *walker) loadCast() {
 		w.removedInside(c["props"], p+"/props")
 		if it.spec != nil {
 			w.checkProps(it, p)
+			w.checkEnums(it, p)
+			w.checkWrappedName(it.actor, it.props, p)
 		}
 	}
+}
+
+// checkEnums:有固定選項的 props(例如 device 的 device)值不在選項內就報。
+func (w *walker) checkEnums(it *castItem, p string) {
+	for _, k := range sortedKeys(w.d.PropEnums[it.actor]) {
+		v, has := it.props[k]
+		if !has {
+			continue
+		}
+		opts := w.d.PropEnums[it.actor][k]
+		if s, ok := v.(string); !ok || !slices.Contains(opts, s) {
+			w.add("unknown-prop", p+"/props/"+k, fmt.Sprintf("%s 的 %s 只能是 %s(目前是 %v)", it.actor, k, strings.Join(opts, "、"), v), "")
+		}
+	}
+}
+
+// checkWrappedName:包覆演員(device、ipad、phone-frame、player)裡被包的演員名稱要存在(已移除的由 removedInside 報)。
+func (w *walker) checkWrappedName(actor string, props map[string]any, p string) {
+	where, ok := w.d.Wrappers[actor]
+	if !ok {
+		return
+	}
+	path, m := p+"/props", props
+	if where != "props" {
+		path += "/" + where
+		m = mapOf(props[where])
+	}
+	name, _ := m["actor"].(string)
+	if name == "" {
+		return
+	}
+	if _, bad := w.d.RemovedActors[name]; bad {
+		return
+	}
+	if _, merged := w.d.MergedIntoBrowser[name]; merged {
+		return
+	}
+	if !slices.Contains(w.d.KnownActors, name) {
+		w.add("unknown-actor", path+"/actor", fmt.Sprintf("沒有演員「%s」", name), "演員清單見 web/src/live/actors/ 的資料夾名稱")
+		return
+	}
+	w.checkWrappedName(name, mapOf(m["props"]), path)
 }
 
 // removedInside:已移除的演員寫在 props 裡(例如包覆演員的 actor)也要報。
