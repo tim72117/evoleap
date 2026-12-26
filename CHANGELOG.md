@@ -2,6 +2,14 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.110.3] - 2026-12-26
+
+**首頁課程清單新增 claude-code/12-ai 的專屬卡片封面。** 沒有移除或改名的公開符號，沒有資料庫變更；只新增兩個封面檔，由 `covers/index.ts` 的 `import.meta.glob` 自動註冊，其他課的封面不受影響。
+
+### 新增
+
+- `web/src/courses/covers/claude-code/12-ai.tsx` 與 `12-ai.module.css`：主標「想讓 AI 直接整理 Notion？」、副標「用 Claude Code 跨資料庫整理、寫週報」、標籤 Notion／MCP／Claude Code，插圖為 AI 對話泡泡加小型任務資料庫表格；桌機格狀與手機直列兩種版面。文案依「問題？做法」的 SEO 寫法。
+
 ## [0.110.2] - 2026-12-26
 
 **claude-code/12-ai 課程改為連接 Notion 雲端 MCP 所需的 6 個示意網頁。** 沒有移除或改名的公開符號，沒有程式碼與資料庫變更；只新增網頁資料夾，不影響既有課程。課程腳本存在正式站草稿，不在版本庫，且尚未發布。
