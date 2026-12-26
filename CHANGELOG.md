@@ -2,6 +2,22 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.111.0] - 2026-12-27
+
+**新增 make-course/1 的三個示意頁、專屬封面與網頁內小演出機制（evo.miniShow／evo.mark）。** 沒有移除或改名的公開符號，沒有資料庫變更；browser 演員的 script.js 只是多收一個 `evo` 參數，舊素材不受影響。
+
+### 新增
+
+- `web/src/live/actors/browser/miniShow.ts`：`evo.miniShow` 小演出機制，在示範網頁裡用真的演員（bobo）渲染一小段，按播放才演；三個步驟逐字取自真實腳本 bobo-bath。
+- browser 演員 script.js 的第二個參數 `evo`：`evo.mark`／`evo.unmark` 互動提示（沿用 `mark.ts` 的圈選閃動，尊重減少動態偏好）、`evo.miniShow`。
+- 三個示意頁 `mk-script`、`mk-editor`、`mk-enter`（`content/live/guide/site/`）：依真實登入頁、會員空間、影片編輯器畫面還原。
+- `web/src/courses/covers/make-course/1.tsx` 與 `1.module.css`：專屬卡片封面，標題「使用 evoleap 製作自己的動畫」、副標「用 AI」。
+
+### 修正
+
+- `actor.ts`：換頁（`load`）與離開頁面時清掉小演出與圈選計時器；`destroy` 改為無條件提供（`stageCues.test.ts` 的預期同步更新）。
+- `actors/browser/INTERFACE.md`：補上 script.js 的 `evo` 參數說明。
+
 ## [0.110.3] - 2026-12-26
 
 **首頁課程清單新增 claude-code/12-ai 的專屬卡片封面。** 沒有移除或改名的公開符號，沒有資料庫變更；只新增兩個封面檔，由 `covers/index.ts` 的 `import.meta.glob` 自動註冊，其他課的封面不受影響。
