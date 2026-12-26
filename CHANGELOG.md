@@ -2,6 +2,14 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.110.2] - 2026-12-26
+
+**claude-code/12-ai 課程改為連接 Notion 雲端 MCP 所需的 6 個示意網頁。** 沒有移除或改名的公開符號，沒有程式碼與資料庫變更；只新增網頁資料夾，不影響既有課程。課程腳本存在正式站草稿，不在版本庫，且尚未發布。
+
+### 新增
+
+- `web/src/content/live/claude-code/site/` 新增 Notion 擬真示意頁：`cc-mcp-notion-auth`（授權）、`cc-mcp-notion-db`（任務資料庫讀寫）、`cc-mcp-notion-tasks`、`cc-mcp-notion-meetings`、`cc-mcp-notion-issues`、`cc-mcp-notion-report`（複雜示範：跨表整理出週報）。只用示意資料與 demo-user，網頁只用 max-width 斷點、無動畫。
+
 ## [0.110.1] - 2026-12-25
 
 **腳本檢查器認得 `device`、`photo-album` 等用常數命名的演員。** 沒有移除或改名的公開符號；之前這些演員在檢查器被誤報 `unknown-actor`，擋住含手機外框的課程（如 profit/1.15-ai）發布。
