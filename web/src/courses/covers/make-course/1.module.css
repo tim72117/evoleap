@@ -1,0 +1,73 @@
+/* 封面 make-course/1「使用 evoleap 製作自己的動畫」專屬樣式,改這裡不會影響其他封面 */
+.cover {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: radial-gradient(70% 90% at 100% 0%, #4a3b7d, transparent 70%), #1c1a33;
+  color: #f7f5ff;
+}
+
+.scene {
+  position: absolute;
+  top: 1.6cqw;
+  left: 0;
+  width: 100%;
+  height: auto;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  font-weight: 700;
+}
+
+.body {
+  position: absolute;
+  inset: auto 5cqw 4cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+}
+
+.title {
+  margin: 0;
+  font-size: 6.4cqw;
+  font-weight: 900;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.title em { color: #ffd36b; font-style: normal; }
+
+.sub {
+  margin: 0;
+  color: #d5d0ee;
+  font-size: 4.3cqw;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.win { fill: #f4f2fb; }
+.dot { fill: #c3bdda; }
+.sky { fill: #bfe6f7; }
+.sun { fill: #ffd45e; }
+.grass { fill: #9bcf6c; }
+.bubble { fill: #fff; }
+.bubbleText { fill: #2b1d14; font-size: 5.2px; }
+.ai { fill: #2a2456; }
+.aiSpark { fill: #ffd36b; }
+.aiText { fill: #fff; font-size: 5.2px; font-weight: 800; }
+.card { fill: rgb(255 255 255 / 12%); stroke: rgb(255 255 255 / 28%); stroke-width: 0.5; }
+.cardText { fill: #f7f5ff; font-size: 5.2px; }
+.line { stroke: rgb(255 255 255 / 40%); stroke-width: 1; stroke-linecap: round; }
+.voice { fill: #ffd36b; }
+.actor { fill: #f08a6b; }
+.action { fill: #6fd0c0; }
+.play { fill: #f7f5ff; }
+.head { stroke: #fff; stroke-width: 1; stroke-linecap: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .head { animation: scrub 6s linear infinite; }
+  .bob { animation: bob 2.4s ease-in-out infinite; }
+}
+@keyframes scrub { from { transform: translateX(-40px); } to { transform: translateX(84px); } }
+@keyframes bob { 50% { transform: translateY(-8px); } }

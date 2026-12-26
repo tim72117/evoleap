@@ -39,8 +39,8 @@ const mount = (props: object) => {
 }
 
 describe('browser props.stageCues', () => {
-  it('沒寫:沒有 hear、signals、destroy,和原本一樣(env-tabs 裡的網頁分頁也走這條)', () => {
-    expect(Object.keys(mount(script)).sort()).toEqual(['render', 'signal', 'target'])
+  it('沒寫:沒有 hear、signals,destroy 無條件有(env-tabs 裡的網頁分頁也走這條)', () => {
+    expect(Object.keys(mount(script)).sort()).toEqual(['destroy', 'render', 'signal', 'target'])
     expect(actor.init!(script as never)).toEqual({ site: 'news-uber-dr', width: 'desktop', scroll: 'top', clicks: [], loads: 0 })
   })
   it('寫了才有;不是布林在載入時丟錯', () => {

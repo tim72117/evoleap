@@ -53,6 +53,9 @@ import { chromeHtml, mountShell, type Shell, type ShellSpec } from './shell'
 import { createProbeLayer, probeAt, type Probe, type ProbeRun } from '../../probe'
 import './actor.css'
 import { webSize } from '../../webSize'
+import markCss from '../../mark.css?inline'
+import { clearMark, setMark } from '../../mark'
+import { mountMiniShow, type MiniShow, type MiniShowOpts } from './miniShow'
 import { browserLoader, loadRemoteSites } from './siteModules'
 import { isForwarded, markHandled, markLive, takeOver, watchSurface } from '../../liveSurface'
 
@@ -623,11 +626,23 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
     new MutationObserver(syncChrome).observe(body, { subtree: true, childList: true, attributes: true })
 
     // 目前頁面上載入的是哪個版本、第幾次載入、已經重播了幾次點擊
+    const shows: MiniShow[] = []
+    const markRafs = new Map<HTMLElement, number>()
+    const unmarkEl = (el: HTMLElement): void => {
+      const id = markRafs.get(el)
+      if (id) clearInterval(id)
+      markRafs.delete(el)
+      clearMark(el)
+    }
     const page = { site: '', loads: -1, applied: 0, typing: false }
     /** 腳本上一格要網頁停在哪 */
     let scriptY = NaN
     function load(id: string, loads: number): void {
       const p = prepare(id)
+      // 上一頁的示意演出與圈選閃動先清(下一頁沒有 script.js 也要清)
+      for (const m of shows) m.destroy()
+      shows.length = 0
+      for (const el of [...markRafs.keys()]) unmarkEl(el)
       body.innerHTML = p.body
       doc.scrollTop = 0
       delete doc.dataset.revealed
@@ -639,7 +654,39 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
         // script.js 以 Shadow DOM 當作 document 執行(getElementById、querySelector 都有;createElement 這類建立節點的方法借用真的 document),
         // 事件監聽留在這份新建的元素上
         try {
-          new Function('document', p.js)(pageDoc)
+          new Function('document', 'evo', p.js)(pageDoc, {
+            // 互動提示:沿用舞台的圈選(mark.ts,琥珀色閃動);圈選樣式放進網頁自己的 Shadow DOM,尊重 prefers-reduced-motion
+            mark: (el: HTMLElement) => {
+              const r = el.getRootNode() as ShadowRoot | Document
+              if (r instanceof ShadowRoot && !r.querySelector('style[data-guide-mark-css]')) {
+                const st = document.createElement('style')
+                st.setAttribute('data-guide-mark-css', '')
+                st.textContent = markCss
+                r.appendChild(st)
+              }
+              // 網頁裡一律凍結 CSS 動畫(FREEZE),閃動改由這裡逐格設定濃淡(setMark 的 alpha 模式);減少動態偏好時固定濃淡
+              unmarkEl(el)
+              setMark(el, 0.22)
+              if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+              // 濃淡取到 0.01;沒變就不寫屬性(避免每 50ms 都觸發 MutationObserver)
+              let lastA = 0.22
+              markRafs.set(
+                el,
+                window.setInterval(() => {
+                  const a = Math.round((0.06 + 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 223))) * 100) / 100
+                  if (a === lastA) return
+                  lastA = a
+                  setMark(el, a)
+                }, 50),
+              )
+            },
+            unmark: (el: HTMLElement) => unmarkEl(el),
+            miniShow: (host: HTMLElement, o?: MiniShowOpts) => {
+              const m = mountMiniShow(host, o)
+              shows.push(m)
+              return m
+            },
+          })
         } catch (e) {
           console.warn(`browser:版本「${id}」的 script.js 執行失敗`, e)
         }
@@ -675,12 +722,15 @@ const actor = defineActor<BrowserKind, BrowserStep, BrowserProps, BrowserState, 
             hear(from: string, signals: Record<string, unknown>): void {
               if (!follow?.hear(signals)) cues?.hear(from, signals)
             },
-            destroy(): void {
-              follow?.destroy()
-              cues?.destroy()
-            },
           }
         : {}),
+      destroy(): void {
+        follow?.destroy()
+        cues?.destroy()
+        for (const m of shows) m.destroy()
+        shows.length = 0
+        for (const el of [...markRafs.keys()]) unmarkEl(el)
+      },
       /** 演員身上別處發生了事(例如另一個分頁做完了):點頁面裡 data-bw-signal="名稱" 的元素,由頁面的程式接手 */
       signal: (name: string): void => shadow.querySelector<HTMLElement>(`[data-bw-signal="${CSS.escape(name)}"]`)?.click(),
       render(frameData, ms) {

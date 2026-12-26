@@ -135,7 +135,7 @@ README 把 `card` 定為標準呈現(之後的新課一律用);獨立使用的�
 ## 6. 狀態與 init/apply
 
 - state:`{ site, width, scroll, clicks[], loads }`(`actor.ts:236-244`)。`clicks` 是自上次載入後做過的 click/fill(選擇器字串或 fill 物件),render 時**依序重播**到頁面上;倒轉或頁面載入次數改變就整頁重新載入再重播(`actor.ts:615-642`)。所以畫面是時間的純函式,但**前提是網頁自己的 script.js 也是決定性的**(見第 8 節)。
-- 網頁一律放在 Shadow DOM 裡;`script.js` 以 Shadow DOM 當作它的 `document` 執行,執行失敗只 `console.warn`(`actor.ts:525-533`)。動畫、過場、平滑捲動都被強制關掉(`FREEZE`,`actor.ts:219`)。
+- 網頁一律放在 Shadow DOM 裡;`script.js` 以 Shadow DOM 當作它的 `document` 執行,另有第二個參數 `evo`(`evo.mark(el)`／`evo.unmark(el)` 互動提示圈選、`evo.miniShow(容器, 選項)` 在網頁內演一小段真的演員,見 `miniShow.ts`;換頁與演員銷毀時自動清掉),執行失敗只 `console.warn`(`actor.ts:525-533`)。動畫、過場、平滑捲動都被強制關掉(`FREEZE`,`actor.ts:219`)。
 - `card` 模式學員接手(`frame.dataset.held`)時 render 不蓋掉他的畫面,放開後重新載入回到講解畫面(`actor.ts:610-613`)。
 - 暫態:`page`(目前載入的版本、已重播點擊數)、`scriptY`、`outside` 框外兩塊、`proxies`(`actor.ts:468-515`),不在 state。
 
