@@ -22,7 +22,7 @@ func testDist() fstest.MapFS {
 		"index.html":                          file(`<title>home</title>`),
 		"courses/software/index.html":         file(`<title>software</title>`),
 		"en/courses/index.html":               file(`<title>en courses</title>`),
-		"studio/index.html":                   file(`<title>studio</title><meta name="robots" content="noindex, nofollow" data-seo>`),
+		"base/index.html":                     file(`<title>studio</title><meta name="robots" content="noindex, nofollow" data-seo>`),
 		"404.html":                            file(`<title>not found</title><meta name="robots" content="noindex, nofollow" data-seo>`),
 		"assets/index-abc123.js":              file(`console.log(1)`),
 		"assets/internal/StudioApp-abc123.js": file(`console.log("secret")`),
@@ -55,7 +55,7 @@ func TestStaticHandler(t *testing.T) {
 	}{
 		{path: "/", status: 200, body: "<title>home</title>", cache: "no-cache"},
 		{path: "/courses/software", status: 200, body: "<title>software</title>", cache: "no-cache"},
-		{path: "/studio", status: 301, location: "/studio/docs", cache: "private, max-age=86400"},
+		{path: "/base", status: 301, location: "/base/docs", cache: "private, max-age=86400"},
 		{path: "/redirects.json", status: 404},
 		// 結尾斜線、實際檔名 → 導向頁面網址(不會出現 FileServer 的目錄斜線導向)
 		{path: "/courses/software/", status: 301, location: "/courses/software"},
@@ -135,12 +135,12 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 
 	guest := as(api.AccessGuest)
 	for path, want := range map[string]string{
-		"/studio":                           "/login?next=%2Fstudio",
-		"/studio/":                          "/login?next=%2Fstudio%2F",
+		"/base":                           "/login?next=%2Fbase",
+		"/base/":                          "/login?next=%2Fbase%2F",
 		"/docs/live":                        "/login?next=%2Fdocs%2Flive",
 		"/record?x=1&y=2":                   "/login?next=%2Frecord%3Fx%3D1%26y%3D2",
 		"/materials/cover-designer?x=1&y=2": "/login?next=%2Fmaterials%2Fcover-designer%3Fx%3D1%26y%3D2",
-		"/studio/no-such-page":              "/login?next=%2Fstudio%2Fno-such-page",
+		"/base/no-such-page":              "/login?next=%2Fbase%2Fno-such-page",
 	} {
 		rec := get(guest, http.MethodGet, path, nil)
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
@@ -152,7 +152,7 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 	}
 
 	for name, h := range map[string]http.Handler{"guest": guest, "denied": as(api.AccessDenied)} {
-		for _, path := range []string{chunk, "/assets/./internal/StudioApp-abc123.js", "/assets/x/../internal/StudioApp-abc123.js", "/studio/index.html", "/materials/cover.png"} {
+		for _, path := range []string{chunk, "/assets/./internal/StudioApp-abc123.js", "/assets/x/../internal/StudioApp-abc123.js", "/base/index.html", "/materials/cover.png"} {
 			rec := get(h, http.MethodGet, path, nil)
 			if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "secret") {
 				t.Errorf("%s %s: status = %d, body = %q, want 404", name, path, rec.Code, rec.Body.String())
@@ -161,7 +161,7 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 	}
 
 	denied := as(api.AccessDenied)
-	for _, path := range []string{"/studio", "/docs/live", "/studio/no-such-page"} {
+	for _, path := range []string{"/base", "/docs/live", "/base/no-such-page"} {
 		rec := get(denied, http.MethodGet, path, nil)
 		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "<title>not found</title>") {
 			t.Errorf("denied %s: status = %d, body = %q, want 404 page", path, rec.Code, rec.Body.String())
@@ -181,12 +181,12 @@ func TestStaticHandlerInternalAccess(t *testing.T) {
 	}
 
 	allowed := as(api.AccessAllowed)
-	page := get(allowed, http.MethodGet, "/studio/members", nil)
+	page := get(allowed, http.MethodGet, "/base/members", nil)
 	if page.Code != http.StatusOK || page.Header().Get("Cache-Control") != "private, no-cache" {
-		t.Errorf("admin /studio/members: status = %d, Cache-Control = %q", page.Code, page.Header().Get("Cache-Control"))
+		t.Errorf("admin /base/members: status = %d, Cache-Control = %q", page.Code, page.Header().Get("Cache-Control"))
 	}
 	// 研發基地沒有預先產生 HTML 的網址(例如試做頁):管理員拿到研發基地首頁的 HTML,由前端路由處理
-	for _, path := range []string{"/studio/some-trial/17-2/ai", "/studio/no-such-page"} {
+	for _, path := range []string{"/base/some-trial/17-2/ai", "/base/no-such-page"} {
 		if rec := get(allowed, http.MethodGet, path, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>studio</title>") {
 			t.Errorf("admin %s: status = %d, body = %q, want 200 studio", path, rec.Code, rec.Body.String())
 		}
@@ -268,8 +268,8 @@ func TestInternalPagesWithRealSessions(t *testing.T) {
 		{"admin", cookieFor("boss@example.com"), http.StatusOK, http.StatusOK},
 	}
 	for _, c := range cases {
-		if got := get(h, http.MethodGet, "/studio/members", c.hdr).Code; got != c.page {
-			t.Errorf("%s /studio/members: status = %d, want %d", c.name, got, c.page)
+		if got := get(h, http.MethodGet, "/base/members", c.hdr).Code; got != c.page {
+			t.Errorf("%s /base/members: status = %d, want %d", c.name, got, c.page)
 		}
 		if got := get(h, http.MethodGet, chunk, c.hdr).Code; got != c.script {
 			t.Errorf("%s chunk: status = %d, want %d", c.name, got, c.script)

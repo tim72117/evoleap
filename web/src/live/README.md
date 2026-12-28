@@ -132,7 +132,7 @@ vp.time / vp.playing
 
 已上架課程的即時教學畫面直接在課程頁（例如 `/courses/software`）播放，和學員課程頁是同一個播放器（有旁白語音，但不記播放進度；`LivePlayer` 的 `saveProgress={false}`）。腳本有錯時播放器會顯示錯誤訊息（含第幾步）。
 
-以前有一個內部預覽頁（只畫出某個時間點的畫面、給 Playwright 逐段截圖用），因為播放已經搬到研發基地頁，已經移除。要逐時間點檢查畫面時，在課程頁或研發基地的 `/studio/live-script`（即時腳本頁，AI 工具改後端臨時腳本時自動重新載入）的播放器拖到該時間點，或用 canvas MCP（本文「畫面快速檢查」），或在測試裡直接 `createStage(div)` → `stage.load(script)` → `stage.renderAt(ms)`；互動場景的試做頁（`/studio/actor-interaction/*`）也能播放腳本。
+以前有一個內部預覽頁（只畫出某個時間點的畫面、給 Playwright 逐段截圖用），因為播放已經搬到研發基地頁，已經移除。要逐時間點檢查畫面時，在課程頁或研發基地的 `/base/live-script`（即時腳本頁，AI 工具改後端臨時腳本時自動重新載入）的播放器拖到該時間點，或用 canvas MCP（本文「畫面快速檢查」），或在測試裡直接 `createStage(div)` → `stage.load(script)` → `stage.renderAt(ms)`；互動場景的試做頁（`/base/actor-interaction/*`）也能播放腳本。
 
 **課程互動場景的 E2E（`@course`，手動執行）**：`e2e/course-interactive.spec.ts` 對「指定的已發布課程」逐一檢查互動場景（播放器 `data-phase="interacting"`）：進入時要有互動呼吸提示（`.attend-ring`，動畫 `attend-wave`，見 `studio/interactive/attend.ts`）、逐步點提示的目標、每步後沒有 console／網路錯誤且演員不空白、提示在畫面內、按「下一段」後影片接著播。預設不執行（沒設 `COURSE` 時整組 skipped，CI 分片不受影響）。用法：`COURSE=launch/0-3 npm run e2e:course`（多課用逗號；`-- --project=desktop|mobile`）；要測真實課程資料時加 `COURSE_BASE=http://localhost:5190`（指到有該課的 server，設了就不另外啟動測試 server）。指定的課不存在、未發布或腳本沒有 `checkpoint` 時會 skip 並說明原因。
 
@@ -222,7 +222,7 @@ export default defineActor({
 | `lt9-wear` | pick、wear、outfit、reset、boxes、note（有狀態；兒童網頁課單元 2「CSS：幫網頁換衣服」：寵物名片與「衣櫃」工具盤，顏色、字的大小、粗細、邊框、留白、排法；沒寫 spots 時 hotspots 把每個工具變成可點） | window、page、panel、goals、meter、note、part:部位、row:部位:欄位、tool:部位:欄位:值、mini:n |
 | `lt10-magic` | press、snap、edit、fill、reload、guess、check（有狀態；兒童網頁課單元 3「JavaScript：讓網頁動起來」：網頁加上「什麼時候 → 就做什麼」的魔法積木，孩子把積木放進格子再按按鈕看結果；props：title、buttons、things、box 等） | window、page、code、drawer、title、note、button:id、thing:id、box、num、dice、bubble、reload、rule:id、when:id、do:id、if:id |
 | `lt11-helper` | ask、pick、unpick、clear、send、make、reply、deal、mark、compare、check、sketch、draw、split、press、cheer（有狀態；兒童網頁課單元 4「請 AI 幫忙做」的 AI 小幫手，模擬、不接真的 AI：孩子點名詞卡、句子卡跟它說，它照卡片的 ops 改網頁；卡片的做法對不上當時的網頁時不算做到，不給星星；props：page、goal 或 sketch、cards、starsOf） | window、helper、chat、page、part:id、paper、goal:id、box:id、tray、card:id、compose、send、tpl:id、tool:kind、stars |
-| `box-size` | pick、type、erase、record（有狀態；兒童 3D 列印 1.2「尺寸要說清楚」：點寬／深／高、打數字，立體盒子跟著變，記到量測紀錄；`page`＋`press`，靜態互動直接操作，不用寫 interact；試看頁 `/studio/box-size`） | window、view、panel、field:欄位、key:0–9、erase、record、records |
+| `box-size` | pick、type、erase、record（有狀態；兒童 3D 列印 1.2「尺寸要說清楚」：點寬／深／高、打數字，立體盒子跟著變，記到量測紀錄；`page`＋`press`，靜態互動直接操作，不用寫 interact；試看頁 `/base/box-size`） | window、view、panel、field:欄位、key:0–9、erase、record、records |
 | `print3d-layers` | print、slice、peek、turn、tilt，部位操作 mode、inspect、jog（`x+` 移一格，`x=12` 指定位置）、dot、feed、color、heat（沒在播放時也能直接在影片舞台上操作；舞台的 callout 指到部位時標在 3D 部件上，不畫圈選和說明框；認識部位、移動三方向、送料換色、加熱；`selfPress`＋`press`，靜態互動直接操作，互動點不寫 interact；介紹文字在 `parts.ts`；列印機用 Three.js 畫，`gl.ts` 全模組共用一個 WebGL context，只有用到這位演員才下載；可拖曳整圈轉視角；WebGL 不可用時顯示訊息；有狀態；兒童 3D 列印課的分層動畫：平台上的模型一層層疊起來、噴頭跟著走，面板顯示層高、層數與高度；props：shape、height、layer、printed、choices） | window、model、nozzle、spool、bed、screen、xaxis、yaxis、zaxis、panel、slot、layer、count、choice:層高 |
 | `print3d-design` | shape、adjust、hollow、undo、redo、reset、view、wire、turn、tilt，以及有 `print` 時的 mode、load、browse、file、close、start、again、cool、take（有狀態；兒童 3D 列印課的「自己設計」，畫面像入門 3D 建模軟體：左邊形狀工具、中間工作區（工作平面、X/Y/Z 軸、選取外框、寬深高尺寸線、視角方塊；可拖曳轉視角）、右邊屬性面板（尺寸滑桿分段停靠、挖空與壁厚、整體縮放）、上面工具列（復原／重做／重新開始、立體／上面／前面／側面、線框）；幾何用 `shapes/mesh.ts`，滑桿範圍在 `shape.ts`；`selfPress`＋`press`，靜態互動不用寫 interact；props：shape、shapes、各尺寸、wall、scale、view、yaw、pitch、wire、`print`（用途;寫了就多「列印」分頁:設計／列印／取件，列印前先列檢查提示（簡化模擬，不是真切片），再裝料→選檔（檔案夾只有目前的設計）→開始（逐層列印，沿用 `print3d-layers` 的印表機畫面，檔頭 `print.ts`、`machine.ts`）→取件（30°C 以下才拿得起來）；目前只有 `coaster` 杯墊（2.1）：多邊形柱邊數 3–64、半徑 10–40、厚度 2–12 mm，隱藏挖空與縮放；沒寫 `print` 的課不變）；區塊 shapes、sizes、hollow、scale、history、files、views、size、tabs；工具列可匯出 STL，只有真人點得動） | stl、window、view、panel、toolbar、cube、shapes、shape:形狀、field:欄位、hollow、undo、redo、reset、view:iso\|top\|front\|side、wire、size、slot；有 print 時：tabs、mode:make\|print\|pickup、check:flat\|size\|thick\|sides、estimate、load、file、pick、folder、start、again、progress、temp、cool、take |
 | `print3d-nametag` | mode、name、tag、size、hole、inset、layer、load、file、start、again、cool、take、view、turn、tilt、naming、save、browse、close（有狀態；兒童 3D 列印 1.2「第一次列印」的名牌吊飾：分頁做吊牌（打名字，系統字型取格子擠成凸字；長方／圓角／圓；掛繩孔）、檢查（字太細、孔太靠邊變紅，模擬）、切片（23 層、估計時間）、列印（裝料→選檔→開始，沿用 `print3d-layers` 的印表機畫面）、取件（熱床降到 30°C 以下才拿得起來）；`selfPress`＋`press`，靜態互動不用寫 interact；props：name、tag、size、side、inset、mode、layer、yaw、pitch；區塊 tabs、views、files；做吊牌分頁「存成 STL」打檔名存進畫面裡的虛擬檔案夾（可存多個、同名蓋掉），列印分頁「選檔」從檔案夾挑檔；不碰裝置上的檔案） | save、confirm、folder、pick、window、view、panel、tabs、mode:分頁、name、tag:形狀、size、hole:left\|top、inset、result:text\|hole、layer、count、estimate、load、file、start、again、warning、progress、temp、cool、take、view:iso\|top、cube、slot |
@@ -242,7 +242,7 @@ export default defineActor({
 | `picture-card` | picture(附插圖的圖卡,取代只有文字的字卡:`picture` 是插圖代號 translate\|chat\|speak\|confirm\|inspect\|next,配 `title`、`eyebrow`、`sub`;插圖在 `art.ts`) | window、art、title |
 | `then-now` | handwrite、replay、look、mend、turn、tell、craft、tally（有狀態；「以前自己寫程式」對「現在說一句話」的動手體驗：四行 HTML 少了一個引號，學員一行一行檢查、挑一個符號補上；換到現在後說一句話，AI 當場做出來，最後並排對照；扁平版面，字級跟著演員寬度，窄或直的時候上下排；用在序章 B 版 `資料庫的 l0/intro-b.json`） | window、code、preview、note、meter、line:N、keys、key:quote\|gt\|slash\|semi、next、write、stage:N、prompt、ask:N、said、result、tally、tab:then、tab:now;自己處理點擊(press),靜態互動不用寫 interact;task 是 write 時自動示範(auto),學員只選以前／後來(對話式 AI:問、複製貼上、存檔打開、人工測試、貼回去問,chatEra.ts)／現在;`props.tour: true` 時換分頁就從那一邊的第一階段重新演起;task 是 write 的「現在 · AI Agent」,對話內部掛載 claude-desktop(card,同 ai-assistant 的面板),橫式且寬度 641px 以上時是浮在右側的卡片(預覽維持全寬),窄或直式排在預覽下面 |
 | `agent-office` | need、plan、ask、allow、build、check、fix、done（有狀態；「AI Agent 自己動手做事」：同一間辦公室，機器人操作電腦，人只說需求、回答權限提示；推近／拉遠的鏡位由狀態決定；place 用 `full`；用在 `資料庫的 l0/0.intro.json`） | window、robot、head、human、monitor、screen、code、plan、need、ask、allow、deny、dash、issue |
-| `agent-studio` | need、ask、build、say、pick、press、device、undo、check、save、versions、restore、publish、close（有狀態；虛擬的 AI Agent 軟體開發介面，模擬、不接真的 AI：左邊對話、右邊網頁預覽，工具列有復原、版本紀錄、測試、存版本、上線；測試結果依網頁內容推算；`props.look`：dev（成人）或 kids（兒童，用指令卡 `cards` 取代打字）；有 `hotspots`，可讓學員自己點；試看頁 `/studio/agent-studio`，示範腳本暫放 `src/studio/agent-studio/demo.ts`） | window、chat、composer、send、tray、card:id、last、preview、page、part:id、undo、versions、check、save、publish、device:phone|desktop、results、issue:項目、history、version:N、published、url、status、close |
+| `agent-studio` | need、ask、build、say、pick、press、device、undo、check、save、versions、restore、publish、close（有狀態；虛擬的 AI Agent 軟體開發介面，模擬、不接真的 AI：左邊對話、右邊網頁預覽，工具列有復原、版本紀錄、測試、存版本、上線；測試結果依網頁內容推算；`props.look`：dev（成人）或 kids（兒童，用指令卡 `cards` 取代打字）；有 `hotspots`，可讓學員自己點；試看頁 `/base/agent-studio`，示範腳本暫放 `src/studio/agent-studio/demo.ts`） | window、chat、composer、send、tray、card:id、last、preview、page、part:id、undo、versions、check、save、publish、device:phone|desktop、results、issue:項目、history、version:N、published、url、status、close |
 | `browser` 的 `devtools` 區域(`region: "devtools"`;實際演員 `devtools`,2026-12-20 起不能直接寫這個名稱) | open、close、tab、pick、hover、inspect、expand、collapse、click、log、warn、error、clear、reload、request、run、fix、pane、chat、reset（有狀態；瀏覽器視窗加開發者工具，演出「每個網站都能看到它的背面」，網頁是內建的示範小店；`props.play: true` 可操作成練習面板，`props.assistant` 多一個 AI 助手分頁；`props.look: "panel"` 只畫開發者工具面板（沒有瀏覽器視窗與網頁），給舞台 panel 版位的工具面板用，`props.dom` 可換成跟基底網頁對得上的簡化 DOM；`selfPress`；props 與動作見 `actor.ts` 開頭） | window、page、panel、picker、reload、close、menu、tab:分頁、el:id、node:id、styles、console、console:last、clear、network、request:N、detail |
 | `fc1-terminal` | type、print、secret、clear、restart（有狀態；通用終端機視窗，不仿品牌；props：os（mac／win）、cwd、user、title、embed、look（`card` 與 git 練習面板同款）；env-tabs 的 `"view": "terminal"` 分頁也用它） | window、screen、prompt、cmd:last、out:last、cmd:N、out:N |
 | `fc3-flow` | send、pulse、spawn、vanish、wire、tidy（有狀態；流程圖解：節點之間有線，一則訊息沿線跑、抵達後留下標籤，可選右側紀錄欄；props：title、nodes、links、log） | window、node:id、tag:from>to、packet、log、log:last |
@@ -280,9 +280,9 @@ export default defineActor({
 - 尺寸固定的演員（`fixedSize: true`，例如 `kid-tree`：尺寸照 1920 寬的舞台設計，不跟著寬度重新排版）：靜態互動時放進一般大小的舞台，再整個等比例縮放到畫面裡。
 - 靜態互動的拖曳：互動點寫 `"stage": { "focus": "<演員>:tree", "drag": true }`，學員可以拖演員身上的東西，放下去就在靜態舞台上多演一步並播出動畫（拖放的計畫見 `kids/drag.ts`，目前支援 `kid-tree` 的節點；拖曳層 `kids/DragLayer.tsx` 和兒童版播放器共用）。`kid-tree` 的 `look: "clean"` 是成人版樣式（節點寫 `tag`，任務多了 `parent`），網頁怎麼運作 1.1、1.2 用；成人版另有 `anatomy`（拆開標示開頭標籤／內容／結尾標籤，容器多一列結尾標籤）、`wrap`／`unwrap`（相鄰節點包進新容器、拆掉容器），`fade`（節點標成藏起來：虛線、變淡，再做一次恢復）、`mark`（節點亮起來，可以同時好幾個，再做一次取消），目標多了 `open:id`、`text:id`、`close:id`；`only: "tree"` 只顯示樹，外框和瀏覽器演員一樣。
 - 名稱打錯時載入就報錯，並列出可用的區塊。關掉的區塊量不到位置，鏡頭、圈選、滑鼠不要再指向它。
-- 每位演員有哪些區塊、關掉後長怎樣：`/studio/actor-interaction/showcase`（演員展示：動態展示照示範腳本播放，靜態展示只有舞台、按操作才演出；示範腳本在 `資料庫的 actors/<演員>.json`）。
+- 每位演員有哪些區塊、關掉後長怎樣：`/base/actor-interaction/showcase`（演員展示：動態展示照示範腳本播放，靜態展示只有舞台、按操作才演出；示範腳本在 `資料庫的 actors/<演員>.json`）。
 
-**演員的可點區（`hotspots`）**：選用。`hotspots(state, props)` 回傳目前可以點什麼：`{ target, label, step }`，或要先打字的 `{ target, label, input: { placeholder, step(text) } }`。演員不處理點擊事件，互動層（`/studio/actor-interaction/showcase`，以及正式的 `courses/ClaudePractice.tsx`、`studio/agent-studio/PlayArea.tsx`）量出目標位置、疊上透明按鈕，點下去就接一步、重新載入，畫面仍只由時間決定。和腳本的關係見 2A.7（互動腳本的 `spots`；沒寫 `spots` 時問 `hotspots` 仍是規劃）。
+**演員的可點區（`hotspots`）**：選用。`hotspots(state, props)` 回傳目前可以點什麼：`{ target, label, step }`，或要先打字的 `{ target, label, input: { placeholder, step(text) } }`。演員不處理點擊事件，互動層（`/base/actor-interaction/showcase`，以及正式的 `courses/ClaudePractice.tsx`、`studio/agent-studio/PlayArea.tsx`）量出目標位置、疊上透明按鈕，點下去就接一步、重新載入，畫面仍只由時間決定。和腳本的關係見 2A.7（互動腳本的 `spots`；沒寫 `spots` 時問 `hotspots` 仍是規劃）。
 
 ### 2A.2 舞台腳本
 
@@ -330,7 +330,7 @@ export default defineActor({
 1. 建 `actors/<名稱>/actor.ts`、`actor.css`，用 `defineActor` 照 2A.1 的介面實作（`actor.ts` 要 import 自己的 `actor.css`），開頭寫清楚 props、動作與目標。
 2. 不用登記：資料夾名稱與 `defineActor` 的 `name` 一致，`lazy.ts` 就會依腳本 `cast` 找到它（2A.1）。
 3. 動作照 2A.4 設計成「操作」，狀態照 2A.5 用 `init`／`apply` 推算。
-4. 在腳本（`資料庫`）的 `cast` 加上它，在課程頁或 `/studio/live-script` 的播放器檢查各時間點的畫面（2.6）。
+4. 在腳本（`資料庫`）的 `cast` 加上它，在課程頁或 `/base/live-script` 的播放器檢查各時間點的畫面（2.6）。
 5. 檢查拖曳與倒轉：`render` 不能依賴上一次的結果。
 
 ### 2A.4 動作要是「操作」，不是「設定畫面」（所有演員必須遵守）
@@ -402,7 +402,7 @@ export default {
 
 ### 2A.6 互動教學場景（試做）
 
-頁面 `/studio/actor-interaction/scene`（`web/src/studio/interactive/`）：整個視窗都是舞台，播放條是浮動的膠囊（`mountShell` 的 `layout: "capsule"`），右側在「步驟」與「互動」之間切換。
+頁面 `/base/actor-interaction/scene`（`web/src/studio/interactive/`）：整個視窗都是舞台，播放條是浮動的膠囊（`mountShell` 的 `layout: "capsule"`），右側在「步驟」與「互動」之間切換。
 
 互動點寫在 `checkpoint` 步驟上，舞台只把它當一般的練習點：
 
@@ -414,9 +414,9 @@ export default {
 }
 ```
 
-其他欄位：`skip: { label, steps }` 把略過改成看示範；`requires: "<id>"` 表示要先回答前面的互動點才會出現（例如先下指令才有確認提示），收回前面的回答時後面的一起收回。另一份腳本 `demo/interactive-l0-claude.json`（`/studio/actor-interaction/static` 與 `/push`）用這些欄位做 L0 第 0 課的「下指令、看懂確認提示、允許或拒絕」。
+其他欄位：`skip: { label, steps }` 把略過改成看示範；`requires: "<id>"` 表示要先回答前面的互動點才會出現（例如先下指令才有確認提示），收回前面的回答時後面的一起收回。另一份腳本 `demo/interactive-l0-claude.json`（`/base/actor-interaction/static` 與 `/push`）用這些欄位做 L0 第 0 課的「下指令、看懂確認提示、允許或拒絕」。
 
-**把演員推到主畫面**（`/studio/actor-interaction/push`，同一份腳本，頁面加 `interaction="stage"`）：互動點寫了 `stage: { focus: "claude:composer" }` 時，舞台推近目標、其他地方變暗，學員直接操作演員：`stage.choices` 指定固定選項要放在哪裡（例如 `claude:input`，選項就出現在 Claude 的輸入框裡，點了直接送出），選項的 `target` 放可以點的熱區（`ActorPush.tsx`）。控制項用舞台座標疊在舞台上，只在暫停於互動點時存在，不屬於時間軸。要重新回答就把時間軸拖回互動點之前。
+**把演員推到主畫面**（`/base/actor-interaction/push`，同一份腳本，頁面加 `interaction="stage"`）：互動點寫了 `stage: { focus: "claude:composer" }` 時，舞台推近目標、其他地方變暗，學員直接操作演員：`stage.choices` 指定固定選項要放在哪裡（例如 `claude:input`，選項就出現在 Claude 的輸入框裡，點了直接送出），選項的 `target` 放可以點的熱區（`ActorPush.tsx`）。控制項用舞台座標疊在舞台上，只在暫停於互動點時存在，不屬於時間軸。要重新回答就把時間軸拖回互動點之前。
 
 **正式課程頁**（軟體課的序章與起步三課，由 `courses/InteractiveLessonPage.tsx` 的 `INTERACTIVE_LESSONS` 依腳本路徑決定（課號重排不影響），跟著上課頁用到才下載）：`with…Moments` 函式（`studio/interactive/` 的 `l0-intro.ts`、`l0-0.0.ts`、`l0-0.1.ts`、`l0-0.2.ts`）把互動點加進課程原本的腳本，腳本本身不變，首頁的預覽播放器也照舊用它。腳本自己帶互動點、演員在靜態舞台上自己操作的新版（看腳本內容，不看檔名）不再加，直接走靜態互動（2A.7）。每個選項最後都要回到原本的演員狀態，後面的演出才接得上。原本的示範寫成互動點的 `skip`，學員沒回答直接播放時就演原本的內容，旁白語音照常；選其他選項時新寫的旁白還沒有語音，只顯示字幕。序章只看不操作，互動點是「選一選、想一想」：沒有要操作的演員，`stage.focus` 放在當時看得到的演員目標上（選項顯示在提問卡裡），選項的回應用章節卡（`card`），不動演員，所以每個選項演完都不用還原狀態；`skip` 的步驟是空的，原本的內容就接在互動點後面。
 

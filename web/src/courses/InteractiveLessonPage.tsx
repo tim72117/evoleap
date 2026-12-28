@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
@@ -18,7 +18,9 @@ import { withL01Moments } from '../studio/interactive/l0-0.1'
 import { withL02Moments } from '../studio/interactive/l0-0.2'
 import { withL0IntroMoments } from '../studio/interactive/l0-intro'
 import styles from '../studio/interactive/InteractiveScenePage.module.css'
+import { DraftSlot } from './draftSlot'
 import { LessonAd } from './LessonAd'
+import downloadStyles from './LessonDownload.module.css'
 import { LessonLoading } from './LessonLoading'
 import { clearGuestProgress, memberProgress } from './progress'
 
@@ -104,6 +106,23 @@ function useSelfContained(script: string, ready: boolean): boolean | null {
   return result?.script === script ? result.value : null
 }
 
+/** 腳本寫了 download 的課(成品下載):右上角放一顆下載連結;只收 https 網址 */
+function useLessonDownload(script: string, ready: boolean): StageScript['download'] {
+  const [result, setResult] = useState<{ script: string; value: StageScript['download'] } | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    let cancelled = false
+    loadScript(script).then(
+      (data) => !cancelled && setResult({ script, value: data.download?.url.startsWith('https://') ? data.download : undefined }),
+      () => {}, // 讀不到腳本:錯誤由播放器顯示
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [script, ready])
+  return result?.script === script ? result.value : undefined
+}
+
 type Props = {
   course: Course
   /** 課程地圖上的這一課(LessonGate 給的):課號、課名、腳本 */
@@ -116,6 +135,8 @@ export function InteractiveLessonPage({ course, lesson }: Props) {
   const { status, user } = useAuth()
   const selfContained = useSelfContained(script, status !== 'loading')
   const prepare = prepareOf(script)
+  const download = useLessonDownload(script, status !== 'loading')
+  const draftSwitch = useContext(DraftSlot)
   const memberId = user?.id ?? null
   const location = useLocation()
   const t = useT()
@@ -131,31 +152,44 @@ export function InteractiveLessonPage({ course, lesson }: Props) {
   if (selfContained === null) return <LessonLoading />
 
   return (
-    <InteractiveScenePage
-      key={`${lesson.id}:${status === 'loading' ? 'loading' : (memberId ?? 'guest')}`}
-      script={script}
-      pageTitle={lesson.title}
-      interaction={selfContained ? 'static' : 'stage'}
-      sandbox={course.slug === 'software' && lesson.id === '2.5' ? 'software-2.5' : undefined}
-      prepare={prepare}
-      course={{
-        docTitle: documentTitle(lessonDocTitle(lesson.title, courseName, lesson.seoTitle)),
-        heading: lessonHeading(lesson.title, lesson.seoTitle),
-        back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
-        progress,
-        ready: status !== 'loading',
-        footer: (
-          <>
-            {status === 'guest' && (
-              <p className={styles.panelLogin}>
-                <Link to={loginHref(location.pathname)}>{t.common.signIn}</Link>
-                {c.resumeAfterSignIn}
-              </p>
-            )}
-            <LessonAd course={course.slug} lesson={lesson} />
-          </>
-        ),
-      }}
-    />
+    <DraftSlot.Provider
+      value={
+        <>
+          {draftSwitch}
+          {download && (
+            <a className={downloadStyles.link} href={download.url} download>
+              {download.label}
+            </a>
+          )}
+        </>
+      }
+    >
+      <InteractiveScenePage
+        key={`${lesson.id}:${status === 'loading' ? 'loading' : (memberId ?? 'guest')}`}
+        script={script}
+        pageTitle={lesson.title}
+        interaction={selfContained ? 'static' : 'stage'}
+        sandbox={course.slug === 'software' && lesson.id === '2.5' ? 'software-2.5' : undefined}
+        prepare={prepare}
+        course={{
+          docTitle: documentTitle(lessonDocTitle(lesson.title, courseName, lesson.seoTitle)),
+          heading: lessonHeading(lesson.title, lesson.seoTitle),
+          back: { to: `${coursePath(course)}#lesson-${lesson.id}`, label: c.back }, // 回課程地圖時捲到這一課
+          progress,
+          ready: status !== 'loading',
+          footer: (
+            <>
+              {status === 'guest' && (
+                <p className={styles.panelLogin}>
+                  <Link to={loginHref(location.pathname)}>{t.common.signIn}</Link>
+                  {c.resumeAfterSignIn}
+                </p>
+              )}
+              <LessonAd course={course.slug} lesson={lesson} />
+            </>
+          ),
+        }}
+      />
+    </DraftSlot.Provider>
   )
 }

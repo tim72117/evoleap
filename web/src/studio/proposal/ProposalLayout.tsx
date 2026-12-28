@@ -10,47 +10,47 @@ type Section = { id: 'members' | 'levels' | 'dev' | 'docs' | 'tools'; label: str
 
 /** 課程 */
 const LEVELS: Tab[] = [
-  { to: '/studio/ai-tips', label: 'AI 工具技巧' },
+  { to: '/base/ai-tips', label: 'AI 工具技巧' },
   // 數學與創客:不用字卡、自己動手操作的互動課(試做)
-  { to: '/studio/math-fraction', group: '數學與創客', label: '切披薩：分數' },
-  { to: '/studio/math-area', group: '數學與創客', label: '圍籬與面積' },
-  { to: '/studio/math-share', group: '數學與創客', label: '分食物：公平嗎' },
-  { to: '/studio/print3d', group: '數學與創客', label: '3D 列印' },
-  { to: '/studio/box-size', group: '數學與創客', label: '3D 列印 1.2 尺寸' },
+  { to: '/base/math-fraction', group: '數學與創客', label: '切披薩：分數' },
+  { to: '/base/math-area', group: '數學與創客', label: '圍籬與面積' },
+  { to: '/base/math-share', group: '數學與創客', label: '分食物：公平嗎' },
+  { to: '/base/print3d', group: '數學與創客', label: '3D 列印' },
+  { to: '/base/box-size', group: '數學與創客', label: '3D 列印 1.2 尺寸' },
 ]
 
 /** 開發中:已有原型或試做、還在做的功能。 */
 const DEV: Tab[] = [
-  { to: '/studio/actor-interaction/showcase', label: '演員互動', match: '/studio/actor-interaction' },
-  { to: '/studio/picture-book', label: '兒童繪本' },
-  { to: '/studio/practice', label: '動手練習' },
-  { to: '/studio/agent-studio', label: '虛擬開發介面' },
-  { to: '/studio/scenes', label: '場景' },
-  { to: '/studio/live-script', label: '即時腳本' },
-  { to: '/studio/git-sandbox', label: 'Git 練習場' },
-  { to: '/studio/omixor-timeline', label: '開發實戰:omixor' },
+  { to: '/base/actor-interaction/showcase', label: '演員互動', match: '/base/actor-interaction' },
+  { to: '/base/picture-book', label: '兒童繪本' },
+  { to: '/base/practice', label: '動手練習' },
+  { to: '/base/agent-studio', label: '虛擬開發介面' },
+  { to: '/base/scenes', label: '場景' },
+  { to: '/base/live-script', label: '即時腳本' },
+  { to: '/base/git-sandbox', label: 'Git 練習場' },
+  { to: '/base/omixor-timeline', label: '開發實戰:omixor' },
 ]
 
 /** 文件清單與每一份文件。 */
 const DOCS: Tab[] = [
-  { to: '/studio/docs', label: '全部文件' },
+  { to: '/base/docs', label: '全部文件' },
   ...articles.map((a) => ({ to: `/docs/${a.slug}`, label: a.tab ?? a.title })),
 ]
 
 const SECTIONS: Section[] = [
-  { id: 'members', label: '會員', to: '/studio/members' },
-  { id: 'levels', label: '課程', to: '/studio/ai-tips', tabs: LEVELS },
-  { id: 'dev', label: '開發', to: '/studio/actor-interaction/showcase', tabs: DEV },
-  { id: 'docs', label: '文件', to: '/studio/docs', tabs: DOCS, wrapTabs: true },
+  { id: 'members', label: '會員', to: '/base/members' },
+  { id: 'levels', label: '課程', to: '/base/ai-tips', tabs: LEVELS },
+  { id: 'dev', label: '開發', to: '/base/actor-interaction/showcase', tabs: DEV },
+  { id: 'docs', label: '文件', to: '/base/docs', tabs: DOCS, wrapTabs: true },
   { id: 'tools', label: '工具', to: '/materials' },
 ]
 
 /** 演員互動的子頁面。 */
 const ACTOR_NAV: Tab[] = [
-  { to: '/studio/actor-interaction/showcase', label: '演員展示' },
-  { to: '/studio/actor-interaction/scene', label: '互動教學場景' },
-  { to: '/studio/actor-interaction/push', label: '把演員推到主畫面' },
-  { to: '/studio/actor-interaction/static', label: '靜態演員' },
+  { to: '/base/actor-interaction/showcase', label: '演員展示' },
+  { to: '/base/actor-interaction/scene', label: '互動教學場景' },
+  { to: '/base/actor-interaction/push', label: '把演員推到主畫面' },
+  { to: '/base/actor-interaction/static', label: '靜態演員' },
 ]
 
 /** 把相鄰、同一個 group 的頁籤合成一段;沒有 group 的頁籤各自一段 */
@@ -69,7 +69,7 @@ const tabActive = (t: Tab, pathname: string): boolean =>
 
 /** 目前的頁面屬於哪個區塊 */
 function sectionOf(pathname: string): Section['id'] | null {
-  if (pathname === '/studio/members') return 'members'
+  if (pathname === '/base/members') return 'members'
   if (DOCS.some((t) => tabActive(t, pathname))) return 'docs'
   if (LEVELS.some((t) => tabActive(t, pathname))) return 'levels'
   if (DEV.some((t) => tabActive(t, pathname))) return 'dev'
@@ -126,7 +126,7 @@ export function ProposalLayout({ title, footer, wide = false, children }: Props)
     <div ref={rootRef} className={ui.proposal} lang="zh-Hant">
       <header ref={topbarRef} className={ui.topbar}>
         <div className={ui['topbar-inner']}>
-          <Link className={ui.brand} to="/studio">
+          <Link className={ui.brand} to="/base">
             研發基地
           </Link>
           <nav className={ui.tabs} aria-label="研發基地">

@@ -52,6 +52,10 @@ func TestRedirectCases(t *testing.T) {
 			}
 		}
 	}
+	// ai-agent 現在有課:課號網址不轉(只有課程總覽與舊路徑 unit-0 轉到主題頁)
+	if rec := get(h, http.MethodGet, "/courses/ai-agent/1-1-ai", nil); rec.Header().Get("Location") != "" {
+		t.Errorf("/courses/ai-agent/1-1-ai 不應轉址: %q", rec.Header().Get("Location"))
+	}
 	// 只有 GET、HEAD
 	if rec := get(h, http.MethodPost, "/proposal", nil); rec.Code != 404 {
 		t.Errorf("POST /proposal: %d", rec.Code)
@@ -64,14 +68,14 @@ func TestRedirectCases(t *testing.T) {
 // 內部頁的轉址在權限檢查之後,/en 底下也不透露
 func TestRedirectInternal(t *testing.T) {
 	h := newStaticHandler(testDist(), func(*http.Request) api.Access { return api.AccessDenied })
-	for _, p := range []string{"/studio", "/studio/git-sandbox", "/en/studio", "/en/studio/git-sandbox"} {
+	for _, p := range []string{"/base", "/base/git-sandbox", "/en/base", "/en/base/git-sandbox"} {
 		rec := get(h, http.MethodGet, p, nil)
 		if rec.Code != 404 || rec.Header().Get("Location") != "" {
 			t.Errorf("%s: %d %q", p, rec.Code, rec.Header().Get("Location"))
 		}
 	}
 	h = newStaticHandler(testDist(), openAccess)
-	for p, want := range map[string]string{"/studio/": "/studio/docs", "/studio/index.html": "/studio/docs", "/studio/git-sandbox": "/practice/git"} {
+	for p, want := range map[string]string{"/base/": "/base/docs", "/base/index.html": "/base/docs", "/base/git-sandbox": "/practice/git"} {
 		if rec := get(h, http.MethodGet, p, nil); rec.Code != 301 || rec.Header().Get("Location") != want {
 			t.Errorf("%s: %d %q, want %q", p, rec.Code, rec.Header().Get("Location"), want)
 		}

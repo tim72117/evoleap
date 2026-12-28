@@ -16,7 +16,7 @@ import (
 // 兒童模式下只看得到兒童課,而且只有在家長排入的時段才打得開(伺服器照台灣時間判斷,見 ScheduleAt)。
 // 每次上課多久由家長設定(Child.Minutes,5–MaxMinutes 分鐘,預設 MaxMinutes):時段從開始時間起開放這麼久。
 // 還沒決定、先用預設值的:時區固定台灣;離開兒童模式不用家長確認。
-// 構想與待決定事項見研發基地 /studio/kids-family(web/src/studio/proposal/KidsFamilyPage.tsx)。
+// 構想與待決定事項見研發基地 /base/kids-family(web/src/studio/proposal/KidsFamilyPage.tsx)。
 
 // Avatars 是孩子可以選的頭像(emoji);新增孩子時依序給還沒用過的(前端 kidsMode/avatars 同一份)
 var Avatars = []string{"🐱", "🐶", "🐰", "🦊", "🐼", "🐨", "🐯", "🦁", "🐸", "🐵", "🐧", "🦄", "🐻", "🐹", "🐳", "🦖"}

@@ -254,7 +254,7 @@ export default defineConfig({
   // 單元測試(npm test):src 內的 *.test.ts(x);E2E 測試在 e2e/,由 Playwright 執行。
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
-    // 研發基地(/studio)的項目不測;interactive、practice 是學員的單課頁在用的,照測
+    // 研發基地(/base)的項目不測;interactive、practice 是學員的單課頁在用的,照測
     exclude: [...configDefaults.exclude, 'src/studio/!(interactive|practice)/**'],
   },
 })

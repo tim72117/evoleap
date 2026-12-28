@@ -1,7 +1,7 @@
 // 試作用的演員登記:不進公開 bundle(src/studio/ 底下的內容由 vite.config.ts 的 internalBundleGuard 擋著),
 // 由研發基地的試作頁 import 這個檔,把演員寫進舞台的登記表(ACTORS 是可改的物件,舞台載入腳本時查它)。
 // 場景(把背景與前景包在一起、背景依狀態自動變化的演員)也登記在 ACTORS 讓舞台找得到,
-// 但在研發基地另外放在「開發 › 場景」(/studio/scenes),演員展示不列出它們(SCENES)。
+// 但在研發基地另外放在「開發 › 場景」(/base/scenes),演員展示不列出它們(SCENES)。
 import { ACTORS } from '../../live/actors'
 import fableSky from './actors/fable-sky/actor'
 import fableScene from './actors/fable-scene/actor'

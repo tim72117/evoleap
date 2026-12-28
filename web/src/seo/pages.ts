@@ -128,7 +128,7 @@ const MEMBER_PAGES: PageMeta[] = MEMBER_SECTIONS.map((s) => ({
   noindex: true,
 }))
 
-// 管理後台的舊網址:現在轉到研發基地的「會員」標籤(/studio/members),noindex、不列入 sitemap。
+// 管理後台的舊網址:現在轉到研發基地的「會員」標籤(/base/members),noindex、不列入 sitemap。
 const ADMIN_PAGE: PageMeta = {
   path: '/admin',
   title: documentTitle('管理後台'),
@@ -152,6 +152,14 @@ const TOPICS_PAGE: PageMeta = {
   description: HOME_INTRO.description,
 }
 
+// 剪片軟體實戰首頁(projects/VideoEditorPage.tsx):站內還沒有入口;公開頁一律收錄(pages.test.ts)
+const VIDEO_EDITOR_PAGE: PageMeta = {
+  path: '/projects/video-editor',
+  title: documentTitle('剪片軟體實戰'),
+  description: '一版一版做出能讓 AI 幫忙剪片的軟體：各階段畫面、課程入口與成品下載。',
+  sitemapPriority: 0.3,
+}
+
 export const PAGES: PageMeta[] = [
   HOME,
   TOPICS_PAGE,
@@ -162,6 +170,7 @@ export const PAGES: PageMeta[] = [
   ...MCP_PAGES,
   ...MEMBER_PAGES,
   ADMIN_PAGE,
+  VIDEO_EDITOR_PAGE,
 ]
 
 /** 找不到頁面(server 以 404 狀態回應 dist/404.html) */

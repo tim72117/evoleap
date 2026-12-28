@@ -63,7 +63,7 @@ export function SiteLayout({ title, narrow = false, wide = false, children }: Pr
     document.title = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME}：${t.site.tagline}`
   }, [title, t])
 
-  // <html> 也跟著換底色與 color-scheme,捲過頭露出的底和捲軸才不會是亮的;離開學員頁(例如 /studio)時拿掉
+  // <html> 也跟著換底色與 color-scheme,捲過頭露出的底和捲軸才不會是亮的;離開學員頁(例如 /base)時拿掉
   useEffect(() => {
     const root = document.documentElement
     root.dataset.siteTheme = dark ? 'dark' : 'light'
@@ -156,7 +156,7 @@ export function SiteLayout({ title, narrow = false, wide = false, children }: Pr
               {t.site.footer.refund}
             </Link>
             {canSeeStudio && (
-              <Link className={styles.devLink} to="/studio">
+              <Link className={styles.devLink} to="/base">
                 {t.site.footer.studio}
               </Link>
             )}

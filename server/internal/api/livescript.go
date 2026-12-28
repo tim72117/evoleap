@@ -18,10 +18,10 @@ import (
 	"github.com/tim72117/evoleap/internal/store"
 )
 
-// 即時腳本:管理員在 AI 工具裡透過 MCP(evoleap mcp)改一份「臨時腳本」,研發基地的 /studio/live-script 訂閱它,
+// 即時腳本:管理員在 AI 工具裡透過 MCP(evoleap mcp)改一份「臨時腳本」,研發基地的 /base/live-script 訂閱它,
 // 每次修改都即時推到頁面、舞台照新腳本演出;頁面把載入的結果(成功的長度,或錯在哪一步)回報回來,AI 讀腳本時一起看得到。
 //
-// 綁帳號:每位管理員一份,AI 工具用哪個帳號登入就改哪一份;而且那個帳號要正切在 /studio/live-script(有 SSE 連著,
+// 綁帳號:每位管理員一份,AI 工具用哪個帳號登入就改哪一份;而且那個帳號要正切在 /base/live-script(有 SSE 連著,
 // 分頁藏起來時頁面會斷線),讀和改才收,否則回 409 page_not_open。
 //
 // 專案以記憶體為工作副本,改動合併後寫回資料庫(見 livepersist.go),重啟後從資料庫讀回;報告、時間表、截圖請求、訂閱者不入庫。
@@ -51,7 +51,7 @@ import (
 //   POST   /api/live-script/style-choice  頁面回報使用者挑的風格 {"id","name"?,"guide"?,"palette"?}(204;存進專案,同時寫進專案檔 project.style)
 //   GET    /api/live-script/style-choice  MCP 讀選擇 ?wait=秒(0~60,預設 0):{"choice": {id,name,guide,at} 或 null};沒選擇就等到有或逾時
 //   GET    /api/live-projects             專案(一支影片)清單與目前開啟的是哪個 {"current","items":[{id,name,steps,version,createdAt,updatedAt,styleName}]};
-//                                          POST 建立並切換 {"name"?,"inherit"?};POST /{id}/open 切換;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
+//                                          POST 建立並切換 {"name"?,"inherit"?};GET /{id} 唯讀取得腳本與素材(不切換);POST /{id}/open 切換;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
 //                                          其他即時腳本端點都作用在「目前開啟的專案」;每個 snapshot 帶 docId、docName、docs
 //   GET    /api/live-project              專案檔(製作設定:風格、對象、品牌、備註;不屬於腳本,存在專案裡)→ {"version","project"};不需要頁面開著
 //   PUT    /api/live-project              整份取代 {"project": {...}};PATCH 淺合併頂層欄位 {"set": {...}}(null 刪除)。成功會推一則 event: script(腳本版本不變,projectVersion 更新)
@@ -118,7 +118,7 @@ type liveReportBody struct {
 	Version  int     `json:"version"`
 	Error    string  `json:"error"`
 	Duration float64 `json:"duration"`
-	// Timeline 是頁面算出來的時間表(編輯器頁才有;舊的 /studio/live-script 頁不會回報)
+	// Timeline 是頁面算出來的時間表(編輯器頁才有;舊的 /base/live-script 頁不會回報)
 	Timeline *liveTimeline `json:"timeline"`
 }
 

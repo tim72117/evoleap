@@ -7,6 +7,7 @@ import { PreviewPlayer } from './PreviewPlayer'
 import { ProjectSwitcher } from './ProjectSwitcher'
 import { ScriptErrorBadge } from './ScriptErrorCard'
 import { StylePicker } from './StylePicker'
+import { useMcpGlow, useMcpParts } from './mcpActivity'
 import { Timeline } from './Timeline'
 import { AiMcpPanel } from './panels/AiMcpPanel'
 import { AssetsPanel } from './panels/AssetsPanel'
@@ -54,13 +55,34 @@ function Tabs({ tabs, value, onChange }: { tabs: Tab[]; value: string; onChange:
   return (
     <div className={styles.tabs} role="tablist">
       {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={t.id === value} className={t.id === value ? styles.tabOn : styles.tab} onClick={() => onChange(t.id)}>
-          {t.label}
-          {t.mock && <i className={styles.mock}>模擬</i>}
-        </button>
+        <TabButton key={t.id} t={t} on={t.id === value} onChange={onChange} />
       ))}
     </div>
   )
+}
+function TabButton({ t, on, onChange }: { t: Tab; on: boolean; onChange: (id: string) => void }) {
+  const glow = useMcpGlow(t.id)
+  return (
+        <button role="tab" aria-selected={on} className={`${on ? styles.tabOn : styles.tab} ${glow}`} onClick={() => onChange(t.id)}>
+          {t.label}
+          {t.mock && <i className={styles.mock}>模擬</i>}
+        </button>
+  )
+}
+/** 面板外框:MCP 正在改這個面板時亮呼吸燈 */
+function PanelBox({ id, children }: { id: string; children: ReactNode }) {
+  const glow = useMcpGlow(id, true)
+  return <div className={`${styles.panel} ${glow}`}>{children}</div>
+}
+/** 頂列「正在製作:…」提示與風格按鈕 */
+function McpBusyChip() {
+  const parts = useMcpParts()
+  if (!parts.length) return null
+  return <span className={styles.mcpChip} title="AI(MCP)正在改這些部位">AI 正在製作:{parts.join('、')}</span>
+}
+function StyleButton() {
+  const glow = useMcpGlow('style')
+  return <button className={glow} onClick={() => editorStore.openStylePicker()}>選擇風格</button>
 }
 
 export function VideoEditorPage() {
@@ -120,6 +142,7 @@ export function VideoEditorPage() {
           {loaded?.error && <ScriptErrorBadge className={styles.errBtn} error={loaded.error} script={script} />}
         </span>
         {saveError && <span className={styles.err}>存檔失敗:{saveError}</span>}
+        <McpBusyChip />
         <span className={styles.spacer} />
         <button disabled={!canUndo} onClick={() => void editorStore.undo()} title="復原 (Ctrl+Z)">
           復原
@@ -131,20 +154,20 @@ export function VideoEditorPage() {
         <button aria-pressed={showMock} onClick={toggleMock} title="切換是否顯示標為「模擬」的頁籤">
           {showMock ? '模擬項目:顯示' : '模擬項目:隱藏'}
         </button>
-        <button onClick={() => editorStore.openStylePicker()}>選擇風格</button>
+        <StyleButton />
         <button onClick={() => editorStore.setUi({ labOpen: !labOpen })}>{labOpen ? '收起角色預覽' : '打開角色預覽'}</button>
       </header>
       <main className={`${styles.main} ${labSub === 'char' && labOpen && rightId === 'lab' ? styles.mainWide : ''}`}>
         <aside className={styles.left}>
           <Tabs tabs={leftTabs} value={leftId} onChange={(id) => editorStore.setUi({ leftTab: id })} />
-          <div className={styles.panel}>{leftTabs.find((t) => t.id === leftId)?.node}</div>
+          <PanelBox id={leftId}>{leftTabs.find((t) => t.id === leftId)?.node}</PanelBox>
         </aside>
         <section className={styles.preview}>
           <PreviewPlayer />
         </section>
         <aside className={styles.right}>
           <Tabs tabs={rightTabs} value={rightId} onChange={(id) => editorStore.setUi({ rightTab: id })} />
-          <div className={styles.panel}>{rightTabs.find((t) => t.id === rightId)?.node}</div>
+          <PanelBox id={rightId}>{rightTabs.find((t) => t.id === rightId)?.node}</PanelBox>
         </aside>
         <section className={styles.timeline}>
           <Timeline />

@@ -381,7 +381,7 @@ test('直接開啟不存在的網址:404 狀態且畫面顯示找不到頁面', 
 })
 
 test('研發基地:AI 工具技巧在「課程」,演員互動在「開發」', async ({ page }) => {
-  await page.goto('/studio/ai-tips')
+  await page.goto('/base/ai-tips')
   const sub = page.getByRole('navigation', { name: '課程頁面' })
   // 「數學與創客」的頁面框成一組,預設收合(不在這一組的頁面時一頁都不顯示),按群組名稱展開
   const series = sub.getByRole('group', { name: '數學與創客' })
@@ -389,7 +389,7 @@ test('研發基地:AI 工具技巧在「課程」,演員互動在「開發」', 
   await series.getByRole('button', { name: /數學與創客/ }).click()
   await expect(series.getByRole('button', { name: /數學與創客/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(series.getByRole('link')).toHaveCount(5)
-  await page.goto('/studio/actor-interaction/showcase')
+  await page.goto('/base/actor-interaction/showcase')
   const dev = page.getByRole('navigation', { name: '開發頁面' })
   await expect(dev.getByRole('link', { name: '演員互動' })).toHaveAttribute('aria-current', 'page')
   await expect(dev.getByRole('link', { name: '直式舞台' })).toHaveCount(0)
@@ -398,7 +398,7 @@ test('研發基地:AI 工具技巧在「課程」,演員互動在「開發」', 
 
 test('AI 工具技巧:舞台示範按下才載入,可以播放分岔的腳本', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/studio/ai-tips')
+  await page.goto('/base/ai-tips')
   await expect(page.locator('.st-cast')).toHaveCount(0)
   await page.getByRole('button', { name: /播放即時教學畫面/ }).click()
   await expect(page.locator('.A-claude-desktop, .st-cast').first()).toBeVisible({ timeout: 15_000 })
@@ -407,12 +407,12 @@ test('AI 工具技巧:舞台示範按下才載入,可以播放分岔的腳本', 
 
 test('互動教學場景:回答後演員回應,回答加進時間軸,可以重新回答', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/studio')
+  await page.goto('/base')
   await page.getByRole('link', { name: '開發' }).first().click()
   await page.getByRole('link', { name: '演員互動' }).first().click()
   await page.getByRole('navigation', { name: '演員互動頁面' }).getByRole('link', { name: '互動教學場景' }).click()
-  await expect(page).toHaveURL('/studio/actor-interaction/scene')
-  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction/showcase')
+  await expect(page).toHaveURL('/base/actor-interaction/scene')
+  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/base/actor-interaction/showcase')
   await ensureLandscape(page)
 
   // 播到第一個互動點:題目與選項浮在播放器上
@@ -437,7 +437,7 @@ test('互動教學場景:回答後演員回應,回答加進時間軸,可以重�
 
 test('靜態演員:互動時影片停止,演員畫在舞台外且不受舞台縮放,回答後收起', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto(landscape('/studio/actor-interaction/static'))
+  await page.goto(landscape('/base/actor-interaction/static'))
   await expect(page.getByTestId('static-actor')).toHaveCount(0)
   await reachMoment(page, page.getByTestId('static-actor').getByRole('button', { name: '建立 hello.txt，寫一句問候' }))
 
@@ -468,7 +468,7 @@ test('靜態演員:互動時影片停止,演員畫在舞台外且不受舞台縮
 test('靜態演員:直式窄視窗播到互動點時,演員畫在舞台外', async ({ page }, info) => {
   test.setTimeout(60000)
   test.skip(info.project.name !== 'mobile', '只測窄視窗')
-  await page.goto('/studio/actor-interaction/static?aspect=portrait')
+  await page.goto('/base/actor-interaction/static?aspect=portrait')
   await page.locator('.vp-big').click()
   await expect(page.getByTestId('static-actor')).toBeVisible({ timeout: 40000 })
 })
@@ -476,10 +476,10 @@ test('靜態演員:直式窄視窗播到互動點時,演員畫在舞台外', asy
 test('把演員推到主畫面:直接在 Claude 上選指令與按允許 @slow', async ({ page }) => {
   const errors = collectErrors(page)
   // 在開發「演員互動」底下,返回也回到那裡
-  await page.goto('/studio/actor-interaction/showcase')
+  await page.goto('/base/actor-interaction/showcase')
   await page.getByRole('navigation', { name: '演員互動頁面' }).getByRole('link', { name: '把演員推到主畫面' }).click()
-  await expect(page).toHaveURL('/studio/actor-interaction/push')
-  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/studio/actor-interaction/showcase')
+  await expect(page).toHaveURL('/base/actor-interaction/push')
+  await expect(page.getByRole('link', { name: '← 演員互動' })).toHaveAttribute('href', '/base/actor-interaction/showcase')
   await ensureLandscape(page)
 
   const send = page.getByRole('button', { name: '建立 hello.txt，寫一句問候' })
@@ -562,26 +562,26 @@ const PAGES = [
   '/courses/claude-code/1',
   '/login',
   '/docs/live',
-  '/studio/vibe-coding/4-1',
-  '/studio/vibe-coding/4-2',
-  '/studio/vibe-coding/4-3',
-  '/studio/vibe-coding/15-1',
-  '/studio/vibe-coding/15-2',
-  '/studio/vibe-coding/15-3',
-  '/studio/practice',
-  '/studio/scenes',
-  '/studio/fable-trial',
-  '/studio/kids-web/xray',
+  '/base/vibe-coding/4-1',
+  '/base/vibe-coding/4-2',
+  '/base/vibe-coding/4-3',
+  '/base/vibe-coding/15-1',
+  '/base/vibe-coding/15-2',
+  '/base/vibe-coding/15-3',
+  '/base/practice',
+  '/base/scenes',
+  '/base/fable-trial',
+  '/base/kids-web/xray',
   // 兒童課:開放的一課、規劃中的一課
   '/courses/kids/1-1',
   '/courses/kids/4-1',
-  '/studio/docs',
+  '/base/docs',
   '/materials',
-  '/studio/actor-interaction/scene',
-  '/studio/actor-interaction/push',
-  '/studio/actor-interaction/static',
+  '/base/actor-interaction/scene',
+  '/base/actor-interaction/push',
+  '/base/actor-interaction/static',
   '/materials/cover-designer',
-  '/studio/actor-interaction/showcase',
+  '/base/actor-interaction/showcase',
 ]
 
 // 清單裡手寫的網址可能已經在 sitemap 裡(課程開放後):去掉重複,Playwright 不允許同名測試

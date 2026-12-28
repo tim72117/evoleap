@@ -1,5 +1,5 @@
 // 編輯器和後端即時腳本的連線:SSE 訂閱(收新版本、截圖、操控指令)+ 存檔(PUT 整份腳本)。
-// 和 /studio/live-script、MCP 共用同一份文件,API 見 server/internal/api/livescript.go。
+// 和 /base/live-script、MCP 共用同一份文件,API 見 server/internal/api/livescript.go。
 import type { StageScript } from '../../live/stage'
 import { LIVE_EVENTS } from '../../live/liveScript'
 import type { DocItem, DocRef, LiveCaptureReq, LiveControl, ProjectFile } from './contract'
@@ -36,7 +36,10 @@ export function connectLiveDoc(store: EditorStore): () => void {
       }
       if (s.capture) return void store.handlers.capture?.(s.capture)
       if (s.control) {
-        if (s.control.op === 'styles') return store.openStylePicker(Array.isArray(s.control.ids) ? s.control.ids : undefined)
+        if (s.control.op === 'styles') {
+          store.markMcp(['style'])
+          return store.openStylePicker(Array.isArray(s.control.ids) ? s.control.ids : undefined)
+        }
         return store.handlers.control?.(s.control)
       }
       // 多專案:先處理 docId(換專案 = 整個重置,再當第一次載入);之後的專案檔與腳本都照新專案收
@@ -123,6 +126,12 @@ async function projectsCall(method: string, path: string, body?: unknown): Promi
   return (await res.json()) as ProjectList
 }
 export const listProjects = (): Promise<ProjectList> => projectsCall('GET', '')
+/** 唯讀取得一個專案的腳本與素材(不切換目前開啟的專案) */
+export async function readProject(id: string): Promise<{ script: StageScript; assets?: Incoming['assets'] }> {
+  const res = await fetch(`/api/live-projects/${encodeURIComponent(id)}`, { credentials: 'same-origin' })
+  if (!res.ok) throw new Error(await failMessage(res, '讀取影片失敗'))
+  return (await res.json()) as { script: StageScript; assets?: Incoming['assets'] }
+}
 export const createProject = (name?: string, inherit?: boolean): Promise<ProjectList> => projectsCall('POST', '', { name, inherit })
 export const openProject = (id: string): Promise<ProjectList> => projectsCall('POST', `/${encodeURIComponent(id)}/open`)
 export const renameProject = (id: string, name: string): Promise<ProjectList> => projectsCall('PATCH', `/${encodeURIComponent(id)}`, { name })

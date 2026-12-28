@@ -1,6 +1,7 @@
 // AI · MCP:連線狀態是真資料,其餘(對話、工具清單)為模擬/靜態說明
 import { useState } from 'react'
 import { editorStore, useEditor } from '../editorStore'
+import { useMcpParts } from '../mcpActivity'
 import s from './panels.module.css'
 
 const CMD = 'claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp'
@@ -14,6 +15,7 @@ const CONN_TEXT = { open: '已連線', connecting: '連線中…', retrying: '�
 export function AiMcpPanel() {
   const conn = useEditor((x) => x.conn)
   const version = useEditor((x) => x.version)
+  const parts = useMcpParts()
   const [copied, setCopied] = useState(false)
   const [input, setInput] = useState('')
   const [msgs, setMsgs] = useState<{ me: boolean; text: string }[]>([{ me: false, text: '嗨!告訴我想怎麼改這支影片,例如「把第二段旁白縮短」。(模擬)' }])
@@ -34,6 +36,7 @@ export function AiMcpPanel() {
         <span className={`${s.dot} ${conn === 'open' ? s.dotOpen : conn === 'connecting' ? s.dotConn : s.dotRetry}`} />
         <span>{CONN_TEXT[conn]}</span><span className={s.pill}>版本 v{version}</span>
       </div>
+      {parts.length > 0 && <div className={s.row} style={{ color: '#c9ccff' }}>正在製作:{parts.join('、')}</div>}
       <div className={s.h}>加入 Claude Code</div>
       <code className={s.code}>{CMD}</code>
       <div className={s.row} style={{ marginTop: 6 }}><button className={s.btn} onClick={copy}>{copied ? '已複製' : '複製指令'}</button></div>

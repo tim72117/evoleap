@@ -142,7 +142,7 @@ function addSites(raw: Record<string, string>): void {
 function addModules(modules: Record<string, SiteModule>): void {
   for (const [path, m] of Object.entries(modules)) SITES[siteName(path)] = { html: '', css: m.css ?? '', js: m.js ?? '', component: m.default, title: m.title }
 }
-/** 即時腳本(研發基地 /studio/live-script)由 MCP 新增的網頁素材:名稱 → 內容。只放記憶體,和打包內建的版本同名時優先 */
+/** 即時腳本(研發基地 /base/live-script)由 MCP 新增的網頁素材:名稱 → 內容。只放記憶體,和打包內建的版本同名時優先 */
 export interface LiveAsset {
   title?: string
   html: string

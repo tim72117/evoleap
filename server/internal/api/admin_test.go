@@ -46,7 +46,7 @@ func TestInternalAccess(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	srv := New(Config{Store: env.st, Signer: env.signer, AdminEmails: "boss@example.com"})
 	access := func(cookies ...*http.Cookie) Access {
-		req := httptest.NewRequest(http.MethodGet, "/studio", nil)
+		req := httptest.NewRequest(http.MethodGet, "/base", nil)
 		for _, c := range cookies {
 			req.AddCookie(c)
 		}
@@ -76,14 +76,14 @@ func TestInternalAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/studio", nil)
+	req := httptest.NewRequest(http.MethodGet, "/base", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
 	if got := pw.InternalAccess(req); got != AccessDenied {
 		t.Errorf("密碼帳號 = %v, want denied", got)
 	}
 
 	// 沒開放登入:沒有登入頁可導,一律拒絕
-	if got := New(Config{}).InternalAccess(httptest.NewRequest(http.MethodGet, "/studio", nil)); got != AccessDenied {
+	if got := New(Config{}).InternalAccess(httptest.NewRequest(http.MethodGet, "/base", nil)); got != AccessDenied {
 		t.Errorf("登入停用 = %v, want denied", got)
 	}
 }

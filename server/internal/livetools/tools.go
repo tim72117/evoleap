@@ -251,7 +251,7 @@ func Tools() []Tool {
 		},
 		{
 			Name:        "screenshot_live",
-			Description: "看目前即時腳本的畫面:頁面(要切在影片編輯器的頁面)在指定的影片時間截一張圖給你看,用來檢查畫得對不對、比例和位置好不好,再決定怎麼改。at_ms 是影片時間(毫秒,省略就是目前播放的位置;可以先用 get_live_script 看總長度,或載入回報的 duration)。scope 是截圖範圍:省略或 \"svg\" = 只截 svg 演員的畫面(舊行為,其他演員不會出現在圖裡);\"stage\" = 整個舞台(含 browser 等 HTML 演員);\"actor:<代號>\" = 只截 cast 裡那位演員(例如 actor:b)。stage 與 actor:<代號> 需要新版「影片編輯器」頁面支援,舊的 /studio/live-script 頁會回錯誤。",
+			Description: "看目前即時腳本的畫面:頁面(要切在影片編輯器的頁面)在指定的影片時間截一張圖給你看,用來檢查畫得對不對、比例和位置好不好,再決定怎麼改。at_ms 是影片時間(毫秒,省略就是目前播放的位置;可以先用 get_live_script 看總長度,或載入回報的 duration)。scope 是截圖範圍:省略或 \"svg\" = 只截 svg 演員的畫面(舊行為,其他演員不會出現在圖裡);\"stage\" = 整個舞台(含 browser 等 HTML 演員);\"actor:<代號>\" = 只截 cast 裡那位演員(例如 actor:b)。stage 與 actor:<代號> 需要新版「影片編輯器」頁面支援,舊的 /base/live-script 頁會回錯誤。",
 			InputSchema: obj(map[string]any{
 				"at_ms": map[string]any{"type": "number", "description": "影片時間(毫秒),省略就是目前位置"},
 				"scope": map[string]any{"type": "string", "description": "截圖範圍:svg(預設)、stage(整個舞台)、actor:<代號>(只截那位演員,代號為英數、底線、連字號)", "pattern": "^(svg|stage|actor:[A-Za-z0-9_-]{1,40})$"},
@@ -720,7 +720,7 @@ func getLiveTimeline(c Client, _ map[string]any) (string, error) {
 			return "", fmt.Errorf("這一版腳本載入失敗(第 %d 版):%s", t.Version, t.Error)
 		}
 		if time.Now().After(deadline) {
-			return "", fmt.Errorf("等了 %d 秒還沒有第 %d 版的時間表(目前最新的回報是第 %d 版):要用同一個帳號打開並切在新版「影片編輯器」頁面;舊的 /studio/live-script 頁不會回報時間表", int(TimelineWait.Seconds()), t.Version, t.ReportVersion)
+			return "", fmt.Errorf("等了 %d 秒還沒有第 %d 版的時間表(目前最新的回報是第 %d 版):要用同一個帳號打開並切在新版「影片編輯器」頁面;舊的 /base/live-script 頁不會回報時間表", int(TimelineWait.Seconds()), t.Version, t.ReportVersion)
 		}
 		time.Sleep(300 * time.Millisecond)
 	}

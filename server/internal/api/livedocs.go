@@ -200,6 +200,16 @@ func (l *liveScripts) findDoc(userID, id string) (*liveDoc, error) {
 	return d, nil
 }
 
+// readDoc 唯讀取得一個專案的腳本與素材(影片管理頁播放用),不改變目前開啟的專案。
+func (l *liveScripts) readDoc(userID, id string) (liveSnapshot, error) {
+	defer l.lockUser(userID)()
+	d, err := l.findDoc(userID, id)
+	if err != nil {
+		return liveSnapshot{}, err
+	}
+	return d.snapshot(true), nil
+}
+
 func (l *liveScripts) openDoc(userID, id string) (liveDocList, error) {
 	defer l.lockUser(userID)()
 	d, err := l.findDoc(userID, id)
@@ -297,6 +307,11 @@ func (s *Server) handleLiveDocsCreate(w http.ResponseWriter, r *http.Request, us
 	}
 	list, err := s.live.createDoc(user.ID, body.Name, body.Inherit)
 	writeLiveDocs(w, list, err)
+}
+
+func (s *Server) handleLiveDocsGet(w http.ResponseWriter, r *http.Request, user store.User) {
+	snap, err := s.live.readDoc(user.ID, r.PathValue("id"))
+	writeLive(w, snap, err)
 }
 
 func (s *Server) handleLiveDocsOpen(w http.ResponseWriter, r *http.Request, user store.User) {

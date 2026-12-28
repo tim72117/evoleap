@@ -1,0 +1,45 @@
+<div id="cc-gh" data-repo="repo-all" data-issues="none" data-bw-url="github.example/settings/personal-access-tokens/new">
+<header class="top"><svg class="oct" viewBox="0 0 16 16" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="search">搜尋或跳到⋯<kbd>/</kbd></span><span class="sp"></span><span class="bell"></span><span class="av">D</span></header>
+<div class="shell">
+<nav class="side">
+<div class="who"><span class="av">D</span><div><b>demo-user</b><small>你的個人帳號</small></div></div>
+<div class="si">公開個人資料</div><div class="si">帳號</div><div class="si">外觀</div><div class="si">通知</div>
+<div class="sh">程式碼、規劃與自動化</div><div class="si">儲存庫</div>
+<div class="sh">整合</div><div class="si">應用程式</div>
+<div class="si cur">開發者設定</div>
+</nav>
+<main class="main">
+<div class="crumb"><a>設定</a> / <a>開發者設定</a> / <a>個人存取權杖</a> / <a>細粒度權杖</a> / <b>新增</b></div>
+<h1 data-h1 class="title">新增細粒度個人存取權杖</h1>
+<p class="lead">細粒度權杖可以只限定特定專案與特定權限，比傳統權杖更安全。</p>
+<section class="grp">
+<label class="lab">權杖名稱 <i>*</i></label>
+<div class="field">komori-mcp-read</div>
+<div class="hint">名稱在你的帳號下不能重複。</div>
+<label class="lab">到期日 <i>*</i></label>
+<div class="select">30 天（2026 年 12 月 31 日）<span class="car"></span></div>
+</section>
+<section class="grp">
+<label class="lab">可存取的專案</label>
+<div class="opt" data-v="repo-all"><span class="dot"></span><span><b>全部專案</b><small>包含你現在與日後建立的所有公開與私人專案。</small></span></div>
+<div class="opt" data-v="repo-only"><span class="dot"></span><span><b>只選這個專案</b><small>只能存取：<code>komori/komori-bakery</code></small></span></div>
+</section>
+<section class="grp">
+<div class="lab">權限</div>
+<div class="hint">選擇這個權杖能對專案做哪些事。</div>
+<div class="perms">
+<div class="perm" data-v="perm-issues"><span><b>Issues</b><small>議題、留言、標籤與里程碑</small></span><span class="sel">無權限<span class="car"></span></span></div>
+<div class="perm off"><span><b>Contents</b><small>程式碼、提交與分支</small></span><span class="sel">無權限<span class="car"></span></span></div>
+<div class="perm off"><span><b>Pull requests</b><small>合併請求與審查</small></span><span class="sel">無權限<span class="car"></span></span></div>
+<div class="perm off"><span><b>Administration</b><small>設定與成員</small></span><span class="sel">無權限<span class="car"></span></span></div>
+</div>
+</section>
+<div class="actions"><button type="button" class="gen" data-v="gen">產生權杖</button><button type="button" class="cancel">取消</button></div>
+<section class="result" data-v="result">
+<div class="flash"><b>權杖只會出現這一次</b>，離開頁面後就看不到了，請現在存起來。</div>
+<div class="tokrow"><span class="token">github_pat_xxxxxxxxxxxxxxxx</span><span class="copy">複製</span></div>
+<div class="note">存進專案的 .env：GITHUB_TOKEN=ghp_xxxx</div>
+</section>
+</main>
+</div>
+</div>

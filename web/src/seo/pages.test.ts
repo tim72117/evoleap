@@ -11,7 +11,7 @@ import { findInternalPage } from './internalPages'
 import { absoluteUrl, findPage, headTags, NOT_FOUND, PAGES as PUBLIC_PAGES, resolvePage } from './pages'
 
 const indexable = PAGES.filter((p) => !p.noindex)
-const INTERNAL_PREFIXES = ['/studio', '/docs', '/materials', '/record', '/login', '/admin', '/member', '/connect', '/practice']
+const INTERNAL_PREFIXES = ['/base', '/studio', '/docs', '/materials', '/record', '/login', '/admin', '/member', '/connect', '/practice']
 const isInternal = (path: string) => INTERNAL_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))
 const shell = (kind: (typeof COURSE_SHELLS)[number]['kind']) => renderCourseShell('<html lang="zh-Hant"><head><title>x</title></head></html>', COURSE_SHELLS.find((s) => s.kind === kind)!)
 
@@ -127,9 +127,9 @@ describe('公開與內部資料分開', () => {
   })
 
   it('findInternalPage 找得到內部頁,結尾斜線視為同一頁', () => {
-    expect(findInternalPage('/studio').path).toBe('/studio')
-    expect(findInternalPage('/studio/').path).toBe('/studio')
-    expect(findInternalPage('/studio/no-such-page')).toBe(NOT_FOUND)
+    expect(findInternalPage('/base').path).toBe('/base')
+    expect(findInternalPage('/base/').path).toBe('/base')
+    expect(findInternalPage('/base/no-such-page')).toBe(NOT_FOUND)
   })
 })
 

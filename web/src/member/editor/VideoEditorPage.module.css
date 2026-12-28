@@ -33,3 +33,5 @@
 /* 編輯角色:右邊角色窗格放大、中間影片窗格縮小 */
 .mainWide { grid-template-columns: 220px minmax(300px, 0.9fr) minmax(0, 1.1fr); }
 @media (max-width: 1100px) { .mainWide { grid-template-columns: 200px minmax(0, 0.6fr) minmax(0, 1.4fr); } }
+
+.mcpChip { font-size: 12px; color: #c9ccff; padding: 2px 10px; border-radius: 10px; background: rgba(122, 130, 255, 0.16); border: 1px solid rgba(122, 130, 255, 0.5); }

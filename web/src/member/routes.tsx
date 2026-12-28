@@ -4,6 +4,7 @@ import { EditorGate } from './editor/EditorGate'
 import { KidsSection } from './KidsSection'
 import { MemberLayout } from './MemberLayout'
 import { ProfileSection } from './ProfileSection'
+import { VideosSection } from './VideosSection'
 import { MEMBER_SECTIONS } from './sections'
 
 // 會員空間:每個分頁一個路由,外框(登入檢查、會員卡、分頁列)都由 MemberLayout 處理。
@@ -12,6 +13,7 @@ const ELEMENTS: Record<string, JSX.Element> = {
   account: <ProfileSection />,
   courses: <CoursesSection />,
   kids: <KidsSection />,
+  videos: <VideosSection />,
 }
 const FULLSCREEN_ELEMENTS: Record<string, JSX.Element> = {
   editor: <EditorGate />,

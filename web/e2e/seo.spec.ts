@@ -72,7 +72,7 @@ const LESSON_PAGE = /^\/(courses|topics)\/[^/]+\/[^/]+$/
 test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,就是 noindex', async ({ request }) => {
   const sitemap = new Set(sitemapPaths(await (await request.get('/sitemap.xml')).text()))
   const pages = [...distPagePaths(), ...(await databaseCoursePages(request)), ...(await databaseLessonPages(request)).map((p) => p.path)]
-  for (const p of ['/login', '/admin', '/docs/live', '/studio', '/materials', '/materials/cover-designer', '/record']) {
+  for (const p of ['/login', '/admin', '/docs/live', '/base', '/materials', '/materials/cover-designer', '/record']) {
     expect(pages, `dist 應有內部頁 ${p}`).toContain(p)
   }
   const { isDraft } = await unpublished(request)
@@ -96,7 +96,7 @@ test('每個預先產生的頁面與資料庫裡的單課頁:不是在 sitemap,�
       continue
     }
     // 有預先產生 HTML、但伺服器直接 301 的舊網址(轉址表)
-    if (['/admin', '/studio', '/studio/git-sandbox'].includes(path)) {
+    if (['/admin', '/base', '/base/git-sandbox'].includes(path)) {
       expect.soft(sitemap.has(path), `${path}:轉址不可在 sitemap`).toBe(false)
       expect.soft((await request.get(path, { maxRedirects: 0 })).status(), `${path}:狀態碼`).toBe(301)
       continue
@@ -220,8 +220,8 @@ test('/courses/kids 轉譯後的結構化資料仍附資料庫開放的課的 ur
   expect(list.itemListElement.filter((x) => x.url).length, '轉譯後仍有開放的課的 url').toBeGreaterThan(0)
 })
 
-test('所有 /studio 頁都是 noindex', async ({ request }) => {
-  const proposal = distPagePaths().filter((p) => p === '/studio' || p.startsWith('/studio/'))
+test('所有 /base 頁都是 noindex', async ({ request }) => {
+  const proposal = distPagePaths().filter((p) => p === '/base' || p.startsWith('/base/'))
   expect(proposal.length).toBeGreaterThanOrEqual(9)
   for (const path of proposal) {
     const r = await request.get(path)
@@ -256,18 +256,18 @@ for (const path of ['/nope', '/courses/nope', '/courses/software/999', '/courses
 // 研發基地沒有預先產生 HTML 的網址:管理員拿到研發基地首頁的 HTML(仍是 noindex),
 // 前端路由顯示找不到頁面。沒有權限的人照舊導向登入或 404(e2e/studio-access.spec.ts)
 test('研發基地不存在的頁面:管理員拿到研發基地的 HTML,前端顯示找不到頁面', async ({ request, page }) => {
-  const r = await request.get('/studio/nope', { maxRedirects: 0 })
+  const r = await request.get('/base/nope', { maxRedirects: 0 })
   expect(r.status()).toBe(200)
   expect(r.headers()['x-robots-tag']).toBe('noindex, nofollow')
   expect(parseHead(await r.text()).meta('robots')).toEqual(['noindex, nofollow'])
-  await page.goto('/studio/nope')
+  await page.goto('/base/nope')
   await expect(page.getByRole('heading', { level: 1, name: '找不到頁面' })).toBeVisible()
 })
 
 test('結尾斜線與 /index.html 以 301 導向正式網址(保留 query)', async ({ request }) => {
   const cases: [string, string][] = [
     ['/courses/software/', '/courses/software'],
-    ['/studio/', '/studio/docs'],
+    ['/base/', '/base/docs'],
     ['/courses/software/1/', '/courses/software/1'],
     ['/index.html', '/'],
     ['/courses/software/index.html', '/courses/software'],
@@ -322,7 +322,7 @@ test('HEAD 請求:頁面 200、找不到 404,都沒有 body', async ({ request }
   expect(nf.status()).toBe(404)
   expect(nf.headers()['x-robots-tag']).toBe('noindex, nofollow')
   expect((await nf.body()).length).toBe(0)
-  const internal = await request.head('/studio')
+  const internal = await request.head('/base')
   expect(internal.status()).toBe(200)
   expect(internal.headers()['x-robots-tag']).toBe('noindex, nofollow')
 })

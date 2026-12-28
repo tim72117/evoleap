@@ -1762,9 +1762,10 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   .page :global(.vp.vp-float:not(.is-fs) .vp-bottom .vp-vol) { right: calc((100% - 100vw) / 2 + 154px); }
 }
 
-/* 桌機:播放膠囊(播放鍵 + 自動播放/互動)置中 */
+/* 桌機:播放膠囊(播放鍵 + 自動播放/互動)置中;沒有膠囊的課(純自動播放)單獨的播放鍵也置中,位置同一個 */
 @media (min-width: 700px) {
-  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom) .modeHost {
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom) .modeHost,
+  .page :global(.vp.vp-float:not(.is-fs) .vp-bottom > .vp-row > .vp-play) {
     position: absolute;
     left: 50%;
     top: 50%;

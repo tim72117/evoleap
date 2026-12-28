@@ -1,0 +1,1 @@
+document.querySelectorAll('.pc').forEach(function(c){c.addEventListener('click',function(){document.querySelectorAll('.pc').forEach(function(x){x.classList.remove('sel')});c.classList.add('sel');});});

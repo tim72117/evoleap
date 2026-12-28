@@ -11,7 +11,7 @@ import (
 
 // evoleap mcp:把 CLI 變成 MCP server(stdio,一行一則 JSON-RPC 2.0),讓 Claude Code 等 AI 工具操作「即時腳本」
 // 和「Git 練習場」(mcpgit.go;一般會員改用伺服器的遠端 MCP /mcp,見 internal/api/mcp.go)。即時腳本:
-// 改後端的臨時腳本(/api/live-script,見 server/internal/api/livescript.go),研發基地的 /studio/live-script 同時照著演。
+// 改後端的臨時腳本(/api/live-script,見 server/internal/api/livescript.go),研發基地的 /base/live-script 同時照著演。
 // 登入沿用 evoleap login 存的 token(依 -api 的主機分開),所以要先以管理員登入。
 //
 // 加進 Claude Code(本機開發):

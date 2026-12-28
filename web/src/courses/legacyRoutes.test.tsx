@@ -43,7 +43,7 @@ describe('舊網址轉址路由', () => {
 
   it('現有課程的單課網址、內部頁、/courses 不掛轉址路由', () => {
     expect(legacyCourseRoutes.some((r) => /^\/courses\/(software|launch)\//.test(r.path))).toBe(false)
-    expect(legacyCourseRoutes.some((r) => r.path.startsWith('/studio') || r.path === '/admin' || r.path === '/courses')).toBe(false)
+    expect(legacyCourseRoutes.some((r) => r.path.startsWith('/base') || r.path === '/admin' || r.path === '/courses')).toBe(false)
   })
 
   it('課程路由不再有 /courses/ai-agent(不然轉址會被專屬頁蓋掉)', () => {

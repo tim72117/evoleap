@@ -1,4 +1,4 @@
-// 即時腳本(研發基地 /studio/live-script):後端的臨時腳本由 MCP(evoleap mcp)修改,這一頁用 SSE 訂閱,
+// 即時腳本(研發基地 /base/live-script):後端的臨時腳本由 MCP(evoleap mcp)修改,這一頁用 SSE 訂閱,
 // 每次收到新版本就重新載入舞台,並把載入結果回報給後端(AI 用 wait_live_report 看)。API 見 server/internal/api/livescript.go。
 import type { StageScript } from './stage'
 

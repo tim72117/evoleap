@@ -2,7 +2,7 @@
 export const member = {
   title: '會員空間',
   /** 分頁名稱(依 member/sections.ts 的 id) */
-  sections: { account: '帳號', courses: '課程', editor: '影片編輯', kids: '兒童' } as Record<string, string>,
+  sections: { account: '帳號', courses: '課程', videos: '我的影片', editor: '影片編輯', kids: '兒童' } as Record<string, string>,
   sectionTitle: (label: string) => `${label}｜會員空間`,
   unsureTitle: '暫時無法確認登入狀態',
   unsureText: '可能是網路不穩，請重新整理再試一次。',
@@ -13,6 +13,24 @@ export const member = {
   disabledText: '目前所有公開課程都不需要登入，可以直接開始學習。',
   toCourseMap: '前往課程地圖',
   networkError: '連線失敗，請檢查網路後再試一次',
+  videos: {
+    title: '我的影片',
+    newPlaceholder: '新影片名稱',
+    create: '新增影片',
+    search: '搜尋影片',
+    loading: '載入中…',
+    retry: '重試',
+    empty: '沒有影片',
+    current: '目前開啟',
+    steps: (n: number) => `${n} 步`,
+    play: '播放',
+    close: '關閉',
+    open: '編輯',
+    rename: '改名',
+    save: '儲存',
+    remove: '刪除',
+    confirmDelete: (name: string) => `刪除「${name}」？腳本和素材會一起刪掉，無法復原。`,
+  },
   editorGate: {
     loading: '載入中…',
     loadingEditor: '載入編輯器…',

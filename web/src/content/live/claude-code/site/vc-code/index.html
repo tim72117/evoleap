@@ -1,0 +1,32 @@
+<div id="vc" data-v="code" data-bw-url="localhost:8787/src/tools.ts"><header class="top"><div class="logo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>剪片工具 · 程式</div><span class="grow"></span><span class="chip warn">AI 剛寫好，還沒存檔</span></header><div class="wrap"><div class="cols"><div class="file"><div class="fh"><b>src/tools.ts</b><span class="chip">摘錄</span></div><pre data-v="code"><span class="k">export const</span> listClipsTool = {
+  name: <span class="s">'list_clips'</span>,
+  description: <span class="s">'列出 workspace/clips 裡的影片：檔名、長度（秒）、
+    檔案大小、有沒有逐字稿（同名 .srt）。不需要參數，只讀取，
+    不會改動任何檔案。'</span>,
+  kind: <span class="s">'read'</span>,
+  shape: {},  <span class="c">// zod：這個動作不用填資料</span>
+  <span class="k">async</span> <span class="f">run</span>() {
+    <span class="k">const</span> clips = <span class="k">await</span> <span class="f">listClips</span>();
+    <span class="k">return</span> { summary: <span class="s">`${clips.length} 支素材`</span>, data: { clips } };
+  },
+};
+
+<span class="c">// 每次呼叫都包一層：權限、確認、驗證資料、計時、寫一行紀錄</span>
+<span class="k">export async function</span> <span class="f">callTool</span>(def, rawArgs, ctx) {
+  <span class="c">// 被停用 → throw ToolError(…, 'denied')</span>
+  <span class="k">const</span> args = z.<span class="f">object</span>(def.shape).<span class="f">strict</span>().<span class="f">parse</span>(rawArgs);
+  <span class="c">// requiresConfirm 沒帶 confirm: true → 'confirm_required'</span>
+  <span class="c">// …執行 def.run(args)，成功或失敗都 writeLog</span>
+}</pre></div><div class="file"><div class="fh"><b>src/mcp.ts</b><span class="chip">stdio</span></div><pre><span class="k">const</span> server = <span class="k">new</span> <span class="f">McpServer</span>({ name: <span class="s">'ai-video-editor'</span>, … });
+
+<span class="k">for</span> (<span class="k">const</span> t <span class="k">of</span> tools) {
+  server.<span class="f">registerTool</span>(t.name, {
+    title: t.title,
+    description: t.description,
+    inputSchema: t.shape,
+  }, <span class="c">/* 呼叫 callTool */</span>);
+}
+
+<span class="k">await</span> server.<span class="f">connect</span>(<span class="k">new</span> <span class="f">StdioServerTransport</span>());
+
+<span class="c">// 沒有 delete_file：原始影片不開放刪除或覆蓋</span></pre></div></div></div></div>

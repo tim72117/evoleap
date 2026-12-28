@@ -1,0 +1,23 @@
+<div id="cc-db" data-bw-url="db-admin.example/roles/new">
+<div class="wrap">
+<div class="crumb">資料庫 komori / 角色</div>
+<div data-h1 class="title">新增唯讀角色</div>
+<section class="box">
+<div class="lab">角色名稱</div>
+<div class="field">reader_mcp</div>
+</section>
+<section class="box">
+<div class="lab">資料表 reservations 的權限</div>
+<div class="chk" data-v="priv-select"><span class="cb"></span>SELECT　查詢</div>
+<div class="chk" data-v="priv-insert"><span class="cb"></span>INSERT　新增</div>
+<div class="chk" data-v="priv-update"><span class="cb"></span>UPDATE　修改</div>
+<div class="chk" data-v="priv-delete"><span class="cb"></span>DELETE　刪除</div>
+</section>
+<button type="button" class="gen" data-v="create">建立角色</button>
+<section class="result">
+<div class="lab">連線網址只會出現這一次</div>
+<div class="token">postgres://reader_mcp:••••@db.example.internal/komori</div>
+<div class="note">存進專案的 .env：DB_READONLY_URL=••••••</div>
+</section>
+</div>
+</div>

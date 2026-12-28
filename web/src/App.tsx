@@ -8,20 +8,21 @@ import { homeRoutes } from './home/routes'
 import { isKidsModePath, KIDS_MODE_HOME, useKidsMode } from './kidsMode/KidsModeContext'
 import { legalRoutes } from './legal/routes'
 import { memberRoutes } from './member/routes'
+import { projectRoutes } from './projects/routes'
 import { routerBasename } from './i18n/locale'
 import { usePageMeta } from './seo/usePageMeta'
 import { useAnalyticsPageView } from './site/analytics'
 import { isInternalPath } from './site/internalPaths'
 import { NotFoundPage } from './site/NotFoundPage'
 
-// 研發基地(/studio、/docs、/materials)是獨立的 chunk,放在 assets/internal/,由 Go server 限管理員下載。
+// 研發基地(/base、/docs、/materials)是獨立的 chunk,放在 assets/internal/,由 Go server 限管理員下載。
 // 不要從公開頁面靜態 import src/studio/ 底下的東西(studio/interactive 除外),vite.config.ts 會讓 build 失敗。
 const StudioApp = lazy(() => import('./studio/StudioApp'))
 // 宣傳影片錄影掛鉤頁(/record)也是內部 chunk,獨立於研發基地(src/record/,同樣放在 assets/internal/)。
 const RecordApp = lazy(() => import('./record/RecordApp'))
 
 // scripts/seo.mjs 會檢查這裡與 studio/StudioApp 的 internalRoutes 的每個路由在 SEO 資料裡都有一筆。
-export const routes = [...homeRoutes, ...courseRoutes, ...legalRoutes, ...authRoutes, ...memberRoutes, ...adminRoutes, ...gitPracticeRoutes]
+export const routes = [...homeRoutes, ...courseRoutes, ...legalRoutes, ...authRoutes, ...memberRoutes, ...adminRoutes, ...gitPracticeRoutes, ...projectRoutes]
 
 // 內部頁的 SEO 資料在 StudioApp 裡,公開的打包內容不包含內部頁清單。
 // 公開頁的資料(seo/pages.ts)用到才下載(第一次載入的標籤 server 回傳的 HTML 已經帶好);課程相關頁面的資料向 server 讀

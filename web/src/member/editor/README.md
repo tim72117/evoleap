@@ -41,3 +41,11 @@ MCP 送 control `{id, op:'styles', ids?: string[]}`(`ids` 省略 = 全部風格;
 - 切換流程:`liveDoc.ts` 收到 snapshot 先呼叫 `receiveDoc(docId, docName, docs)`。第一次收到 docId 只是初始載入;同 docId 只更新名稱與清單;docId 變了 = `switchReset`:清掉選取、復原/重做、編輯佇列與待送狀態、異動紀錄、場景提示與呼吸燈、影片設定檔狀態、風格選擇視窗,播放位置回 0;保留連線、專案清單與介面偏好(分頁、方向、縮放)。接著腳本與影片設定照第一次載入收,**不產生「MCP 修改了…」異動紀錄或提示、不自動切窗格**。
 - 新專案沒勾「沿用目前風格」:建立成功後自動開風格選擇視窗(切過去後才開,避免被重置關掉)。
 - 介面:頂列 `ProjectSwitcher.tsx`(名稱 ▾ → 清單:整列切換、改名、刪除兩段確認、＋新專案)。
+
+## MCP 正在製作的呼吸燈
+
+MCP(外部來源)改了某個部位時,該部位的介面出現柔和的呼吸燈(#7a82ff 半透明外框+光暈,約 1.8 秒一週期),最後一次相關變更後 3 秒再用 0.5 秒淡出。不改協定,前端自己比對新舊版本判斷(`mcpActivity.ts` 的 `touchedKeys`);只在 `source === 'mcp'`(非本機編輯送出中/剛完成 1.5 秒內)時才亮。狀態在 `editorStore.mcpActivity`(key → 結束時間),元件用 `useMcpGlow(key, inset?)` 取 class,樣式在 `mcpGlow.module.css`。
+- 步驟:用共同前後綴找出被改區段 → 時間軸該步區塊(`step:i`)、腳本面板該列、屬性面板、時間軸與腳本分頁;改動幾乎整份(≥60% 且 ≥4 步,如 set_live_script)則只亮時間軸與腳本面板整體。
+- 場景差異 → 場景;角色 define 差異 → 角色預覽;素材差異 → 素材庫;專案檔欄位 → 影片設定(含風格欄位則風格按鈕);換專案/改名 → 專案切換器;open_style_picker → 風格按鈕。
+- 每次都同時亮「AI · MCP」並在頂列顯示「AI 正在製作:<部位>」。分頁按鈕也亮(面板不在目前分頁時看得到)。
+- `prefers-reduced-motion: reduce` 改靜態外框;不影響 pointer-events。關閉:在 `glowPatch`/`markMcp` 不寫入即可(或把 `GLOW_MS` 設 0)。

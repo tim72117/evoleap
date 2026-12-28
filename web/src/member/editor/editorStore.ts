@@ -6,6 +6,7 @@ import type { DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, Pla
 import { commitScript, createProject, deleteProject, listProjects, openProject, patchProject, renameProject, type ProjectList } from './liveDoc'
 import { defineSig, diffAll } from './changeLog'
 import { diffScenes, sceneKey } from './sceneDiff'
+import { GLOW_MS, touchedKeys } from './mcpActivity'
 
 const EMPTY_TIMELINE: TimelineData = { blocks: [], narrations: [], chapters: [], scenes: [], cast: [] }
 
@@ -35,6 +36,7 @@ const INITIAL: EditorState = {
   sceneChanges: [],
   changeLog: [],
   sceneFlash: {},
+  mcpActivity: {},
   ui: { leftTab: 'script', rightTab: 'inspector', labOpen: true, labSub: 'actor', stylePicker: { open: false } },
   project: {},
   projectVersion: 0,
@@ -105,6 +107,13 @@ export class EditorStore {
       if (items.length) patch.changeLog = [{ at: now, version, source, items }, ...this.state.changeLog].slice(0, 50)
       // MCP 改了角色定義:右邊自動切到「角色預覽 → 角色」
       if (source === 'mcp' && defineSig(prev) !== defineSig(script)) this.focusCharacter()
+      if (source === 'mcp') {
+        const keys = touchedKeys(prev, script, this.state.assets, assets)
+        if (defineSig(prev) !== defineSig(script)) keys.push('lab')
+        if (diffScenes(prev, script).length) keys.push('scenes')
+        const m = this.glowPatch(keys)
+        if (m) patch.mcpActivity = m
+      }
       const changes = diffScenes(prev, script)
       if (changes.length) {
         const flash = { ...this.state.sceneFlash }
@@ -128,7 +137,9 @@ export class EditorStore {
   receiveDoc(docId: string, docName: string, docs?: DocRef[]): boolean {
     const cur = this.state
     if (cur.docId && cur.docId !== docId) {
+      const byMcp = !cur.projectsBusy && !this.fromSelfProject()
       this.switchReset({ docId, docName, docs: docs ?? cur.docs })
+      if (byMcp) this.markMcp(['switcher'])
       if (this.openPickerFor === docId) {
         this.openPickerFor = null
         this.openStylePicker()
@@ -137,7 +148,13 @@ export class EditorStore {
     }
     const patch: Partial<EditorState> = {}
     if (cur.docId !== docId) patch.docId = docId
-    if (cur.docName !== docName) patch.docName = docName
+    if (cur.docName !== docName) {
+      patch.docName = docName
+      if (cur.docName && !cur.projectsBusy && !this.fromSelfProject()) {
+        const m = this.glowPatch(['switcher'])
+        if (m) patch.mcpActivity = m
+      }
+    }
     if (docs && JSON.stringify(docs) !== JSON.stringify(cur.docs)) patch.docs = docs
     this.set(patch)
     return false
@@ -168,7 +185,7 @@ export class EditorStore {
     this.localPending = 0
     this.localDoneAt = 0
     this.projPending = 0
-    this.projDoneAt = 0
+    // projDoneAt 保留:換專案後緊接的 snapshot(改名等)仍算自己的
     this.projQueue = Promise.resolve()
     this.latest = null
     this.recvSeq++
@@ -192,6 +209,7 @@ export class EditorStore {
       this.set({ projectsError: e instanceof Error ? e.message : String(e) })
       return null
     } finally {
+      this.projDoneAt = Date.now()
       this.set({ projectsBusy: false })
     }
   }
@@ -239,6 +257,8 @@ export class EditorStore {
         const text = `MCP 修改影片設定:${labels.join('、')}`
         patch.changeLog = [{ at: now, version: this.state.version, source: 'mcp' as const, items: [{ kind: 'project' as const, op: 'changed' as const, text }] }, ...this.state.changeLog].slice(0, 50)
         patch.projectNotice = { at: now, text }
+        const m = this.glowPatch(labels.includes('風格') ? ['project', 'style'] : ['project'])
+        if (m) patch.mcpActivity = m
       }
     }
     this.set(patch)
@@ -303,6 +323,20 @@ export class EditorStore {
     const ui = this.state.ui
     if ((Object.keys(patch) as (keyof UiState)[]).every((k) => ui[k] === patch[k])) return
     this.set({ ui: { ...ui, ...patch } })
+  }
+  /** 讓某些部位亮呼吸燈(最後一次相關變更後 GLOW_MS 淡出);會同時亮「AI · MCP」分頁 */
+  markMcp(keys: string[]): void {
+    const m = this.glowPatch(keys)
+    if (m) this.set({ mcpActivity: m })
+  }
+  private glowPatch(keys: string[]): Record<string, number> | null {
+    if (!keys.length) return null
+    const now = Date.now()
+    const m: Record<string, number> = {}
+    for (const [k, v] of Object.entries(this.state.mcpActivity)) if (v > now - 1000) m[k] = v
+    for (const k of keys) m[k] = now + GLOW_MS
+    m.ai = now + GLOW_MS
+    return m
   }
   /** 打開風格選擇視窗;ids 省略 = 全部風格 */
   openStylePicker(ids?: string[]): void {

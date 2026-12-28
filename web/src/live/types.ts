@@ -110,6 +110,8 @@ export interface StageScript {
   /** flat 舞台的安全區覆寫(都選填;標題列、進度列、字幕、控制列由舞台自動讓開,不用寫) */
   safeArea?: SafeAreaSpec
   camera?: 'auto'
+  /** 成品下載(選填):單課頁右上角放一顆下載連結;url 只收 https */
+  download?: { label: string; url: string }
   /** 課前封面(選填):學員進入單課、按下播放前看到的畫面,按下才開始播;已有進度(續播)時不蓋。沒寫就完全不變。見 cover.ts */
   cover?: { art: string; label?: string; title?: string; subtitle?: string; play?: string }
   /** 調度:幾位演員共用一塊位置時的前後景輪替(見 blocking.ts) */

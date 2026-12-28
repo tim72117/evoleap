@@ -7,7 +7,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { DIST } from './support'
 
 const GATED = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 8198) + 1}`
-const PAGES = ['/studio', '/studio/docs', '/materials', '/studio/actor-interaction/showcase', '/record', '/docs/live', '/studio/no-such-page']
+const PAGES = ['/base', '/base/docs', '/materials', '/base/actor-interaction/showcase', '/record', '/docs/live', '/base/no-such-page']
 const internalAssets = () => readdirSync(join(DIST, 'assets/internal')).map((f) => `/assets/internal/${f}`)
 
 test.use({ baseURL: GATED })
@@ -57,14 +57,14 @@ test.describe('HTTP', () => {
 })
 
 test('未登入開內部頁:進到登入頁,網址記住要回去的地方', async ({ page }) => {
-  await page.goto('/studio/actor-interaction/showcase?actor=notes')
-  await expect(page).toHaveURL(/\/login\?next=%2Fstudio%2Factor-interaction%2Fshowcase%3Factor%3Dnotes$/)
+  await page.goto('/base/actor-interaction/showcase?actor=notes')
+  await expect(page).toHaveURL(/\/login\?next=%2Fbase%2Factor-interaction%2Fshowcase%3Factor%3Dnotes$/)
   await expect(page.getByRole('tab', { name: '登入' })).toBeVisible()
 })
 
 test('一般會員開內部頁:顯示找不到頁面;頁尾沒有研發基地入口', async ({ page }) => {
   await registerMember(page.request)
-  const res = await page.goto('/studio')
+  const res = await page.goto('/base')
   expect(res?.status()).toBe(404)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('找不到頁面')
   await expect(page.getByRole('link', { name: '研發基地' })).toHaveCount(0)
@@ -74,7 +74,7 @@ test('一般會員在站內切到內部網址:拿不到內容,顯示找不到頁
   await registerMember(page.request)
   await page.goto('/')
   await page.evaluate(() => {
-    history.pushState({}, '', '/studio/docs')
+    history.pushState({}, '', '/base/docs')
     dispatchEvent(new PopStateEvent('popstate'))
   })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('找不到頁面')
@@ -83,5 +83,5 @@ test('一般會員在站內切到內部網址:拿不到內容,顯示找不到頁
 test('公開課程頁沒有連到內部文件的連結', async ({ page }) => {
   await page.goto('/topics/ai-apps')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.locator('a[href^="/docs"], a[href^="/studio"], a[href^="/materials"]')).toHaveCount(0)
+  await expect(page.locator('a[href^="/docs"], a[href^="/base"], a[href^="/materials"]')).toHaveCount(0)
 })

@@ -67,7 +67,9 @@ type Server struct {
 	loginEmail *rateLimiter
 	guestOpen  *rateLimiter
 	memberOpen *rateLimiter
-	prune      guestPruner
+	// discussion 是討論區發文限流(一律限,不看 AuthRateLimit)
+	discussion, discussionDay *rateLimiter
+	prune                     guestPruner
 	// live 是管理員的即時腳本(livescript.go),記憶體為工作副本、專案存進資料庫(livepersist.go)
 	live *liveScripts
 	// git 是 Git 練習場(gitsandbox.go),只放記憶體
@@ -95,7 +97,7 @@ func csrfKeyFor(secret string) []byte {
 var newServerHook func(*Server)
 
 func New(cfg Config) *Server {
-	s := &Server{cfg: cfg, live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
+	s := &Server{cfg: cfg, discussion: newRateLimiter(discussionPostLimit, time.Minute), discussionDay: newRateLimiter(discussionDayLimit, 24*time.Hour), live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
 		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
 		oauthConsentIP: newRateLimiter(oauthConsentLimit, time.Minute), mcpIP: newRateLimiter(mcpIPLimit, time.Minute),
 		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: csrfKeyFor(cfg.CSRFSecret)}
@@ -130,6 +132,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/progress", s.requireUser(s.handleProgressPut))
 	mux.HandleFunc("POST /api/member/views", s.requireUser(s.handleMemberViewOpen))
 	mux.HandleFunc("PUT /api/member/views/{id}", s.requireUser(s.handleMemberViewWatch))
+	mux.HandleFunc("GET /api/discussion/{board}", s.handleDiscussionList)
+	mux.HandleFunc("POST /api/discussion/{board}", s.requireSiteUser(s.handleDiscussionPost))
+	mux.HandleFunc("DELETE /api/discussion/{board}/{id}", s.requireSiteUser(s.handleDiscussionDelete))
 	mux.HandleFunc("GET /api/courses", s.handleCourseList)
 	mux.HandleFunc("GET /api/topics/views", s.handleTopicViews)
 	mux.HandleFunc("GET /api/topics", s.handleTopicList)
@@ -310,6 +315,7 @@ func (s *Server) registerLiveToolRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/live-script/assets/{name}", s.requireAdmin(s.handleLiveAssetDelete))
 	mux.HandleFunc("GET /api/live-projects", s.requireAdmin(s.handleLiveDocsList))
 	mux.HandleFunc("POST /api/live-projects", s.requireAdmin(s.handleLiveDocsCreate))
+	mux.HandleFunc("GET /api/live-projects/{id}", s.requireAdmin(s.handleLiveDocsGet))
 	mux.HandleFunc("POST /api/live-projects/{id}/open", s.requireAdmin(s.handleLiveDocsOpen))
 	mux.HandleFunc("PATCH /api/live-projects/{id}", s.requireAdmin(s.handleLiveDocsRename))
 	mux.HandleFunc("DELETE /api/live-projects/{id}", s.requireAdmin(s.handleLiveDocsDelete))

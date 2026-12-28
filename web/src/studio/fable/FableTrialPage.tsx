@@ -19,7 +19,7 @@ export function FableTrialPage() {
   return (
     <ProposalLayout title="畫面試作：本機與網路上" footer="試作 · 腳本：資料庫的 fable/0.1.json · 演員：src/studio/fable/actors/" wide>
       <p>
-        <Link className={`${ui.btn} ${ui.ghost}`} to="/studio">
+        <Link className={`${ui.btn} ${ui.ghost}`} to="/base">
           ← 研發基地
         </Link>
       </p>
@@ -39,7 +39,7 @@ export function FableTrialPage() {
       </div>
 
       <p>
-        <Link className={ui.btn} to="/studio/scenes">
+        <Link className={ui.btn} to="/base/scenes">
           場景版的規則與展示：開發 › 場景 →
         </Link>
       </p>

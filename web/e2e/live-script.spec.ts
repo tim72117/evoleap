@@ -1,4 +1,4 @@
-// 即時腳本(/studio/live-script):後端的臨時腳本一改(MCP 的 evoleap mcp 就是呼叫這些 API),頁面透過 SSE 收到新版本、重新載入舞台,
+// 即時腳本(/base/live-script):後端的臨時腳本一改(MCP 的 evoleap mcp 就是呼叫這些 API),頁面透過 SSE 收到新版本、重新載入舞台,
 // 並把載入結果回報回去。這台 E2E server 用 -open-studio(每個人都當管理員),API 不用登入。
 // 頁面有一直連著的 SSE,所以不放在 navigation.spec.ts 的「開啟無錯誤」清單(那裡會等網路完全閒置)。
 import { expect, test } from '@playwright/test'
@@ -8,7 +8,7 @@ test('改臨時腳本,頁面即時收到新版本並回報載入結果', async (
   // 臨時腳本是伺服器上的同一份(每位管理員一份),桌面與手機同時跑會互相改到
   test.skip(desktopOnly(info), '只在桌面版測一次')
   const errors = collectErrors(page)
-  await page.goto('/studio/live-script')
+  await page.goto('/base/live-script')
   const status = page.getByRole('status').first()
   await expect(status).toContainText('已連線')
 

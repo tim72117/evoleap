@@ -51,6 +51,18 @@ func TestLiveUsersAreIsolated(t *testing.T) {
 		t.Fatal("A 的專案被 B 動到")
 	}
 
+	// 唯讀讀取:拿得到非目前專案的腳本與素材,且不切換;B 讀不到 A 的
+	first := l.listDocs("A").Items[0].ID
+	if snap, err := l.readDoc("A", first); err != nil || snap.Script["title"] != "A 的影片" || snap.Assets == nil || (*snap.Assets)["secret"].HTML == "" {
+		t.Fatalf("readDoc: snap=%v err=%v", snap.Script, err)
+	}
+	if got := l.listDocs("A").Current; got != aDoc {
+		t.Fatalf("readDoc 切換了目前專案: %s", got)
+	}
+	if _, err := l.readDoc("B", first); err == nil {
+		t.Fatal("B 讀到了 A 的專案")
+	}
+
 	// B 改自己的,A 不受影響
 	if _, err := l.update("B", func(s map[string]any) (map[string]any, error) {
 		s["title"] = "B 的影片"

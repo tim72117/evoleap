@@ -159,7 +159,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
   const [ttsSpeaking, setTtsSpeaking] = useState(false)
   const t = useT()
   // 只有正式課程頁(有 course)才套「返回首頁原位置」,研發基地的試做頁照自己的返回
-  const ownBack = course?.back ?? back ?? { to: '/studio', label: '← 研發基地' }
+  const ownBack = course?.back ?? back ?? { to: '/base', label: '← 研發基地' }
   const listBack = useBackTarget(ownBack)
   const backTarget = course ? listBack : ownBack
   const L = t.player.scene

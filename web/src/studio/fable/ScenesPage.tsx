@@ -24,7 +24,7 @@ const WHERE: Record<
   "fable-scene": {
     code: "web/src/studio/fable/actors/fable-scene/",
     use: {
-      to: "/studio/fable-trial?v=scene",
+      to: "/base/fable-trial?v=scene",
       label: "從做好到上線 0.1 畫面試作（場景版）→",
     },
   },

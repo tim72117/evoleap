@@ -5,6 +5,7 @@ import { editorStore } from '../editorStore'
 import { formatTime, kindColor, msToPx } from '../timelineOps'
 import styles from '../Timeline.module.css'
 import type { Drag } from './constants'
+import { useMcpGlow } from '../mcpActivity'
 
 export type BlockCtx = {
   pps: number
@@ -17,6 +18,7 @@ export type BlockCtx = {
 export const Block = memo(function Block({ b, ctx }: { b: TimelineBlock; ctx: BlockCtx }) {
   const { pps, selStep, drag, onDrag, onMenu } = ctx
   const ro = b.index < 0
+  const glow = useMcpGlow(`step:${b.index}`)
   const c = kindColor(b.kind, ro)
   const sel = !ro && selStep === b.index
   const dur = drag?.type === 'resize' && drag.id === b.id ? drag.dur : b.dur
@@ -25,7 +27,7 @@ export const Block = memo(function Block({ b, ctx }: { b: TimelineBlock; ctx: Bl
   // 太窄放不下字:不顯示文字(完整內容在滑過的提示裡),極窄的當成細標記
   const tiny = wpx < 14
   const noText = wpx < 56
-  const cls = [styles.block, ro ? styles.blockRO : '', sel ? styles.blockSel : '', moving ? styles.blockMoving : '', noText ? styles.blockNarrow : '', tiny ? styles.blockTiny : ''].join(' ')
+  const cls = [styles.block, ro ? styles.blockRO : '', sel ? styles.blockSel : '', moving ? styles.blockMoving : '', noText ? styles.blockNarrow : '', tiny ? styles.blockTiny : '', ro ? '' : glow].join(' ')
   return (
     <div
       className={cls}

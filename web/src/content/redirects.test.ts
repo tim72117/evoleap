@@ -44,6 +44,9 @@ describe('轉址表', () => {
     expect(resolveRedirect('/courses/tools')).toEqual({ pathname: '/courses/software', hash: '#stage-tools' })
     expect(resolveRedirect('/courses/software')).toBeUndefined()
     expect(resolveRedirect('/courses/web/1-2')).toBeUndefined()
+    // ai-agent 現在有課:課號網址不轉;只有曾存在的舊路徑 unit-0 與課程總覽轉到主題頁
+    expect(resolveRedirect('/courses/ai-agent/1-1-ai')).toBeUndefined()
+    expect(resolveRedirect('/courses/ai-agent/unit-0')).toEqual({ pathname: '/topics/ai-apps', hash: '' })
   })
 
   it('asOf 是 YYYY-MM-DD', () => {

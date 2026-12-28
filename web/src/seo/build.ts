@@ -103,7 +103,7 @@ export function sitemapPages(): SitemapPage[] {
 }
 
 export function robotsTxt(): string {
-  // 內部頁(/studio、/docs、/materials)不在這裡 Disallow:被 Disallow 的頁面爬蟲不會抓取,
+  // 內部頁(/base、/docs、/materials)不在這裡 Disallow:被 Disallow 的頁面爬蟲不會抓取,
   // 就看不到頁面上的 noindex,反而可能只憑外部連結把網址列進搜尋結果。
   // 內部頁改由 meta robots noindex + X-Robots-Tag 排除收錄。
   return ['User-agent: *', 'Allow: /', '', `Sitemap: ${absoluteUrl('/sitemap.xml')}`, ''].join('\n')

@@ -22,14 +22,14 @@ web/                 前端（React + Vite + TypeScript）
     home/            首頁（主題，不放影片）/、主題頁（課程地圖）、展示頁 /showcase（兩支影片預覽，站內沒有連結）
     courses/         全部課程 /courses、課程頁 /courses/*：總覽、上課頁（即時教學畫面或預覽大綱＋步驟）、規劃中章節頁；播放進度（只有登入的會員才記）
     auth/            登入頁 /login、使用者選單、登入狀態
-    admin/           管理後台元件，放在研發基地的「會員」標籤 /studio/members（/admin 轉到這裡；只有白名單內的管理員，本機 -open-studio 不檢查；會員、播放進度與訪客上課紀錄，唯讀）
+    admin/           管理後台元件，放在研發基地的「會員」標籤 /base/members（/admin 轉到這裡；只有白名單內的管理員，本機 -open-studio 不檢查；會員、播放進度與訪客上課紀錄，唯讀）
     legal/           隱私權政策 /privacy、服務條款 /terms、退款政策 /refund
     site/            共用版型、404、全站樣式、GA4、複製按鈕等
     seo/             每個網址的 SEO 資料（見下方「SEO」）
     studio/          研發基地（內部頁，限管理員，不列入搜尋）
-      proposal/        文件、演員展示與試做頁等 /studio/*（各課的即時教學畫面直接在研發基地頁播放）
+      proposal/        文件、演員展示與試做頁等 /base/*（各課的即時教學畫面直接在研發基地頁播放）
       articles/        文件頁的共用版型與目錄資料
-      docs/            Markdown 文件頁 /docs/*（即時教學畫面規格）；文件列表在總覽頁 /studio#docs
+      docs/            Markdown 文件頁 /docs/*（即時教學畫面規格）；文件列表在總覽頁 /base#docs
       materials/       工具總覽 /materials、封面設計與裁切工具 /materials/*
     record/          宣傳影片錄影掛鉤頁 /record（無介面；?record=1 只顯示舞台並提供 window.__promo，給 scripts/record-live.mjs 用；只有管理員能開）與宣傳片專用演員 record/actors/、PromoPlayer.tsx
   scripts/seo.mjs    build 後產生各頁 HTML（課程頁只有樣板空位）、course-pages.json、sitemap-pages.json（可收錄的頁面清單）、robots.txt
@@ -62,7 +62,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 
 ## 管理後台
 
-- 在研發基地的「會員」標籤 `/studio/members`（舊網址 `/admin` 轉到這裡），API 在 `/api/admin/*`：`me`、`overview`（會員數、訪客數、各課學習人數／看完人數／平均進度、訪客打開次數／人數／播放時間、每個訪客在首頁停留多久）、`users`（會員列表與進度概況）、`users/{id}/progress`（單一會員各課進度）。全部唯讀。`overview` 與 `users` 可加 `?range=30m|12h|1d|7d` 只算這段時間內的資料（沒有或不認得的值是全部；會員數改成這段時間內註冊的，會員列表只列這段時間內註冊或有播放的），後台頁面上方的篩選就是用這個。
+- 在研發基地的「會員」標籤 `/base/members`（舊網址 `/admin` 轉到這裡），API 在 `/api/admin/*`：`me`、`overview`（會員數、訪客數、各課學習人數／看完人數／平均進度、訪客打開次數／人數／播放時間、每個訪客在首頁停留多久）、`users`（會員列表與進度概況）、`users/{id}/progress`（單一會員各課進度）。全部唯讀。`overview` 與 `users` 可加 `?range=30m|12h|1d|7d` 只算這段時間內的資料（沒有或不認得的值是全部；會員數改成這段時間內註冊的，會員列表只列這段時間內註冊或有播放的），後台頁面上方的篩選就是用這個。
 - 管理員判定沿用 tripace：沒有獨立的管理員帳號，管理員就是「一般會員 + Email 在白名單內」。白名單是環境變數 `ADMIN_BOOTSTRAP_EMAIL`（可用逗號分隔多個，忽略大小寫），而且必須用 Google 登入（Email 經 Google 驗證）才算管理員，純密碼註冊的帳號不算（密碼註冊不驗證 Email 所有權，否則任何人都能搶註冊成管理員）；任何帳號第一次用 Google 登入綁定時，都會清掉原本的密碼，並讓綁定前發出的登入 cookie 失效，所以先用別人的 Email 註冊的人無法繼續登入（已經綁了另一個 Google 帳號的 Email 不會被別的 Google 帳號覆蓋，回 409）；未設定時沒有任何人是管理員（fail-closed）。每次請求都重新比對，移出白名單立即生效。
 - 未登入回 401、已登入但不在白名單回 403；本機用 `-open-studio` 啟動時不檢查；要讓訪客也被當成管理員（看草稿與未公開的課）需再加 `-open-me`（和研發基地一起開放，Cloud Run 上拒絕啟動）。程式在 `server/internal/api/admin.go`、`server/internal/store/admin.go`、`web/src/admin/`。
 
@@ -117,12 +117,12 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 
 ## 即時腳本（MCP）
 
-在 AI 工具（Claude Code 等）裡邊說邊改一份「臨時腳本」，研發基地的 `/studio/live-script` 同時照著演，不用存檔、重新整理。
+在 AI 工具（Claude Code 等）裡邊說邊改一份「臨時腳本」，研發基地的 `/base/live-script` 同時照著演，不用存檔、重新整理。
 
 - 後端：`server/internal/api/livescript.go`，管理員專用（網站登入的管理員或 `evoleap` 的 CLI token）。臨時腳本只放在伺服器的記憶體，每位管理員一份，重啟就沒了。API：`GET`／`PUT /api/live-script`、`POST /api/live-script/steps`、`PATCH`／`DELETE /api/live-script/steps/{n}`、`GET /api/live-script/events`（SSE 推播）、`POST /api/live-script/report`（頁面回報載入結果）。場景局部讀寫（`server/internal/api/livescene.go`，格式見 `web/src/live/README.md` 的「場景（scene）」）：`GET /api/live-script/scenes`（大綱）、`POST /api/live-script/scenes/{checkpoint}`（新增空場景）、`GET`／`PUT /api/live-script/scenes/{checkpoint}/{scene}`（讀／改單一場景，帶 `hash` 可防止蓋掉別人的修改）。
 - MCP：`evoleap mcp`（`server/cmd/evoleap/mcp.go`，stdio），工具有 `get_live_script`、`set_live_script`、`add_live_step`、`update_live_step`、`remove_live_step`、`list_live_scenes`、`get_live_scene`、`set_live_scene`、`add_live_scene`、`wait_live_report`。寫錯的動作（演員不認得、狀態對不上）後端不擋，頁面載入時才知道並回報；AI 用 `wait_live_report` 看結果，錯了照訊息修。
 - 頁面：`web/src/studio/live/LiveScriptPage.tsx`，用 SSE 訂閱，收到新版本就重新載入舞台、停在原本的位置附近；載入失敗時顯示錯誤，舞台留在上一個能演的版本。
-- 綁帳號：`evoleap login` 用哪個帳號，就改那個帳號的臨時腳本；那個帳號要在瀏覽器打開並切在 `/studio/live-script`（分頁藏起來會斷線），讀和改才收，否則回 `page_not_open`。
+- 綁帳號：`evoleap login` 用哪個帳號，就改那個帳號的臨時腳本；那個帳號要在瀏覽器打開並切在 `/base/live-script`（分頁藏起來會斷線），讀和改才收，否則回 `page_not_open`。
 - 本機試用（前端 5190、後端 8190 要開著）：
 
   ```bash
@@ -148,7 +148,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 
 ## 研發基地的權限
 
-- `/studio`、`/materials`、`/docs` 與打包內容 `/assets/internal/*` 只有管理員能取得（判定條件同上），由 Go server 檢查（`server/cmd/server/static.go`）。未登入開頁面導向 `/login?next=…`；其他沒有權限的請求回 404。
+- `/base`、`/materials`、`/docs` 與打包內容 `/assets/internal/*` 只有管理員能取得（判定條件同上），由 Go server 檢查（`server/cmd/server/static.go`）。未登入開頁面導向 `/login?next=…`；其他沒有權限的請求回 404。
 - 內部內容由 `web/src/App.tsx` 延遲載入 `src/studio/StudioApp.tsx`，輸出到 `assets/internal/`。`vite.config.ts` 在 build 時檢查內部模組沒有混進公開檔案；公開頁面只能 import `src/studio/interactive/`，其他 `src/studio/` 底下的模組會讓 build 失敗。內部頁的 SEO 資料在 `src/seo/internalPages.ts`；未歸屬的腳本（`lab/`）和課程腳本一樣由 `GET /api/scripts` 取得，只給管理員。
 - dev server（5190）也會擋：向本機 Go server（8190）的 `/api/admin/me` 確認，未登入導向登入頁，其他沒有權限的情況顯示找不到頁面；Go server 沒開時一律擋下（`vite.config.ts` 的 `devStudioGate`）。本機要以管理員進入，Go server 要設定 `GOOGLE_OAUTH_CLIENT_ID` 與 `ADMIN_BOOTSTRAP_EMAIL`（寫在 `server/.env`，啟動時自動讀進來；已經在 shell 設定的值優先，`-env=` 不讀，E2E 就是這樣跑；Cloud Run 上不讀）；要略過檢查用 `DEV_OPEN_STUDIO=1 npm run dev`。`npm run record:live` 會帶本機 token（`node_modules/.cache/studio-dev-token`）通過，不用登入。直接跑 Go server 時，需要略過權限可加 `-open-studio`（Cloud Run 上會拒絕啟動）。
 - E2E 開兩台 server：8198 加 `-open-studio` 測內部頁功能，8199 照正式設定測權限（`web/e2e/studio-access.spec.ts`）。管理員必須用 Google 登入，E2E 做不到，管理員可進入的部分由 Go 測試涵蓋。
@@ -159,7 +159,7 @@ cd web && npm install && npm run dev     # 前端：http://localhost:5190（/api
 - 英文版的課程總覽 `/en/courses/<課程>` 同樣在請求時讀資料庫（譯文），有沒有英文版也看資料庫，見上方「英文網址」。
 - 其他頁面的唯一來源：`web/src/seo/pages.ts`（公開頁）、`web/src/seo/internalPages.ts`（內部頁）。文章從 `src/studio/articles/registry.ts`／`src/studio/docs/registry.ts` 自動推導；新增其他頁面時在 `PAGES` 加一筆（漏了 build 會失敗並列出缺少的路由）。
 - `npm run build` 最後一步 `node scripts/seo.mjs`：產生 `dist/<路由>/index.html`（title、description、canonical、og:*、twitter:*、JSON-LD；課程相關頁面只留空位）、`dist/404.html`、`course-pages.json`、`sitemap-pages.json`（可收錄的靜態頁面清單；課程相關頁面不在其中，由 server 依資料庫產生）、`robots.txt`。`/sitemap.xml` 由 Go server 即時產生：靜態頁加上依資料庫列出的主題頁、課程總覽（含英文版）與單課（只收錄已發布主題、已開放、且單元沒有先不公開的課，`server/cmd/server/sitemap.go`），開發時沒有；`/robots.txt` 開發時由 Vite 即時產生。
-- 公開頁：`/`、`/topics/*`（做出自己的軟體、AI 互動軟體、兒童課）、`/courses`、`/courses/*`、`/privacy`、`/terms`、`/refund`。內部頁 `/docs*`、`/studio*`、`/materials*`、`/record` 與 `/login`：noindex（meta + `X-Robots-Tag`）、不列入 sitemap。
+- 公開頁：`/`、`/topics/*`（做出自己的軟體、AI 互動軟體、兒童課）、`/courses`、`/courses/*`、`/privacy`、`/terms`、`/refund`。內部頁 `/docs*`、`/base*`、`/materials*`、`/record` 與 `/login`：noindex（meta + `X-Robots-Tag`）、不列入 sitemap。
 - Go server（`server/cmd/server/static.go`）：頁面回傳對應的 HTML（`Cache-Control: no-cache` + ETag），未知路由回 404 + `404.html`，結尾斜線 301 到不帶斜線的網址，舊網址照轉址表 `web/src/content/redirects.json`（前端同一份；301、410，改課號的單課網址另查資料庫紀錄，見 `server/cmd/server/redirects.go`）；`/assets/*` 一年 immutable 快取。
 - 預設分享圖 `web/public/og-default.png`（1200×630），原始檔 `web/scripts/og-image.html`。
 

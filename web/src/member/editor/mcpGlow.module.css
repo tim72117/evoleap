@@ -1,0 +1,21 @@
+/* MCP 正在製作的呼吸燈:強調色 #7a82ff 的半透明外框 + 光暈,約 1.8 秒一個週期;結束後 0.5 秒淡出。不影響點擊。 */
+.glow { animation: out 1.8s ease-in-out infinite; }
+.glowIn { animation: inn 1.8s ease-in-out infinite; }
+.fade { animation: outFade 0.5s ease-out forwards; }
+.fadeIn { animation: innFade 0.5s ease-out forwards; }
+@keyframes out {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(122, 130, 255, 0.35), 0 0 4px rgba(122, 130, 255, 0.15); }
+  50% { box-shadow: 0 0 0 2px rgba(122, 130, 255, 0.95), 0 0 14px rgba(122, 130, 255, 0.55); }
+}
+@keyframes inn {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(122, 130, 255, 0.35), inset 0 0 6px rgba(122, 130, 255, 0.12); }
+  50% { box-shadow: inset 0 0 0 2px rgba(122, 130, 255, 0.95), inset 0 0 22px rgba(122, 130, 255, 0.4); }
+}
+@keyframes outFade { from { box-shadow: 0 0 0 2px rgba(122, 130, 255, 0.7), 0 0 10px rgba(122, 130, 255, 0.4); } to { box-shadow: 0 0 0 0 rgba(122, 130, 255, 0), 0 0 0 rgba(122, 130, 255, 0); } }
+@keyframes innFade { from { box-shadow: inset 0 0 0 2px rgba(122, 130, 255, 0.7), inset 0 0 16px rgba(122, 130, 255, 0.3); } to { box-shadow: inset 0 0 0 0 rgba(122, 130, 255, 0), inset 0 0 0 rgba(122, 130, 255, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .glow, .glowIn { animation: none; }
+  .glow { box-shadow: 0 0 0 2px rgba(122, 130, 255, 0.85); }
+  .glowIn { box-shadow: inset 0 0 0 2px rgba(122, 130, 255, 0.85); }
+  .fade, .fadeIn { animation: none; }
+}

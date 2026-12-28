@@ -33,6 +33,8 @@ export function ActorLab() {
   const [newKind, setNewKind] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const seq = useRef(1)
+  // 從腳本演員表挑出來的演員:腳本裡它的 props 被改(例如 MCP 改了畫面)時,還沒手動改過的預覽跟著更新
+  const syncRef = useRef<{ castId: string; text: string } | null>(null)
 
   const flash = useCallback((m: string) => {
     setNotice(m)
@@ -69,7 +71,9 @@ export function ActorLab() {
     (name: string, opts: { castId?: string; props?: Record<string, unknown>; rows?: Step[]; origin?: number | null } = {}) => {
       setActorName(name)
       setLabId(opts.castId ?? labIdOf(name))
-      setPropsText(pretty(opts.props ?? defaultProps(null)))
+      const text = pretty(opts.props ?? defaultProps(null))
+      setPropsText(text)
+      syncRef.current = opts.castId && opts.props ? { castId: opts.castId, text } : null
       const rs = (opts.rows ?? []).map((s) => ({ id: seq.current++, text: pretty(s) }))
       setRows(rs)
       setSelRow(rs.length ? 0 : null)
@@ -81,6 +85,21 @@ export function ActorLab() {
     },
     [setLoadErr],
   )
+
+  useEffect(() => {
+    const sync = syncRef.current
+    if (!sync) return
+    const cur = script?.cast?.[sync.castId]
+    if (!cur) return
+    const next = pretty((cur.props ?? {}) as Record<string, unknown>)
+    if (next === sync.text) return
+    // 使用者在預覽裡手動改過 props 就不覆蓋
+    setPropsText((t) => {
+      if (t !== sync.text) return t
+      syncRef.current = { castId: sync.castId, text: next }
+      return next
+    })
+  }, [script])
 
   useEffect(() => {
     if (!actorName) return

@@ -1,0 +1,21 @@
+<div id="vc" data-v="smoke" data-bw-url="terminal"><header class="top"><div class="logo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>終端機 · 測試你的工具</div><span class="grow"></span><span class="chip ok">全部步驟通過</span></header><div class="wrap"><div class="term" data-v="term"><span class="p">~/ai-video-editor $</span> node scripts/mcp-smoke.mjs
+ai-video-editor MCP 已啟動（stdio）
+<span class="d">動作（17）：list_clips, get_project, add_clip, split_clip, trim_clip, delete_clip, move_clip, undo, redo, list_subtitles, add_subtitle, update_subtitle, delete_subtitle, import_srt, export_preview, export_final, get_export_status</span>
+<div class="c2"><div class="st"> 1. <span class="g">✓</span> list_clips
+    <span class="d">→ 3 支素材</span></div><div class="st"> 2. <span class="g">✓</span> add_clip {&quot;asset&quot;:&quot;海邊.mp4&quot;}
+    <span class="d">→ 已把「海邊」（0–14 秒）加到位置 0；時間軸總長 14 秒</span></div><div class="st"> 3. <span class="g">✓</span> add_clip {&quot;asset&quot;:&quot;市場.mp4&quot;}
+    <span class="d">→ 已把「市場」（0–18 秒）加到位置 1；時間軸總長 32 秒</span></div><div class="st"> 4. <span class="g">✓</span> add_clip {&quot;asset&quot;:&quot;夕陽.mp4&quot;}
+    <span class="d">→ 已把「夕陽」（0–12 秒）加到位置 2；時間軸總長 44 秒</span></div><div class="st"> 5. <span class="g">✓</span> split_clip {&quot;time&quot;:5}
+    <span class="d">→ 已在 5 秒把「海邊」片段分成兩段</span></div><div class="st"> 6. <span class="g">✓</span> trim_clip {&quot;clip_id&quot;:&quot;clip-…&quot;,&quot;source_in&quot;:1}
+    <span class="d">→ 「海邊」片段改成取用 1–5 秒（長 4 秒）；時間軸總長 43 秒</span></div><div class="st"> 7. <span class="g">✓</span> delete_clip {&quot;clip_id&quot;:&quot;clip-…&quot;}
+    <span class="d">→ 已從時間軸移除「夕陽」片段（12 秒，素材檔未動），字幕已跟著位移；總長 31 秒</span></div><div class="st"> 8. <span class="g">✓</span> split_clip {&quot;time&quot;:9999}
+    <span class="d">→ time=9999 超出時間軸總長 31 秒。請用 0 到 31 之間的時間。</span></div><div class="st"> 9. <span class="g">✓</span> add_subtitle {&quot;start&quot;:0.5,&quot;end&quot;:3,&quot;text&quot;:&quot;海邊的風，今天剛剛好&quot;}
+    <span class="d">→ 已在 0.5–3 秒加入字幕「海邊的風，今天剛剛好」</span></div><div class="st">10. <span class="g">✓</span> list_subtitles
+    <span class="d">→ 1 句字幕（時間軸總長 31 秒）</span></div><div class="st">11. <span class="g">✓</span> import_srt {&quot;asset&quot;:&quot;市場.mp4&quot;,&quot;replace&quot;:false}
+    <span class="d">→ 已從 市場.srt 匯入 2 句字幕</span></div><div class="st">12. <span class="g">✓</span> get_project
+    <span class="d">→ 第 8 版：3 個片段、3 句字幕、總長 31 秒</span></div><div class="st">13. <span class="g">✓</span> export_preview
+    <span class="d">→ 已開始在背景輸出預覽版；用 get_export_status 查進度</span></div><div class="st">14. <span class="g">✓</span> export_final {&quot;confirm&quot;:true}
+    <span class="d">→ 已開始在背景輸出正式版；用 get_export_status 查進度</span></div></div>    <span class="d">… 預覽輸出：done（預覽輸出完成）</span>
+    <span class="d">… 正式輸出：done（正式輸出完成）</span>
+    <span class="d">… final.mp4 長度 31.00 秒（時間軸 31 秒）</span>
+<span class="g">全部步驟通過</span></div></div></div>

@@ -6,6 +6,7 @@ import type { TimelineBlock } from './contract'
 import { useEditor } from './editorStore'
 import { msToPx, narrationSegments, pickTickStep } from './timelineOps'
 import styles from './Timeline.module.css'
+import { useMcpGlow } from './mcpActivity'
 import { ActorRows, StageRow } from './timeline/ActorRows'
 import type { BlockCtx } from './timeline/Block'
 import { ChapterTrack } from './timeline/ChapterTrack'
@@ -29,6 +30,7 @@ export function Timeline() {
   const selection = useEditor((s) => s.selection)
   const muted = useEditor((s) => s.mutedActors)
   const [snapOn, setSnapOn] = useState(true)
+  const glow = useMcpGlow('timeline', true)
 
   const { blocks, cast, narrations, chapters, scenes } = timeline
   const scenePulse = useScenePulse()
@@ -70,7 +72,7 @@ export function Timeline() {
   const insertLine = drag?.type === 'move' ? drag.line : null
 
   return (
-    <div className={styles.root}>
+    <div className={`${styles.root} ${glow}`}>
       <Toolbar total={total} pps={pps} snapOn={snapOn} onSnap={setSnapOn} onFit={fit} onInsert={openMenu} insertItems={insertItems} />
       <div className={styles.scroller} ref={scroller} onScroll={onScroll}>
         <div className={styles.inner} style={{ width: LABEL_W + contentW }}>

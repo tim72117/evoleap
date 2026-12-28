@@ -130,7 +130,7 @@ function KidsOverview({ course }: { course: Course }) {
   return <CourseOverviewPage course={course} />
 }
 
-// 這些舊網址不掛在這裡:/courses 是課程清單(/en/courses);/admin、/studio… 由 admin/routes.tsx、studio/proposal/routes.tsx 掛;
+// 這些舊網址不掛在這裡:/courses 是課程清單(/en/courses);/admin、/base… 由 admin/routes.tsx、studio/proposal/routes.tsx 掛;
 // 現有課程的單課網址形式(/courses/software/1-0)那個網址可能有課,地圖裡找不到時才由 LessonRoute 轉
 const ownRoute = (from: string) =>
   from === COURSE_LIST.legacyPath || from === LEGACY_ADMIN_PATH || isInternalPath(from) || COURSES.some((c) => from.startsWith(`${coursePath(c)}/`))

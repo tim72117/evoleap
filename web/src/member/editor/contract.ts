@@ -206,6 +206,8 @@ export interface EditorState {
   changeLog: ChangeLogEntry[]
   /** 場景高亮:`${checkpoint||step}/${sceneId}` → 時間戳 */
   sceneFlash: Record<string, number>
+  /** MCP 正在製作的部位呼吸燈:key → 結束時間(見 mcpActivity.ts) */
+  mcpActivity: Record<string, number>
   ui: UiState
   /** 影片設定檔(後端稱專案檔)內容與版本(版本 0 = 還沒收到);和腳本分開版本、分開推播 */
   project: ProjectFile

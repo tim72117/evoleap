@@ -2,6 +2,7 @@
 // 切換的結果靠後端 SSE(docId 變)驅動,這裡只送請求;見 editorStore.createDoc / openDoc / renameDoc / deleteDoc。
 import { useEffect, useRef, useState } from 'react'
 import { editorStore, useEditor } from './editorStore'
+import { useMcpGlow } from './mcpActivity'
 import styles from './ProjectSwitcher.module.css'
 
 const NAME_MAX = 60
@@ -21,6 +22,7 @@ export function ProjectSwitcher() {
   const [newName, setNewName] = useState('')
   const [inherit, setInherit] = useState(true)
   const rootRef = useRef<HTMLDivElement>(null)
+  const glow = useMcpGlow('switcher')
 
   const close = () => {
     setOpen(false)
@@ -79,7 +81,7 @@ export function ProjectSwitcher() {
 
   return (
     <div className={styles.root} ref={rootRef}>
-      <button className={styles.trigger} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} title="切換專案(一個專案 = 一支影片)">
+      <button className={`${styles.trigger} ${glow}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} title="切換專案(一個專案 = 一支影片)">
         <span className={styles.label}>專案</span>
         <strong className={styles.cur}>{docName || '載入中…'}</strong>
         <span aria-hidden="true">▾</span>

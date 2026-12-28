@@ -41,8 +41,8 @@
   {"url":"/topics/kids/0-1","status":301,"location":"/courses/kids/0-1"},
   {"url":"/courses/ai-agent","status":301,"location":"/topics/ai-apps"},
   {"url":"/courses/ai-agent/unit-0?x=1","status":301,"location":"/topics/ai-apps?x=1"},
-  {"url":"/admin","status":301,"location":"/studio/members"},
-  {"url":"/en/admin","status":301,"location":"/studio/members"},
+  {"url":"/admin","status":301,"location":"/base/members"},
+  {"url":"/en/admin","status":301,"location":"/base/members"},
   {"url":"/proposal","status":410,"location":""},
   {"url":"/proposal/x/y","status":410,"location":""},
   {"url":"/en/proposal/","status":410,"location":""}

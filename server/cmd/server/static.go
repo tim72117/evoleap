@@ -24,13 +24,13 @@ import (
 //go:embed web/dist
 var webDist embed.FS
 
-// noindexMarker 是 web/scripts/seo.mjs 為內部頁(/studio、/docs、/materials、/record…)
+// noindexMarker 是 web/scripts/seo.mjs 為內部頁(/base、/docs、/materials、/record…)
 // 產生的 robots meta;有這個標籤的頁面同時加上 X-Robots-Tag 標頭,兩者以 HTML 為唯一來源。
 const noindexMarker = `<meta name="robots" content="noindex`
 
 // internalPrefixes 是只有管理員能看的路徑:研發基地的頁面,以及它們的打包內容
 // (vite.config.ts 把內部內容輸出到 assets/internal/)。比對的是 path.Clean 之後的路徑。
-var internalPrefixes = []string{"/studio", "/docs", "/materials", "/record", "/assets/internal"}
+var internalPrefixes = []string{"/base", "/docs", "/materials", "/record", "/assets/internal"}
 
 func isInternalPath(name string) bool {
 	for _, p := range internalPrefixes {
@@ -88,7 +88,7 @@ func distFS(distDir string) fs.FS {
 //     其他沒有權限的情況一律回 404,不透露內部頁存在與否。
 //   - 無副檔名的路徑是頁面:回傳該路由預先產生的 HTML(含各頁 SEO 標籤),
 //     沒有對應的頁面就以 404 狀態回傳 404.html(前端 router 會顯示「找不到頁面」);
-//     研發基地(/studio/…)例外:回研發基地首頁的 HTML,由前端路由決定。
+//     研發基地(/base/…)例外:回研發基地首頁的 HTML,由前端路由決定。
 //     結尾多了斜線(/docs/)以 301 導向不帶斜線的網址,與 canonical 一致。
 //   - 有副檔名的路徑是靜態檔:/assets/*(檔名含 hash)長期快取,其他短期快取;
 //     找不到回 404,不回 HTML——否則瀏覽器會把 HTML 當成 JS/CSS 解析,錯誤更難查。
@@ -186,9 +186,9 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 					w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 				}
 			}
-			if pg == nil && strings.HasPrefix(name, "/studio/") {
+			if pg == nil && strings.HasPrefix(name, "/base/") {
 				// 管理員開沒有預先產生 HTML 的研發基地網址時回研發基地首頁的 HTML,由前端路由處理(不認得就顯示找不到頁面)
-				pg = pages["/studio"]
+				pg = pages["/base"]
 			}
 			if pg == nil {
 				serveNotFound(w, r, notFound)
