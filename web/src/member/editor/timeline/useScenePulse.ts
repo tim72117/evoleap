@@ -15,5 +15,5 @@ export function useScenePulse() {
     const id = window.setInterval(() => setPulseNow(Date.now()), 500)
     return () => window.clearInterval(id)
   }, [pulsing, sceneEntries])
-  return (sc: { checkpoint: string; step: number; id: string }): boolean => pulseNow - (sceneFlash[sceneKey(sc.checkpoint, sc.step, sc.id)] ?? 0) < PULSE_MS
+  return (sc: { checkpoint: string; step: number; id: string; top?: boolean }): boolean => pulseNow - (sceneFlash[sceneKey(sc.checkpoint, sc.step, sc.id, sc.top)] ?? 0) < PULSE_MS
 }

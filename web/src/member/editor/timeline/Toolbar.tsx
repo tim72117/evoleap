@@ -29,7 +29,7 @@ export function Toolbar({ total, pps, snapOn, onSnap, onFit, onInsert, insertIte
         吸附
       </label>
       <button onClick={onFit}>適應寬度</button>
-      <input type="range" min={8} max={400} step={1} value={pps} onChange={(e) => editorStore.setPxPerSec(Number(e.target.value))} title="縮放" />
+      <input type="range" min={1} max={400} step={1} value={pps} onChange={(e) => editorStore.setPxPerSec(Number(e.target.value))} title="縮放" />
     </div>
   )
 }

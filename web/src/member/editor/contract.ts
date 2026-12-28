@@ -35,7 +35,7 @@ export interface ChapterMark {
   at: number
   label: string
 }
-/** 場景軌上的一個場景(互動點 demo 裡的 scenes,起訖是影片時間) */
+/** 場景軌上的一個場景(腳本頂層 scenes 或互動點底下的 scenes,起訖是影片時間) */
 export interface SceneBlock {
   /** 互動點代號(沒有 id 是空字串) */
   checkpoint: string
@@ -46,6 +46,8 @@ export interface SceneBlock {
   start: number
   end: number
   interact?: boolean
+  /** 原本寫在腳本頂層 scenes(沒寫是互動點底下) */
+  top?: boolean
 }
 
 /** 時間軸的整體資料(預覽播放器載入成功後由 deriveTimeline 算出) */
@@ -53,7 +55,7 @@ export interface TimelineData {
   blocks: TimelineBlock[]
   narrations: NarrationBlock[]
   chapters: ChapterMark[]
-  /** 場景軌(只有帶 demo + scenes 的互動點才有) */
+  /** 場景軌(頂層 scenes 與互動點底下的 scenes;腳本沒有場景就是空) */
   scenes: SceneBlock[]
   /** 演員表順序 = 圖層順序(下面的在上面疊):代號 → 演員種類 */
   cast: { id: string; actor: string; place?: unknown; hidden?: boolean }[]
@@ -106,6 +108,8 @@ export interface SceneChange {
   step: number
   scene: string
   kind: 'added' | 'changed' | 'removed'
+  /** 場景存放位置:top = 腳本頂層 scenes;checkpoint = 互動點底下(沒寫視為互動點底下) */
+  location?: 'top' | 'checkpoint'
   /** changed 時:人看得懂的差異描述(欄位名稱、demo 內容、demo 項目數 3→4…) */
   fields: string[]
   /** 場景標題(顯示用) */
@@ -163,6 +167,8 @@ export interface DocItem extends DocRef {
   createdAt?: string
   updatedAt?: string
   styleName?: string
+  /** 從草稿(或已發布版本)載入的專案才有:寫回草稿的預設目標 */
+  source?: import('./draftApi').DraftSource
 }
 
 export interface EditorState {
@@ -206,6 +212,8 @@ export interface EditorState {
   changeLog: ChangeLogEntry[]
   /** 場景高亮:`${checkpoint||step}/${sceneId}` → 時間戳 */
   sceneFlash: Record<string, number>
+  /** 演員高亮(MCP 新增/修改的演員):演員代號 → 時間戳;時間軸圖層列閃爍用 */
+  actorFlash: Record<string, number>
   /** MCP 正在製作的部位呼吸燈:key → 結束時間(見 mcpActivity.ts) */
   mcpActivity: Record<string, number>
   ui: UiState

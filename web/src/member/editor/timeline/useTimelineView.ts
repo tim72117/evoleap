@@ -18,7 +18,7 @@ export function useTimelineView(pps: number, total: number, closeMenu: () => voi
 
   const setZoom = useCallback((next: number, anchorMs?: number, offset?: number) => {
     const el = scroller.current
-    const clamped = Math.min(400, Math.max(8, next))
+    const clamped = Math.min(400, Math.max(1, next))
     // 已在上下限、縮放不會改變 pps:不設錨點(否則殘留到下次縮放)
     if (clamped === editorStore.get().pxPerSec) {
       zoomAnchor.current = null

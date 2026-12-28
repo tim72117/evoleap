@@ -63,3 +63,5 @@
 /* 場景剛被異動:呼吸燈 */
 @keyframes scenePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 102, 0); filter: brightness(1); } 50% { box-shadow: 0 0 10px 3px rgba(255, 214, 102, 0.85); filter: brightness(1.45); } }
 .scenePulse { animation: scenePulse 1.4s ease-in-out infinite; z-index: 3; border-color: #ffd666; }
+@keyframes actorPulse { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(255, 214, 102, 0); background-color: #202127; } 50% { box-shadow: inset 0 0 0 2px rgba(255, 214, 102, 0.85), inset 0 0 12px 2px rgba(255, 214, 102, 0.45); background-color: #3a3524; } }
+.actorPulse { animation: actorPulse 1.4s ease-in-out infinite; }

@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/tim72117/evoleap/internal/livetools"
 	"io"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -44,7 +46,7 @@ func (c *client) raw(method, path string, body []byte) ([]byte, error) {
 		return nil, err
 	}
 	if res.StatusCode >= 300 {
-		var e struct{ Message string }
+		var e struct{ Message, Error string }
 		_ = json.Unmarshal(data, &e)
 		switch {
 		case res.StatusCode == http.StatusUnauthorized:
@@ -52,9 +54,9 @@ func (c *client) raw(method, path string, body []byte) ([]byte, error) {
 		case res.StatusCode == http.StatusForbidden && e.Message != "":
 			return nil, fmt.Errorf("沒有權限:%s", e.Message)
 		case e.Message != "":
-			return nil, &httpError{Status: res.StatusCode, msg: fmt.Sprintf("%s(HTTP %d)", e.Message, res.StatusCode)}
+			return nil, &httpError{Status: res.StatusCode, Code: e.Error, msg: fmt.Sprintf("%s(HTTP %d)", e.Message, res.StatusCode)}
 		}
-		return nil, &httpError{Status: res.StatusCode, msg: fmt.Sprintf("HTTP %d", res.StatusCode)}
+		return nil, &httpError{Status: res.StatusCode, Code: e.Error, msg: fmt.Sprintf("HTTP %d", res.StatusCode)}
 	}
 	return data, nil
 }
@@ -62,6 +64,7 @@ func (c *client) raw(method, path string, body []byte) ([]byte, error) {
 // httpError 是伺服器回非 2xx 的錯誤;mustDo 對 404 用專用結束碼 exitNotFound,讓腳本不必比對錯誤文字
 type httpError struct {
 	Status int
+	Code   string // 伺服器回的 error 欄位(例如 page_not_open)
 	msg    string
 }
 
@@ -95,9 +98,34 @@ func (c *client) doBody(method, path string, body []byte, out any) error {
 }
 
 // Do 與 WithTimeout 讓 client 成為 livetools.Client(即時腳本工具共用的管道)。
+//
+// 頁面剛斷線(後端重啟、重新整理、分頁切換)時伺服器回 409 page_not_open,這時什麼都還沒改,所以可以安全重試:
+// 每秒一次、最多 pageRetryWait 秒,等頁面重新連上;仍連不上才把錯誤交回(訊息註明已等候多久)。
+//
+// 寫入工具重試安全的前提:後端在 409 page_not_open 時尚未修改任何東西(page_not_open 一律在改 doc 之前檢查)。
+// 每次重試會往 stderr 印一行提示;只能寫 stderr,MCP 走 stdio JSON-RPC,stdout 不能被污染。
 func (c *client) Do(method, path string, body any, out any) error {
-	return c.do(method, path, body, out)
+	start := time.Now()
+	deadline := start.Add(pageRetryWait)
+	for {
+		err := c.do(method, path, body, out)
+		var he *httpError
+		if err == nil || !errors.As(err, &he) || he.Status != http.StatusConflict || he.Code != "page_not_open" {
+			return err
+		}
+		if !time.Now().Add(pageRetryEvery).Before(deadline) {
+			return fmt.Errorf("%w;已自動重試約 %d 秒,頁面仍沒連上", err, int(pageRetryWait/time.Second))
+		}
+		fmt.Fprintf(os.Stderr, "頁面還沒連上,等待重連…(第 %d 秒)\n", int(time.Since(start)/time.Second)+1)
+		time.Sleep(pageRetryEvery)
+	}
 }
+
+// pageRetryWait / pageRetryEvery:MCP 工具遇到 409 page_not_open 時等頁面重連的總時間與間隔(測試會縮短)
+var (
+	pageRetryWait  = 8 * time.Second
+	pageRetryEvery = time.Second
+)
 
 func (c *client) WithTimeout(d time.Duration) livetools.Client {
 	cc := *c

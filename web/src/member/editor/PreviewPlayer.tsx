@@ -5,6 +5,7 @@ import { stageSize } from '../../live/place'
 import { createStage, type Stage } from '../../live/stage'
 import type { LiveControl } from './contract'
 import { editorStore, useEditor } from './editorStore'
+import { captionAt } from './captionAt'
 import { runCapture } from './previewCapture'
 import { createPreviewLoader } from './previewLoader'
 import { SceneChangeToast } from './SceneChangeToast'
@@ -18,6 +19,14 @@ const RATES = [0.5, 1, 1.5, 2]
 const FRAME_MS = 33
 type LoopMode = 'off' | 'all' | 'block'
 type Guides = { r169: boolean; r916: boolean; cross: boolean }
+const CC_KEY = 'editor:captions'
+const readCc = (): boolean => {
+  try {
+    return localStorage.getItem(CC_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 const fmt = (ms: number): string => {
   const t = Math.max(0, Math.round(ms))
@@ -36,6 +45,10 @@ export function PreviewPlayer() {
   const [rate, setRate] = useState(1)
   const [loop, setLoop] = useState<LoopMode>('off')
   const [guides, setGuides] = useState<Guides>({ r169: false, r916: false, cross: false })
+  const [cc, setCc] = useState(readCc)
+  const [caption, setCaption] = useState('')
+  const ccRef = useRef(cc)
+  ccRef.current = cc
   const rateRef = useRef(rate)
   const loopRef = useRef(loop)
   rateRef.current = rate
@@ -146,6 +159,9 @@ export function PreviewPlayer() {
         }
       }
       editorStore.set({ playing: shell.playing, time: shell.time })
+      // 字幕:依舞台的旁白時間表(展開 demo 後)算當下句子,關閉時為空
+      const cap = ccRef.current ? captionAt(stage.captions, shell.time) : ''
+      setCaption((p) => (p === cap ? p : cap))
       // 選中演員的輪廓框
       const o = outlineRef.current
       const frame = frameRef.current
@@ -232,6 +248,15 @@ export function PreviewPlayer() {
   }
   const hasBlock = selection.step != null && timeline.blocks.some((b) => b.index === selection.step)
   const toggleLoop = (m: LoopMode) => setLoop(loop === m ? 'off' : m)
+  const toggleCc = () =>
+    setCc((v) => {
+      try {
+        localStorage.setItem(CC_KEY, v ? '0' : '1')
+      } catch {
+        // 存不了就只在這次有效
+      }
+      return !v
+    })
   const toggleGuide = (k: keyof Guides) => setGuides((g) => ({ ...g, [k]: !g[k] }))
 
   const hideCss = muted.map((id) => `.${styles.frame} .slot[data-cast="${cssStr(id)}"]{visibility:hidden!important}`).join('\n')
@@ -256,6 +281,11 @@ export function PreviewPlayer() {
             )}
             <div ref={outlineRef} className={styles.outline} />
           </div>
+          {cc && caption && (
+            <div className={styles.caption} aria-live="off" data-testid="editor-caption">
+              <span>{caption}</span>
+            </div>
+          )}
         </div>
         {loadError && <div className={styles.error}><ScriptErrorCard error={loadError} script={script} variant="compact" /></div>}
       </div>
@@ -291,6 +321,9 @@ export function PreviewPlayer() {
         </button>
         <button className={loop === 'block' ? styles.on : ''} disabled={!hasBlock && loop !== 'block'} onClick={() => toggleLoop('block')} title="循環選取的區塊">
           循環此段
+        </button>
+        <button className={cc ? styles.on : ''} aria-pressed={cc} onClick={toggleCc} title="顯示旁白字幕">
+          字幕
         </button>
         <span className={styles.grow} />
         <button className={guides.r169 ? styles.on : ''} onClick={() => toggleGuide('r169')} title="16:9 安全框">

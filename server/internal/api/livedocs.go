@@ -59,6 +59,8 @@ type liveDocItem struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	StyleName string    `json:"styleName"`
+	// Source 是專案載入自哪份課程腳本(沒有就省略)
+	Source *liveSource `json:"source,omitempty"`
 }
 
 type liveDocList struct {
@@ -121,7 +123,7 @@ func (l *liveScripts) listLocked(userID string) liveDocList {
 		steps, _ := d.script["steps"].([]any)
 		style, _ := d.project["style"].(map[string]any)
 		styleName, _ := style["name"].(string)
-		out.Items = append(out.Items, liveDocItem{ID: id, Name: d.name, Steps: len(steps), Version: d.version, CreatedAt: d.createdAt, UpdatedAt: d.updatedAt, StyleName: styleName})
+		out.Items = append(out.Items, liveDocItem{ID: id, Name: d.name, Steps: len(steps), Version: d.version, CreatedAt: d.createdAt, UpdatedAt: d.updatedAt, StyleName: styleName, Source: d.source.clone()})
 	}
 	return out
 }

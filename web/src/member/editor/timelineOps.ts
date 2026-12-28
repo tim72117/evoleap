@@ -29,7 +29,7 @@ export function formatTime(ms: number, tenth = true): string {
 /** 適應寬度:讓整段影片剛好塞進 viewW 像素(扣掉左右留白) */
 export function fitPxPerSec(durationMs: number, viewW: number): number {
   if (durationMs <= 0) return 60
-  return Math.max(8, Math.min(400, ((viewW - 40) / durationMs) * 1000))
+  return Math.max(1, Math.min(400, ((viewW - 40) / durationMs) * 1000))
 }
 
 // ----- 吸附 -----

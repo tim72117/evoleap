@@ -105,7 +105,7 @@ func TestMCPProtocol(t *testing.T) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
 	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,get_live_project,set_live_project,list_live_projects,create_live_project,open_live_project,rename_live_project,delete_live_project,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,open_style_picker,get_style_choice,move_live_step,duplicate_live_step,set_live_step_ms,"+
-		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,list_actors,wait_live_report,"+
+		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,remove_live_scene,list_actors,wait_live_report,get_live_cast,get_live_ask,get_live_demo,set_live_cast,set_live_ask,set_live_demo,move_live_scene,load_draft_script,save_draft_script,"+
 		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)
@@ -268,6 +268,13 @@ func TestMCPSceneTools(t *testing.T) {
 		`"name":"set_live_scene","arguments":{"checkpoint":"cp1","scene":"nope","set":{"title":"x"}}`,
 		`"name":"add_live_scene","arguments":{"checkpoint":"cp1","id":"sc9","title":"九","interact":true,"after":"sc1"}`,
 		`"name":"add_live_scene","arguments":{"id":"sc9"}`,
+		`"name":"get_live_scene","arguments":{"scene":"top 1"}`,
+		`"name":"set_live_scene","arguments":{"scene":"top1","set":{"title":"x"},"hash":"abc"}`,
+		`"name":"add_live_scene","arguments":{"id":"t9","from":"d1","to":"d2","title":"頂","after":"t1"}`,
+		`"name":"add_live_scene","arguments":{"id":"t8","demo":[{"id":"n1"}]}`,
+		`"name":"add_live_scene","arguments":{"id":"t7","demo":[{"id":"n2"}],"checkpoint":"cp2"}`,
+		`"name":"add_live_scene","arguments":{"id":"t6","storage":"step"}`,
+		`"name":"add_live_scene","arguments":{"id":"t5","from":"d1"}`,
 	} {
 		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{%s}}`, i+1, x))
 	}
@@ -276,11 +283,16 @@ func TestMCPSceneTools(t *testing.T) {
 		text  string
 		isErr bool
 	}{
-		"1": {`"version":4`, false},
-		"4": {"要寫 checkpoint", true},
-		"6": {"沒有場景", true},
-		"7": {`"hash":"abc"`, false},
-		"8": {"要寫 checkpoint", true},
+		"1":  {`"version":4`, false},
+		"4":  {"要寫 scene", true},
+		"6":  {"沒有場景", true},
+		"7":  {`"hash":"abc"`, false},
+		"8":  {"頂層場景要寫 from 和 to", true},
+		"9":  {`"hash":"abc"`, false},
+		"10": {`"hash":"abc"`, false},
+		"13": {`"hash":"abc"`, false},
+		"14": {"storage=step", true},
+		"15": {"頂層場景要寫 from 和 to", true},
 	} {
 		if text, isErr := textOf(t, res[id]); isErr != want.isErr || !strings.Contains(text, want.text) {
 			t.Errorf("第 %s 則: %q isError=%v", id, text, isErr)
@@ -292,7 +304,12 @@ func TestMCPSceneTools(t *testing.T) {
 		`GET /api/live-script/scenes/2/a%20b`,
 		`PUT /api/live-script/scenes/cp1/sc1 {"demo":[{"id":"d1"}],"hash":"abc","scene":{"old":null,"title":"x"}}`,
 		`PUT /api/live-script/scenes/cp1/nope {"scene":{"title":"x"}}`,
-		`POST /api/live-script/scenes/cp1 {"after":"sc1","id":"sc9","interact":true,"title":"九"}`,
+		`POST /api/live-script/scenes {"after":"sc1","checkpoint":"cp1","id":"sc9","interact":true,"title":"九"}`,
+		`GET /api/live-script/scenes/by-id/top%201`,
+		`PUT /api/live-script/scenes/by-id/top1 {"hash":"abc","scene":{"title":"x"}}`,
+		`POST /api/live-script/scenes {"after":"t1","from":"d1","id":"t9","title":"頂","to":"d2"}`,
+		`POST /api/live-script/scenes {"demo":[{"id":"n1"}],"id":"t8"}`,
+		`POST /api/live-script/scenes {"checkpoint":"cp2","demo":[{"id":"n2"}],"id":"t7"}`,
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("送到後端的請求:\n%s", strings.Join(got, "\n"))

@@ -151,7 +151,11 @@ func (l *liveScripts) flushTimer() {
 // toStore 把專案轉成資料庫格式。呼叫時要持有這位使用者的鎖。
 func (d *liveDoc) toStore(position int) store.LiveProject {
 	script, _ := json.Marshal(d.script)
-	settings, _ := json.Marshal(d.projectSnapshot())
+	proj := d.projectSnapshot()
+	if d.source != nil {
+		proj[liveSourceKey] = d.source
+	}
+	settings, _ := json.Marshal(proj)
 	choice := ""
 	if d.styleChoice != nil {
 		b, _ := json.Marshal(d.styleChoice)
@@ -186,8 +190,11 @@ func fromStore(lib *liveLib, p store.LiveProject) *liveDoc {
 		if err := json.Unmarshal([]byte(p.Settings), &d.project); err != nil {
 			bad("settings", err)
 			d.project = nil
-		} else if len(d.project) == 0 {
-			d.project = nil
+		} else {
+			d.source = takeLiveSource(d.project)
+			if len(d.project) == 0 {
+				d.project = nil
+			}
 		}
 	}
 	if p.StyleChoice != "" {

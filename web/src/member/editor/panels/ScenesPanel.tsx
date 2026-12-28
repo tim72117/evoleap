@@ -1,8 +1,8 @@
-// 場景面板(唯讀):互動點 → 場景樹,剛被異動的場景高亮 6 秒(新增綠、修改黃、刪除紅幽靈列),下方是最近異動清單。
+// 場景面板(唯讀):「腳本場景」(頂層 scenes)群組 + 互動點 → 場景樹,剛被異動的場景高亮 6 秒(新增綠、修改黃、刪除紅幽靈列),下方是最近異動清單。
 import { useEffect, useMemo, useState } from 'react'
 import type { SceneChange } from '../contract'
 import { editorStore, useEditor } from '../editorStore'
-import { describeChange, sceneKey, sceneOutline } from '../sceneDiff'
+import { describeChange, locationLabel, sceneKey, sceneOutline, type OutlineScene } from '../sceneDiff'
 import s from './panels.module.css'
 
 const FLASH_MS = 6000
@@ -17,7 +17,9 @@ export function ScenesPanel() {
   const blocks = useEditor((x) => x.timeline.blocks)
   const timelineScenes = useEditor((x) => x.timeline.scenes)
   const selStep = useEditor((x) => x.selection.step)
-  const outline = useMemo(() => sceneOutline(script), [script])
+  const full = useMemo(() => sceneOutline(script), [script])
+  const outline = full.checkpoints
+  const topScenes = full.top
   const [now, setNow] = useState(() => Date.now())
 
   // 有高亮或幽靈列時每半秒更新一次,到期自動消失
@@ -33,9 +35,11 @@ export function ScenesPanel() {
   const recent = new Map<string, SceneChange>()
   for (const e of [...entries].reverse()) {
     if (now - e.at >= FLASH_MS) continue
-    for (const c of e.changes) recent.set(sceneKey(c.checkpoint, c.step, c.scene), c)
+    for (const c of e.changes) recent.set(sceneKey(c.checkpoint, c.step, c.scene, c.location === 'top'), c)
   }
-  const ghosts = [...recent.values()].filter((c) => c.kind === 'removed')
+  const allGhosts = [...recent.values()].filter((c) => c.kind === 'removed')
+  const topGhosts = allGhosts.filter((c) => c.location === 'top')
+  const ghosts = allGhosts.filter((c) => c.location !== 'top')
   const ghostsFor = (checkpoint: string, step: number) => ghosts.filter((c) => (checkpoint ? c.checkpoint === checkpoint : !c.checkpoint && c.step === step))
   const orphan = ghosts.filter((g) => !outline.some((o) => (g.checkpoint ? o.checkpoint === g.checkpoint : !o.checkpoint && o.step === g.step)))
 
@@ -57,6 +61,35 @@ export function ScenesPanel() {
     const sec = Math.max(0, Math.round(ms / 1000))
     return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
   }
+  const sceneRow = (sc: OutlineScene) => {
+    const key = sceneKey(sc.checkpoint, sc.step, sc.id, sc.location === 'top')
+    const kind = recent.get(key)?.kind
+    const on = kind && kind !== 'removed' && now - (flash[key] ?? 0) < FLASH_MS
+    const t = timeOf(sc.step, sc.id)
+    return (
+      <button key={`${sc.location}-${sc.id}`} className={`${s.scRow} ${on && kind ? KIND_CLASS[kind] : ''}`} onClick={() => gotoScene(sc.step, sc.id)}>
+        <span className={s.scMain}>
+          <span className={s.scTop}>
+            <span className={s.scId}>{sc.id}</span>
+            <span className={s.ellipsis}>{sc.title || <i className={s.muted}>(無標題)</i>}</span>
+            {sc.interact && <span className={s.pill}>互動</span>}
+            <span className={s.pill}>{locationLabel(sc.location)}</span>
+          </span>
+          <span className={s.scSub}>
+            <span className={sc.invalid ? s.scBad : undefined}>
+              {sc.from}→{sc.to}
+              {sc.invalid ? ' 範圍無效' : ` · ${sc.demoCount} 項`}
+            </span>
+            {t && (
+              <span>
+                {fmtMs(t.start)}–{fmtMs(t.end)}
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+    )
+  }
   const ghostRow = (g: SceneChange) => (
     <div key={`g-${g.checkpoint}-${g.step}-${g.scene}`} className={`${s.scRow} ${s.scRemoved} ${s.scGhost}`}>
       <span className={s.scId}>{g.scene}</span>
@@ -68,7 +101,18 @@ export function ScenesPanel() {
   return (
     <div className={s.root}>
       <div className={s.h}>場景(唯讀)</div>
-      {outline.length === 0 && orphan.length === 0 && <div className={s.muted}>腳本裡沒有帶 demo 或 scenes 的互動點</div>}
+      {full.error && <div className={s.scBad}>場景設定有誤:{full.error}</div>}
+      {outline.length === 0 && topScenes.length === 0 && topGhosts.length === 0 && orphan.length === 0 && !full.error && <div className={s.muted}>腳本裡還沒有場景</div>}
+      {(topScenes.length > 0 || topGhosts.length > 0) && (
+        <div className={s.scGroup}>
+          <div className={s.scHead}>
+            <span className={s.kind}>腳本場景</span>
+            <span className={s.muted}>寫在腳本頂層</span>
+          </div>
+          {topScenes.map(sceneRow)}
+          {topGhosts.map(ghostRow)}
+        </div>
+      )}
       {outline.map((o) => (
         <div key={o.step} className={s.scGroup}>
           <button className={`${s.scHead} ${selStep === o.step - 1 ? s.itemOn : ''}`} onClick={() => goto(o.step)}>
@@ -77,32 +121,7 @@ export function ScenesPanel() {
             <span className={s.ellipsis}>{o.title}</span>
           </button>
           {o.scenes.length === 0 && <div className={`${s.muted} ${s.scEmpty}`}>沒有場景(只有 demo)</div>}
-          {o.scenes.map((sc) => {
-            const kind = recent.get(sceneKey(o.checkpoint, o.step, sc.id))?.kind
-            const on = kind && kind !== 'removed' && now - (flash[sceneKey(o.checkpoint, o.step, sc.id)] ?? 0) < FLASH_MS
-            return (
-              <button key={sc.id} className={`${s.scRow} ${on && kind ? KIND_CLASS[kind] : ''}`} onClick={() => gotoScene(o.step, sc.id)}>
-                <span className={s.scMain}>
-                  <span className={s.scTop}>
-                    <span className={s.scId}>{sc.id}</span>
-                    <span className={s.ellipsis}>{sc.title || <i className={s.muted}>(無標題)</i>}</span>
-                    {sc.interact && <span className={s.pill}>互動</span>}
-                  </span>
-                  <span className={s.scSub}>
-                    <span className={sc.invalid ? s.scBad : undefined}>
-                      {sc.from}→{sc.to}
-                      {sc.invalid ? ' 範圍無效' : ` · ${sc.demoCount} 項`}
-                    </span>
-                    {timeOf(o.step, sc.id) && (
-                      <span>
-                        {fmtMs(timeOf(o.step, sc.id)!.start)}–{fmtMs(timeOf(o.step, sc.id)!.end)}
-                      </span>
-                    )}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
+          {o.scenes.map(sceneRow)}
           {ghostsFor(o.checkpoint, o.step).map(ghostRow)}
         </div>
       ))}

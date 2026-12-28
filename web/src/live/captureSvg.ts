@@ -40,8 +40,8 @@ export function serializeBoards(stageEl: HTMLElement): BoardShot[] {
 }
 
 /** 畫板目前的可見程度:0 = 看不見(隱藏、透明、退場、尺寸 0),否則是 slot 以內各層不透明度的乘積 */
-function visibleAlpha(board: SVGSVGElement): number {
-  const slot = board.closest<HTMLElement>('.slot') ?? board
+export function visibleAlpha(board: Element): number {
+  const slot = board.closest<HTMLElement>('.slot') ?? (board as HTMLElement)
   if (slot.dataset.placeShow === 'off') return 0
   const supported = typeof board.checkVisibility === 'function'
   if (supported && !board.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return 0

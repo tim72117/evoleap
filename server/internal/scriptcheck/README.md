@@ -61,9 +61,13 @@ node web/scripts/gen-interface-spec.mjs --check   # 只比對
 | `unknown-layout-key` | error | layout 的鍵不是 rail、toolbar、inset、ms、place、beside、yield |
 | `deprecated-interface` | warn | 用了規範標棄用的 props / 動作 |
 | `cast-shape` `cast-ref-exists` `scene-range-exists` `scene-id-unique` `field-types` | error | (structure)cast 形狀(含 stack 只能是 free)、各種參照的 cast 代號存在、場景 from/to 指到同互動點 demo 項目、場景 id 不重複、常見欄位型別 |
+| `scene-structure` | error | (structure)腳本頂層 `scenes[]`(通用場景)展開失敗:場景 id 重複或缺 id、`from`/`to` 不是 demo 項目 id、跨步驟、demo 項目 id 全腳本重複。路徑盡量指到 `scenes[0:id]`,整體問題指 `scenes` |
 | `cover-valid` | error | (structure)課前封面 `cover`(選填):物件、`art` 必填且是內建插圖代號(`rule_structure.go` 的 `coverArts`,與 `web/src/live/cover.ts` 同步)、label/title/subtitle/play 是文字、不認得的欄位報錯 |
 
 略過:規範標 `pending` 的演員(改動中)、沒有 interface-spec 的演員(只查名稱存在)、沒有 `cast` 的舊腳本(不驗參照)。尚未涵蓋:`tool`/`listens`/`safeArea`/`place` 值與 `env-tabs` 內嵌分頁(node 版有前三項)。這些規則**沒有接到上傳/發布流程**,只在 CLI 與 `POST /api/admin/script-check` 跑。
+
+## 頂層 scenes(通用場景)
+腳本最上層可寫 `scenes[]`(欄位同步驟底下的 scenes:id、title、from、to、interact、initial、entry、trigger…),`from`/`to` 指 demo 項目 id(全腳本不可重複,且同一場景的 from、to 要在同一個步驟)。舊格式(互動點步驟底下的 `scenes[]`)仍有效,可並存。`Parse` 會先呼叫 `scriptscene.Normalize` 把頂層場景分配回包住 `from` 的步驟,所以所有讀 `step["scenes"]` 的規則自動檢查得到,問題路徑也是分配後的 `steps[1]#play.scenes[0:ask]`。展開失敗(`Script.SceneErr`)時規則照原樣跑,另由 `scene-structure` 回報 error。`evoleap script outline` 也依展開後結果列出 scenes。
 
 ## CLI
 ```

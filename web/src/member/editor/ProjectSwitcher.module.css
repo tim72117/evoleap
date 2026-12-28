@@ -26,3 +26,17 @@
 .formBtns { display: flex; gap: 6px; justify-content: flex-end; }
 .root .primary { background: #7a82ff !important; border-color: #7a82ff !important; color: #fff !important; font-weight: 600; }
 .error { margin-top: 6px; padding: 6px 8px; font-size: 12.5px; color: #ff8a8a; background: rgba(255, 107, 107, 0.1); border-radius: 6px; }
+.src { color: #9aa0ff; font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draftList { max-height: 40vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.root .draftRow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.root .draftRow:hover:not(:disabled) { background: #2a2c36; }
+.root .draftRow:disabled { cursor: default; opacity: 0.6; }
+.saveRoot { position: relative; display: flex; align-items: center; gap: 8px; }
+.saveRoot .saveBtn { white-space: nowrap; }
+.saveDone { font-size: 12px; color: #7fd69a; white-space: nowrap; }
+.saveErr { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #ff8a8a; }
+.savePop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 90; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #1f2026; border: 1px solid #3a3c48; border-radius: 10px; color: #e6e7ea; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5); }
+.saveLabel { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #c9cbd3; }
+.saveMsg { font-size: 12.5px; line-height: 1.5; }
+.savePop .danger { background: #5a2a2a; border-color: #8a3a3a; color: #ffb0b0; }
+.savePop .primary { background: #7a82ff; border-color: #7a82ff; color: #fff; font-weight: 600; }

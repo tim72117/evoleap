@@ -13,7 +13,6 @@ import { MathFractionPage } from './MathFractionPage'
 import { Print3dPage } from './print3d/Print3dPage'
 import { BoxSizePage } from '../box-size/BoxSizePage'
 import { PictureBookPage } from './PictureBookPage'
-import { PracticePage } from '../practice/PracticePage'
 import { AgentStudioPage } from '../agent-studio/AgentStudioPage'
 import { DocsPage } from './DocsPage'
 import { MembersPage } from './MembersPage'
@@ -50,7 +49,6 @@ export const proposalRoutes: { path: string; element: JSX.Element }[] = [
   { path: '/base/math-share', element: <MathSharePage /> },
   { path: '/base/print3d', element: <Print3dPage /> },
   { path: '/base/box-size', element: <BoxSizePage /> },
-  { path: '/base/practice', element: <PracticePage /> },
   // 開發 › 虛擬開發介面:模擬請 AI Agent 開發軟體(試作,先用在兒童)
   { path: '/base/agent-studio', element: <AgentStudioPage /> },
   // 畫面試作:從做好到上線 0.1 不用字卡、全用場景與動畫演(演員只登記給這一頁,腳本在 資料庫的 fable/)

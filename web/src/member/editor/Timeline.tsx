@@ -1,7 +1,7 @@
 // 圖層 + 腳本控制時間軸:左邊圖層標頭、右邊刻度尺/章節/旁白/舞台/各演員的步驟區塊、紅色播放頭。
 // 腳本的時間是步驟依序排出來的:「拖曳區塊」= 重排順序(moveStep),「拖右緣」= 改 ms(patchStep)。
 // 只透過 editorStore 溝通;純運算在 timelineOps.ts。這裡只留骨架與組裝,細節在 ./timeline/。
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { TimelineBlock } from './contract'
 import { useEditor } from './editorStore'
 import { msToPx, narrationSegments, pickTickStep } from './timelineOps'
@@ -18,7 +18,9 @@ import { Ruler } from './timeline/Ruler'
 import { SceneTrack } from './timeline/SceneTrack'
 import { Toolbar } from './timeline/Toolbar'
 import { useBlockDrag } from './timeline/useBlockDrag'
+import { useInsertAnim } from './timeline/useInsertAnim'
 import { useScenePulse } from './timeline/useScenePulse'
+import { useActorPulse } from './timeline/useActorPulse'
 import { useTimelineKeys } from './timeline/useTimelineKeys'
 import { useTimelineMenu } from './timeline/useTimelineMenu'
 import { useTimelineView } from './timeline/useTimelineView'
@@ -33,7 +35,10 @@ export function Timeline() {
   const glow = useMcpGlow('timeline', true)
 
   const { blocks, cast, narrations, chapters, scenes } = timeline
+  const innerRef = useRef<HTMLDivElement>(null)
+  useInsertAnim(innerRef, timeline, pps)
   const scenePulse = useScenePulse()
+  const actorPulse = useActorPulse()
   const maxEnd = useMemo(() => blocks.reduce((m, b) => Math.max(m, b.start + b.dur), 0), [blocks])
   const total = Math.max(duration, maxEnd)
   const contentW = Math.max(msToPx(total, pps) + 240, 600)
@@ -75,13 +80,13 @@ export function Timeline() {
     <div className={`${styles.root} ${glow}`}>
       <Toolbar total={total} pps={pps} snapOn={snapOn} onSnap={setSnapOn} onFit={fit} onInsert={openMenu} insertItems={insertItems} />
       <div className={styles.scroller} ref={scroller} onScroll={onScroll}>
-        <div className={styles.inner} style={{ width: LABEL_W + contentW }}>
+        <div className={styles.inner} ref={innerRef} style={{ width: LABEL_W + contentW }}>
           <Ruler pps={pps} contentW={contentW} ticks={ticks} onSeek={startSeek} />
           <ChapterTrack chapters={chapters} pps={pps} contentW={contentW} onLaneSeek={laneSeek} />
           <SceneTrack scenes={scenes} pps={pps} contentW={contentW} selStep={selection.step} pulse={scenePulse} onLaneSeek={laneSeek} />
           <NarrationTrack segs={segs} pps={pps} contentW={contentW} onLaneSeek={laneSeek} />
           <StageRow blocks={blocksOf.get(null) ?? []} contentW={contentW} ctx={ctx} onLaneSeek={laneSeek} onLaneMenu={laneMenu} />
-          <ActorRows actorIds={actorIds} muted={muted} selActor={selection.actor} kindOf={kindOf} blocksOf={blocksOf} contentW={contentW} ctx={ctx} onLaneSeek={laneSeek} onLaneMenu={laneMenu} />
+          <ActorRows actorIds={actorIds} muted={muted} selActor={selection.actor} kindOf={kindOf} blocksOf={blocksOf} contentW={contentW} ctx={ctx} onLaneSeek={laneSeek} onLaneMenu={laneMenu} pulse={actorPulse} />
           {blocks.length === 0 && <div className={styles.empty}>(還沒有內容)</div>}
           {insertLine !== null && <div className={styles.insertLine} style={{ left: LABEL_W + msToPx(insertLine, pps) }} />}
           <Playhead scroller={scroller} follow={follow} />

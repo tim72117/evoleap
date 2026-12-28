@@ -23,7 +23,6 @@ const LEVELS: Tab[] = [
 const DEV: Tab[] = [
   { to: '/base/actor-interaction/showcase', label: '演員互動', match: '/base/actor-interaction' },
   { to: '/base/picture-book', label: '兒童繪本' },
-  { to: '/base/practice', label: '動手練習' },
   { to: '/base/agent-studio', label: '虛擬開發介面' },
   { to: '/base/scenes', label: '場景' },
   { to: '/base/live-script', label: '即時腳本' },

@@ -78,7 +78,7 @@ func TestLiveScriptAccess(t *testing.T) {
 	for _, p := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/live-script", ""},
 		{http.MethodPut, "/api/live-script", `{"script":{}}`},
-		{http.MethodPost, "/api/live-script/steps", `{"step":{}}`},
+		{http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{}}`},
 		{http.MethodGet, "/api/live-script/events", ""},
 	} {
 		if rec := call(env.h, p.method, p.path, p.body, nil); rec.Code != http.StatusUnauthorized {
@@ -92,7 +92,7 @@ func TestLiveScriptAccess(t *testing.T) {
 	for _, p := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/live-script", ""},
 		{http.MethodPut, "/api/live-script", `{"script":{}}`},
-		{http.MethodPost, "/api/live-script/steps", `{"step":{"x":1}}`},
+		{http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"x":1}}`},
 		{http.MethodPatch, "/api/live-script/steps/1", `{"set":{"x":1}}`},
 		{http.MethodDelete, "/api/live-script/steps/1", ""},
 	} {
@@ -108,7 +108,7 @@ func TestLiveScriptAccess(t *testing.T) {
 	// CLI token(evoleap mcp 用的)和網站登入的管理員是同一個人,看到同一份
 	token := cliToken(t, env, boss)
 	bearer := map[string]string{"Authorization": "Bearer " + token}
-	rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps", `{"step":{"show":"browser"}}`, bearer)
+	rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"browser"}}`, bearer)
 	if s := liveSnap(t, rec); s.Version != 1 {
 		t.Errorf("CLI 加一步: %+v", s)
 	}
@@ -117,7 +117,7 @@ func TestLiveScriptAccess(t *testing.T) {
 	}
 	// 離開頁面後又不能用
 	leave()
-	if rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps", `{"step":{"show":"browser"}}`, bearer); rec.Code != http.StatusConflict {
+	if rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"browser"}}`, bearer); rec.Code != http.StatusConflict {
 		t.Errorf("離開後: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -131,11 +131,11 @@ func TestLiveScriptEdits(t *testing.T) {
 	}
 
 	script := `{"script":{"title":"t","cast":{"b":{"actor":"browser"}},"steps":[{"show":"b"},{"wait":500}]}}`
-	if s := liveSnap(t, do(http.MethodPut, "/api/live-script", script)); s.Version != 1 || len(stepsOf(s)) != 2 {
+	if s := liveSnap(t, do(http.MethodPut, "/api/live-script?skip_check=true", script)); s.Version != 1 || len(stepsOf(s)) != 2 {
 		t.Fatalf("整份取代: %+v", s)
 	}
 	// 插在第 0 個位置
-	s := liveSnap(t, do(http.MethodPost, "/api/live-script/steps", `{"step":{"card":"開場"},"at":0}`))
+	s := liveSnap(t, do(http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"card":"開場"},"at":0}`))
 	if steps := stepsOf(s); len(steps) != 3 || steps[0].(map[string]any)["card"] != "開場" {
 		t.Errorf("插入: %v", steps)
 	}
@@ -159,7 +159,7 @@ func TestLiveScriptEdits(t *testing.T) {
 		{http.MethodPut, "/api/live-script", `{"script":{"cast":{"b":{}},"steps":[]}}`, "actor"},
 		{http.MethodPut, "/api/live-script", `{"script":{"cast":{"b":{"actor":"browser"}},"steps":[1]}}`, "第 1 步"},
 		{http.MethodPut, "/api/live-script", `not json`, "JSON"},
-		{http.MethodPost, "/api/live-script/steps", `{"step":{"x":1},"at":9}`, "at"},
+		{http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"x":1},"at":9}`, "at"},
 		{http.MethodPatch, "/api/live-script/steps/9", `{"set":{"x":1}}`, "第 9 步"},
 		{http.MethodPatch, "/api/live-script/steps/1", `{"set":{"show":null}}`, "刪光"},
 		{http.MethodDelete, "/api/live-script/steps/0", "", "第 0 步"},
@@ -234,7 +234,7 @@ func TestLiveScriptEvents(t *testing.T) {
 	if s := next(); s.Version != 0 {
 		t.Errorf("連上先收到目前版本: %+v", s)
 	}
-	if rec := call(env.h, http.MethodPost, "/api/live-script/steps", `{"step":{"show":"browser"}}`, boss); rec.Code != http.StatusOK {
+	if rec := call(env.h, http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"browser"}}`, boss); rec.Code != http.StatusOK {
 		t.Fatalf("加一步: %d", rec.Code)
 	}
 	if s := next(); s.Version != 1 || len(stepsOf(s)) != 1 {
@@ -294,7 +294,7 @@ func TestLiveTimelineReport(t *testing.T) {
 		t.Errorf("型別錯誤: %d", rec.Code)
 	}
 	// 腳本改版後,舊的回報變 stale
-	do(http.MethodPost, "/api/live-script/steps", `{"step":{"show":"b"}}`)
+	do(http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"b"}}`)
 	if r := getTL(); !r.Stale || r.Version != 1 || r.ReportVersion != 0 {
 		t.Errorf("改版後要 stale: %+v", r)
 	}
@@ -311,7 +311,7 @@ func TestLiveTimelineReport(t *testing.T) {
 		t.Errorf("載入失敗要 stale+failed 並帶錯誤: %+v", r)
 	}
 	// 改版後舊版的錯誤不算這一版失敗
-	do(http.MethodPost, "/api/live-script/steps", `{"step":{"show":"b"}}`)
+	do(http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"b"}}`)
 	if r := getTL(); !r.Stale || r.Failed || r.ReportVersion >= r.Version {
 		t.Errorf("舊版的錯誤不算 failed: %+v", r)
 	}
@@ -464,7 +464,7 @@ func TestLiveMoveDuplicateStep(t *testing.T) {
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		return call(env.h, method, path, body, boss)
 	}
-	do(http.MethodPut, "/api/live-script", `{"script":{"cast":{"b":{"actor":"browser"}},"steps":[{"card":"A"},{"card":"B"},{"card":"C"}]}}`)
+	do(http.MethodPut, "/api/live-script?skip_check=true", `{"script":{"cast":{"b":{"actor":"browser"}},"steps":[{"card":"A"},{"card":"B"},{"card":"C"}]}}`)
 	cards := func(s liveSnapshot) string {
 		out := ""
 		for _, st := range stepsOf(s) {
@@ -500,7 +500,7 @@ func TestLiveDuplicateCheckpoint(t *testing.T) {
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		return call(env.h, method, path, body, boss)
 	}
-	liveSnap(t, do(http.MethodPut, "/api/live-script", sceneScript))
+	liveSnap(t, do(http.MethodPut, "/api/live-script?skip_check=true", sceneScript))
 	s := liveSnap(t, do(http.MethodPost, "/api/live-script/steps/2/duplicate", ""))
 	ids := func(s liveSnapshot) string {
 		var out []string

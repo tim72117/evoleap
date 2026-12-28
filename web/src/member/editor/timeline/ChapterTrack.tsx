@@ -14,7 +14,7 @@ export function ChapterTrack({ chapters, pps, contentW, onLaneSeek }: { chapters
       </div>
       <div className={`${styles.lane} ${styles.chapterLane}`} style={{ width: contentW, height: H_CHAPTER }} onPointerDown={onLaneSeek}>
         {chapters.map((c, i) => (
-          <div key={i} className={styles.chapter} style={{ left: msToPx(c.at, pps) }} title={`${c.label} · ${formatTime(c.at)}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => editorStore.seek(c.at)}>
+          <div key={i} data-t={c.at} data-t-end={c.at} className={styles.chapter} style={{ left: msToPx(c.at, pps) }} title={`${c.label} · ${formatTime(c.at)}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => editorStore.seek(c.at)}>
             ⚑ {c.label}
           </div>
         ))}

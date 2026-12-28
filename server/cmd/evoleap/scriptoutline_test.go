@@ -123,3 +123,29 @@ func TestOutlineJSONShape(t *testing.T) {
 		t.Errorf("沒有的欄位不該輸出:%s", b)
 	}
 }
+
+func TestOutlineTopLevelScenes(t *testing.T) {
+	src := `{"title":"T","steps":[{"card":"x"},{"checkpoint":"c","id":"p","demo":[{"id":"a"},{"id":"b"}],"scenes":[{"id":"old","from":"a","to":"a"}]}],
+	"scenes":[{"id":"top","title":"頂層","from":"a","to":"b","interact":true}]}`
+	o, err := buildOutline([]byte(src), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Scenes) != 2 || o.Scenes[0].ID != "old" || o.Scenes[0].Top || o.Scenes[1].ID != "top" || !o.Scenes[1].Top || o.Scenes[1].Step != 1 {
+		t.Fatalf("場景 = %+v", o.Scenes)
+	}
+	if !strings.Contains(o.text(), "#top  a→b  [頂層→步驟 1] interact") {
+		t.Errorf("文字大綱缺頂層場景:\n%s", o.text())
+	}
+	// 跨步驟:不分配,帶錯誤
+	bad := `{"steps":[{"demo":[{"id":"a"}]},{"demo":[{"id":"b"}]}],"scenes":[{"id":"x","from":"a","to":"b"}]}`
+	o, err = buildOutline([]byte(bad), 30)
+	if err != nil || len(o.Scenes) != 1 || o.Scenes[0].Step != -1 || o.Scenes[0].Error == "" {
+		t.Fatalf("跨步驟大綱 = %+v err=%v", o, err)
+	}
+	// 沒有場景:不輸出 scenes 區塊(舊腳本不變)
+	o, _ = buildOutline([]byte(`{"steps":[{"card":"x"}]}`), 30)
+	if len(o.Scenes) != 0 || strings.Contains(o.text(), "scenes:") {
+		t.Errorf("無場景不該顯示 scenes:\n%s", o.text())
+	}
+}

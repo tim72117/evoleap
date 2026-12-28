@@ -5,6 +5,7 @@ import { withDemoTimeline } from '../../studio/interactive/demoTimeline'
 import type { DemoPlan } from '../../studio/interactive/demoEngine'
 import { flattenDemos } from '../../studio/interactive/demoTimeline'
 import { momentsOf } from '../../studio/interactive/scene'
+import { normalizeScenes } from '../../studio/interactive/sceneNormalize'
 
 export interface ExpandedCheckpoint {
   id: string
@@ -22,12 +23,18 @@ export interface DemoExpansion {
   /** 展開後步驟索引 → 原腳本步驟索引;展開出來的假步驟是 -1 */
   origin: number[]
   checkpoints: ExpandedCheckpoint[]
+  /** 原本寫在腳本頂層 scenes 的場景 id(場景軌標示用) */
+  topScenes: Set<string>
 }
 
 export const hasDemo = (script: StageScript): boolean => (script.steps as unknown as { demo?: unknown }[]).some((x) => x && Array.isArray(x.demo))
 
 /** 沒有 demo 的腳本回 null(行為完全不變) */
-export function expandDemos(script: StageScript, durations: Record<string, number> | undefined): DemoExpansion | null {
+export function expandDemos(raw: StageScript, durations: Record<string, number> | undefined): DemoExpansion | null {
+  // 頂層 scenes 先分配回步驟底下(沒有頂層時原樣回傳,已 normalize 過再 normalize 也不變);錯誤直接丟出,由載入端顯示
+  const topScenes = new Set<string>()
+  for (const sc of (raw as unknown as { scenes?: { id?: unknown }[] }).scenes ?? []) if (typeof sc?.id === 'string') topScenes.add(sc.id)
+  const script = normalizeScenes(raw) as StageScript
   if (!hasDemo(script)) return null
   const moments = momentsOf(script)
   const { plans } = withDemoTimeline(script, moments, durations)
@@ -44,7 +51,7 @@ export function expandDemos(script: StageScript, durations: Record<string, numbe
     for (let k = 0; k < count; k++) origin.push(k === 0 ? i : -1)
   })
   if (origin.length !== flat.steps.length) throw new Error(`demo 展開的步數對不上(${origin.length} ≠ ${flat.steps.length})`)
-  return { script: flat, origin, checkpoints }
+  return { script: flat, origin, checkpoints, topScenes }
 }
 
 /** 把舞台錯誤訊息裡的「第 N 步」(展開後)換算回真實腳本的步號;換算不出來(展開出來的假步驟)就保持原樣並在前面註明「展開後」 */

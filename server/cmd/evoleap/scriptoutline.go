@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/tim72117/evoleap/internal/scriptscene"
 )
 
 // script outline:唯讀的腳本大綱,一步一行(索引、id、動作、旁白前幾個字),
@@ -26,13 +28,26 @@ type outlineLine struct {
 	Demo      []outlineLine `json:"demo,omitempty"`
 }
 
+// outlineScene 是一個場景(舊格式步驟底下的、頂層的都列;Step 是它所屬步驟的索引,-1 = 頂層場景無法分配)。
+type outlineScene struct {
+	Step     int    `json:"step"`
+	ID       string `json:"id"`
+	Title    string `json:"title,omitempty"`
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	Interact bool   `json:"interact,omitempty"`
+	Top      bool   `json:"top,omitempty"` // 寫在腳本頂層
+	Error    string `json:"error,omitempty"`
+}
+
 type scriptOutline struct {
-	Title  string        `json:"title,omitempty"`
-	Lesson string        `json:"lesson,omitempty"`
-	Stage  string        `json:"stage,omitempty"`
-	Cast   []string      `json:"cast"`
-	Phases []string      `json:"phases,omitempty"`
-	Steps  []outlineLine `json:"steps"`
+	Title  string         `json:"title,omitempty"`
+	Lesson string         `json:"lesson,omitempty"`
+	Stage  string         `json:"stage,omitempty"`
+	Cast   []string       `json:"cast"`
+	Phases []string       `json:"phases,omitempty"`
+	Steps  []outlineLine  `json:"steps"`
+	Scenes []outlineScene `json:"scenes,omitempty"`
 }
 
 func clip(s string, n int) string {
@@ -234,7 +249,59 @@ func buildOutline(data []byte, narrationLen int) (*scriptOutline, error) {
 	for i, s := range steps {
 		out.Steps = append(out.Steps, outlineStep(s, fmt.Sprint(i), narrationLen, true))
 	}
+	out.Scenes = outlineScenes(top)
 	return out, nil
+}
+
+// outlineScenes 依 scriptscene.Normalize 後的結果列出場景(頂層場景已分配回所屬步驟,標 Top);
+// Normalize 失敗(如跨步驟)時,只列頂層場景並帶錯誤文字,詳細問題用 script check 看。
+func outlineScenes(top map[string]json.RawMessage) []outlineScene {
+	var raw map[string]any
+	b, _ := json.Marshal(top)
+	if json.Unmarshal(b, &raw) != nil {
+		return nil
+	}
+	conv := func(m map[string]any, step int, isTop bool, errText string) outlineScene {
+		sc := outlineScene{Step: step, Top: isTop, Error: errText}
+		sc.ID, _ = m["id"].(string)
+		sc.Title, _ = m["title"].(string)
+		sc.From, _ = m["from"].(string)
+		sc.To, _ = m["to"].(string)
+		sc.Interact, _ = m["interact"].(bool)
+		return sc
+	}
+	topIDs := map[string]bool{}
+	topList, _ := raw["scenes"].([]any)
+	for _, x := range topList {
+		if m, ok := x.(map[string]any); ok {
+			if id, _ := m["id"].(string); id != "" {
+				topIDs[id] = true
+			}
+		}
+	}
+	norm, err := scriptscene.Normalize(raw)
+	var res []outlineScene
+	if err != nil {
+		for _, x := range topList {
+			if m, ok := x.(map[string]any); ok {
+				res = append(res, conv(m, -1, true, err.Error()))
+			}
+		}
+		// 舊格式場景照列
+		norm = raw
+	}
+	steps, _ := norm["steps"].([]any)
+	for i, st := range steps {
+		sm, _ := st.(map[string]any)
+		list, _ := sm["scenes"].([]any)
+		for _, x := range list {
+			if m, ok := x.(map[string]any); ok {
+				id, _ := m["id"].(string)
+				res = append(res, conv(m, i, err == nil && topIDs[id], ""))
+			}
+		}
+	}
+	return res
 }
 
 func (o *scriptOutline) text() string {
@@ -271,6 +338,28 @@ func (o *scriptOutline) text() string {
 		w(s, "")
 		for _, d := range s.Demo {
 			w(d, "    ")
+		}
+	}
+	if len(o.Scenes) > 0 {
+		fmt.Fprintf(&b, "scenes:\n")
+		for _, sc := range o.Scenes {
+			where := fmt.Sprintf("步驟 %d", sc.Step)
+			if sc.Step < 0 {
+				where = "頂層(未分配)"
+			} else if sc.Top {
+				where = fmt.Sprintf("頂層→步驟 %d", sc.Step)
+			}
+			extra := ""
+			if sc.Interact {
+				extra += " interact"
+			}
+			if sc.Title != "" {
+				extra += "  「" + sc.Title + "」"
+			}
+			if sc.Error != "" {
+				extra += "  ⚠ " + sc.Error
+			}
+			fmt.Fprintf(&b, "  #%s  %s→%s  [%s]%s\n", sc.ID, sc.From, sc.To, where, extra)
 		}
 	}
 	return b.String()

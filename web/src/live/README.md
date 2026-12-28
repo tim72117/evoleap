@@ -136,6 +136,8 @@ vp.time / vp.playing
 
 **課程互動場景的 E2E（`@course`，手動執行）**：`e2e/course-interactive.spec.ts` 對「指定的已發布課程」逐一檢查互動場景（播放器 `data-phase="interacting"`）：進入時要有互動呼吸提示（`.attend-ring`，動畫 `attend-wave`，見 `studio/interactive/attend.ts`）、逐步點提示的目標、每步後沒有 console／網路錯誤且演員不空白、提示在畫面內、按「下一段」後影片接著播。預設不執行（沒設 `COURSE` 時整組 skipped，CI 分片不受影響）。用法：`COURSE=launch/0-3 npm run e2e:course`（多課用逗號；`-- --project=desktop|mobile`）；要測真實課程資料時加 `COURSE_BASE=http://localhost:5190`（指到有該課的 server，設了就不另外啟動測試 server）。指定的課不存在、未發布或腳本沒有 `checkpoint` 時會 skip 並說明原因。
 
+**MCP 截圖 `screenshot_live`（影片編輯器 `/member/editor` 的預覽播放器處理，`member/editor/previewCapture.ts`）**：`at_ms` 先把舞台畫到那個時間點、同步複製畫面後立刻畫回原位。`scope` 省略或 `svg` = 只截 svg 演員（`captureSvg.ts`）；`stage` = 整個預覽舞台（舞台內的一切：browser 網頁內容、桌面、AI 面板；不含播放器控制列）；`actor:<代號>` = 只截 `.slot[data-cast=代號]` 那位演員。stage／actor 由 `captureDom.ts` 做：深複製 DOM 並把算好的樣式寫進複本，圖片與背景圖轉 data URL，包成 `<svg><foreignObject>` 畫進 canvas（不加函式庫）；同來源 iframe（srcdoc）會展開，長邊上限 1280。錯誤會說明原因：代號不存在、演員未登場／已退場／透明、舞台尺寸 0（編輯器不在前景）、canvas 被汙染。限制：網頁字型退回系統字型、跨來源 iframe 畫成灰底、video 與捲動位置不保留、偽元素只處理有文字內容的 `::before`／`::after`、`/base/live-script` 舊頁只支援 svg。純邏輯（scope 解析、尺寸）測試在 `captureDom.test.ts`。
+
 **腳本靜態檢查（後端，不開瀏覽器）**：`evoleap script check -path 路徑 [-tags interactive] [-all] [-list]`，規則與標籤架構、如何加規則見 `server/internal/scriptcheck/README.md`（例如互動場景必須設 `trigger` 提示呼吸）；與 `check-script-interface.mjs`（演員介面檢查）是兩套。
 
 ---
@@ -1028,6 +1030,16 @@ packs/<name>/
 - 起始舞台:`initial` 在三種情況一致套用:播放走進場景、拖進度落在場景中間(先套 `initial`,再接場景內已做的動作)、進入互動時凍結在場景開頭。場景中間遇到 `segment` 的 `reset` 時以重設為準。
 - 和 `segment` 的差別:`segment` 同時管章節、`reset`(演員狀態預設重新開始)與舊的互動區間;場景只管分段、起始配置與互動,`reset` 仍寫在 `segment` 項目上。
 - 實作:`demoEngine.ts`(`checkScenes`、`planScenes`、`sceneScreen`、`chaptersOfPlan`)、`playMode.ts`(`areasFromPlan`);測試 `demoScene.test.ts`、`playMode.test.ts`。
+
+#### 頂層 scenes(通用場景)
+腳本最上層可以直接寫 `scenes[]`(欄位同上表:id、title、from、to、interact、initial、entry、trigger…),不必再掛在互動點步驟底下。`from` / `to` 指向 demo 項目 id;**demo 項目 id 全腳本不可重複**(舊格式只要求同一個互動點內不重複)。舊格式(互動點步驟底下的 `scenes[]`)仍然有效,兩種可並存。
+
+- 載入時整理:把頂層場景分配回「包住 `from` 的那個步驟」的 `scenes`,之後播放、章節、互動區間、檢查都照舊格式處理。Go 端 `server/internal/scriptscene`(`Normalize`);前端 `web/src/studio/interactive/sceneNormalize.ts`(`normalizeScenes`),播放端入口是 `web/src/live/scripts.ts` 的 `loadScript`,編輯器入口是 `web/src/member/editor/previewDemos.ts` 的 `expandDemos`。
+- 限制:一個場景的 `from`、`to` 必須在**同一個步驟**的 demo 裡,跨步驟會報錯;場景 id 全腳本不可重複。
+- 靜態檢查:新增規則 `scene-structure`(頂層場景展開失敗報 error,見 `server/internal/scriptcheck/README.md`「頂層 scenes」);`evoleap script outline` 依展開後的結果列出場景。
+- 即時腳本的單一場景讀寫(`list_live_scenes`、`get_live_scene`、`set_live_scene`、`add_live_scene`、`remove_live_scene`)預設寫頂層場景,回應有 `storage`(`top` 頂層 / `step` 互動點底下),見根目錄 `README.md`「即時腳本(MCP)」。
+- 局部讀寫(不用整份搬):`get_live_cast`／`get_live_ask`／`get_live_demo`(只讀,不更新版本;省略參數列摘要、給 actor/ask/id/from+to 回完整定義)、`set_live_cast`(深度合併,null 刪鍵,可新增演員;`remove` 刪演員會檢查 demo/do、layout、場景引用,`force` 強刪)、`set_live_ask`(`set` 深度合併／`definition` 整個取代／`remove`+`cleanup`;autoApply 要有 result)、`set_live_demo`(`id`+`set` 合併、`insert_after/before`+`item` 新增、`remove`+`fix_scenes` 刪除並移場景邊界;do 局部補丁未做)、`move_live_scene`(`after`/`before`/`index`,場景連同範圍內 demo 整塊搬,重疊或切開別的場景就拒絕)。REST 對應 `/api/live-script/cast|asks|demo`、`POST /api/live-script/scenes/by-id/{scene}/move`(`server/internal/api/livepart.go`)。
+- 寫入檢查:所有寫入即時腳本的路徑(`set_live_script`、步驟與場景工具、上述新工具)寫入前先跑腳本檢查器(`internal/scriptcheck`),只擋「這次寫入新增的 error」(比對寫入前後,舊有 error 與 warning 照寫、列在回應 `check.warnings`,舊有的標 `existing`),被擋回 400 `script_check_failed`(列規則、路徑、建議,不加版本、不推送);回應一律帶 `check:{errors,warnings}`;`skip_check:true`(MCP 參數或 REST query/body)略過並回 `check.skipped`。site 素材、載入時狀態等靜態看不到的仍靠 `wait_live_report`。CLI(`evoleap script …`)尚未提供這幾個局部工具。
 - **進場啟動流程 `entry`(2026-12-23,P1 前端)**:
   - 遷移:載入時 `normalizeEntry()` 純函式等價轉換,舊腳本不用改。沒寫 `entry` → `flow = initial`;`trigger` 的每個選擇器變成 `css:<選擇器>` 目標並標 `legacy`(找不到仍退回共用 TARGETS,不標錯誤、不發事件,行為與舊版一致);`trigger` 也沒有 → 沒有進場目標,維持舊行為。互動場景沒寫 `entry` 只在載入時 `console.info` 提示(P2 起由後端 scriptcheck 警告),逐課補。
   - 執行:flow 走和 `initial` 同一條 `sceneScreen` 路徑(同步瞬間套用),套完後進入「解析目標」:每 120ms 重試,最多等 `ENTRY_WAIT_MS`(1500ms);目標元素要可見、≥4px、沒被蓋住才畫圈。有 `entry`(非 legacy)的場景**只圈 target,不退回共用 TARGETS**。

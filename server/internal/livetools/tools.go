@@ -49,6 +49,10 @@ const EditorFlow = `使用流程:
 步驟編號一律從 1 算起。`
 
 func Tools() []Tool {
+	return withSkipCheck(append(append(baseTools(), partTools()...), draftTools()...))
+}
+
+func baseTools() []Tool {
 	obj := func(props map[string]any, required ...string) map[string]any {
 		s := map[string]any{"type": "object", "properties": props}
 		if len(required) > 0 {
@@ -251,7 +255,7 @@ func Tools() []Tool {
 		},
 		{
 			Name:        "screenshot_live",
-			Description: "看目前即時腳本的畫面:頁面(要切在影片編輯器的頁面)在指定的影片時間截一張圖給你看,用來檢查畫得對不對、比例和位置好不好,再決定怎麼改。at_ms 是影片時間(毫秒,省略就是目前播放的位置;可以先用 get_live_script 看總長度,或載入回報的 duration)。scope 是截圖範圍:省略或 \"svg\" = 只截 svg 演員的畫面(舊行為,其他演員不會出現在圖裡);\"stage\" = 整個舞台(含 browser 等 HTML 演員);\"actor:<代號>\" = 只截 cast 裡那位演員(例如 actor:b)。stage 與 actor:<代號> 需要新版「影片編輯器」頁面支援,舊的 /base/live-script 頁會回錯誤。",
+			Description: "看目前即時腳本的畫面:頁面(要切在影片編輯器的頁面)在指定的影片時間截一張圖給你看,用來檢查畫得對不對、比例和位置好不好,再決定怎麼改。at_ms 是影片時間(毫秒,省略就是目前播放的位置;可以先用 get_live_script 看總長度,或載入回報的 duration)。scope 是截圖範圍:省略或 \"svg\" = 只截 svg 演員的畫面(舊行為,其他演員不會出現在圖裡);\"stage\" = 整個預覽舞台(含 browser 等 HTML 演員、桌面、AI 面板,凡是在舞台裡的都在圖裡,不含播放器控制列);\"actor:<代號>\" = 只截 cast 裡那位演員的容器(例如 actor:b;該時間點未登場或已退場會回錯誤)。長邊最大 1280。stage 與 actor 是瀏覽器把畫面轉成圖,網頁字型退回系統字型、跨來源 iframe 畫成灰底、video 與捲動位置不保留;需要新版「影片編輯器」頁面,舊的 /base/live-script 頁會回錯誤。",
 			InputSchema: obj(map[string]any{
 				"at_ms": map[string]any{"type": "number", "description": "影片時間(毫秒),省略就是目前位置"},
 				"scope": map[string]any{"type": "string", "description": "截圖範圍:svg(預設)、stage(整個舞台)、actor:<代號>(只截那位演員,代號為英數、底線、連字號)", "pattern": "^(svg|stage|actor:[A-Za-z0-9_-]{1,40})$"},
@@ -409,7 +413,7 @@ func Tools() []Tool {
 		},
 		{
 			Name:        "list_live_scenes",
-			Description: "列出即時腳本裡每個互動點(有 demo 的 checkpoint 步驟)和它的場景大綱:互動點 id、第幾步、每個場景的 id、title、from/to、demo 項目數、有沒有寫 initial。要局部讀寫某個場景前先用這個找 id。",
+			Description: "列出即時腳本裡所有場景的大綱(依互動點分組):互動點 id、第幾步、每個場景的 id、title、from/to、demo 項目數、有沒有寫 initial,以及 storage(場景存放位置:top = 腳本頂層 scenes[](通用場景)、step = 舊格式,寫在互動點步驟底下)。場景 id 全腳本唯一。要局部讀寫某個場景前先用這個找 id。",
 			InputSchema: obj(map[string]any{}),
 			Run: func(c Client, args map[string]any) (string, error) {
 				return liveCall(c, "GET", "/api/live-script/scenes", nil)
@@ -417,69 +421,144 @@ func Tools() []Tool {
 		},
 		{
 			Name:        "get_live_scene",
-			Description: "只讀一個場景:場景設定(id、title、from、to、interact、initial…)、這個場景範圍內的 demo 項目,以及內容雜湊 hash(回寫時帶上,場景被別人改過就會被拒絕)。checkpoint 寫互動點的 id(沒有 id 就寫第幾步的數字)。",
+			Description: "只讀一個場景:場景設定(id、title、from、to、interact、initial…)、這個場景範圍內的 demo 項目、storage(top 頂層場景 / step 互動點底下)、所屬互動點(checkpoint、step),以及內容雜湊 hash(回寫時帶上,場景被別人改過就會被拒絕)。場景 id 全腳本唯一,只寫 scene 就能找到;checkpoint(互動點的 id 或第幾步)選填,舊呼叫照樣可用。",
 			InputSchema: obj(map[string]any{
-				"checkpoint": map[string]any{"type": "string", "description": "互動點的 id,或第幾步(從 1 算起)"},
-				"scene":      map[string]any{"type": "string", "description": "場景 id"},
-			}, "checkpoint", "scene"),
+				"scene":      map[string]any{"type": "string", "description": "場景 id(全腳本唯一)"},
+				"checkpoint": map[string]any{"type": "string", "description": "選填:互動點的 id,或第幾步(從 1 算起);場景 id 找得到就以場景 id 為準"},
+			}, "scene"),
 			Run: func(c Client, args map[string]any) (string, error) {
 				cp, sc, err := sceneArgs(args)
 				if err != nil {
 					return "", err
 				}
-				return liveCall(c, "GET", "/api/live-script/scenes/"+url.PathEscape(cp)+"/"+url.PathEscape(sc), nil)
+				return liveCall(c, "GET", scenePath(cp, sc), nil)
 			},
 		},
 		{
 			Name:        "set_live_scene",
-			Description: "只改一個場景,不用整份上傳。demo:這個場景的 demo 項目(整段取代,至少一項、每項要有不重複的 id;場景的 from/to 會自動改成第一項和最後一項);scene:要改的場景設定欄位(title、interact、initial、trigger…,值寫 null 刪欄位;id/from/to 不能改);hash:讀取時給的雜湊,有帶才檢查。回傳改完的場景。寫錯的動作要等頁面載入才會回報,用 wait_live_report 看。",
+			Description: "只改一個場景,不用整份上傳(頂層場景與舊格式互動點底下的場景都能改,各自就地改)。demo:這個場景的 demo 項目(整段取代,至少一項、每項要有不重複的 id,頂層場景的 demo id 全腳本不可重複;場景的 from/to 會自動改成第一項和最後一項);set:要改的場景設定欄位(title、interact、initial、entry、trigger…,值寫 null 刪欄位;id/from/to 不能改)。常用欄位 title、interact、initial、entry、trigger 也可以直接放頂層,視為 set 的簡寫(頂層與 set 寫同一欄位時以 set 為準);其他欄位一律放進 set:{...},頂層出現不認得的參數會回錯誤。hash:讀取時給的雜湊,有帶才檢查(只比對這個場景與它的 demo 範圍,改別的場景不會讓它衝突)。只寫 scene 就能定位,checkpoint 選填。範例:只改標題 {\"scene\":\"v010\",\"set\":{\"title\":\"新標題\"}};整段換 demo {\"scene\":\"v010\",\"demo\":[{\"id\":\"v010-1\",\"segment\":\"s1\"},{\"id\":\"v010-2\"}]}。回傳改完的場景,外加 changed:改了哪些場景欄位(scene_fields)、demo 項目數 前→後(demo_count)、narration/say/ms 有變的項目 id(demo_text_items)。寫錯的動作要等頁面載入才會回報,用 wait_live_report 看。",
 			InputSchema: obj(map[string]any{
-				"checkpoint": map[string]any{"type": "string", "description": "互動點的 id,或第幾步(從 1 算起)"},
-				"scene":      map[string]any{"type": "string", "description": "場景 id"},
+				"scene":      map[string]any{"type": "string", "description": "場景 id(全腳本唯一)"},
+				"checkpoint": map[string]any{"type": "string", "description": "選填:互動點的 id,或第幾步(從 1 算起)"},
 				"demo":       map[string]any{"type": "array", "description": "這個場景的 demo 項目(整段取代)"},
-				"set":        map[string]any{"type": "object", "description": "要改的場景設定欄位,值 null 代表刪掉"},
+				"set":        map[string]any{"type": "object", "description": "要改的場景設定欄位,值 null 代表刪掉;title 等欄位放這裡(常用欄位放頂層也行,以這裡為準)"},
 				"hash":       map[string]any{"type": "string", "description": "get_live_scene 回傳的 hash"},
-			}, "checkpoint", "scene"),
+				"title":      map[string]any{"description": "set.title 的簡寫"},
+				"interact":   map[string]any{"description": "set.interact 的簡寫"},
+				"initial":    map[string]any{"description": "set.initial 的簡寫"},
+				"entry":      map[string]any{"description": "set.entry 的簡寫"},
+				"trigger":    map[string]any{"description": "set.trigger 的簡寫"},
+			}, "scene"),
 			Run: func(c Client, args map[string]any) (string, error) {
 				cp, sc, err := sceneArgs(args)
 				if err != nil {
 					return "", err
+				}
+				set := map[string]any{}
+				for k, v := range args {
+					switch k {
+					case "scene", "checkpoint", "demo", "set", "hash":
+					case "title", "interact", "initial", "entry", "trigger", "id", "from", "to":
+						set[k] = v // 簡寫;id/from/to 交給後端回「不能改」
+					default:
+						return "", fmt.Errorf("set_live_scene 不認得參數「%s」。認得的參數:scene、checkpoint、demo、set、hash;場景設定欄位請放進 set:{...}(例:{\"scene\":\"v010\",\"set\":{\"%s\":…}}),常用的 title、interact、initial、entry、trigger 可放頂層", k, k)
+					}
+				}
+				if v, ok := args["set"]; ok {
+					m, isMap := v.(map[string]any)
+					if !isMap {
+						return "", fmt.Errorf("set 要是物件,例:{\"scene\":\"v010\",\"set\":{\"title\":\"…\"}}")
+					}
+					for k, x := range m {
+						set[k] = x // set 優先
+					}
 				}
 				body := map[string]any{}
 				if v, ok := args["demo"]; ok {
 					body["demo"] = v
 				}
-				if v, ok := args["set"]; ok {
-					body["scene"] = v
+				if _, ok := args["set"]; ok || len(set) > 0 {
+					body["scene"] = set
 				}
 				if v, ok := args["hash"]; ok {
 					body["hash"] = v
 				}
-				return liveCall(c, "PUT", "/api/live-script/scenes/"+url.PathEscape(cp)+"/"+url.PathEscape(sc), body)
+				return liveCall(c, "PUT", scenePath(cp, sc), body)
 			},
 		},
 		{
 			Name:        "add_live_scene",
-			Description: "在互動點上新增一個空場景(一個只有 id 的 demo 項目 + 一筆場景設定,initial 為 [])。after 寫某個場景 id 就接在它後面,不寫放最後。新增後用 set_live_scene 填內容。",
+			Description: "新增一個場景。預設(不寫 checkpoint)新增為頂層場景(寫進腳本最上層 scenes[]),要指定範圍:from+to(已存在的 demo 項目 id,要在同一個步驟)或 demo(新的 demo 項目陣列,每項要有全腳本不重複的 id;放進 checkpoint 指定的互動點、after 場景所在的互動點,都沒寫就放最後一個有 demo 的步驟)。舊用法保留:只寫 checkpoint(互動點 id 或第幾步;沒有 from/to/demo、也不寫 storage),就在那個互動點底下建一個空場景(一個只有 id 的 demo 項目 + 一筆場景設定,initial 為 [])。checkpoint 搭配 demo(或 from/to)時仍是頂層場景,demo 項目放在那個互動點。after 寫某個場景 id 接在它後面(頂層場景只能接在頂層場景後),不寫放最後。場景 id 全腳本唯一。新增後可用 set_live_scene 填內容。",
 			InputSchema: obj(map[string]any{
-				"checkpoint": map[string]any{"type": "string", "description": "互動點的 id,或第幾步(從 1 算起)"},
-				"id":         map[string]any{"type": "string", "description": "新場景的 id(同一個互動點內不重複)"},
+				"id":         map[string]any{"type": "string", "description": "新場景的 id(全腳本唯一)"},
 				"title":      map[string]any{"type": "string", "description": "章節名稱(選填)"},
 				"interact":   map[string]any{"type": "boolean", "description": "是否為互動區間(選填)"},
+				"from":       map[string]any{"type": "string", "description": "頂層場景的起點:已存在的 demo 項目 id(與 to 一起寫)"},
+				"to":         map[string]any{"type": "string", "description": "頂層場景的終點:已存在的 demo 項目 id(與 from 在同一步驟)"},
+				"demo":       map[string]any{"type": "array", "description": "頂層場景的新 demo 項目(與 from/to 擇一)"},
+				"checkpoint": map[string]any{"type": "string", "description": "選填:互動點的 id 或第幾步。只寫 checkpoint = 在這個互動點底下建空場景(舊用法);搭配 demo 時 = 頂層場景的新 demo 項目放在這個互動點"},
+				"storage":    map[string]any{"type": "string", "enum": []string{"top", "step"}, "description": "選填:top = 頂層場景(預設)、step = 掛在互動點底下(只寫 checkpoint 時的預設)"},
 				"after":      map[string]any{"type": "string", "description": "接在哪個場景後面(選填,不寫放最後)"},
-			}, "checkpoint", "id"),
+			}, "id"),
 			Run: func(c Client, args map[string]any) (string, error) {
 				cp, _ := args["checkpoint"].(string)
-				if cp == "" {
-					return "", fmt.Errorf("要寫 checkpoint(互動點的 id 或第幾步)")
+				_, hasDemo := args["demo"]
+				from, _ := args["from"].(string)
+				to, _ := args["to"].(string)
+				storage, _ := args["storage"].(string)
+				if storage == "step" && cp == "" {
+					return "", fmt.Errorf("storage=step(掛在互動點底下)要寫 checkpoint(互動點的 id 或第幾步)")
+				}
+				if cp == "" && !hasDemo && (from == "" || to == "") {
+					return "", fmt.Errorf("頂層場景要寫 from 和 to(已存在的 demo 項目 id)或 demo(新項目);要掛在互動點底下請寫 checkpoint(互動點的 id 或第幾步)")
 				}
 				body := map[string]any{"id": args["id"]}
-				for _, k := range []string{"title", "interact", "after"} {
+				for _, k := range []string{"title", "interact", "after", "from", "to", "demo", "storage", "checkpoint"} {
 					if v, ok := args[k]; ok {
 						body[k] = v
 					}
 				}
-				return liveCall(c, "POST", "/api/live-script/scenes/"+url.PathEscape(cp), body)
+				return liveCall(c, "POST", "/api/live-script/scenes", body)
+			},
+		},
+		{
+			Name:        "remove_live_scene",
+			Description: "刪除一個場景。預設只刪場景定義(頂層 scenes[] 或互動點底下的 scenes[],各自就地刪),demo 項目保留;demo:true 才連這個場景範圍(from..to)內的 demo 項目一起刪(別的場景範圍也用到的項目會保留,刪完同一步驟的 demo 不能變空,否則回錯誤)。hash:讀取時給的雜湊,有帶才檢查,場景被改過就拒絕。回傳新版本、場景大綱(checkpoints)、removed:{scene, demoRemoved:[被刪的 demo 項目 id]},以及 references:刪除後腳本裡仍引用這個場景 id 的位置([{path, key}],例如 asksOn、aiSend、scene、goto 欄位)——預設不會自動修改,要自己清掉或改指向。cleanup:true 時刪完同一次寫入內自動清「孤兒提問」:提問 id 等於被刪場景 id,或被刪 demo 項目 aiSend 過、且刪除後整份腳本別處已沒有 aiSend 指向它——刪掉它在 cast.*.props.asks 的定義,並從所有 asksOn 移除該 id;被刪場景 id 出現在 asksOn 也一併移除;回傳多 cleaned:{asks:[已刪的提問 id], asksOn:[被移除的位置 path]},references 只列清完後仍殘留的引用。不會動其他提問,也不會改任何旁白,前後銜接的旁白要自己用 set_live_scene 改。找不到場景回 404。",
+			InputSchema: obj(map[string]any{
+				"scene":      map[string]any{"type": "string", "description": "場景 id"},
+				"checkpoint": map[string]any{"type": "string", "description": "選填:互動點的 id 或第幾步(舊格式同 id 場景出現在多處時用來指定)"},
+				"hash":       map[string]any{"type": "string", "description": "選填:get_live_scene 回傳的 hash"},
+				"demo":       map[string]any{"type": "boolean", "description": "選填:true = 連範圍內的 demo 項目一起刪;預設 false 只刪場景定義"},
+				"cleanup":    map[string]any{"type": "boolean", "description": "選填:true = 自動清孤兒提問定義(cast.*.props.asks)與 asksOn 殘留;不改旁白;預設 false 完全不動"},
+			}, "scene"),
+			Run: func(c Client, args map[string]any) (string, error) {
+				cp, sc, err := sceneArgs(args)
+				if err != nil {
+					return "", err
+				}
+				q := url.Values{}
+				if v, ok := args["hash"].(string); ok && v != "" {
+					q.Set("hash", v)
+				}
+				if v, ok := args["demo"]; ok {
+					b, isBool := v.(bool)
+					if !isBool {
+						return "", fmt.Errorf("demo 要是 true 或 false")
+					}
+					q.Set("demo", strconv.FormatBool(b))
+				}
+				if v, ok := args["cleanup"]; ok {
+					b, isBool := v.(bool)
+					if !isBool {
+						return "", fmt.Errorf("cleanup 要是 true 或 false")
+					}
+					q.Set("cleanup", strconv.FormatBool(b))
+				}
+				path := scenePath(cp, sc)
+				if len(q) > 0 {
+					path += "?" + q.Encode()
+				}
+				return liveCall(c, "DELETE", path, nil)
 			},
 		},
 		{
@@ -784,14 +863,22 @@ func intArg(args map[string]any, name string) (int, error) {
 	return 0, fmt.Errorf("%s 要是整數", name)
 }
 
-// sceneArgs 取場景工具共用的 checkpoint 與 scene 參數。
+// sceneArgs 取場景工具共用的 scene(必填)與 checkpoint(選填)參數;回傳順序 checkpoint、scene。
 func sceneArgs(args map[string]any) (string, string, error) {
 	cp, _ := args["checkpoint"].(string)
 	sc, _ := args["scene"].(string)
-	if cp == "" || sc == "" {
-		return "", "", fmt.Errorf("要寫 checkpoint(互動點的 id 或第幾步)和 scene(場景 id)")
+	if sc == "" {
+		return "", "", fmt.Errorf("要寫 scene(場景 id),例:{\"scene\":\"v010\",\"set\":{\"title\":\"…\"}};checkpoint 互動點選填")
 	}
 	return cp, sc, nil
+}
+
+// scenePath 是讀寫單一場景的路徑:有互動點走舊路徑 /scenes/{互動點}/{場景}(後端以場景 id 為準,互動點只用來報錯),沒有就走 /scenes/by-id/{場景}。
+func scenePath(cp, sc string) string {
+	if cp == "" {
+		return "/api/live-script/scenes/by-id/" + url.PathEscape(sc)
+	}
+	return "/api/live-script/scenes/" + url.PathEscape(cp) + "/" + url.PathEscape(sc)
 }
 
 // Content 把工具執行結果組成 MCP 的 content:一般工具是一則文字;Image 工具的結果帶 image(PNG 的 base64)時,

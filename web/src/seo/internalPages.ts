@@ -40,7 +40,6 @@ const PROPOSAL_PAGES: PageMeta[] = (
     ['/base/mangrove-lesson', '清疏水筆仔試做'],
     ['/base/elephant-lesson', '大象的世界：種子的搬運工試作'],
     ['/base/box-size', '3D 列印課 1.2 尺寸試做'],
-    ['/base/practice', '動手練習'],
     ['/base/agent-studio', '虛擬開發介面'],
     ['/base/fable-trial', '畫面試作：本機與網路上'],
     ['/base/scenes', '場景'],

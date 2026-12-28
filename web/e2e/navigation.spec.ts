@@ -568,7 +568,6 @@ const PAGES = [
   '/base/vibe-coding/15-1',
   '/base/vibe-coding/15-2',
   '/base/vibe-coding/15-3',
-  '/base/practice',
   '/base/scenes',
   '/base/fable-trial',
   '/base/kids-web/xray',

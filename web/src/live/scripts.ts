@@ -9,6 +9,7 @@ import type { StageScript } from './stage'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { withTeacher } from './teacher'
 import { resolveBrowserScript } from './browserRegions'
+import { normalizeScenes } from '../studio/interactive/sceneNormalize'
 
 /** 錯誤訊息是不是「要登入」(登入過期,或課程頁的判斷和伺服器不一致):播放器會加上登入連結(ScriptError)。
  *  訊息可能是切換語言之前產生的(畫面上還留著),所以和每一種已載入的語言的「要登入」比 */
@@ -57,8 +58,10 @@ export function useScriptPaths(): string[] | null {
 }
 
 export async function loadScript(path: string): Promise<StageScript> {
-  const script = (await loadJson(path)) as StageScript | null
-  if (!script) throw new Error(`找不到即時教學畫面的腳本:${path}`)
+  const raw = await loadJson(path)
+  if (!raw) throw new Error(`找不到即時教學畫面的腳本:${path}`)
+  // 頂層 scenes(通用場景)在這裡分配回各互動點步驟底下,之後的程式(scene.ts、示範時間軸、播放模式)只需讀步驟底下的 scenes
+  const script = normalizeScenes(raw) as StageScript
   // 腳本有 teacher 時在這裡展開成開頭的老師介紹,之後的程式(互動點、舞台、章節音軌)看到的都是展開後的腳本;
   // browser + region 的演員設定也在這裡改寫成實際演員(browserRegions.ts),下游只認具體演員名稱
   const expanded = resolveBrowserScript(withTeacher(script))

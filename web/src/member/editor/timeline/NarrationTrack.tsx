@@ -13,7 +13,7 @@ export function NarrationTrack({ segs, pps, contentW, onLaneSeek }: { segs: { st
       </div>
       <div className={styles.lane} style={{ width: contentW, height: H_NARR }} onPointerDown={onLaneSeek}>
         {segs.map((n, i) => (
-          <div key={i} className={styles.narr} style={{ left: msToPx(n.start, pps), width: Math.max(8, msToPx(n.end - n.start, pps)) }} title={n.text} onPointerDown={(e) => e.stopPropagation()} onClick={() => editorStore.seek(n.start)}>
+          <div key={i} data-t={n.start} data-t-end={n.end} className={styles.narr} style={{ left: msToPx(n.start, pps), width: Math.max(8, msToPx(n.end - n.start, pps)) }} title={n.text} onPointerDown={(e) => e.stopPropagation()} onClick={() => editorStore.seek(n.start)}>
             {n.text}
           </div>
         ))}

@@ -90,6 +90,8 @@ type liveDoc struct {
 	projectVersion int
 	// corrupt 代表資料庫裡這個專案的 JSON 欄位讀不懂(fromStore):只放記憶體、不寫回,保留資料庫原資料
 	corrupt bool
+	// source 是這個專案從哪份課程腳本載入(見 livedraft.go);沒有就是 nil。存在專案設定檔旁(settings 的 _source 欄位)
+	source *liveSource
 }
 
 // liveSub 是一個連著的頁面(SSE)。腳本更新與控制/截圖走不同的通道:
@@ -212,6 +214,8 @@ type liveSnapshot struct {
 	Capture *liveCaptureReq `json:"capture,omitempty"`
 	// Control 也不是腳本內容:有值時代表 MCP 要頁面做播放控制(跳轉、播放、暫停、選步驟),頁面只執行,不改版本
 	Control *liveControl `json:"control,omitempty"`
+	// Check 是這次寫入的腳本檢查結果(只有寫入的回應帶;見 livecheck.go)
+	Check *liveCheck `json:"check,omitempty"`
 	// Report 是頁面回報的載入結果;沒有頁面在看、或還沒回報這一版時是 null(或是舊版的結果)
 	Report *liveReport `json:"report"`
 	// Project 是專案檔(製作設定,見 liveproject.go),沒內容時是 {};ProjectVersion 是它自己的版本,和腳本版本無關
@@ -355,8 +359,18 @@ func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 	return nil
 }
 
-// update 在鎖裡改腳本;改成功就加版本並推給訂閱的頁面。回傳的快照只帶素材名稱。
+// update 在鎖裡改腳本(不跑腳本檢查,給內部與測試用;寫入路徑用 updateChecked);改成功就加版本並推給訂閱的頁面。回傳的快照只帶素材名稱。
 func (l *liveScripts) update(userID string, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, false, false, change)
+}
+
+// updateChecked 同 update,但寫入前用腳本檢查器檢查(見 livecheck.go):有新增 error 就拒絕(不加版本、不推送);
+// skip 為 true 略過檢查。回傳的快照帶 Check。
+func (l *liveScripts) updateChecked(userID string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, true, skip, change)
+}
+
+func (l *liveScripts) doUpdate(userID string, check, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
 	defer l.lockUser(userID)()
 	d := l.doc(userID)
 	next, err := change(cloneJSON(d.script))
@@ -366,12 +380,25 @@ func (l *liveScripts) update(userID string, change func(script map[string]any) (
 	if err := checkLiveScript(next); err != nil {
 		return liveSnapshot{}, err
 	}
+	var rep *liveCheck
+	if check {
+		if skip {
+			rep = &liveCheck{Errors: []checkIssue{}, Warnings: []checkIssue{}, Skipped: true, Note: checkSkippedNote}
+		} else {
+			rep = evalCheck(d.script, next)
+			if len(rep.Errors) > 0 {
+				return liveSnapshot{}, checkError(rep)
+			}
+		}
+	}
 	d.script = next
 	d.version++
 	d.updatedAt = time.Now()
 	d.markDirty(false)
 	d.pushScript(d.snapshot(true))
-	return d.snapshot(false), nil
+	snap := d.snapshot(false)
+	snap.Check = rep
+	return snap, nil
 }
 
 // liveAsset 是一個網頁素材(browser 演員的 site 版本):title、HTML 內容(不是整份文件)、CSS、JS。
@@ -523,7 +550,7 @@ func moveStep(steps []any, from, to int) ([]any, error) {
 	return out, nil
 }
 
-// liveCaptureResult 是頁面截好的圖:Image 是 PNG 的 base64。目前只截得到 svg 演員的畫面(頁面回報截不到時 Error 有原因)。
+// liveCaptureResult 是頁面截好的圖:Image 是 PNG 的 base64。scope 決定截 svg 演員、整個舞台或單一演員(頁面回報截不到時 Error 有原因)。
 type liveCaptureResult struct {
 	Image    string  `json:"image,omitempty"`
 	Error    string  `json:"error,omitempty"`
@@ -768,7 +795,7 @@ func (s *Server) handleLivePut(w http.ResponseWriter, r *http.Request, user stor
 		writeLive(w, liveSnapshot{}, badLive("要寫 script(整份腳本)"))
 		return
 	}
-	snap, err := s.live.update(user.ID, func(map[string]any) (map[string]any, error) { return body.Script, nil })
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(map[string]any) (map[string]any, error) { return body.Script, nil })
 	writeLive(w, snap, err)
 }
 
@@ -857,7 +884,7 @@ func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("要寫 step(一步的內容)"))
 		return
 	}
-	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		at := len(steps)
 		if body.At != nil {
@@ -888,7 +915,7 @@ func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, us
 		writeLive(w, liveSnapshot{}, badLive("要寫 set(要改的欄位;值寫 null 代表刪掉)"))
 		return
 	}
-	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {
@@ -914,7 +941,7 @@ func (s *Server) handleLiveStepDelete(w http.ResponseWriter, r *http.Request, us
 	if !s.requireLivePage(w, user) {
 		return
 	}
-	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {
@@ -1025,7 +1052,7 @@ func (s *Server) handleLiveStepMove(w http.ResponseWriter, r *http.Request, user
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		from, err := strconv.Atoi(r.PathValue("n"))
 		if err != nil {
@@ -1046,7 +1073,7 @@ func (s *Server) handleLiveStepDuplicate(w http.ResponseWriter, r *http.Request,
 	if !s.requireLivePage(w, user) {
 		return
 	}
-	snap, err := s.live.update(user.ID, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {

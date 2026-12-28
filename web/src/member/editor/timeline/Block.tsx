@@ -31,6 +31,8 @@ export const Block = memo(function Block({ b, ctx }: { b: TimelineBlock; ctx: Bl
   return (
     <div
       className={cls}
+      data-t={b.start}
+      data-t-end={b.start + dur}
       style={{ left: msToPx(b.start, pps), width: wpx, background: c.bg, borderColor: c.border, transform: moving ? `translateX(${drag.dx}px)` : undefined }}
       title={`${b.label}\n${formatTime(b.start)} · ${(dur / 1000).toFixed(2)}s${ro ? '\n(舞台自動展開,不能編輯)' : ''}`}
       onPointerDown={(e) => onDrag(e, b, 'move')}

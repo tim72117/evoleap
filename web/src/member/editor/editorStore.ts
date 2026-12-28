@@ -6,6 +6,7 @@ import type { DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, Pla
 import { commitScript, createProject, deleteProject, listProjects, openProject, patchProject, renameProject, type ProjectList } from './liveDoc'
 import { defineSig, diffAll } from './changeLog'
 import { diffScenes, sceneKey } from './sceneDiff'
+import { diffCast } from './castDiff'
 import { GLOW_MS, touchedKeys } from './mcpActivity'
 
 const EMPTY_TIMELINE: TimelineData = { blocks: [], narrations: [], chapters: [], scenes: [], cast: [] }
@@ -36,6 +37,7 @@ const INITIAL: EditorState = {
   sceneChanges: [],
   changeLog: [],
   sceneFlash: {},
+  actorFlash: {},
   mcpActivity: {},
   ui: { leftTab: 'script', rightTab: 'inspector', labOpen: true, labSub: 'actor', stylePicker: { open: false } },
   project: {},
@@ -114,10 +116,19 @@ export class EditorStore {
         const m = this.glowPatch(keys)
         if (m) patch.mcpActivity = m
       }
+      if (source === 'mcp') {
+        const cast = diffCast(prev, script)
+        if (cast.changed.length) {
+          const af = { ...this.state.actorFlash }
+          for (const id of cast.changed) af[id] = now
+          for (const k of Object.keys(af)) if (now - af[k] > 60000) delete af[k]
+          patch.actorFlash = af
+        }
+      }
       const changes = diffScenes(prev, script)
       if (changes.length) {
         const flash = { ...this.state.sceneFlash }
-        for (const c of changes) flash[sceneKey(c.checkpoint, c.step, c.scene)] = now
+        for (const c of changes) flash[sceneKey(c.checkpoint, c.step, c.scene, c.location === 'top')] = now
         for (const k of Object.keys(flash)) if (now - flash[k] > 60000) delete flash[k]
         patch.sceneChanges = [{ at: now, version, source, changes }, ...this.state.sceneChanges].slice(0, 30)
         patch.sceneFlash = flash
@@ -387,7 +398,7 @@ export class EditorStore {
     this.set({ selection: { ...this.state.selection, ...sel } })
   }
   setPxPerSec(v: number): void {
-    this.set({ pxPerSec: Math.min(400, Math.max(8, v)) })
+    this.set({ pxPerSec: Math.min(400, Math.max(1, v)) })
   }
   toggleMuted(actor: string): void {
     const cur = this.state.mutedActors

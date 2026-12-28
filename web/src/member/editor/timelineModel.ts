@@ -33,7 +33,7 @@ export function deriveTimeline(script: StageScript, stage: Stage, expansion?: De
     })
     for (const { cp, at } of ranges) {
       for (const sc of cp.plan.scenes ?? []) {
-        scenes.push({ checkpoint: cp.id, step: cp.step + 1, id: sc.id, title: sc.title, start: at + sc.from, end: at + sc.to, interact: sc.interact || undefined })
+        scenes.push({ checkpoint: cp.id, step: cp.step + 1, id: sc.id, title: sc.title, start: at + sc.from, end: at + sc.to, interact: sc.interact || undefined, top: expansion.topScenes.has(sc.id) || undefined })
         if (sc.title) chapters.push({ at: at + sc.from, label: sc.title })
       }
     }

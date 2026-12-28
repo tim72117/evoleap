@@ -24,7 +24,7 @@ export function StageRow({ blocks, contentW, ctx, onLaneSeek, onLaneMenu }: Comm
 }
 
 /** 上面的圖層顯示在最前面 → 演員表由後往前排 */
-export function ActorRows({ actorIds, muted, selActor, kindOf, blocksOf, contentW, ctx, onLaneSeek, onLaneMenu }: Common & { actorIds: string[]; muted: string[]; selActor: string | null; kindOf: Map<string, string>; blocksOf: Map<string | null, TimelineBlock[]> }) {
+export function ActorRows({ actorIds, muted, selActor, kindOf, blocksOf, contentW, ctx, onLaneSeek, onLaneMenu, pulse }: Common & { pulse: (id: string) => boolean; actorIds: string[]; muted: string[]; selActor: string | null; kindOf: Map<string, string>; blocksOf: Map<string | null, TimelineBlock[]> }) {
   return (
     <>
       {[...actorIds].reverse().map((id, i) => {
@@ -32,7 +32,7 @@ export function ActorRows({ actorIds, muted, selActor, kindOf, blocksOf, content
         const on = selActor === id
         return (
           <div key={id} className={styles.row} style={{ height: H_ROW }}>
-            <div className={`${styles.head} ${on ? styles.headOn : ''}`} style={{ width: LABEL_W, height: H_ROW }}>
+            <div className={`${styles.head} ${on ? styles.headOn : ''} ${pulse(id) ? styles.actorPulse : ''}`} style={{ width: LABEL_W, height: H_ROW }}>
               <button className={`${styles.eye} ${isMuted ? styles.eyeOff : ''}`} title={isMuted ? '在預覽顯示' : '在預覽隱藏'} onClick={() => editorStore.toggleMuted(id)}>
                 👁
               </button>

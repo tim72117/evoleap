@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/tim72117/evoleap/internal/scriptscene"
 )
 
 // Severity 是規則的嚴重度:error 會讓 CLI 結束碼非 0,warn 只提醒。
@@ -36,6 +38,9 @@ type Issue struct {
 type Script struct {
 	Raw   map[string]any
 	Steps []any
+	// SceneErr 是頂層 scenes 展開失敗的原因(scriptscene.Normalize 的錯誤);失敗時 Raw/Steps 維持原樣,
+	// 由 scene-structure 規則回報。
+	SceneErr error
 
 	memo map[string][]Issue // 共用走訪的結果(規則代號 → 問題),見 rule_interface.go 的 analyze
 }
@@ -47,7 +52,13 @@ func Parse(data []byte) (*Script, error) {
 		return nil, fmt.Errorf("腳本不是 JSON 物件:%w", err)
 	}
 	s := &Script{Raw: raw}
-	s.Steps, _ = raw["steps"].([]any)
+	// 頂層 scenes(通用場景)先分配回包住 from 的步驟,後面的規則一律讀 step["scenes"]
+	if norm, err := scriptscene.Normalize(raw); err != nil {
+		s.SceneErr = err
+	} else {
+		s.Raw = norm
+	}
+	s.Steps, _ = s.Raw["steps"].([]any)
 	return s, nil
 }
 
