@@ -3,6 +3,7 @@
 // 互動點寫在腳本的 checkpoint 步驟上(id、options、free);舞台只把它當一般的練習點。
 // 學員回答後,把對應的步驟插到互動點後面、重新載入舞台:回答就是時間軸的一部分,
 // 所以畫面仍是時間的純函式(README 第 1 節),拖曳、倒轉、演員狀態都不用另外處理。
+import { ACTOR_KINDS, STATIC_DROPPED_KINDS } from '../../live/stageVerbs'
 import { usesFlatStage } from '../../live/flatStage'
 import { checkPlace, type Placement } from '../../live/stageLayout'
 import type { ScriptStep, StageScript } from '../../live/types'
@@ -263,8 +264,8 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
   if (end < 0) throw new Error(`腳本裡沒有互動點「${momentId}」`)
   const mine = [{ id: actor, kinds }, ...withActors]
   const steps = expanded.slice(0, end).flatMap((s) => {
-    if (['card', 'callout', 'checkpoint', 'wait', 'move'].some((k) => k in s)) return []
-    const owner = s.show ?? s.hide ?? s.parts ?? s.on
+    if (STATIC_DROPPED_KINDS.some((k) => k in s)) return []
+    const owner = ACTOR_KINDS.map((k) => s[k]).reduceRight((rest, v) => v ?? rest, s.on)
     if (owner !== undefined ? !mine.some((m) => m.id === owner) : !mine.some((m) => m.kinds.some((k) => k in s))) return []
     const { narration: _narration, chapter: _chapter, lessonStep: _lessonStep, focus: _focus, ...rest } = s
     // focus 通常是鏡頭要看哪裡(靜態舞台沒有鏡頭,拿掉);但演員本身有 focus 動作、這一步又沒有其他動作時,focus 就是動作本身,要留著

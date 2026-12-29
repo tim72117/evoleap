@@ -1,6 +1,7 @@
 // page.js — stage-baseline.mjs 在瀏覽器裡執行的部分(經 Vite dev server 載入,畫面程式就是目前的原始碼)。
 // 載入腳本走播放器同一條路(loadScript → flattenDemos → createStage),flat 的掛法同 src/record/RecordPage.tsx。
 /* eslint-disable */
+import { STAGE_KINDS } from '../../src/live/stageVerbs.ts'
 import '../../src/site/global.css'
 import '../../src/live/shell.css'
 import '../../src/record/registerActors'
@@ -12,7 +13,6 @@ import { createStage } from '../../src/live/stage'
 import { flattenDemos } from '../../src/studio/interactive/demoTimeline'
 import { momentsOf } from '../../src/studio/interactive/scene'
 
-const STAGE_VERBS = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
 const SIZES = { landscape: { w: 1920, h: 1080 }, portrait: { w: 1080, h: 1920 } }
 
 const style = document.createElement('style')
@@ -38,7 +38,7 @@ function planTimes() {
     marks.push({ at: ch[k].at + 800, label: `chapter#${k + 1}` })
   }
   const steps = stage.steps
-  for (const verb of STAGE_VERBS) {
+  for (const verb of STAGE_KINDS) {
     const x = steps.find((s) => s.kind === verb)
     if (x) marks.push({ at: x.start + x.dur / 2, label: `verb:${verb}` })
   }

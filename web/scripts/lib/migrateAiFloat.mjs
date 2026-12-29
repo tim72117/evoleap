@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BROWSER_REGIONS } from './browserRegions.mjs'
+import { STAGE_KINDS as STAGE_KEYS } from '../../src/live/stageVerbs.ts'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ACTORS_DIR = path.resolve(HERE, '../../src/live/actors')
@@ -20,7 +21,6 @@ const AI_FIELDS = ['button', 'looks', 'title', 'folder', 'branch', 'mode', 'mode
 const CLAUDE_TARGETS = ['composer', 'input', 'mode', 'model', 'head', 'sidebar', 'log', 'latest', 'ask', 'user', 'say', 'tool', 'edit', 'todos', 'new', 'sessions', 'menu', 'panelbtn', 'remote', 'sent', 'inbox']
 const CLAUDE_TARGET_GLOBS = ['option:', 'session:', 'more:', 'menuitem:']
 const AI_OWN_TARGETS = ['fab', 'bar', 'panel', 'prompt', 'send', 'apply']
-const STAGE_KEYS = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
 const REMOVED_STEP_KEYS = ['spot', 'shell', 'toolbar']
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const clone = (v) => JSON.parse(JSON.stringify(v))

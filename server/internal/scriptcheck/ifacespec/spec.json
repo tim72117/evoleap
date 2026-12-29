@@ -164,6 +164,15 @@
   "layout": [],
   "spotlight": []
  },
+ "stagePresence": [
+  "show",
+  "hide"
+ ],
+ "stageOpenFields": [
+  "show",
+  "hide",
+  "checkpoint"
+ ],
  "layoutKeys": [
   "rail",
   "toolbar",

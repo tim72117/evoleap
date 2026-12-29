@@ -1,3 +1,4 @@
+import { stageVerb } from '../../live/stageVerbs'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -57,8 +58,6 @@ const HOLD_LEAD_MS = 350
 const TALK_END_LEAD_MS = 600
 /** 第一個互動點在這之內,就是「一開場就互動」的腳本 */
 const OPENING_MOMENT_MS = 1500
-/** 舞台自己的動作(不是演員的) */
-const STAGE_STEPS: readonly string[] = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts']
 
 type Timeline = { momentAt: Record<string, number>; /** 互動點那一步的尾端 */ momentEnd: Record<string, number>; /** 併進時間軸的示範(互動點 id → 清單的時間表);開始時間就是 momentAt */ demos?: Record<string, DemoPlan>; /** 示範的互動點:後面時間軸上同一位演員的動作(測驗的回應等) */ tails?: Record<string, DemoTail>; /** 互動點那一步開場旁白的結束時間(有語音的才有) */ talkEnd?: Record<string, number>; /** 腳本載好、時間軸排好了 */ loaded?: boolean }
 type Controller = {
@@ -509,7 +508,7 @@ export function InteractiveScenePage({ script: scriptPath, pageTitle, interactio
       for (const m of list) {
         const i = stage.steps.findIndex((x) => (x.step as { id?: string }).id === m.id)
         const owner = (m.stage?.focus ?? '').split(':')[0]
-        if (m.keep && i >= 0) tails[m.id] = stage.steps.slice(i + 1).flatMap((x) => (x.actor === owner && !STAGE_STEPS.includes(x.kind) ? [{ at: x.start - momentAt[m.id], step: x.step as unknown as ScriptStep }] : []))
+        if (m.keep && i >= 0) tails[m.id] = stage.steps.slice(i + 1).flatMap((x) => (x.actor === owner && !stageVerb(x.kind) ? [{ at: x.start - momentAt[m.id], step: x.step as unknown as ScriptStep }] : []))
       }
       const talkEnd: Record<string, number> = {}
       for (const id of Object.keys(momentAt)) {

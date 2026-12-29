@@ -43,6 +43,8 @@ type Data struct {
 	Common            []string                       `json:"common"`
 	Stage             []string                       `json:"stage"`
 	StageFields       map[string][]string            `json:"stageFields"`
+	StagePresence     []string                       `json:"stagePresence"`   // 出場退場的舞台動詞(可順便帶演員動作)
+	StageOpenFields   []string                       `json:"stageOpenFields"` // 不查不認得欄位的舞台動詞
 	LayoutKeys        []string                       `json:"layoutKeys"`
 	Specs             map[string]*Spec               `json:"specs"`
 }

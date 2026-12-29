@@ -1,5 +1,6 @@
 // types.ts — 即時教學畫面引擎共用的型別:腳本格式、演員介面、舞台與演員之間傳遞的資料。
 // 規格見 README.md「舞台與演員」。演員一律用 defineActor 宣告,缺少必要成員或型別不符時 tsc 會報錯。
+import type { StageKind } from './stageVerbs'
 import type { Point, Rect } from './kit'
 import type { StageScenery } from './sceneryModel'
 import type { LayoutSpec } from './stageLayout'
@@ -82,7 +83,7 @@ export type StageStep = CommonStepFields &
     | { layout: LayoutSpec }
     | { spotlight: string | null }
   )
-export type StageKind = 'card' | 'callout' | 'show' | 'hide' | 'move' | 'checkpoint' | 'wait' | 'parts' | 'layout' | 'spotlight'
+export type { StageKind }
 export type StageStepOf<K extends StageKind> = Extract<StageStep, Record<K, unknown>>
 
 /** 演員的動作:鍵名就是動作種類,其餘欄位依演員而定 */

@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { OPEN_FIELD_KINDS, PRESENCE_KINDS, STAGE_KINDS, STAGE_VERBS } from '../../src/live/stageVerbs.ts'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const SRC_DIR = path.resolve(HERE, '../../src')
@@ -14,9 +15,11 @@ export const REMOVED_ACTORS = {
 }
 // 所有演員動作都能帶的共通欄位
 export const COMMON = ['narration', 'chapter', 'lessonStep', 'ms', 'pause', 'selectable', 'focus', 'on', 'foreground', 'shot', 'transition']
-// 舞台層級的動作(步驟的鍵),以及各自可帶的欄位
-export const STAGE = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
-export const STAGE_FIELDS = { card: ['eyebrow', 'sub', 'fx'], callout: ['text'], show: [], hide: [], move: ['to'], checkpoint: ['body', 'options'], wait: [], parts: ['set'], layout: [], spotlight: [] }
+// 舞台層級的動作(步驟的鍵),以及各自可帶的欄位:由舞台動詞登記表推導
+export const STAGE = STAGE_KINDS
+export const STAGE_FIELDS = Object.fromEntries(STAGE_KINDS.map((k) => [k, [...STAGE_VERBS[k].fields]]))
+export const STAGE_PRESENCE = PRESENCE_KINDS
+export const STAGE_OPEN_FIELDS = OPEN_FIELD_KINDS
 // layout 步驟的鍵(規則同 src/live/stageLayout.ts)
 export const LAYOUT_KEYS = ['rail', 'toolbar', 'inset', 'ms', 'place', 'beside', 'yield']
 // 包覆演員:device、ipad、phone-frame 包覆 props.actor,player 的基底是 props.base

@@ -48,6 +48,7 @@
 //
 // 有狀態的演員(SPEC 2A.5):定義了 init(props)/apply(state, kind, step) 的演員,舞台在 load 時依序推算每一步前後的狀態,
 // render 收到 { events, view: { state, prev, ev } };操作對不上狀態時 apply 丟錯,load 會指出是腳本第幾步。演員退場時清空 state.temp。
+import { RESPONSE_KINDS, STAGE_KINDS, isResponseKind, stageVerb } from './stageVerbs'
 import { messages } from '../i18n/current'
 import { registerStage } from './stageRegistry'
 import { webFontPx } from './webSize'
@@ -178,11 +179,8 @@ const STAGE_HTML = `
     <div class="st-card" hidden></div>
   </div>`
 
-const STAGE_KINDS: readonly StageKind[] = ['card', 'callout', 'show', 'hide', 'move', 'checkpoint', 'wait', 'parts', 'layout', 'spotlight']
 let stageSeq = 0
 
-// 這幾種疊加畫面有旁白時直接延長到講完,不讓畫面空等
-const STRETCH_KINDS: readonly string[] = ['card', 'callout', 'show']
 const NARRATION_DELAY = 150 // 字幕與旁白語音在這一步開始後多久出現
 const LINE_DELAY = 300 // 角色台詞的配音在這一步開始後多久出現(對話泡泡冒出來之後)
 // 還沒有語音時估算旁白長度:中文約每秒 4.2 字(與 record.mjs 相同);沒有中文的旁白(英文語音試做)約每秒 2.6 個字(word),
@@ -627,6 +625,23 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
 
   const stageKindOf = (s: Step): StageKind | undefined => STAGE_KINDS.find((k) => k in s)
 
+  /** 舞台動詞的值在載入時的檢查(寫錯就丟錯);沒列的不檢查 */
+  const stageChecks: Partial<Record<StageKind, (s: Step, actor: string | null) => void>> = {
+    move: (s) => {
+      for (const [id] of movesOf(s as StageStepOf<'move'>)) if (!cast[id]) throw new Error(`演員表裡沒有「${id}」`)
+    },
+    parts: (s, actor) => void checkParts(actor as string, (s as StageStepOf<'parts'>).set),
+    spotlight: (s) => void checkSpotlight((s as StageStepOf<'spotlight'>).spotlight),
+    layout: (s) => void checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout)),
+  }
+  function checkStageStep(kind: StageKind, s: Step, actor: string | null, at: string): void {
+    try {
+      stageChecks[kind]?.(s, actor)
+    } catch (e) {
+      throw new Error(`${at}:${e instanceof Error ? e.message : e}`)
+    }
+  }
+
   /** 演員的 dispatch 回傳的結果派送 → 要演的步驟(補 from、檢查目標與動作,見 stageBridge.ts) */
   function dispatchSteps(from: string, outs: readonly DispatchOut[]): Step[] {
     return outs.map((o) =>
@@ -716,37 +731,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const stageKind = stageKindOf(s)
       if (stageKind) {
         // 一次移動好幾位演員的 move 不屬於某一位演員(actor 是 null)
-        const named = stageKind === 'show' || stageKind === 'hide' || stageKind === 'move' || stageKind === 'parts' ? s[stageKind] : null
+        const named = stageVerb(stageKind)?.actor ? s[stageKind] : null
         const actor = typeof named === 'string' ? named : null
         if (actor && !cast[actor]) throw new Error(`${where(i + 1, s)}:演員表裡沒有「${actor}」`)
-        if (stageKind === 'move') {
-          try {
-            for (const [id] of movesOf(s as StageStepOf<'move'>)) if (!cast[id]) throw new Error(`演員表裡沒有「${id}」`)
-          } catch (e) {
-            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
-          }
-        }
-        if (stageKind === 'parts') {
-          try {
-            checkParts(actor as string, (s as StageStepOf<'parts'>).set)
-          } catch (e) {
-            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
-          }
-        }
-        if (stageKind === 'spotlight') {
-          try {
-            checkSpotlight((s as StageStepOf<'spotlight'>).spotlight)
-          } catch (e) {
-            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
-          }
-        }
-        if (stageKind === 'layout') {
-          try {
-            checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout))
-          } catch (e) {
-            throw new Error(`${where(i + 1, s)}:${e instanceof Error ? e.message : e}`)
-          }
-        }
+        checkStageStep(stageKind, s, actor, where(i + 1, s))
         steps.push({ s, kind: stageKind, actor, n: i + 1, dur: 0, pause: 0 })
         return
       }
@@ -775,24 +763,25 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     let dispatched = 0
     for (let xi = 0; xi < steps.length; xi++) {
       const x = steps[xi]
-      if (!x.actor || !(x.actor in states) || x.kind === 'parts') continue
+      const acting = stageVerb(x.kind)?.actor
+      if (!x.actor || !(x.actor in states) || acting === 'skip') continue
       const def = cast[x.actor].def
       x.prev = states[x.actor]
       let next = x.prev
       try {
-        if (x.kind === 'show' || x.kind === 'hide') {
+        if (acting === 'presence') {
           // show/hide 也可以順便帶一個動作(例如 { "show": "finder", "open": "practice" })
           const ks = def.kinds.filter((kk) => kk in x.s)
           if (ks.length > 1) throw new Error(`${x.kind} 一次只能帶一個動作(這裡有 ${ks.join('、')}),請拆成兩步`)
           if (ks.length) next = def.apply?.(next, ks[0], x.s)
           if (x.kind === 'hide') next = { ...(next as object), temp: {} }
-        } else if (x.kind !== 'move') next = def.apply?.(next, x.kind, x.s)
+        } else if (acting !== 'keep') next = def.apply?.(next, x.kind, x.s)
       } catch (e) {
         throw new Error(`${where(x.n, x.s)}:${e instanceof Error ? e.message : e}`)
       }
       x.state = states[x.actor] = next
       // 結果派送(Actor.dispatch):這一步要把結果送給別的演員演 → 展開成緊接在後面的步驟(時間軸上的一步,拖進度條自然正確)
-      const dispatch = x.kind === 'show' || x.kind === 'hide' || x.kind === 'move' ? undefined : cast[x.actor].def.dispatch
+      const dispatch = acting ? undefined : cast[x.actor].def.dispatch
       if (dispatch) {
         let extra: Step[]
         try {
@@ -810,7 +799,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     }
     for (const x of steps) {
       x.dur = x.s.ms ?? stageDuration(x)
-      x.pause = x.s.pause ?? (x.kind === 'parts' || x.kind === 'layout' || x.kind === 'spotlight' ? 0 : 250)
+      x.pause = x.s.pause ?? stageVerb(x.kind)?.pause ?? 250
     }
     // 角色的台詞(演員的 say)有自己的配音時(.voice.json 裡有這句,由 voice.mjs 依腳本的 voice.speakers 產生):
     // 台詞從這一步開始後 LINE_DELAY 毫秒念,這一步至少要念得完;它也算一段旁白的邊界,旁白和台詞不會疊在一起
@@ -839,7 +828,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const text = steps[i].s.narration as string
       const need = voice[text] != null ? voice[text] + gap : speakMs(text)
       if (span >= need) continue
-      if (STRETCH_KINDS.includes(steps[i].kind) && steps[i].s.ms == null) steps[i].dur += need - span
+      if (stageVerb(steps[i].kind)?.stretch && steps[i].s.ms == null) steps[i].dur += need - span
       else {
         // 補在最後一步的停頓;最後是退場(hide)時補在退場前面,演員留到講完才退場(下一段旁白的時間不變)
         let k = j - 1
@@ -949,18 +938,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   }
 
   function stageDuration(x: PlannedStep): number {
-    switch (x.kind) {
-      case 'card': return 3000
-      case 'callout': return 3000
-      case 'show': return 700
-      case 'hide': return 400
-      case 'move': return 900
-      case 'checkpoint': return 400
-      case 'wait': return (x.s as StageStepOf<'wait'>).wait
-      case 'parts': return 1
-      case 'layout': return 1
-      case 'spotlight': return 1
-    }
+    const verb = stageVerb(x.kind)
+    if (verb) return verb.ms === 'value' ? (x.s[x.kind] as number) : verb.ms
     const member = cast[x.actor as string]
     return member.def.duration(x.kind, x.s, member.props, x.prev)
   }
@@ -978,11 +957,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   }
 
   function autoFocus(ev: StepRef): FocusSpec | undefined {
-    switch (ev.kind) {
-      case 'callout': return (ev.s as StageStepOf<'callout'>).callout
-      case 'card': case 'show': case 'move': return false
-      case 'hide': case 'checkpoint': case 'wait': case 'parts': case 'layout': case 'spotlight': return undefined
-    }
+    const verb = stageVerb(ev.kind)
+    if (verb) return verb.camera === 'target' ? (ev.s[ev.kind] as FocusSpec) : verb.camera === 'overview' ? false : undefined
     const f = cast[ev.actor as string].def.autoFocus?.(ev.kind, ev.s)
     return f ? `${ev.actor}:${f}` : f
   }
@@ -1855,13 +1831,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const where = `回應的第 ${Math.min(i + 1, steps.length)} 步 ${JSON.stringify(s).slice(0, 80)}`
       // 舞台層級的 layout / spotlight 可以寫在回應裡(互動課 demo[].do[]):互動頁沒有影片時間軸,用這個辦法讓版位與聚光跟著示範演出
       const sk = stageKindOf(s)
-      if (sk === 'layout' || sk === 'spotlight') {
-        try {
-          if (sk === 'layout') checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout))
-          else checkSpotlight((s as StageStepOf<'spotlight'>).spotlight)
-        } catch (e) {
-          throw new Error(`${where}:${e instanceof Error ? e.message : e}`)
-        }
+      if (sk && isResponseKind(sk)) {
+        checkStageStep(sk, s, null, where)
         // 學員用工具列開關面板:演出時才記他開了哪些(按下去但被互動頁擋下、沒演的不留痕跡)
         const tool = toggledTool(s)
         // 寫了 afterPrev 的開關(例如指令跑完才收面板):輪到它演時才記(renderAt),其他照舊馬上記
@@ -1876,7 +1847,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur: 1, lead: 0, ...(later ? { tool: tool! } : {}) })
         continue
       }
-      if (sk) throw new Error(`${where}:回應只能是演員的動作(舞台步驟只有 layout、spotlight 可以)`)
+      if (sk) throw new Error(`${where}:回應只能是演員的動作(舞台步驟只有 ${RESPONSE_KINDS.join('、')} 可以)`)
       if (s.on && !cast[s.on]) throw new Error(`${where}:演員表裡沒有「${s.on}」`)
       const able = (s.on ? [s.on] : castOrder).filter((x) => cast[x].def.kinds.some((k) => k in s))
       if (!able.length) throw new Error(`${where}:沒有演員會這個動作`)

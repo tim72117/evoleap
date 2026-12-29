@@ -369,7 +369,7 @@ func (w *walker) step(st map[string]any, path string) {
 	if stageKind != "" {
 		w.stageStep(st, stageKind, path)
 		// show / hide 可以同時帶該演員的動作(例如 { "show": "b", "site": "…" }):動作與參數照被 show 的演員檢查
-		if stageKind == "show" || stageKind == "hide" {
+		if slices.Contains(w.d.StagePresence, stageKind) {
 			if id, ok := st[stageKind].(string); ok && w.cast[id] != nil {
 				w.actorStep(st, path, id)
 			}
@@ -380,13 +380,14 @@ func (w *walker) step(st map[string]any, path string) {
 }
 
 func (w *walker) stageStep(st map[string]any, kind, path string) {
-	switch kind {
-	case "show", "hide":
+	if slices.Contains(w.d.StagePresence, kind) {
 		if _, ok := st[kind].(string); !ok {
 			w.add("field-types", path+"/"+kind, kind+" 要寫 cast 代號(字串)", "")
 		} else {
 			w.needCast(st[kind], path+"/"+kind)
 		}
+	}
+	switch kind {
 	case "card":
 		if _, ok := st["card"].(string); !ok {
 			w.add("field-types", path+"/card", "card 要是字串(章節卡文字)", "")
@@ -423,7 +424,7 @@ func (w *walker) stageStep(st map[string]any, kind, path string) {
 		w.checkpoint(st, path)
 	}
 	// 舞台步驟可帶的欄位(checkpoint 欄位多且雜,由互動規則另行處理,這裡不查)
-	if kind != "checkpoint" && kind != "show" && kind != "hide" {
+	if !slices.Contains(w.d.StageOpenFields, kind) {
 		allowed := append(append([]string{kind}, w.d.Common...), w.d.StageFields[kind]...)
 		for _, k := range sortedKeys(st) {
 			if !slices.Contains(allowed, k) {

@@ -1,5 +1,6 @@
 // 示範清單併進主時間軸:互動點那一步拉長成整條示範的長度,每一項的旁白、字幕就是時間軸上的旁白與字幕。
 // 所以播放條、拖曳、章節、播放暫停、速度、靜音、字幕、AI 頭像、進度紀錄全是播放器的同一個位置,沒有第二套時鐘。
+import { PRESENCE_KINDS, RESPONSE_KINDS } from '../../live/stageVerbs'
 import { ACTORS } from '../../live/actors'
 import type { ScriptStep, StageCaption, StageNarration, StageScript } from '../../live/types'
 import { actionsOf, LINE_DELAY, planDemo, planScenes, simulateDemo, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
@@ -70,7 +71,7 @@ export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: s
   for (const sc of scenes) for (const a of [sc.entry?.flow ?? sc.initial ?? []].flat()) {
     const { at: _at, ...step } = a as Record<string, unknown>
     // layout / spotlight / show / focus 是舞台層的動詞,不是演員的動作
-    if ('layout' in step || 'spotlight' in step || 'show' in step || 'hide' in step || 'focus' in step) continue
+    if ('focus' in step || [...RESPONSE_KINDS, ...PRESENCE_KINDS].some((k) => k in step)) continue
     const who = ownerOf(step)
     if (!defOf(who)?.kinds.find((k) => k in step)) throw new Error(`${where}:scenes 場景「${sc.id}」的 ${sc.entry ? 'entry.flow' : 'initial'} ${JSON.stringify(step)}:「${who}」沒有這個動作`)
   }
@@ -87,7 +88,7 @@ export function checkDemoActions(demo: DemoItem[], script: StageScript, actor: s
     init,
     (_state, step) => {
       // 舞台層級的 layout / spotlight(版位與聚光)不是演員的動作,由舞台演(stage.react),這裡不檢查演員
-      if ('layout' in step || 'spotlight' in step) return
+      if (RESPONSE_KINDS.some((k) => k in step)) return
       const who = ownerOf(step as Record<string, unknown>)
       const d = defOf(who)
       const kind = d?.kinds.find((k) => k in step)

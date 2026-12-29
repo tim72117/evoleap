@@ -1,6 +1,7 @@
 // 互動點的旁白示範(腳本的 "demo",格式見 live/README.md):一條扁平的項目清單。
 // 載入時併進主時間軸(demoTimeline.ts),播放、暫停、拖曳、速度都是播放器的;這裡是純函式,不認得演員、畫面與瀏覽器:
 // 清單的檢查,以及「示範裡的第幾毫秒,演員該做過哪些動作」。
+import { CARRY_KINDS, type CarryKind } from '../../live/stageVerbs'
 import { mergeSpec, type LayoutSpec } from '../../live/stageLayout'
 import { YIELD_OFF, yieldStep, type YieldState } from '../../live/stageYield'
 import type { ScriptStep } from '../../live/types'
@@ -456,15 +457,20 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
   let lay: LayoutSpec | undefined
   let yst: YieldState | undefined // yield 是狀態步驟:合併 spec 只留最後一步會丟掉 true 之後的 { fade },所以另外照步驟算,重送時拆成獨立步驟
   let spot: string | null | undefined
+  // 要沿用哪些動詞由登記表的 carry 決定;這裡寫每一個怎麼累積
+  const collect: Record<CarryKind, (value: unknown) => void> = {
+    layout: (value) => {
+      const l = value as LayoutSpec
+      lay = mergeSpec(lay, l)
+      if (l.yield !== undefined) yst = yieldStep(yst ?? YIELD_OFF, l.yield)
+    },
+    spotlight: (value) => void (spot = value as string | null),
+  }
   for (const item of plan.items.slice(0, Math.max(0, upto))) {
     for (const a of actionsOf(item)) {
       const st = a.step as Record<string, unknown>
-      if (st && typeof st === 'object' && 'layout' in st) {
-        const l = st.layout as LayoutSpec
-        lay = mergeSpec(lay, l)
-        if (l.yield !== undefined) yst = yieldStep(yst ?? YIELD_OFF, l.yield)
-      }
-      if (st && typeof st === 'object' && 'spotlight' in st) spot = st.spotlight as string | null
+      if (!st || typeof st !== 'object') continue
+      for (const k of CARRY_KINDS) if (k in st) collect[k](st[k])
     }
   }
   const out: ScriptStep[] = []

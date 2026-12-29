@@ -1,3 +1,4 @@
+import { PRESENCE_KINDS } from '../../live/stageVerbs'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createAttend } from './attend'
 import { createCursor, operates } from './cursor'
@@ -125,7 +126,7 @@ function BesideActor({
     measureRef.current = measure
     const base = staticScript(script, answers, momentId, actor, ACTORS[cast?.actor]?.kinds ?? [])
     // 在主舞台上可能藏著:旁邊這份不演 show/hide
-    const steps = (base.steps as unknown as Record<string, unknown>[]).filter((st) => !('show' in st) && !('hide' in st))
+    const steps = (base.steps as unknown as Record<string, unknown>[]).filter((st) => !PRESENCE_KINDS.some((k) => k in st))
     const castNow = only ? { ...base.cast, [actor]: { ...base.cast[actor], props: { ...base.cast[actor].props, only } } } : base.cast
     const ro = new ResizeObserver(measure)
     stage

@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveBrowserScript } from './lib/browserRegions.mjs'
 import { demoSpeakerLines, narrationLines } from './lib/narrationLines.mjs'
-import { REMOVED_ACTORS, COMMON as COMMON_LIST, STAGE, STAGE_FIELDS, LAYOUT_KEYS, loadSpecs as loadInterfaceSpecs } from './lib/interfaceSpec.mjs'
+import { REMOVED_ACTORS, COMMON as COMMON_LIST, STAGE, STAGE_FIELDS, STAGE_PRESENCE, STAGE_OPEN_FIELDS, LAYOUT_KEYS, loadSpecs as loadInterfaceSpecs } from './lib/interfaceSpec.mjs'
 import { TOOL_ICON_NAMES, TOOL_FIELDS, SLOTS, parsePlaceNames } from './lib/interfaceLists.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -364,10 +364,10 @@ for (const f of files) {
     if (typeof st.callout === 'string') checkRef(st.callout, where + '.callout')
     if (st.on && !cast[st.on]) add('違規', 'unknown-cast-ref', where, `on「${st.on}」不在 cast`)
     const stageKind = STAGE.find((k) => k in st)
-    const cand = (stageKind === 'show' || stageKind === 'hide' ? [st[stageKind]] : st.on ? [st.on] : ids).filter((i) => cast[i])
+    const cand = (STAGE_PRESENCE.includes(stageKind) ? [st[stageKind]] : st.on ? [st.on] : ids).filter((i) => cast[i])
     const withKind = (i) => (specs[cast[i].actor]?.kinds ? Object.keys(specs[cast[i].actor].kinds).filter((k) => k in st) : [])
     const known = cand.filter((i) => withKind(i).length)
-    if (stageKind === 'show' || stageKind === 'hide') {
+    if (STAGE_PRESENCE.includes(stageKind)) {
       if (typeof st[stageKind] !== 'string' || !cast[st[stageKind]]) add('違規', 'unknown-cast-ref', where, `${stageKind} 指到不存在的 cast 代號「${String(st[stageKind])}」`)
     }
     if (stageKind === 'move') {
@@ -414,7 +414,7 @@ for (const f of files) {
         }
       }
     }
-    if (stageKind && !(stageKind === 'show' || stageKind === 'hide')) {
+    if (stageKind && !STAGE_PRESENCE.includes(stageKind)) {
       const allowed = new Set([...COMMON, ...STAGE_FIELDS[stageKind], stageKind])
       if (stageKind === 'checkpoint' && Array.isArray(st.scenes)) {
         for (const sc of st.scenes) if (sc && sc.initial === undefined) add('警告', 'scene-no-initial', `${where}.scenes[${sc.id}]`, '場景沒有寫 initial(開場);每個場景都該定義開場(`[]` 表示確認不用額外動作)')

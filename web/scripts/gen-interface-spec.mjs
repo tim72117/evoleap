@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BROWSER_REGIONS, MERGED_INTO_BROWSER } from './lib/browserRegions.mjs'
-import { COMMON, STAGE, STAGE_FIELDS, LAYOUT_KEYS, REMOVED_ACTORS, WRAPPERS, PROP_ENUMS, loadSpecs, loadActorNames } from './lib/interfaceSpec.mjs'
+import { COMMON, STAGE, STAGE_FIELDS, STAGE_PRESENCE, STAGE_OPEN_FIELDS, LAYOUT_KEYS, REMOVED_ACTORS, WRAPPERS, PROP_ENUMS, loadSpecs, loadActorNames } from './lib/interfaceSpec.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.resolve(HERE, '../../server/internal/scriptcheck/ifacespec/spec.json')
@@ -30,6 +30,8 @@ export function buildSpec() {
     common: COMMON,
     stage: STAGE,
     stageFields: STAGE_FIELDS,
+    stagePresence: STAGE_PRESENCE,
+    stageOpenFields: STAGE_OPEN_FIELDS,
     layoutKeys: LAYOUT_KEYS,
     specs: sorted,
   }
