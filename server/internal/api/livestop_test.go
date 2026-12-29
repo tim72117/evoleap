@@ -112,12 +112,26 @@ func TestLiveEvictIdle(t *testing.T) {
 	st := &countLiveStore{}
 	l := newLiveScripts()
 	l.persist = st
-	touchLive(t, l) // A 的專案有改動,待寫回
+	touchLive(t, l)
+	l.flush(true) // 先把背景寫回收乾淨(建立專案會排一次馬上寫,改動會排延遲寫,時序不固定)
 	future := time.Now().Add(2 * time.Minute)
+	// 直接標記一個待寫回的專案(不靠計時器,測試才穩定)
+	l.mu.Lock()
+	lib := l.users["A"].lib
+	l.mu.Unlock()
+	var doc *liveDoc
+	for _, d := range lib.items {
+		doc = d
+	}
+	l.pendMu.Lock()
+	l.pend.dirty[doc] = 0
+	l.pendMu.Unlock()
 	if l.evictIdle("A", future) {
 		t.Fatal("有待寫回的改動不能釋放")
 	}
-	l.flush(true)
+	l.pendMu.Lock()
+	delete(l.pend.dirty, doc)
+	l.pendMu.Unlock()
 	if l.evictIdle("A", time.Now()) {
 		t.Fatal("還沒閒置夠久不能釋放")
 	}
@@ -135,7 +149,7 @@ func TestLiveEvictIdle(t *testing.T) {
 		t.Fatal("寫回完成、沒人連著、閒置夠久,應該釋放")
 	}
 	l.mu.Lock()
-	lib := l.users["A"].lib
+	lib = l.users["A"].lib
 	l.mu.Unlock()
 	if lib != nil {
 		t.Fatal("釋放後記憶體不該留專案庫")
