@@ -21,6 +21,12 @@
     { "reply": "好的,幫您記下來", "focus": { "target": "chat:msg:last", "zoom": 2 }, "narration": "先回覆客人,鏡頭推近看內容。" },
     { "wait": 2500 },
     { "receive": "要草莓口味", "from": "客人甲", "focus": false, "narration": "客人補充口味。" },
-    { "wait": 2500 }
+    { "wait": 2500 },
+    { "scenery": { "mood": "night" }, "ms": 1500, "narration": "天色暗下來。" },
+    { "wait": 2000 },
+    { "scenery": { "set": "classroom", "mood": "day", "scatter": [] }, "ms": 1500, "narration": "場景換到教室。" },
+    { "wait": 2000 },
+    { "scenery": false, "ms": 1000 },
+    { "wait": 1500 }
   ]
 }

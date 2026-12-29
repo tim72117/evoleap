@@ -27,3 +27,11 @@ describe('章節格式', () => {
     expect(() => normalizeScenes({ chapters: [{ id: 'c', scenes: [{ id: 's', content: [] }] }] })).toThrow('content')
   })
 })
+
+it('場景的 scenery 展開成開場步驟(放在第一項與進場動作最前面)', () => {
+  const out = normalizeScenes({ chapters: [{ id: 'c', scenes: [{ id: 's', scenery: false, initial: [{ spotlight: null }], content: [{ id: 'a', do: { wait: 1 } }] }] }] }) as { steps: { demo: { do: unknown[] }[]; scenes: Record<string, unknown>[] }[] }
+  const step = out.steps[0]!
+  expect(step.demo[0]!.do).toEqual([{ scenery: false, at: 0 }, { wait: 1 }])
+  expect(step.scenes[0]!.initial).toEqual([{ scenery: false }, { spotlight: null }])
+  expect(step.scenes[0]).not.toHaveProperty('scenery')
+})

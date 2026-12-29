@@ -1,5 +1,5 @@
 /* 佈景(stageScenery.ts):舞台最底層,只是背景,不接任何點擊 */
-.live-stage .st-scenery { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.live-stage .st-scenery { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
 .live-stage .st-scenery > svg { position: absolute; display: block; }
 /* flat 舞台的底是一塊留了邊的安全區:圓角收邊,不要是一塊直角色塊 */
 .fs-root .fs-safe .st-scenery { border-radius: 16px; }

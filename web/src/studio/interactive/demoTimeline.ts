@@ -1,6 +1,6 @@
 // 示範清單併進主時間軸:互動點那一步拉長成整條示範的長度,每一項的旁白、字幕就是時間軸上的旁白與字幕。
 // 所以播放條、拖曳、章節、播放暫停、速度、靜音、字幕、AI 頭像、進度紀錄全是播放器的同一個位置,沒有第二套時鐘。
-import { PRESENCE_KINDS, RESPONSE_KINDS } from '../../live/stageVerbs'
+import { PRESENCE_KINDS, RESPONSE_KINDS, STAGE_VERBS } from '../../live/stageVerbs'
 import { ACTORS } from '../../live/actors'
 import type { ScriptStep, StageCaption, StageNarration, StageScript } from '../../live/types'
 import { actionsOf, LINE_DELAY, planDemo, planScenes, simulateDemo, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
@@ -131,7 +131,8 @@ export function flattenDemos(script: StageScript, demos: { id: string; demo?: De
         const step = { ...a.step } as Record<string, unknown>
         if (!('on' in step) && owner && kinds.some((kind) => kind in step)) step.on = owner
         const end = actions[k + 1]?.at ?? length
-        pieces.push({ ...step, ms: step.ms ?? Math.max(1, end - a.at), pause: 0 })
+        // 換景的 ms 是淡化長度,展開後步驟長度是到下一個動作:淡化長度另外帶(fadeMs)
+        pieces.push({ ...step, ms: step.ms ?? Math.max(1, end - a.at), pause: 0, ...('scenery' in step && { fadeMs: step.ms ?? STAGE_VERBS.scenery.ms }) })
       })
       if (item.say && pieces[0]) {
         // 第一塊本身是有配音的台詞時,同一步不能再有旁白:前面補一個極短的等待放旁白

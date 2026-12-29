@@ -1114,7 +1114,6 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 - 切回自動播放:從目前這一步接著播,不倒回原本暫停的地方。互動中拖時間軸:從拖到的那一步重新接手。
 - 旁白只在自動播放出現,不描述介面;每一段只講已經發生的事和現在要做的事。
 
-## 時間軸探針(`web/scripts/probe-script.mjs`)
 ## 佈景(`scenery`)
 
 舞台底色換成佈景(資料模型與驗證在 `sceneryModel.ts`,不碰 DOM;畫法在 `stageScenery.ts`;沿用 `anim/` 的場景組與佈景物件)。沒寫 `scenery` 時畫面和 DOM 完全不變,模組也不下載。最短寫法:
@@ -1135,13 +1134,28 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 - 畫面只由時間軸 `ms` 與鏡頭決定:暫停、拖進度、錄影一致。鏡頭推近(`focus`)時越遠的圖層動得越少。
 - `objects` 的 `svg` 只收畫圖元素(不收 `script`、`image`、事件屬性、外部連結);`url()` 只能指頁內的定義(`url(#g)`、`url('#g')`、`url("#g")`);色調與遠景淡化只改 `#rgb` / `#rrggbb` 顏色,其他寫法(`white`、`rgb()`)照原色。
 - 寫錯(場景組、色調、參數、型別、物件名稱)載入時丟錯,一次列出所有問題,訊息以「腳本的 scenery:」開頭(整個 `scenery` 不是物件時是「scenery 要寫成物件」)。
-- 目前整支腳本只有一份佈景,步驟不能換景;`sceneryModel.ts` 的 `mergeSceneryPatch` / `sceneryAt(基底, 事件, ms)`(物件深度合併、陣列整個取代、`null` 刪鍵)是預留給步驟換景的,舞台還沒接。
+
+### 步驟中換景、換氛圍
+
+```json
+{ "scenery": { "mood": "night" }, "ms": 1200, "narration": "天黑了。" }
+{ "scenery": { "set": "classroom" } }
+{ "scenery": false }
+```
+
+- 值是**部分覆寫**:深度合併到目前的佈景(陣列整個取代、`null` 刪鍵回到預設)。整支腳本沒寫頂層 `scenery` 時,第一次換景從空白疊起,要寫得完整(例如 `{ "set": "park" }`)。
+- `false` = 關掉佈景;之後的換景從空白疊起,不沿用關掉前的內容。`null`、字串不行。
+- `ms` 是交叉淡化長度(預設 800;1 以下直接換),任何欄位改了都淡化(新舊兩景相加混合,中間不透出底色)。畫面只由時間軸決定,跳轉、倒退、錄影一致。
+- 換景後的每個結果都要是合法的佈景,載入時(回應則是演出前)檢查。
+- 可寫在步驟、`demo[].do[]`、場景的 `initial` / `entry.flow`;章節格式寫在**場景**上(`"scenery": {…}` 或 `false`),展開時變成場景開場的步驟(`sceneNormalize.ts` / `scriptscene/chapters.go`)。
+- 大段重設(reset)會沿用目前的佈景;靜態舞台顯示當下那一景,靜止不淡化。影片主時間軸看不到示範(`demo`)裡的換景(和 `layout` 一樣)。
 - 後端檢查:`scriptcheck` 的 `scenery-valid`(`server/internal/scriptcheck/rule_scenery.go`)和前端同一套規則與訊息,改一邊另一邊要跟著改(`rule_scenery_test.go` 會拿同一批案例比對)。
 - 即時腳本(MCP):`live_get_scenery` 只讀佈景(沒寫回 `null`);`live_set_scenery` 三選一:`set`(深度合併,`null` 刪鍵)、`definition`(整個取代)、`remove: true`。REST 是 `GET`/`PUT /api/live-script/scenery`。
 - 改了場景組、色調、欄位或 svg 規則後重跑 `node web/scripts/gen-scenery-spec.mjs`(`--check` 只比對、`--stdout` 印出),把 `server/internal/scriptcheck/scenespec/spec.json` 一起提交。
-- 本機示範:http://localhost:5190/art/anim/stage-scenery.html (`?aspect=portrait`、`?mode=flat`、`?scenery=0`、`?ms=7800`)。
+- 本機示範:http://localhost:5190/art/anim/stage-scenery.html (`?aspect=portrait`、`?mode=flat`、`?scenery=0`、`?ms=7800`;換景在 8 秒後:`?ms=10500` 淡化中)。
 
 - 用途:不開瀏覽器,算某一刻的退避/淡化/位移/不透明度;用 rolldown 即時打包真正的 `planDemo`、`sceneScreen`、`workShare`、`yieldProgress`(約 0.1 秒)。
+## 時間軸探針(`web/scripts/probe-script.mjs`)
 - 單點:`npm run probe -- 腳本.json --ms k6+3500 --width 390`(`--ms` 可寫全域毫秒或 `項目id+local`)。
 - 事件表:`npm run probe -- 腳本.json --table --from k5+16000 --to k5+29000`(`--item k5` 限定一項),列出 ms、演員、動作、面板/基底、主動/被動。
 - 限制:旁白長度用字數估(沒有語音檔)、面板動作長度用 `step.ms` 或 300、位移的面板左緣/寬度為估值;不跑 DOM,只看 demo 步驟(不含影片時間軸本身)。

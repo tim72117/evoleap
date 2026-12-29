@@ -5,6 +5,7 @@ package scriptcheck
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/tim72117/evoleap/internal/scriptcheck/scenespec"
+	"github.com/tim72117/evoleap/internal/scriptscene"
 )
 
 func init() {
@@ -21,17 +23,129 @@ func init() {
 		Tags:     []string{"structure"},
 		Severity: SeverityError,
 		Check: func(s *Script) []Issue {
+			c := &sceneryCheck{seen: map[string]bool{}}
 			raw, has := s.Raw["scenery"]
-			if !has {
-				return nil
+			if has {
+				c.report("scenery", "", sceneryErrors(raw))
 			}
-			var out []Issue
-			for _, msg := range sceneryErrors(raw) {
-				out = append(out, Issue{Path: "scenery", Message: "腳本的 scenery:" + msg, Fix: `最短寫法 {"set": "park"};場景組:` + strings.Join(scenespec.SetNames(), "、")})
+			base, _ := raw.(map[string]any)
+			steps := s.Steps
+			// 章節格式:檢查展開後的步驟(場景的 scenery 在那裡才變成步驟);展開失敗由別的地方報
+			if scriptscene.HasChapters(s.Raw) {
+				if flat, err := scriptscene.Expand(s.Raw); err == nil {
+					steps, _ = flat["steps"].([]any)
+				}
 			}
-			return out
+			c.steps(base, steps, "steps")
+			return c.out
 		},
 	})
+}
+
+// sceneryCheck 照順序把換景步驟疊到佈景上,每個結果都要合法;同一句訊息只報一次。
+type sceneryCheck struct {
+	out  []Issue
+	seen map[string]bool
+}
+
+func (c *sceneryCheck) report(path, where string, msgs []string) {
+	for _, msg := range msgs {
+		if c.seen[msg] {
+			continue
+		}
+		c.seen[msg] = true
+		c.out = append(c.out, Issue{Path: path, Message: "腳本的 scenery" + where + ":" + msg, Fix: `最短寫法 {"set": "park"};場景組:` + strings.Join(scenespec.SetNames(), "、")})
+	}
+}
+
+// step:這一步有換景就套用並檢查,回傳套用後的佈景(nil = 沒有)。
+func (c *sceneryCheck) step(state map[string]any, v any, path, where string) map[string]any {
+	st, _ := v.(map[string]any)
+	change, has := st["scenery"]
+	if !has {
+		return state
+	}
+	if change == false {
+		return nil
+	}
+	patch, ok := change.(map[string]any)
+	if !ok {
+		return state // 型別錯由 field-types 報
+	}
+	next := mergeScenery(state, patch)
+	c.report(path+"/scenery", where, sceneryErrors(next))
+	return next
+}
+
+// list 依序走一串步驟(單一物件也算一步)。
+func (c *sceneryCheck) list(state map[string]any, v any, path, where string) map[string]any {
+	if one, ok := v.(map[string]any); ok {
+		return c.step(state, one, path, where)
+	}
+	items, _ := v.([]any)
+	for i, x := range items {
+		state = c.step(state, x, fmt.Sprintf("%s[%d]", path, i), where)
+	}
+	return state
+}
+
+// steps 走主時間軸;互動點裡的選項步驟、示範與場景從互動點當下的佈景疊起。
+func (c *sceneryCheck) steps(state map[string]any, list []any, path string) {
+	for i, x := range list {
+		st, _ := x.(map[string]any)
+		p := fmt.Sprintf("%s[%d]", path, i)
+		state = c.step(state, st, p, "("+p+")")
+		options, _ := st["options"].([]any)
+		for j, o := range options {
+			op, _ := o.(map[string]any)
+			sub, _ := op["steps"].([]any)
+			c.steps(state, sub, fmt.Sprintf("%s/options[%d].steps", p, j))
+		}
+		// before[項目 id]:那一項開始前的佈景(場景的進場動作從這裡疊起)
+		before := map[string]map[string]any{}
+		demo, _ := st["demo"].([]any)
+		now := state
+		for j, d := range demo {
+			item, _ := d.(map[string]any)
+			id, _ := item["id"].(string)
+			before[id] = now
+			now = c.list(now, item["do"], fmt.Sprintf("%s/demo[%d].do", p, j), "(項目 "+id+")")
+		}
+		scenes, _ := st["scenes"].([]any)
+		for j, raw := range scenes {
+			sc, _ := raw.(map[string]any)
+			from, _ := sc["from"].(string)
+			start, ok := before[from]
+			if !ok {
+				start = state
+			}
+			id, _ := sc["id"].(string)
+			where := "(場景 " + id + ")"
+			c.list(start, sc["initial"], fmt.Sprintf("%s/scenes[%d].initial", p, j), where)
+			entry, _ := sc["entry"].(map[string]any)
+			c.list(start, entry["flow"], fmt.Sprintf("%s/scenes[%d].entry.flow", p, j), where)
+		}
+	}
+}
+
+// mergeScenery 同前端的 mergeSceneryPatch:物件深度合併、陣列整個取代、null 刪鍵;不改到傳入的值。
+func mergeScenery(base, patch map[string]any) map[string]any {
+	out := maps.Clone(base)
+	if out == nil {
+		out = map[string]any{}
+	}
+	for k, v := range patch {
+		switch x := v.(type) {
+		case nil:
+			delete(out, k)
+		case map[string]any:
+			at, _ := out[k].(map[string]any)
+			out[k] = mergeScenery(at, x)
+		default:
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // jsNum 模擬前端比大小時的型別轉換(null → 0、布林 → 0/1、數字字串 → 數字),轉不了是 NaN。

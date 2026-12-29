@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import demo from '../../art/anim/stage-scenery.json'
-import { mergeSceneryPatch, resolveScenery, sceneryAt, type StageScenery } from './sceneryModel'
+import { checkSceneryChange, mergeSceneryPatch, resolveScenery, sceneryFrame, type StageScenery } from './sceneryModel'
 import { frameOf, prepareScenery } from './stageScenery'
 
 const bad = (spec: unknown): (() => unknown) => () => resolveScenery(spec as StageScenery)
@@ -52,10 +52,18 @@ describe('舞台佈景', () => {
     const base: StageScenery = { set: 'park', mood: 'dusk', fade: 0.2, objects: { a: { svg: '<g/>', width: 10 } }, scatter: [{ object: 'a', count: 1 }] }
     expect(mergeSceneryPatch(base, { mood: 'night', fade: null, objects: { a: { width: 20 } }, scatter: [] })).toEqual({ set: 'park', mood: 'night', objects: { a: { svg: '<g/>', width: 20 } }, scatter: [] })
     expect(base.mood).toBe('dusk')
-    const events = [{ start: 500, set: { mood: 'night' } }, { start: 100, set: { blur: 0 } }]
-    expect(sceneryAt(base, events, 0)).toBe(base)
-    expect(sceneryAt(base, events, 100)).toMatchObject({ mood: 'dusk', blur: 0 })
-    expect(sceneryAt(base, events, 500)).toMatchObject({ mood: 'night', blur: 0 })
+  })
+  it('步驟換景:依序疊加、false 關掉、只有最後一個在淡化', () => {
+    const base: StageScenery = { set: 'park', mood: 'dusk' }
+    expect(sceneryFrame(base, [])).toEqual({ from: base, to: base, p: 1 })
+    const night = { value: { mood: 'night' }, age: 200, dur: 800 }
+    expect(sceneryFrame(base, [night])).toMatchObject({ from: { mood: 'dusk' }, to: { mood: 'night' }, p: 0.25 })
+    const off = { value: false as const, age: 900, dur: 800 }
+    expect(sceneryFrame(base, [night, off])).toMatchObject({ from: { mood: 'night' }, to: null, p: 1 })
+    // 沒有基底也能引入;關掉之後從空白疊起
+    expect(sceneryFrame(null, [{ value: { set: 'classroom' }, age: 0, dur: 1 }])).toEqual({ from: null, to: { set: 'classroom' }, p: 1 })
+    expect(sceneryFrame(base, [off, { value: { set: 'classroom' }, age: 0, dur: 800 }])).toEqual({ from: null, to: { set: 'classroom' }, p: 0 })
+    for (const bad of [null, true, 'park', []]) expect(() => checkSceneryChange(bad)).toThrow('scenery 要寫成')
   })
   it('取景框:地面貼下緣,直式取中間', () => {
     expect(frameOf(1920, 1080)).toEqual({ x: 0, y: 0, w: 1920, h: 1080 })

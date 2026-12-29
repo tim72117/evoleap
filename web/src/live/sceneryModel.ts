@@ -132,12 +132,14 @@ export function resolveScenery(spec: StageScenery): ResolvedScenery {
   return { set, mood: moods[name] ?? {}, merged, fade, blur }
 }
 
-// ---------- 合併(整課基底 + 之後步驟的部分覆寫;步驟換景還沒接上舞台) ----------
+// ---------- 合併(整課基底 + 步驟的部分覆寫)與步驟換景 ----------
 
 type PatchValue<V> = V extends unknown[] ? V : V extends object ? Patch<V> : V
 type Patch<T> = { [K in keyof T]?: PatchValue<T[K]> | null }
-/** 部分覆寫:寫了的欄位蓋掉基底 */
+/** 部分覆寫:寫了的欄位蓋掉目前的佈景 */
 export type SceneryPatch = Patch<StageScenery>
+/** 步驟 { "scenery": … } 的值:部分覆寫,或 false = 關掉佈景(之後的步驟從空白疊起) */
+export type SceneryChange = SceneryPatch | false
 
 /** 和 live_set_scenery 的 set 同一套:物件深度合併、陣列整個取代、null 刪鍵(回到預設)。不改到傳入的值 */
 export function mergeSceneryPatch(base: StageScenery, patch: SceneryPatch): StageScenery {
@@ -155,17 +157,40 @@ export function mergeSceneryPatch(base: StageScenery, patch: SceneryPatch): Stag
   return merge(base, patch) as StageScenery
 }
 
-export interface SceneryEvent {
-  start: number
-  set: SceneryPatch
+/** 步驟的值寫得對不對(只看型別;合併後的內容由 resolveScenery 檢查) */
+export function checkSceneryChange(change: unknown): SceneryChange {
+  if (change !== false && !isObject(change)) throw new Error('scenery 要寫成部分覆寫的物件(例如 { "mood": "night" }),或 false 關掉佈景')
+  return change as SceneryChange
 }
 
-/** ms 時的佈景寫法:基底依序疊上已經開始(start ≤ ms)的覆寫(形狀同 layoutAt / spotlightAt) */
-export function sceneryAt(base: StageScenery, events: readonly SceneryEvent[], ms: number): StageScenery {
-  let state = base
-  for (const e of [...events].sort((a, b) => a.start - b.start)) {
-    if (e.start > ms) break
-    state = mergeSceneryPatch(state, e.set)
+/** 目前的佈景(null = 沒有)套上一個步驟 */
+export function applyScenery(state: StageScenery | null, change: SceneryChange): StageScenery | null {
+  return change === false ? null : mergeSceneryPatch(state ?? {}, change)
+}
+
+/** 一個已經開始的換景:age = 開始後經過的毫秒,dur = 淡化長度(1 以下 = 直接換) */
+export interface SceneryCue {
+  value: SceneryChange
+  age: number
+  dur: number
+}
+
+/** 某一刻的畫面:from → to 淡化到 p(0–1) */
+export interface SceneryFrame {
+  from: StageScenery | null
+  to: StageScenery | null
+  p: number
+}
+
+/** 基底依序疊上 cues(照開始順序);只有最後一個可能還在淡化。純函式:跳轉、倒退、錄影結果一致 */
+export function sceneryFrame(base: StageScenery | null, cues: readonly SceneryCue[]): SceneryFrame {
+  let from = base
+  let to = base
+  for (const c of cues) {
+    from = to
+    to = applyScenery(to, c.value)
   }
-  return state
+  const last = cues.at(-1)
+  const p = !last || last.dur <= 1 ? 1 : Math.min(1, Math.max(0, last.age / last.dur))
+  return { from, to, p }
 }

@@ -457,6 +457,7 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
   let lay: LayoutSpec | undefined
   let yst: YieldState | undefined // yield 是狀態步驟:合併 spec 只留最後一步會丟掉 true 之後的 { fade },所以另外照步驟算,重送時拆成獨立步驟
   let spot: string | null | undefined
+  let scenes: unknown[] = [] // 換景是疊加的:照順序全部重送(關掉之前的不用)
   // 要沿用哪些動詞由登記表的 carry 決定;這裡寫每一個怎麼累積
   const collect: Record<CarryKind, (value: unknown) => void> = {
     layout: (value) => {
@@ -465,6 +466,7 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
       if (l.yield !== undefined) yst = yieldStep(yst ?? YIELD_OFF, l.yield)
     },
     spotlight: (value) => void (spot = value as string | null),
+    scenery: (value) => void (scenes = value === false ? [false] : [...scenes, value]),
   }
   for (const item of plan.items.slice(0, Math.max(0, upto))) {
     for (const a of actionsOf(item)) {
@@ -484,6 +486,7 @@ export function stageCarry(plan: DemoPlan, upto: number): ScriptStep[] {
     }
   }
   if (spot) out.push({ spotlight: spot, ms: 1 } as unknown as ScriptStep)
+  for (const scenery of scenes) out.push({ scenery, ms: 1 } as unknown as ScriptStep)
   return out
 }
 

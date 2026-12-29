@@ -2,7 +2,7 @@
 // 規格見 README.md「舞台與演員」。演員一律用 defineActor 宣告,缺少必要成員或型別不符時 tsc 會報錯。
 import type { StageKind } from './stageVerbs'
 import type { Point, Rect } from './kit'
-import type { StageScenery } from './sceneryModel'
+import type { SceneryChange, StageScenery } from './sceneryModel'
 import type { LayoutSpec } from './stageLayout'
 import type { DispatchOut } from './stageBridge'
 import type { ToolDefault, ToolSpec, ToolState } from './stageToolbar'
@@ -82,6 +82,8 @@ export type StageStep = CommonStepFields &
     | { parts: string; set: Record<string, boolean> }
     | { layout: LayoutSpec }
     | { spotlight: string | null }
+    /** 換佈景:部分覆寫(深度合併到目前的佈景)或 false 關掉;ms 是交叉淡化長度 */
+    | { scenery: SceneryChange }
   )
 export type { StageKind }
 export type StageStepOf<K extends StageKind> = Extract<StageStep, Record<K, unknown>>
@@ -131,6 +133,8 @@ export interface StageScript {
   camera?: 'auto'
   /** 舞台底層的佈景(選填);沒寫就是原本的底色 */
   scenery?: StageScenery
+  /** staticScript 設:原腳本有步驟換景(可能在示範裡、這份腳本看不到),載入時要先下載佈景模組 */
+  usesScenery?: boolean
   /** 成品下載(選填):單課頁右上角放一顆下載連結;url 只收 https */
   download?: { label: string; url: string }
   /** 課程專頁(選填):有寫才有 /courses/<課>/<單課>/project(courses/lessonPage/) */

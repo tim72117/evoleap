@@ -113,9 +113,12 @@ func expand(script map[string]any, mark bool) (map[string]any, []any, error) {
 			if blocked && len(demo) == 0 {
 				opening = lined.block.opening(lined.cast)
 			}
+			// scenery:這個場景開始時換佈景(部分覆寫或 false),展開成開場步驟;編輯用的展開保留欄位
+			scenery, changes := sc["scenery"]
+			changes = changes && !mark
 			flat := map[string]any{}
 			for k, v := range sc {
-				if k != "content" && (k != "blocking" || mark) {
+				if k != "content" && (k != "blocking" || mark) && (k != "scenery" || mark) {
 					flat[k] = v
 				}
 			}
@@ -145,14 +148,21 @@ func expand(script map[string]any, mark bool) (map[string]any, []any, error) {
 				if err != nil {
 					return nil, nil, err
 				}
-				if i == 0 && blocked {
+				if i == 0 && (blocked || changes) {
 					item = maps.Clone(item)
 					head = item
 				}
 				demo = append(demo, item)
 			}
-			if blocked {
-				blockScene(flat, head, start, acts)
+			if head != nil {
+				var opening []any
+				if changes {
+					opening = append(opening, obj{"scenery": scenery})
+				}
+				if blocked {
+					opening = append(append(opening, start), acts...)
+				}
+				openScene(flat, head, opening)
 			}
 			flat["from"], flat["to"] = first, last
 			scenes = append(scenes, flat)

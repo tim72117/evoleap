@@ -62,6 +62,7 @@ import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
 import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, stackFloats, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
 import type { SceneryLayer } from './stageScenery'
+import type { SceneryChange, SceneryCue, SceneryFrame } from './sceneryModel'
 import { isAiActor } from './aiActors'
 import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
 import { FADE_MS, fadesAt, type LayoutChange } from './fade'
@@ -291,8 +292,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   let views: Record<string, ActorView<unknown>> = {} // 有狀態的演員:代號 → 目前畫面的 { state, prev, ev }(render 與 target 用)
   let blocking: BlockingSpec | null = null
   let blockCues: BlockCue[] = []
-  /** 腳本的 scenery(舞台最底層);沒寫是 null。模組和場景組用到才下載 */
+  /** 佈景圖層(舞台最底層);腳本沒用到佈景是 null。模組和場景組用到才下載 */
   let scenery: SceneryLayer | null = null
+  let sceneryMod: typeof import('./stageScenery') | null = null
+  let sceneryBase: StageScript['scenery'] | null = null
+  /** renderAt 算好的這一刻佈景,renderCamera 畫 */
+  let sceneryNow: SceneryFrame = { from: null, to: null, p: 1 }
   let slotXform: Record<string, { tx: number; ty: number; s: number }> = {} // 調度:代號 → 外框目前的位移(px)與縮放,量位置時換算
   // 觸發式回應(react):依觸發順序記下每個動作,各段回應有自己的時鐘;load 時清空
   let reactLog: ReactEvent[] = []
@@ -633,6 +638,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     parts: (s, actor) => void checkParts(actor as string, (s as StageStepOf<'parts'>).set),
     spotlight: (s) => void checkSpotlight((s as StageStepOf<'spotlight'>).spotlight),
     layout: (s) => void checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout)),
+    scenery: (s) => void sceneryMod!.checkSceneryChange((s as StageStepOf<'scenery'>).scenery),
   }
   function checkStageStep(kind: StageKind, s: Step, actor: string | null, at: string): void {
     try {
@@ -673,14 +679,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const gen = ++loadGen
     await ensureActors(castActorNames(script), script)
     if (gen !== loadGen) return total
-    let mountScenery: ((root: HTMLElement) => SceneryLayer) | null = null
-    if (script.scenery !== undefined) {
-      const mod = await import('./stageScenery')
+    // 頂層寫了 scenery,或任何地方(步驟、示範、回應)寫了換景
+    if (script.scenery !== undefined || script.usesScenery || JSON.stringify(script).includes('"scenery"')) {
+      sceneryMod = await import('./stageScenery')
       if (gen !== loadGen) return total
-      mountScenery = mod.prepareScenery(script.scenery) // 寫錯在這裡丟錯
-    }
+      if (script.scenery !== undefined) sceneryMod.resolveScenery(script.scenery) // 寫錯在這裡丟錯
+    } else sceneryMod = null
+    sceneryBase = script.scenery ?? null
+    sceneryNow = { from: sceneryBase, to: sceneryBase, p: 1 }
     scenery?.remove()
-    scenery = mountScenery?.(root) ?? null
+    scenery = sceneryMod?.mountScenery(root) ?? null
     const voice = opts.voice || {}
     voiceDur = voice
     voiceLevels = opts.levels
@@ -795,6 +803,17 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
           0,
           ...extra.map((s2): PlannedStep => ({ s: s2, kind: cast[s2.on as string].def.kinds.find((k) => k in s2) as string, actor: s2.on as string, n: x.n, dur: 0, pause: 0 })),
         )
+      }
+    }
+    // 每一步換景後的結果也要是合法的佈景
+    let cues: SceneryCue[] = []
+    for (const x of steps) {
+      if (x.kind !== 'scenery') continue
+      cues = [...cues, { value: (x.s as StageStepOf<'scenery'>).scenery, age: 0, dur: 1 }]
+      try {
+        checkScenery(cues)
+      } catch (e) {
+        throw new Error(`${where(x.n, x.s)}:${e instanceof Error ? e.message : e}`)
       }
     }
     for (const x of steps) {
@@ -935,6 +954,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     renderAt(0)
     applyDetached()
     return total
+  }
+
+  /** 基底疊上 cues 之後的佈景寫得不對就丟錯 */
+  function checkScenery(cues: readonly SceneryCue[]): void {
+    const { to } = sceneryMod!.sceneryFrame(sceneryBase ?? null, cues)
+    if (to) sceneryMod!.resolveScenery(to)
   }
 
   function stageDuration(x: PlannedStep): number {
@@ -1144,6 +1169,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     // 有狀態的演員:最後一個已經開始的動作決定 prev/state;還在進行中就帶上 ev
     const layoutEvents: LayoutEvent[] = []
     const spotEvents: SpotlightEvent[] = []
+    const sceneryCues: SceneryCue[] = []
     const partsNow: Record<string, Record<string, boolean>> = Object.fromEntries(castOrder.map((id) => [id, cast[id].parts]))
     views = {}
     frameNow = { touch: {}, openAt: {}, cats: [] }
@@ -1175,6 +1201,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         for (const [ref, p] of Object.entries((ev.s as StageStepOf<'layout'>).layout.place ?? {})) if (p?.show === true) frameNow.openAt[ref.split(':')[0]] = ev.start
       } else if (ev.kind === 'spotlight') {
         spotEvents.push({ start: ev.start, target: (ev.s as StageStepOf<'spotlight'>).spotlight })
+      } else if (ev.kind === 'scenery') {
+        // fadeMs:錄影展開(flattenDemos)把步驟長度改成到下一個動作,淡化長度另外帶
+        sceneryCues.push({ value: (ev.s as StageStepOf<'scenery'>).scenery, age: local, dur: (ev.s as { fadeMs?: number }).fadeMs ?? ev.dur })
       } else if (ev.kind === 'parts') {
         const id = ev.actor as string
         partsNow[id] = { ...partsNow[id], ...(ev.s as StageStepOf<'parts'>).set }
@@ -1222,7 +1251,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
           const replay = (e.s as { replay?: boolean }).replay === true
           changes.push({ set: (e.s as StageStepOf<'layout'>).layout, age: replay ? Infinity : t - e.at })
         }
-        else reactSpot = (e.s as StageStepOf<'spotlight'>).spotlight
+        else if (e.kind === 'spotlight') reactSpot = (e.s as StageStepOf<'spotlight'>).spotlight
+        else if (e.kind === 'scenery') sceneryCues.push({ value: (e.s as { scenery: SceneryChange }).scenery, age: t - e.at, dur: e.dur })
         continue
       }
       const local = t - e.at + e.lead
@@ -1376,6 +1406,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     applyYield(drawn)
 
     applyParts(partsNow)
+    if (sceneryMod) sceneryNow = sceneryMod.sceneryFrame(sceneryBase ?? null, sceneryCues)
 
     // 2. 鏡頭(要在演員排版完成後才能量位置)
     renderCamera(ms)
@@ -1671,7 +1702,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const view = { w: cam.clientWidth, h: cam.clientHeight }
     const pose = cameraPoseAt(camKeys, ms, view, measure)
     kit.css(cam, kit.cameraStyle(pose))
-    scenery?.draw(pose, view, ms)
+    scenery?.draw(pose, view, ms, sceneryNow)
   }
 
   function renderCard(e: ActorEvent | null): void {
@@ -1832,6 +1863,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       // 舞台層級的 layout / spotlight 可以寫在回應裡(互動課 demo[].do[]):互動頁沒有影片時間軸,用這個辦法讓版位與聚光跟著示範演出
       const sk = stageKindOf(s)
       if (sk && isResponseKind(sk)) {
+        if (sk === 'scenery' && !sceneryMod) throw new Error(`${where}:這個舞台沒有載入佈景(載入的腳本裡沒有任何 scenery)`)
         checkStageStep(sk, s, null, where)
         // 學員用工具列開關面板:演出時才記他開了哪些(按下去但被互動頁擋下、沒演的不留痕跡)
         const tool = toggledTool(s)
@@ -1844,7 +1876,21 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         for (const [ref, p] of Object.entries(sk === 'layout' ? ((s as StageStepOf<'layout'>).layout.place ?? {}) : {})) if (p?.show === true) learnerTouch[ref.split(':')[0]] = ++touchSeq
         const at = startAt(offset, '', (s as { afterPrev?: unknown }).afterPrev)
         offset[''] = at + 1
-        planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur: 1, lead: 0, ...(later ? { tool: tool! } : {}) })
+        let dur = 1
+        if (sk === 'scenery') {
+          dur = s.ms ?? (stageVerb(sk)!.ms as number)
+          // 接在時間軸全部換景、已演過的回應與這一批前面的換景之後
+          try {
+            checkScenery([
+              ...timeline.filter((x) => x.kind === 'scenery').map((x) => x.s),
+              ...[...reactLog, ...planned].filter((x) => x.kind === 'scenery').map((x) => x.s),
+              s,
+            ].map((x) => ({ value: (x as StageStepOf<'scenery'>).scenery, age: 0, dur: 1 })))
+          } catch (e) {
+            throw new Error(`${where}:${e instanceof Error ? e.message : e}`)
+          }
+        }
+        planned.push({ rid, actor: '', kind: sk, s, prev: null, state: null, at, dur, lead: 0, ...(later ? { tool: tool! } : {}) })
         continue
       }
       if (sk) throw new Error(`${where}:回應只能是演員的動作(舞台步驟只有 ${RESPONSE_KINDS.join('、')} 可以)`)
@@ -1894,7 +1940,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     reactClock[rid] = 0
     // 讓演員出現或消失的排位步驟還要淡 300ms:時鐘得走完,不然停在半透明
     const fadeEnds = planned.filter((e) => e.actor === '' && e.kind === 'layout' && Object.values((e.s as StageStepOf<'layout'>).layout.place ?? {}).some((p) => p?.show !== undefined)).map((e) => e.at + FADE_MS)
-    return { id: rid, duration: Math.max(0, ...Object.values(offset), ...fadeEnds) }
+    const sceneryEnds = planned.filter((e) => e.kind === 'scenery').map((e) => e.at + e.dur)
+    return { id: rid, duration: Math.max(0, ...Object.values(offset), ...fadeEnds, ...sceneryEnds) }
   }
 
   const stageApi: Stage = {

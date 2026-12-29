@@ -420,6 +420,11 @@ func (w *walker) stageStep(st map[string]any, kind, path string) {
 		}
 	case "layout":
 		w.layoutStep(st["layout"], path+"/layout")
+	case "scenery":
+		// 合併後的內容由 scenery-valid 檢查
+		if _, isMap := st["scenery"].(map[string]any); !isMap && st["scenery"] != false {
+			w.add("field-types", path+"/scenery", `scenery 要寫成部分覆寫的物件(例如 { "mood": "night" }),或 false 關掉佈景`, "")
+		}
 	case "checkpoint":
 		w.checkpoint(st, path)
 	}

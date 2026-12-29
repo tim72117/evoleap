@@ -37,3 +37,13 @@ describe('stageCarry', () => {
     expect(stageCarry(p, 1)).toEqual([{ layout: { place: { 'ws:player': { slot: 'base', z: 10, show: false } }, ms: 0 }, ms: 1, replay: true }])
   })
 })
+
+describe('stageCarry:佈景', () => {
+  it('照順序重送換景,關掉之前的不用', () => {
+    const list = [
+      { id: 'a', segment: 'one', say: '一', do: [{ at: 0, scenery: { set: 'park' } }, { at: 10, scenery: false }, { at: 20, scenery: { set: 'classroom' } }, { at: 30, scenery: { mood: 'night' } }] },
+      { id: 'b', segment: 'two', say: '二' },
+    ] as unknown as DemoItem[]
+    expect(stageCarry(planDemo(list, () => 1000), 1)).toEqual([false, { set: 'classroom' }, { mood: 'night' }].map((scenery) => ({ scenery, ms: 1 })))
+  })
+})

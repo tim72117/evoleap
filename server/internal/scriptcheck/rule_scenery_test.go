@@ -144,3 +144,36 @@ func TestSceneryMatchesFrontend(t *testing.T) {
 		}
 	}
 }
+
+func TestSceneryStepRule(t *testing.T) {
+	check := func(script string) []string {
+		issues, err := Run([]byte(script), Options{RuleIDs: []string{"scenery-valid"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, i := range issues {
+			out = append(out, i.Path+" "+i.Message)
+		}
+		return out
+	}
+	for _, ok := range []string{
+		`{"steps":[{"scenery":{"set":"park"}},{"scenery":{"mood":"night"}},{"scenery":false},{"scenery":{"set":"classroom"}}]}`,
+		`{"scenery":{"set":"park"},"steps":[{"checkpoint":"x","demo":[{"id":"a","do":{"scenery":{"set":null,"scatter":[{"object":"x","count":1}],"objects":{"x":{"svg":"<g/>"}}}}}],"scenes":[{"id":"s","from":"a","to":"a","initial":[{"scenery":{"mood":"night"}}]}]}]}`,
+		`{"chapters":[{"id":"c","scenes":[{"id":"s","scenery":{"set":"park"},"content":[{"id":"a"}]},{"id":"t","scenery":{"mood":"night"},"content":[{"id":"b"}]}]}]}`,
+	} {
+		if got := check(ok); len(got) != 0 {
+			t.Errorf("%s\n不該有問題:%v", ok, got)
+		}
+	}
+	for script, want := range map[string]string{
+		`{"steps":[{"scenery":{"mood":"night"}}]}`:                                                        "要寫 set",
+		`{"scenery":{"set":"park"},"steps":[{"scenery":false},{"scenery":{"mood":"night"}}]}`:             "要寫 set",
+		`{"scenery":{"set":"park"},"steps":[{"scenery":{"mood":"noon"}}]}`:                                "找不到色調「noon」",
+		`{"chapters":[{"id":"c","scenes":[{"id":"s","scenery":{"set":"prak"},"content":[{"id":"a"}]}]}]}`: "找不到場景組「prak」",
+	} {
+		if got := check(script); len(got) == 0 || !strings.Contains(got[0], want) {
+			t.Errorf("%s\n要有「%s」,得到 %v", script, want, got)
+		}
+	}
+}

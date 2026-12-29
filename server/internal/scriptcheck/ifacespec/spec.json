@@ -137,7 +137,8 @@
   "wait",
   "parts",
   "layout",
-  "spotlight"
+  "spotlight",
+  "scenery"
  ],
  "stageFields": {
   "card": [
@@ -162,7 +163,8 @@
    "set"
   ],
   "layout": [],
-  "spotlight": []
+  "spotlight": [],
+  "scenery": []
  },
  "stagePresence": [
   "show",

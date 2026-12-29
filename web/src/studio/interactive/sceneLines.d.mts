@@ -7,6 +7,6 @@ export function newBlockState(script: unknown): BlockState
 export function applyBlocking(state: BlockState, raw: unknown, cast: Obj | undefined, where: string): Obj[]
 export function blockLayout(state: BlockState): Obj
 export function openingCast(state: BlockState, cast: Obj | undefined): Obj
-export function blockScene(scene: Obj, first: Obj, layout: Obj, acts: Obj[]): void
+export function openScene(scene: Obj, first: Obj, head: Obj[]): void
 export function lowerItem(item: Obj, sceneId: string, out: Lowered): Obj
 export function finishLines(out: Obj, scenes: Obj[], low: Lowered): void

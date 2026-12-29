@@ -1,17 +1,25 @@
 // stageScenery.ts — 舞台最底層的佈景的畫法(資料模型與驗證在 sceneryModel.ts)。stage.ts 只在腳本寫了 scenery 時才下載這個模組。
-// 畫面只由 (鏡頭, ms) 決定。圖層與景物的 DOM 只建一次,之後每格只改有變的 transform / opacity;飄落等散佈物件沿用同一個節點。
+// 畫面只由 (鏡頭, ms, 換景進度) 決定。圖層與景物的 DOM 只建一次,之後每格只改有變的 transform / opacity;飄落等散佈物件沿用同一個節點。
 import { hazeOf, layerMat, project, type Camera } from '../anim/depth.ts'
 import { placeScenery, type Placed } from '../anim/scenery.ts'
 import { HORIZON, repeatOffsets, type Matrix, type View } from '../parallax/parallax.ts'
 import type { CameraPose } from './kit'
-import { resolveScenery, type StageScenery } from './sceneryModel.ts'
+import { resolveScenery, type SceneryFrame, type StageScenery } from './sceneryModel.ts'
 import './stageScenery.css'
 
 export interface SceneryLayer {
-  /** pose:舞台鏡頭(.st-cam 的平移與倍率);view:舞台的像素大小 */
-  draw(pose: CameraPose, view: { w: number; h: number }, ms: number): void
+  /** pose:舞台鏡頭(.st-cam 的平移與倍率);view:舞台的像素大小;frame:這一刻的佈景(換景中是兩景) */
+  draw(pose: CameraPose, view: { w: number; h: number }, ms: number, frame: SceneryFrame): void
   remove(): void
 }
+
+/** 一景:一張 svg;weight 是淡化中佔的比重 */
+export interface SceneryPane {
+  svg: SVGSVGElement
+  draw(pose: CameraPose, view: { w: number; h: number }, ms: number, weight: number): void
+}
+
+export { checkSceneryChange, resolveScenery, sceneryFrame } from './sceneryModel.ts'
 
 /** 地面線(和 anim 場景組一致) */
 const GROUND = 900
@@ -58,7 +66,12 @@ function arrange(parent: Element, nodes: Element[]): void {
   }
 }
 
-export function prepareScenery(spec: StageScenery): (root: HTMLElement) => SceneryLayer {
+let paneSeq = 0
+/** 淡化中同時有兩張 svg:各自的 id 加上前綴,url(#…) 才不會指到另一景的漸層 */
+const scoped = (markup: string, prefix: string): string =>
+  markup.replace(/(\bid\s*=\s*["']?|url\(\s*["']?#)/g, (m) => m + prefix)
+
+export function prepareScenery(spec: StageScenery): (box: HTMLElement) => SceneryPane {
   const { set, mood, merged, fade, blur } = resolveScenery(spec)
   const tint = mood.tint
   const tinted = (s: string): string => (tint ? recolor(s, (v, c) => v * tint[c]!) : s)
@@ -72,10 +85,8 @@ export function prepareScenery(spec: StageScenery): (root: HTMLElement) => Scene
     return tinted(recolor(s, (v, c) => v * (1 - h) + parseInt(hex.slice(1 + c * 2, 3 + c * 2), 16) * h))
   }
 
-  return (root) => {
-    const box = document.createElement('div')
-    box.className = 'st-scenery'
-    box.setAttribute('aria-hidden', 'true')
+  return (box) => {
+    const prefix = `sc${++paneSeq}-`
     const svg = document.createElementNS(NS, 'svg')
     svg.setAttribute('preserveAspectRatio', 'none')
     // 模糊會讓邊緣透出底色:圖往外多蓋一點,由外框裁掉
@@ -95,7 +106,7 @@ export function prepareScenery(spec: StageScenery): (root: HTMLElement) => Scene
 
     const group = (markup: string): SVGGElement => {
       const g = el('g')
-      g.innerHTML = markup
+      g.innerHTML = scoped(markup, prefix)
       return g
     }
     const layers = (set?.layers ?? []).map((l) => ({ ...l, body: tinted(l.svg), node: el('g'), tiles: '' }))
@@ -108,14 +119,16 @@ export function prepareScenery(spec: StageScenery): (root: HTMLElement) => Scene
       const key = offsets.join()
       if (item.tiles === key) return
       item.tiles = key
-      item.node.innerHTML = item.repeat ? offsets.map((dx) => `<g transform="translate(${dx} 0)">${item.body}</g>`).join('') : item.body
+      const body = scoped(item.body, prefix)
+      item.node.innerHTML = item.repeat ? offsets.map((dx) => `<g transform="translate(${dx} 0)">${body}</g>`).join('') : body
     }
 
-    root.prepend(box)
     box.appendChild(svg)
     return {
-      draw(pose, view, ms) {
-        if (!view.w || !view.h) return
+      svg,
+      draw(pose, view, ms, weight) {
+        const opacity = String((1 - fade) * weight)
+        if (svg.style.opacity !== opacity) svg.style.opacity = opacity
         const frame = frameOf(view.w, view.h)
         const middle = frame.y + frame.h / 2
         const screen: View = { w: 1920, h: middle * 2, horizon: HORIZON }
@@ -174,7 +187,52 @@ export function prepareScenery(spec: StageScenery): (root: HTMLElement) => Scene
           attr(groundRect, 'height', String(fx(Math.max(0, frame.y + frame.h - top))))
         }
       },
-      remove: () => box.remove(),
     }
+  }
+}
+
+/** 佈景圖層:有景才建 DOM;換景時新舊兩景相加混合(plus-lighter),中間不會透出底色 */
+export function mountScenery(root: HTMLElement): SceneryLayer {
+  let box: HTMLDivElement | null = null
+  const panes = new Map<string, SceneryPane>()
+  const keys = new WeakMap<StageScenery, string>()
+  const keyOf = (s: StageScenery): string => keys.get(s) ?? (keys.set(s, JSON.stringify(s)), keys.get(s)!)
+  const clear = (): void => {
+    box?.remove()
+    box = null
+    panes.clear()
+  }
+  return {
+    draw(pose, view, ms, { from, to, p }) {
+      if (!view.w || !view.h) return
+      const want = new Map<string, { spec: StageScenery; weight: number }>()
+      const add = (spec: StageScenery | null, weight: number): void => {
+        if (!spec || weight <= 0) return
+        const key = keyOf(spec)
+        want.set(key, { spec, weight: (want.get(key)?.weight ?? 0) + weight })
+      }
+      add(from, 1 - p)
+      add(to, p)
+      if (!want.size) return clear()
+      if (!box) {
+        box = document.createElement('div')
+        box.className = 'st-scenery'
+        box.setAttribute('aria-hidden', 'true')
+        root.prepend(box)
+      }
+      for (const [key, pane] of panes) {
+        if (want.has(key)) continue
+        pane.svg.remove()
+        panes.delete(key)
+      }
+      for (const [key, { spec, weight }] of want) {
+        let pane = panes.get(key)
+        if (!pane) panes.set(key, (pane = prepareScenery(spec)(box)))
+        const blend = want.size > 1 ? 'plus-lighter' : ''
+        if (pane.svg.style.mixBlendMode !== blend) pane.svg.style.mixBlendMode = blend
+        pane.draw(pose, view, ms, weight)
+      }
+    },
+    remove: clear,
   }
 }

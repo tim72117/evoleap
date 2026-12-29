@@ -93,9 +93,8 @@ export function blockLayout(b) {
   return { layout: { place } }
 }
 
-/** 把場景開始時的走位放進第一個項目與場景的進場動作;改的是傳進來的淺拷貝 */
-export function blockScene(sc, first, layout, acts) {
-  const head = [layout, ...acts]
+/** 把場景開始時的動作(走位、換景)放進第一個項目與場景的進場動作;改的是傳進來的淺拷貝 */
+export function openScene(sc, first, head) {
   first.do = [...head.map((a) => ({ ...a, at: 0 })), ...list(first.do)]
   if (sc.entry?.flow != null) sc.entry = { ...sc.entry, flow: [...head, ...list(sc.entry.flow)] }
   else sc.initial = [...head, ...list(sc.initial)]

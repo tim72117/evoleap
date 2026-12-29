@@ -264,6 +264,8 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
   if (end < 0) throw new Error(`腳本裡沒有互動點「${momentId}」`)
   const mine = [{ id: actor, kinds }, ...withActors]
   const steps = expanded.slice(0, end).flatMap((s) => {
+    // 佈景不屬於任何演員:直接換到那一景(靜態舞台不淡化)
+    if ('scenery' in s) return [{ scenery: s.scenery, ms: 1, pause: 0 }]
     if (STATIC_DROPPED_KINDS.some((k) => k in s)) return []
     const owner = ACTOR_KINDS.map((k) => s[k]).reduceRight((rest, v) => v ?? rest, s.on)
     if (owner !== undefined ? !mine.some((m) => m.id === owner) : !mine.some((m) => m.kinds.some((k) => k in s))) return []
@@ -276,7 +278,8 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
   // with 的演員:一樣鋪滿(排位由 layout.place 決定),沒被排位時照腳本寫的 hidden;演員表的順序就是預設前後,focus(可操作的)排最後 = 最上層,不被 with 的演員蓋住(要不同順序用 layout.place 的 z)
   const extras = Object.fromEntries(withActors.map((w) => [w.id, { ...script.cast[w.id], place: 'full' as const }]))
   const initial = place && { layout: { place: Object.fromEntries(Object.entries(place).map(([ref, p]) => [ref, { ...p, initial: p }])) } }
-  return { ...script, camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: (initial ? [initial, ...steps] : steps) as unknown as ScriptStep[] }
+  const usesScenery = JSON.stringify(script).includes('"scenery"')
+  return { ...script, ...(usesScenery && { usesScenery }), camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: (initial ? [initial, ...steps] : steps) as unknown as ScriptStep[] }
 }
 
 /** 靜態舞台依寬度要關掉哪些區塊:演員宣告可以收合、舞台比門檻窄、又不在互動區的 */

@@ -5,7 +5,7 @@
 // 執行端一律讀「互動點底下的 scenes」,所以載入時先把頂層場景分配回包住 from 的那個步驟。
 // 限制:一個場景的 from、to 必須在同一個步驟的 demo 裡。
 
-import { applyBlocking, blockLayout, blockScene, finishLines, lowerItem, newLowered, openingCast } from './sceneLines.mjs'
+import { applyBlocking, blockLayout, finishLines, lowerItem, newLowered, openScene, openingCast } from './sceneLines.mjs'
 
 type Obj = Record<string, unknown>
 
@@ -101,7 +101,9 @@ export function expandChapters(script: Obj): Obj {
       sceneIds.add(id)
       const content = sc.content
       if (!Array.isArray(content) || !content.length) throw new Error(`場景「${id}」要有 content(非空陣列)`)
-      const { content: _, blocking, ...rest } = sc
+      // scenery:這個場景開始時換佈景(部分覆寫或 false),展開成開場步驟
+      const { content: _, blocking, scenery, ...rest } = sc
+      const change = 'scenery' in sc ? [{ scenery }] : []
       const stateActs = blocking === undefined ? [] : applyBlocking(lined.block, blocking, lined.cast, `場景「${id}」`)
       const start = lined.block.declared ? blockLayout(lined.block) : null
       let head: Obj | undefined
@@ -113,12 +115,12 @@ export function expandChapters(script: Obj): Obj {
         if (itemIds.has(iid)) throw new Error(`content 項目 id「${iid}」重複`)
         itemIds.add(iid)
         const item = lowerItem(it, id, lined)
-        if (i === 0 && start) demo.push((head = { ...item }))
+        if (i === 0 && (start || change.length)) demo.push((head = { ...item }))
         else demo.push(item)
       })
       // mark:播放條與時間軸的分段點,只有每章第一場有(章節名稱),其他場景空字串
       const scene: Obj = { ...rest, mark: si === 0 ? str(ch.title) || chId : '', from: str((content[0] as Obj).id), to: str((content[content.length - 1] as Obj).id) }
-      if (start) blockScene(scene, head!, start, stateActs)
+      if (head) openScene(scene, head, [...change, ...(start ? [start, ...stateActs] : [])])
       scenes.push(scene)
     }
   })

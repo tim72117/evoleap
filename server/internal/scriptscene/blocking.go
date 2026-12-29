@@ -211,9 +211,8 @@ func asList(v any) []any {
 	return []any{v}
 }
 
-// blockScene 把場景開始時的走位放進第一個項目與場景的進場動作。
-func blockScene(sc, first, layout obj, acts []any) {
-	head := append([]any{layout}, acts...)
+// openScene 把場景開始時的走位放進第一個項目與場景的進場動作。
+func openScene(sc, first obj, head []any) {
 	do := []any{}
 	for _, x := range head {
 		a := maps.Clone(x.(obj))
