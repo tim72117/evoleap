@@ -16,8 +16,8 @@ import (
 // 這裡只負責把改動寫回資料庫(去抖合併)、第一次用到時把一位使用者的專案庫讀進記憶體。
 // 不入庫的是執行期狀態:報告、時間表、截圖請求、SSE 訂閱、等風格選擇的喚醒。
 //
-// 寫回規則:腳本、素材、設定檔、風格選擇改了 → 合併 liveFlushDelay 後寫;建立、改名、刪除、切換 → 馬上寫(背景)。
-// 寫入失敗(專案、刪除、目前專案都一樣)最多重試 liveFlushRetries 次,仍失敗就記 log 放棄(記憶體仍是最新的,下一次改動會再寫)。
+// 寫回規則:腳本、素材、設定檔、風格選擇改了 → 合併 liveFlushDelay 後寫;建立、改名、刪除 → 馬上寫(背景)。
+// 寫入失敗(專案、刪除都一樣)最多重試 liveFlushRetries 次,仍失敗就記 log 放棄(記憶體仍是最新的,下一次改動會再寫)。
 // 關機時的 FlushLive 不受次數限制:失敗的批次會再寫一次,仍失敗就記 log 說明丟了哪些。
 // 資料庫裡的 JSON 欄位壞掉的專案(corrupt)只放記憶體、永遠不寫回,免得用預設值蓋掉原資料。
 // 讀取失敗時這位使用者的專案庫先只放記憶體(volatile),不寫回,免得用預設專案蓋掉資料庫裡的東西;
@@ -38,7 +38,6 @@ type liveStore interface {
 	LoadLiveProjects(ctx context.Context, userID string) ([]store.LiveProject, string, error)
 	SaveLiveProject(ctx context.Context, p store.LiveProject) error
 	DeleteLiveProject(ctx context.Context, userID, id string) error
-	SetLiveCurrent(ctx context.Context, userID, id string) error
 }
 
 // liveGone 是等著從資料庫刪掉的專案。
@@ -51,10 +50,7 @@ type liveGone struct {
 type livePending struct {
 	dirty map[*liveDoc]int // 專案 → 已失敗次數
 	gone  []liveGone
-	cur   map[string]string // 使用者 → 目前專案
-	// curTries 是 cur 各筆已失敗的次數(沒有就是 0)
-	curTries map[string]int
-	timer    *time.Timer
+	timer *time.Timer
 	// stopped 為 true 後不再排任何寫回(含失敗重試);stop 之後只做最後一次 flush
 	stopped bool
 }
@@ -87,22 +83,6 @@ func (d *liveDoc) markDirty(immediate bool) {
 		l.pend.dirty[d] = 0
 	}
 	l.schedule(immediate)
-}
-
-// markCurrent 記下這位使用者目前開著的專案。呼叫時要持有這位使用者的鎖。
-func (l *liveScripts) markCurrent(lib *liveLib, id string) {
-	if l.persist == nil || lib == nil {
-		return
-	}
-	if lib.volatile {
-		lib.touched = true
-		return
-	}
-	l.pendMu.Lock()
-	defer l.pendMu.Unlock()
-	l.pend.cur[lib.userID] = id
-	delete(l.pend.curTries, lib.userID)
-	l.schedule(true)
 }
 
 // markGone 記下專案已刪除。呼叫時要持有這位使用者的鎖。
@@ -214,21 +194,21 @@ func fromStore(lib *liveLib, p store.LiveProject) *liveDoc {
 	return d
 }
 
-// loadUser 第一次用到(或讀取失敗後的重試)時從資料庫讀一位使用者的專案庫並設成目前狀態;沒有任何專案就建預設專案並寫回。
+// loadUser 第一次用到(或讀取失敗後的重試)時從資料庫讀一位使用者的專案庫並設成目前狀態;沒有任何專案就是空的專案庫(不補預設專案)。
 // 呼叫時要持有這位使用者的鎖(u.mu):讀資料庫期間只擋同一位使用者自己的請求,不影響別人。
-func (l *liveScripts) loadUser(userID string, u *liveUser) *liveDoc {
-	old := u.cur
+func (l *liveScripts) loadUser(userID string, u *liveUser) *liveLib {
+	old := u.lib
 	timeout := liveDBTimeout
 	if old != nil {
 		timeout = liveRetryTimeout
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	items, current, err := l.persist.LoadLiveProjects(ctx, userID)
+	items, _, err := l.persist.LoadLiveProjects(ctx, userID)
 	if err != nil && old != nil {
 		// 重試還是失敗:維持現在的記憶體專案庫,晚點再試
 		log.Printf("live: 重新讀取專案仍失敗: user=%s err=%v", userID, err)
-		u.lib.failedAt = time.Now()
+		old.failedAt = time.Now()
 		return old
 	}
 	lib := &liveLib{items: map[string]*liveDoc{}, l: l, userID: userID}
@@ -243,30 +223,27 @@ func (l *liveScripts) loadUser(userID string, u *liveUser) *liveDoc {
 		lib.order = append(lib.order, d.id)
 	}
 	u.lib = lib
-	if len(lib.order) == 0 {
-		d := lib.add(liveDefaultDocName, false)
-		lib.current = d.id
-		u.cur = d
-		d.markDirty(true)
-		l.markCurrent(lib, d.id)
-	} else {
-		lib.current = current
-		if lib.items[lib.current] == nil {
-			lib.current = lib.order[0]
-		}
-		u.cur = lib.items[lib.current]
-	}
-	lib.touched = false // 上面建預設專案時的標記不算使用者改過
 	if old != nil {
-		// 重試成功:開著的頁面(SSE)從暫時的專案搬到資料庫的專案,並推新版本給它們
-		for sub := range old.subs {
-			sub.owner = u.cur
-			u.cur.subs[sub] = struct{}{}
+		// 重試成功:開著的頁面(SSE)從暫時的專案庫搬到資料庫的專案(同 id 的),並推新版本給它們;對不上的變成沒顯示專案
+		for sub := range u.conns {
+			if sub.owner == nil {
+				continue
+			}
+			if nd := lib.items[sub.owner.id]; nd != nil {
+				sub.owner = nd
+				nd.subs[sub] = struct{}{}
+			} else {
+				sub.owner = nil
+			}
 		}
-		old.subs = map[*liveSub]struct{}{}
-		u.cur.pushScript(u.cur.snapshot(true))
+		for _, d := range lib.items {
+			if len(d.subs) > 0 {
+				d.pushScript(d.snapshot(true))
+			}
+		}
+		l.notifyDocsLocked(userID)
 	}
-	return u.cur
+	return lib
 }
 
 // flush 把累積的改動寫進資料庫;同一時間只跑一個。
@@ -281,10 +258,6 @@ func (l *liveScripts) flush(final bool) {
 	l.pend.dirty = map[*liveDoc]int{}
 	gone := l.pend.gone
 	l.pend.gone = nil
-	cur := l.pend.cur
-	curTries := l.pend.curTries
-	l.pend.cur = map[string]string{}
-	l.pend.curTries = map[string]int{}
 	l.pendMu.Unlock()
 
 	type job struct {
@@ -343,24 +316,6 @@ func (l *liveScripts) flush(final bool) {
 			}
 		}
 	}
-	for u, id := range cur {
-		if err := l.persist.SetLiveCurrent(ctx, u, id); err != nil {
-			log.Printf("live: 記錄目前專案失敗: user=%s err=%v", u, err)
-			if livePersistGone(err) {
-				continue
-			}
-			n := curTries[u] + 1
-			if final || n < liveFlushRetries {
-				l.pendMu.Lock()
-				if _, newer := l.pend.cur[u]; !newer { // 期間又切換過就以新的為準
-					l.pend.cur[u] = id
-					l.pend.curTries[u] = n
-				}
-				l.pendMu.Unlock()
-				failed = true
-			}
-		}
-	}
 	if failed && !final {
 		l.pendMu.Lock()
 		if l.pend.timer == nil && !l.pend.stopped {
@@ -370,11 +325,11 @@ func (l *liveScripts) flush(final bool) {
 	}
 }
 
-// pendingCount 回還沒寫進資料庫的筆數(專案、刪除、目前專案)。
+// pendingCount 回還沒寫進資料庫的筆數(專案、刪除)。
 func (l *liveScripts) pendingCount() int {
 	l.pendMu.Lock()
 	defer l.pendMu.Unlock()
-	return len(l.pend.dirty) + len(l.pend.gone) + len(l.pend.cur)
+	return len(l.pend.dirty) + len(l.pend.gone)
 }
 
 // FlushLive 立刻把還沒寫的改動寫進資料庫(關機前呼叫)。失敗的批次再寫一次,還是失敗就記 log(說明丟了幾筆)。
@@ -388,9 +343,98 @@ func (s *Server) FlushLive() {
 		log.Printf("live: 關機寫入有 %d 筆失敗,再試一次", n)
 		l.flush(true)
 		if n := l.pendingCount(); n > 0 {
-			log.Printf("live: 關機時仍有 %d 筆專案/刪除/目前專案沒寫進資料庫,會遺失", n)
+			log.Printf("live: 關機時仍有 %d 筆專案/刪除沒寫進資料庫,會遺失", n)
 		}
 	}
+}
+
+// 閒置回收:資料庫才是正本,記憶體只是工作副本。一位使用者的專案庫同時符合下列條件就從記憶體釋放,下次用到時從資料庫重讀:
+// 有資料庫、讀取沒失敗過(volatile 的只有記憶體一份)、沒有任何頁面連著、沒有等授權或等截圖的請求、
+// 沒有待寫回的專案或刪除(也不在寫回進行中)、閒置超過 liveIdleEvict。
+var (
+	liveIdleEvict  = 15 * time.Minute
+	liveSweepEvery = time.Minute
+)
+
+// startSweeper 啟動閒置回收的背景掃描(有資料庫才有意義);stop 會停掉它。
+func (l *liveScripts) startSweeper() {
+	if l.persist == nil || l.sweepStop != nil {
+		return
+	}
+	stopCh := make(chan struct{})
+	l.sweepStop = stopCh
+	go func() {
+		t := time.NewTicker(liveSweepEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-t.C:
+				l.sweep(time.Now())
+			}
+		}
+	}()
+}
+
+// sweep 回收閒置的使用者專案庫,回傳回收了幾位。同一時間不和寫回並行(拿 flushMu),
+// 免得釋放後馬上重讀,讀到寫回還沒完成的舊版本。
+func (l *liveScripts) sweep(now time.Time) int {
+	if l.persist == nil || !l.flushMu.TryLock() {
+		return 0
+	}
+	defer l.flushMu.Unlock()
+	l.mu.Lock()
+	ids := make([]string, 0, len(l.users))
+	for id := range l.users {
+		ids = append(ids, id)
+	}
+	l.mu.Unlock()
+	n := 0
+	for _, id := range ids {
+		if l.evictIdle(id, now) {
+			n++
+		}
+	}
+	return n
+}
+
+// evictIdle 釋放一位使用者的專案庫(符合上面的條件才做),回傳有沒有釋放。
+func (l *liveScripts) evictIdle(userID string, now time.Time) bool {
+	u := l.userOf(userID)
+	u.mu.Lock() // 不用 lockUser:它會把 lastUsed 更新成現在,掃描本身不算「使用」
+	defer u.mu.Unlock()
+	lib := u.lib
+	if lib == nil || lib.volatile || len(u.conns) > 0 || u.idle != nil || len(u.pending) > 0 {
+		return false
+	}
+	if now.Sub(u.lastUsed) < liveIdleEvict {
+		return false
+	}
+	for _, d := range lib.items {
+		if len(d.subs) > 0 || len(d.captures) > 0 || d.styleWake != nil {
+			return false
+		}
+	}
+	l.pendMu.Lock()
+	busy := false
+	for _, d := range lib.items {
+		if _, dirty := l.pend.dirty[d]; dirty {
+			busy = true
+		}
+	}
+	for _, g := range l.pend.gone {
+		if g.userID == userID {
+			busy = true
+		}
+	}
+	l.pendMu.Unlock()
+	if busy {
+		return false
+	}
+	u.lib = nil
+	u.authed = map[string]struct{}{}
+	return true
 }
 
 // stop 停止背景寫回:先把待寫的改動寫完,之後不再排任何計時器(含失敗重試)。可重複呼叫;
@@ -398,6 +442,10 @@ func (s *Server) FlushLive() {
 func (l *liveScripts) stop() {
 	if l == nil || l.persist == nil {
 		return
+	}
+	if l.sweepStop != nil {
+		close(l.sweepStop)
+		l.sweepStop = nil
 	}
 	l.pendMu.Lock()
 	if l.pend.timer != nil {

@@ -28,7 +28,6 @@ func (s *countLiveStore) SaveLiveProject(ctx context.Context, p store.LiveProjec
 	return s.err
 }
 func (s *countLiveStore) DeleteLiveProject(ctx context.Context, userID, id string) error { return nil }
-func (s *countLiveStore) SetLiveCurrent(ctx context.Context, userID, id string) error   { return nil }
 func (s *countLiveStore) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -37,7 +36,14 @@ func (s *countLiveStore) count() int {
 
 func touchLive(t *testing.T, l *liveScripts) {
 	t.Helper()
-	if _, err := l.update("A", func(s map[string]any) (map[string]any, error) { s["title"] = "x"; return s, nil }); err != nil {
+	items := l.listDocs("A").Items
+	id := ""
+	if len(items) > 0 {
+		id = items[0].ID
+	} else {
+		id = mustDoc(t, l, "A")
+	}
+	if _, err := l.update("A", id, func(s map[string]any) (map[string]any, error) { s["title"] = "x"; return s, nil }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -97,4 +103,72 @@ func TestLiveFlushGivesUpWhenDatabaseClosed(t *testing.T) {
 		t.Errorf("一般錯誤應重試:寫入 %d 次、timer=%v、dirty=%d", st.count(), timer != nil, dirty)
 	}
 	l.stop()
+}
+
+// 閒置回收:寫回完成、沒人連著、閒置夠久才釋放;有頁面連著、有待寫回的、還沒閒置夠久的都不釋放。
+func TestLiveEvictIdle(t *testing.T) {
+	defer func(d time.Duration) { liveIdleEvict = d }(liveIdleEvict)
+	liveIdleEvict = time.Minute
+	st := &countLiveStore{}
+	l := newLiveScripts()
+	l.persist = st
+	touchLive(t, l) // A 的專案有改動,待寫回
+	future := time.Now().Add(2 * time.Minute)
+	if l.evictIdle("A", future) {
+		t.Fatal("有待寫回的改動不能釋放")
+	}
+	l.flush(true)
+	if l.evictIdle("A", time.Now()) {
+		t.Fatal("還沒閒置夠久不能釋放")
+	}
+	id := l.listDocs("A").Items[0].ID
+	_, _, _, cancel, err := l.subscribe("A", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.evictIdle("A", future) {
+		t.Fatal("有頁面連著不能釋放")
+	}
+	liveReconnectGrace = 0
+	cancel()
+	if !l.evictIdle("A", future) {
+		t.Fatal("寫回完成、沒人連著、閒置夠久,應該釋放")
+	}
+	l.mu.Lock()
+	lib := l.users["A"].lib
+	l.mu.Unlock()
+	if lib != nil {
+		t.Fatal("釋放後記憶體不該留專案庫")
+	}
+	// 下次用到會重新從資料庫載入(這個假資料庫沒有資料,載入成空的專案庫)
+	if got := len(l.listDocs("A").Items); got != 0 {
+		t.Fatalf("重新載入後專案數 = %d", got)
+	}
+}
+
+// volatile(資料庫讀取失敗、只有記憶體一份)的專案庫不能釋放。
+func TestLiveEvictSkipsVolatile(t *testing.T) {
+	l := newLiveScripts()
+	l.persist = &countLiveStore{}
+	mustDoc(t, l, "V")
+	l.mu.Lock()
+	l.users["V"].lib.volatile = true
+	l.mu.Unlock()
+	if l.evictIdle("V", time.Now().Add(time.Hour)) {
+		t.Fatal("volatile 不能釋放")
+	}
+}
+
+// 掃描本身不算「使用」:用真實時間流逝(不靠未來時間)也會釋放,不會被 lastUsed 重設擋住。
+func TestLiveEvictUsesRealIdleTime(t *testing.T) {
+	defer func(d time.Duration) { liveIdleEvict = d }(liveIdleEvict)
+	liveIdleEvict = 30 * time.Millisecond
+	l := newLiveScripts()
+	l.persist = &countLiveStore{}
+	touchLive(t, l)
+	l.flush(true)
+	time.Sleep(60 * time.Millisecond)
+	if n := l.sweep(time.Now()); n != 1 {
+		t.Fatalf("sweep 釋放 %d 位,要 1", n)
+	}
 }

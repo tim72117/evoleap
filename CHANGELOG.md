@@ -2,6 +2,28 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.113.0] - 2026-12-29
+
+**影片編輯(即時腳本、編輯器、MCP 工具)拿掉「目前專案」、開放給登入會員(只開放 svg 演員)、工具改名並延遲載入。** 不相容變更:MCP 工具改名、後端 API 一律要帶專案 id。沒有新增資料表;`live_user_state.current_project_id` 不再讀寫。部署時 MCP 用戶端要重新載入工具清單(Claude Code 重啟或重新連線)。
+
+### 不相容變更
+
+- 沒有「目前專案」:`/api/live-script/*`、`/api/live-project` 都要 `?project=<id>`(沒帶 400 `project_required`、找不到 404 `project_not_found`);`GET /api/live-projects` 回 `{items}`(不再有 `current`);`POST /api/live-projects` 回 `{id, items}` 且不切換;移除 `POST /api/live-projects/{id}/open`;專案庫可以是空的(不再自動補「未命名影片」)。
+- MCP 工具改名:影片編輯工具加 `live_` 前綴(例如 `get_live_script` → `live_get_script`、`screenshot_live` → `live_screenshot`、`load_draft_script` → `live_load_draft_script`、`list_actors` → `live_list_actors`,共 43 個);練習場 `current_lesson` → `practice_current_lesson`、`create_file`/`edit_file`/`delete_file` → `git_create_file`/`git_edit_file`/`git_delete_file`、`gitignore_add`/`gitignore_remove` → `git_ignore_add`/`git_ignore_remove`、`reset_playground` → `git_reset_playground`;移除 `open_live_project`。作用在專案內容的工具都要帶必填 `project`。
+
+### 新增
+
+- 開放給所有登入會員(各用自己的專案庫):非管理員目前只開放 svg 演員(403 `actor_admin_only`)、不能建立網頁素材 html(403 `html_admin_only`)、不能讀寫站內腳本草稿(`from-draft`、`save-draft` 與 `live_load_draft_script`、`live_save_draft_script` 仍只有管理員)。
+- 授權提示:AI(MCP 或 CLI 權杖)要改不是編輯器畫面上顯示的專案時,編輯器跳提示請使用者允許(只有寫入需要,效力為使用者的頁面期間;換專案、切分頁的重連有 8 秒寬限);拒絕或 60 秒沒回應 403 `not_authorized`,沒開編輯器 409 `page_not_open`,需要頁面回報的動作專案沒顯示 409 `project_not_displayed`;請求結束時推 `auth_resolved` 收回提示。
+- 編輯器開啟時是「選擇專案」畫面(SSE 不帶 project,只收專案清單與授權請求),選了專案才顯示;顯示中的專案被刪或重連 404 時回選擇畫面。
+- MCP 工具延遲載入:連線只列入口工具(`live_list_projects`、`live_create_project`、`live_load_draft_script`、`live_rename_project`、`live_delete_project`、`live_list_actors`,遠端加 `practice_current_lesson`),呼叫前三者後才展開其餘並推 `list_changed`(遠端與 stdio 都支援);遠端 `tools/list` 展開前約 5KB(原約 65KB)。
+- 工具說明加演員拆分準則;腳本檢查規則 `svg-attrs`(svg 演員屬性名稱);svg 矩形認得 `width`/`height`。
+- 專案庫閒置回收:寫回完成、沒有頁面連著、閒置 15 分鐘後從記憶體釋放,下次用到再從資料庫讀(資料庫是正本)。
+
+### 修正
+
+- 授權請求在換專案或切分頁重連時不再失敗或失效;顯示中專案在分頁隱藏期間被刪,回來不再卡在重連。
+
 ## [0.112.1] - 2026-12-29
 
 ### 變更

@@ -58,7 +58,7 @@ export const player = {
     mcpClose: '關閉',
     mcpStepInstall: '在終端機執行,幫 Claude Code 加上連接器:',
     mcpStepAuth: (email: string) => `在 Claude Code 輸入 /mcp,選 evoleap 授權,用 ${email} 登入並按「同意」。`,
-    mcpStepAsk: '停在這個互動區,跟 Claude 說:「先看 current_lesson,再照它的說明操作這一課的練習。」',
+    mcpStepAsk: '停在這個互動區,跟 Claude 說:「先看 practice_current_lesson,再照它的說明操作這一課的練習。」',
     mcpCopy: '複製',
     mcpCopied: '已複製',
     mcpCopyFailed: '複製失敗',

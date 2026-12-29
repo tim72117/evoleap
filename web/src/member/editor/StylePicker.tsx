@@ -1,6 +1,7 @@
 // 風格選擇視窗:MCP 送 control {op:'styles', ids?} 或使用者按「選擇風格」就開;挑一個風格後 POST /api/live-script/style-choice,
 // MCP 之後讀到這個選擇。一律掛在 VideoEditorPage,不開時只顯示確認後的短提示。
 import { useEffect, useRef, useState } from 'react'
+import { liveApi } from '../../live/liveScript'
 import { editorStore, useEditor } from './editorStore'
 import { pickStyles } from './styleCatalog'
 import { STYLE_PREVIEWS } from './stylePreviews'
@@ -9,7 +10,7 @@ import styles from './StylePicker.module.css'
 const TOAST_MS = 3500
 
 async function postChoice(body: { id: string; name: string; guide: string; palette: string[] }): Promise<void> {
-  const res = await fetch('/api/live-script/style-choice', {
+  const res = await fetch(liveApi('/api/live-script/style-choice'), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },

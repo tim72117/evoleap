@@ -71,9 +71,10 @@ export function DraftSave() {
     if (!p || busy) return
     setBusy(true)
     try {
-      await loadFromDraft({ path: p, source: 'draft' })
+      const r = await loadFromDraft({ path: p, source: 'draft' })
       setPanel(null)
       void editorStore.loadDocItems()
+      editorStore.showCreated(r.id)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

@@ -17,7 +17,7 @@ import (
 
 // 課程腳本草稿 ⇄ 即時腳本專案(只有管理員)。
 //
-//	POST /api/live-projects/from-draft        {"path"|"id", "source"?:"draft"|"published", "name"?} 把腳本載入成新的即時專案並切換過去。
+//	POST /api/live-projects/from-draft        {"path"|"id", "source"?:"draft"|"published", "name"?} 把腳本載入成新的即時專案(不切換;回 {"id","items","source"},建立者自動授權)。
 //	                                          預設 source=draft,該路徑沒有草稿就退回已發布版本(複本,不影響正式版本)。回 liveDocList 加 source。
 //	POST /api/live-projects/{id}/save-draft   {"path"?,"force"?,"course"?,"lesson"?} 把專案腳本寫回「草稿」(絕不寫正式版本)。回 {path, draft, hash}。
 //
@@ -84,7 +84,7 @@ func liveDraftError(w http.ResponseWriter, err error) {
 }
 
 type liveFromDraftList struct {
-	liveDocList
+	liveDocCreated
 	Source *liveSource `json:"source"`
 }
 
@@ -170,7 +170,7 @@ func (s *Server) handleLiveFromDraft(w http.ResponseWriter, r *http.Request, use
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, liveFromDraftList{liveDocList: list, Source: src.clone()})
+	writeJSON(w, http.StatusOK, liveFromDraftList{liveDocCreated: list, Source: src.clone()})
 }
 
 func itoaKB(n int) string {
@@ -178,14 +178,13 @@ func itoaKB(n int) string {
 	return string(b)
 }
 
-// createDocFromScript 建立專案、放入腳本與來源,並切換過去。
-func (l *liveScripts) createDocFromScript(userID, name string, script map[string]any, src *liveSource) (liveDocList, error) {
+// createDocFromScript 建立專案、放入腳本與來源(不切換任何頁面;建立者自動授權)。
+func (l *liveScripts) createDocFromScript(userID, name string, script map[string]any, src *liveSource) (liveDocCreated, error) {
 	name = truncRunes(strings.TrimSpace(name), liveProjectMaxName)
 	defer l.lockUser(userID)()
-	cur := l.doc(userID)
-	lib := cur.lib
+	lib := l.libOf(userID)
 	if len(lib.order) >= liveDocMax {
-		return liveDocList{}, badLive("專案最多 %d 個,先刪掉不用的", liveDocMax)
+		return liveDocCreated{}, badLive("專案最多 %d 個,先刪掉不用的", liveDocMax)
 	}
 	d := lib.add(lib.uniqueName(name, ""), false)
 	d.script = script
@@ -193,8 +192,7 @@ func (l *liveScripts) createDocFromScript(userID, name string, script map[string
 	d.source = src
 	d.updatedAt = time.Now()
 	d.markDirty(true)
-	l.switchLocked(userID, d)
-	return l.listLocked(userID), nil
+	return l.createdLocked(userID, d), nil
 }
 
 // currentDraftHash 回這個路徑「現在」的內容雜湊:有草稿用草稿,否則用已發布版本;都沒有回 "", false。
@@ -228,6 +226,10 @@ func (s *Server) handleLiveSaveDraft(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 	id := r.PathValue("id")
+	if err := s.liveAuthorize(r, user.ID, id); err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	unlock := s.live.lockUser(user.ID)
 	d, err := s.live.findDoc(user.ID, id)
 	if err != nil {

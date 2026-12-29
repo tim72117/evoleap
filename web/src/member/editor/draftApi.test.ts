@@ -22,13 +22,13 @@ describe('draftApi', () => {
       kind: 'draft',
       baseHash: 'h',
     }
-    const f = stub(200, { current: 'p1', items: [{ id: 'p1', name: 'x', source: src }], source: src })
+    const f = stub(200, { id: 'p1', items: [{ id: 'p1', name: 'x', source: src }], source: src })
     const r = await loadFromDraft({
       path: 'profit/1.15-ai.json',
       source: 'draft',
     })
     expect(r.source).toEqual(src)
-    expect(r.current).toBe('p1')
+    expect(r.id).toBe('p1')
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/live-projects/from-draft')
     expect(JSON.parse(init.body as string)).toEqual({

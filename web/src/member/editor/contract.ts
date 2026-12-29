@@ -175,7 +175,7 @@ export interface DocItem extends DocRef {
 
 export interface EditorState {
   conn: Conn
-  /** 目前開啟的專案(一支影片)id 與名稱、全部專案(建立順序);空字串 = 還沒收到 */
+  /** 頁面顯示的專案(一支影片)id 與名稱、全部專案;docId 空字串 = 在「選擇專案」畫面(沒有「目前專案」) */
   docId: string
   docName: string
   docs: DocRef[]
@@ -185,6 +185,8 @@ export interface EditorState {
   projectsError: string | null
   /** 專案操作送出中 */
   projectsBusy: boolean
+  /** 待回答的授權請求(AI 要改不是畫面上顯示的專案) */
+  authRequests: { requestId: string; project: string; projectName: string; summary: string; connId?: string }[]
   /** 後端的版本與腳本(MCP 改了就會變) */
   version: number
   script: StageScript | null

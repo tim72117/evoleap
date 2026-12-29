@@ -47,7 +47,7 @@ export function touchedKeys(prev: StageScript, next: StageScript, prevAssets: Re
     keys.add('timeline')
     keys.add('script')
     if (changed >= Math.max(4, Math.ceil(b.length * 0.6))) {
-      // 幾乎整份重寫(set_live_script):整體亮,不逐步亮
+      // 幾乎整份重寫(live_set_script):整體亮,不逐步亮
     } else {
       for (let i = lo; i < hi && i < lo + 40; i++) keys.add(`step:${i}`)
       keys.add('inspector')

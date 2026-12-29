@@ -6,9 +6,9 @@ import s from './panels.module.css'
 
 const CMD = 'claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp'
 const TOOLS: [string, string][] = [
-  ['get_live_script', '讀取目前的即時腳本'], ['set_live_script', '整份取代即時腳本'], ['add_live_step', '在指定位置新增一步'],
-  ['update_live_step', '修改指定的一步'], ['remove_live_step', '刪除指定的一步'], ['move_live_step', '移動步驟順序'],
-  ['get_live_timeline', '取得排好時間的時間表'], ['screenshot_live', '截取預覽畫面'], ['seek_live', '跳到指定時間'], ['play_live', '播放 / 暫停預覽'],
+  ['live_get_script', '讀取目前的即時腳本'], ['live_set_script', '整份取代即時腳本'], ['live_add_step', '在指定位置新增一步'],
+  ['live_update_step', '修改指定的一步'], ['live_remove_step', '刪除指定的一步'], ['live_move_step', '移動步驟順序'],
+  ['live_get_timeline', '取得排好時間的時間表'], ['live_screenshot', '截取預覽畫面'], ['live_seek', '跳到指定時間'], ['live_play', '播放 / 暫停預覽'],
 ]
 const CONN_TEXT = { open: '已連線', connecting: '連線中…', retrying: '重新連線中…' } as const
 
@@ -26,7 +26,7 @@ export function AiMcpPanel() {
     if (!t) return
     setInput('')
     setMsgs((m) => [...m, { me: true, text: t }])
-    window.setTimeout(() => setMsgs((m) => [...m, { me: false, text: `好的,我會先呼叫 get_live_script 讀取腳本,再用 update_live_step 處理:「${t}」。(模擬回覆,尚未真的修改)` }]), 600)
+    window.setTimeout(() => setMsgs((m) => [...m, { me: false, text: `好的,我會先呼叫 live_get_script 讀取腳本,再用 live_update_step 處理:「${t}」。(模擬回覆,尚未真的修改)` }]), 600)
   }
 
   return (

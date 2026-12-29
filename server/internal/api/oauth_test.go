@@ -209,8 +209,8 @@ func TestOAuthMCPFlow(t *testing.T) {
 	if rec := e.do(req{method: "GET", path: "/mcp", header: map[string]string{"Authorization": "Bearer " + access}}); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET /mcp: %d", rec.Code)
 	}
-	if got := e.toolNames(t, access); len(got) != 1 || got[0] != "current_lesson" {
-		t.Errorf("沒停在任何頁面只列 current_lesson: %v", got)
+	if got := e.toolNames(t, access); len(got) != 1 || got[0] != "practice_current_lesson" {
+		t.Errorf("沒停在任何頁面只列 practice_current_lesson: %v", got)
 	}
 
 	// 頁面沒開:告訴使用者開哪一頁
@@ -218,11 +218,11 @@ func TestOAuthMCPFlow(t *testing.T) {
 		t.Errorf("沒開頁面: %s", text)
 	}
 	defer openGitPage(t, adminEnv{h: e.h}, amy)()
-	if got := e.toolNames(t, access); len(got) != 16 || got[0] != "current_lesson" || got[1] != "git_status" {
+	if got := e.toolNames(t, access); len(got) != 16 || got[0] != "practice_current_lesson" || got[1] != "git_status" {
 		t.Errorf("停在練習頁: %v", got)
 	}
-	if text, isErr := e.tool(t, access, "create_file", `{"path":"a.txt"}`); isErr || !strings.Contains(text, "a.txt") {
-		t.Errorf("create_file: %s", text)
+	if text, isErr := e.tool(t, access, "git_create_file", `{"path":"a.txt"}`); isErr || !strings.Contains(text, "a.txt") {
+		t.Errorf("git_create_file: %s", text)
 	}
 	if text, isErr := e.tool(t, access, "git_commit", `{"message":"m"}`); !isErr || !strings.Contains(text, "暫存區是空的") {
 		t.Errorf("git_commit: %s", text)
@@ -607,7 +607,7 @@ func TestMCPRejectsCliToken(t *testing.T) {
 	e := newOAuthEnv(t, Config{MCP: true, AdminEmails: "boss@example.com"})
 	boss := e.googleCookie(t, "boss@example.com")
 	cli := cliToken(t, e.adminEnv, boss)
-	for _, body := range []struct{ method, params string }{{"initialize", `{}`}, {"tools/list", `{}`}, {"tools/call", `{"name":"current_lesson","arguments":{}}`}} {
+	for _, body := range []struct{ method, params string }{{"initialize", `{}`}, {"tools/list", `{}`}, {"tools/call", `{"name":"practice_current_lesson","arguments":{}}`}} {
 		rec := e.rpc(cli, body.method, body.params)
 		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Header().Get("WWW-Authenticate"), `error="invalid_token"`) {
 			t.Errorf("CLI 權杖 %s: %d %s", body.method, rec.Code, rec.Header().Get("WWW-Authenticate"))
@@ -778,5 +778,42 @@ func TestClientIPForwardedFor(t *testing.T) {
 	r.Header.Del("X-Forwarded-For")
 	if got := clientIP(r); got != "169.254.8.129" {
 		t.Errorf("沒有 XFF: %q", got)
+	}
+}
+
+// Gemini 一次註冊 6 個 Google 中繼網址;超過上限才拒絕
+func TestOAuthRegisterManyRedirects(t *testing.T) {
+	e := newOAuthEnv(t, Config{MCP: true})
+	mk := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-%d", i)
+		}
+		return out
+	}
+	if rec := e.registerFrom("10.1.0.1", mk(6)...); rec.Code != 201 {
+		t.Fatalf("6 個 redirect_uri 應該通過,拿到 %d:%s", rec.Code, rec.Body.String())
+	}
+	if rec := e.registerFrom("10.1.0.2", mk(maxRedirectURIs)...); rec.Code != 201 {
+		t.Fatalf("%d 個 redirect_uri 應該通過,拿到 %d", maxRedirectURIs, rec.Code)
+	}
+	if rec := e.registerFrom("10.1.0.3", mk(maxRedirectURIs+1)...); rec.Code != 400 {
+		t.Fatalf("超過上限應該 400,拿到 %d", rec.Code)
+	}
+}
+
+// Gemini 的 state 很長(加密內容);到上限內都要放行,超過才拒絕
+func TestOAuthAuthorizeLongState(t *testing.T) {
+	e := newOAuthEnv(t, Config{MCP: true})
+	cookie := e.member(t, "amy@example.com")
+	for _, c := range []struct {
+		n    int
+		code int
+	}{{2000, 200}, {maxStateLen, 200}, {maxStateLen + 1, 400}} {
+		params := authorizeValues(e.client(t))
+		params["state"] = strings.Repeat("s", c.n)
+		if rec := e.do(req{method: "GET", path: "/api/oauth/authorize?" + query(params), cookie: cookie}); rec.Code != c.code {
+			t.Errorf("state %d 字:想要 %d,拿到 %d", c.n, c.code, rec.Code)
+		}
 	}
 }

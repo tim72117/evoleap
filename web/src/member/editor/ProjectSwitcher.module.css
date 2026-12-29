@@ -40,3 +40,7 @@
 .saveMsg { font-size: 12.5px; line-height: 1.5; }
 .savePop .danger { background: #5a2a2a; border-color: #8a3a3a; color: #ffb0b0; }
 .savePop .primary { background: #7a82ff; border-color: #7a82ff; color: #fff; font-weight: 600; }
+
+.pageRoot { width: min(560px, calc(100vw - 32px)); margin: 48px auto; }
+.popPage { display: flex; flex-direction: column; gap: 4px; padding: 10px; background: #1f2026; border: 1px solid #3a3c48; border-radius: 10px; color: #e6e7ea; }
+.popPage .list { max-height: 50vh; }

@@ -16,7 +16,7 @@ import (
 // 寫入前就有的 error 不擋、列在 check.warnings(existing:true);warning 照寫、列在 check.warnings。
 // 有新增 error:拒絕寫入(不加版本、不推送頁面),回 400 script_check_failed,訊息逐條列出規則名、路徑、說明與建議。
 // 逃生口:skip_check=true(query 或 body)略過檢查,回應 check.skipped=true。
-// 靜態檢查看不到的(site 素材是否存在、演員載入時的狀態、時間表)仍要靠頁面載入後的 wait_live_report。
+// 靜態檢查看不到的(site 素材是否存在、演員載入時的狀態、時間表)仍要靠頁面載入後的 live_wait_report。
 
 // checkIssue 是一筆檢查結果;Existing 代表寫入前就有的問題(不是這次造成的)。
 type checkIssue struct {
@@ -32,7 +32,7 @@ type liveCheck struct {
 	Note     string       `json:"note,omitempty"`
 }
 
-const checkSkippedNote = "已略過腳本檢查(skip_check);寫入的腳本沒有經過 scriptcheck,請自行確認或用 wait_live_report 看頁面載入結果"
+const checkSkippedNote = "已略過腳本檢查(skip_check);寫入的腳本沒有經過 scriptcheck,請自行確認或用 live_wait_report 看頁面載入結果"
 
 // skipCheckQuery:query 的 skip_check 是否為 true。
 func skipCheckQuery(r *http.Request) bool {

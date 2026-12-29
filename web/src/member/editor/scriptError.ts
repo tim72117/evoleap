@@ -95,7 +95,7 @@ const RULES: Rule[] = [
     // 例:沒有演員會這個動作
     id: 'no-actor-for-action',
     test: /沒有演員會這個動作/,
-    hint: () => '演員表中沒有任何演員會這個動作。請檢查動作名稱有沒有打錯,可看右側「角色預覽」的動作清單,或用 MCP list_actors 查詢。',
+    hint: () => '演員表中沒有任何演員會這個動作。請檢查動作名稱有沒有打錯,可看右側「角色預覽」的動作清單,或用 MCP live_list_actors 查詢。',
   },
   {
     // 例:a、b 都會這個動作,請用 "on" 指定演員
@@ -129,7 +129,7 @@ const RULES: Rule[] = [
   },
 ]
 
-const GENERIC_STEP_HINT = '請對照這一步的內容與訊息修正。建議用 update_live_step 改這一步,不要整份腳本重寫。'
+const GENERIC_STEP_HINT = '請對照這一步的內容與訊息修正。建議用 live_update_step 改這一步,不要整份腳本重寫。'
 
 /** 抓「第 N 步 」後面的 JSON 片段與訊息 */
 function splitSnippet(rest: string): { snippet: string; message: string } {

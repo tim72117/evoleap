@@ -12,7 +12,7 @@ type recClient struct{ calls []string }
 func (r *recClient) Do(method, path string, body any, out any) error {
 	b, _ := json.Marshal(body)
 	r.calls = append(r.calls, method+" "+path+" "+string(b))
-	resp := `{"current":"p1","items":[]}`
+	resp := `{"id":"p1","items":[]}`
 	if out != nil {
 		return json.Unmarshal([]byte(resp), out)
 	}
@@ -33,8 +33,8 @@ func findTool(t *testing.T, name string) Tool {
 
 func TestDraftTools(t *testing.T) {
 	c := &recClient{}
-	load := findTool(t, "load_draft_script")
-	if !strings.Contains(load.Description, "不影響正式版本") || !strings.Contains(findTool(t, "save_draft_script").Description, "只寫草稿") {
+	load := findTool(t, "live_load_draft_script")
+	if !strings.Contains(load.Description, "不影響正式版本") || !strings.Contains(findTool(t, "live_save_draft_script").Description, "只寫草稿") {
 		t.Fatal("說明要寫清楚只寫草稿")
 	}
 	if _, err := load.Run(c, map[string]any{}); err == nil {
@@ -46,10 +46,13 @@ func TestDraftTools(t *testing.T) {
 	if got := c.calls[len(c.calls)-1]; got != `POST /api/live-projects/from-draft {"name":"X","path":"a/b.json","source":"published"}` {
 		t.Fatalf("load 請求: %s", got)
 	}
-	if _, err := findTool(t, "save_draft_script").Run(c, map[string]any{"force": true, "path": "a/c.json"}); err != nil {
+	if _, err := findTool(t, "live_save_draft_script").Run(c, map[string]any{"project": "p1", "force": true, "path": "a/c.json"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := c.calls[len(c.calls)-1]; got != `POST /api/live-projects/p1/save-draft {"force":true,"path":"a/c.json"}` {
 		t.Fatalf("save 請求: %s", got)
+	}
+	if _, err := findTool(t, "live_save_draft_script").Run(c, map[string]any{}); err == nil || !strings.Contains(err.Error(), "project") {
+		t.Fatalf("save 沒給 project 要失敗: %v", err)
 	}
 }

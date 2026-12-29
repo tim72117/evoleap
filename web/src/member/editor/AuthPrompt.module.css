@@ -1,0 +1,11 @@
+.backdrop { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); }
+.box { width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #1f2026; border: 1px solid #3a3c48; border-radius: 12px; color: #e6e7ea; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6); font-size: 13px; }
+.title { font-size: 15px; }
+.row { display: flex; gap: 10px; align-items: baseline; }
+.label { flex: none; width: 64px; color: #9a9ca6; font-size: 12px; }
+.value { min-width: 0; font-weight: 600; word-break: break-word; }
+.hint { margin: 0; color: #9a9ca6; font-size: 12px; line-height: 1.5; }
+.btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.btns button { padding: 6px 14px; font: inherit; color: #e6e7ea; background: #2c2e38; border: 1px solid #3a3c48; border-radius: 6px; cursor: pointer; }
+.btns button:hover { background: #383a47; }
+.btns .primary { background: #7a82ff; border-color: #7a82ff; color: #fff; font-weight: 600; }

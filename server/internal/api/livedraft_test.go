@@ -11,8 +11,8 @@ import (
 const draftScriptV1 = `{"title":"範例腳本","cast":{"b":{"actor":"browser"}},"steps":[{"show":"b","demo":[{"id":"d1"},{"id":"d2"}]}],"scenes":[{"id":"s1","from":"d1","to":"d2"}]}`
 
 type draftListResp struct {
-	Current string `json:"current"`
-	Items   []struct {
+	ID    string `json:"id"`
+	Items []struct {
 		ID     string      `json:"id"`
 		Name   string      `json:"name"`
 		Source *liveSource `json:"source"`
@@ -58,10 +58,10 @@ func TestLiveDraftLoadAndSave(t *testing.T) {
 	if l.Source == nil || l.Source.Kind != "published" || l.Source.Path != "lab/a.json" || l.Source.BaseHash == "" || l.Source.ScriptID == "" {
 		t.Fatalf("來源不對: %+v", l.Source)
 	}
-	if got := l.Items[len(l.Items)-1]; got.ID != l.Current || got.Name != "範例腳本" || got.Source == nil || got.Source.Kind != "published" {
-		t.Fatalf("新專案要是目前專案、名稱是標題、清單帶 source: %+v", got)
+	if got := l.Items[len(l.Items)-1]; got.ID != l.ID || got.Name != "範例腳本" || got.Source == nil || got.Source.Kind != "published" {
+		t.Fatalf("新專案的 id、名稱是標題、清單帶 source: %+v", got)
 	}
-	proj := l.Current
+	proj := l.ID
 	// 載入的腳本頂層 scenes 保持頂層
 	code, b = do("GET", "/api/live-projects/"+proj, "", boss)
 	var snap liveSnapshot
@@ -103,7 +103,7 @@ func TestLiveDraftLoadAndSave(t *testing.T) {
 	}
 
 	// 改專案腳本,再寫回:成功(草稿沒被動過)
-	do("PUT", "/api/live-script?skip_check=true", `{"script":`+strings.Replace(draftScriptV1, `"範例腳本"`, `"範例腳本 v2"`, 1)+`}`, boss)
+	do("PUT", "/api/live-script?skip_check=true&project="+proj, `{"script":`+strings.Replace(draftScriptV1, `"範例腳本"`, `"範例腳本 v2"`, 1)+`}`, boss)
 	code, b = do("POST", "/api/live-projects/"+proj+"/save-draft", `{}`, boss)
 	if code != 200 {
 		t.Fatalf("第二次寫回: %d %s", code, b)
@@ -163,7 +163,7 @@ func TestLiveDraftSceneErrorAndNoSource(t *testing.T) {
 		return rec.Code, rec.Body.String()
 	}
 	code, b := do("GET", "/api/live-projects", "")
-	cur := decodeDraftList(t, code, b, 200).Current
+	cur := decodeDraftList(t, code, b, 200).Items[0].ID
 	// 沒有來源又沒給 path
 	if code, b = do("POST", "/api/live-projects/"+cur+"/save-draft", `{}`); code != 400 {
 		t.Fatalf("沒來源沒 path 要 400: %d %s", code, b)
@@ -182,7 +182,7 @@ func TestLiveDraftSceneErrorAndNoSource(t *testing.T) {
 	}
 	// 修好後可存成新路徑;再存一次不衝突(來源已更新)
 	good := strings.Replace(bad, `"nope","to":"nope"`, `"d1","to":"d1"`, 1)
-	do("PUT", "/api/live-script?skip_check=true", `{"script":`+good+`}`)
+	do("PUT", "/api/live-script?skip_check=true&project="+cur, `{"script":`+good+`}`)
 	if code, b = do("POST", "/api/live-projects/"+cur+"/save-draft", `{"path":"lab/new.json"}`); code != 200 {
 		t.Fatalf("存新路徑: %d %s", code, b)
 	}
@@ -193,8 +193,8 @@ func TestLiveDraftSceneErrorAndNoSource(t *testing.T) {
 	if code, b = do("POST", "/api/live-projects", `{"name":"另一個"}`); code != 200 {
 		t.Fatal(b)
 	}
-	other := decodeDraftList(t, code, b, 200).Current
-	do("PUT", "/api/live-script?skip_check=true", `{"script":`+good+`}`)
+	other := decodeDraftList(t, code, b, 200).ID
+	do("PUT", "/api/live-script?skip_check=true&project="+other, `{"script":`+good+`}`)
 	if code, b = do("POST", "/api/live-projects/"+other+"/save-draft", `{"path":"lab/new.json"}`); code != 409 {
 		t.Fatalf("不同專案存既有草稿要 409: %d %s", code, b)
 	}
@@ -228,7 +228,7 @@ func TestLiveDraftSaveVsSceneWrite(t *testing.T) {
 	for round := 0; round < 15; round++ {
 		rec := call(env.h, http.MethodPost, "/api/live-projects/from-draft", `{"path":"lab/race.json"}`, boss)
 		l := decodeDraftList(t, rec.Code, rec.Body.String(), 200)
-		proj := l.Current
+		proj := l.ID
 		title := "race-" + strings.Repeat("x", round+1)
 		var wg sync.WaitGroup
 		var saveCode, sceneCode int

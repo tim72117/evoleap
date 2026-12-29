@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { mountShell, type Shell } from '../../live/shell'
 import '../../live/shell.css'
 import { createStage, type Stage } from '../../live/stage'
@@ -8,11 +9,12 @@ import { ProposalLayout } from '../proposal/ProposalLayout'
 import ui from '../proposal/proposal.module.css'
 import { deliverCapture, rasterize, serializeBoards } from '../../live/captureSvg'
 import { setLiveSites } from '../../live/actors/browser/actor'
-import { LIVE_EVENTS, parseSnapshot, reportLoad, resumeAt, type LiveSnapshot } from '../../live/liveScript'
+import { listProjects } from '../../member/editor/liveDoc'
+import { liveEventsUrl, parseSnapshot, reportLoad, resumeAt, setLiveProject, type LiveSnapshot } from '../../live/liveScript'
 import styles from './LiveScriptPage.module.css'
 
 // 即時腳本:AI 工具透過 MCP(evoleap mcp)改後端的臨時腳本,這一頁訂閱推播,收到新版本就重新載入舞台、停在原本的位置附近,
-// 並把載入結果回報給後端(成功的長度,或錯在哪一步),AI 用 wait_live_report 看。規則見 ./liveScript.ts。
+// 並把載入結果回報給後端(成功的長度,或錯在哪一步),AI 用 live_wait_report 看。規則見 ./liveScript.ts。
 
 type Conn = 'connecting' | 'open' | 'retrying'
 const CONN_LABEL: Record<Conn, string> = { connecting: '連線中…', open: '已連線', retrying: '連線中斷，重新連線中…' }
@@ -23,10 +25,26 @@ export function LiveScriptPage() {
   const [snap, setSnap] = useState<LiveSnapshot | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<{ version: number; error?: string; duration?: number } | null>(null)
+  // 沒有「目前專案」:這一頁顯示哪個專案由網址 ?project= 決定(下拉選單切換 = 重連)
+  const [params, setParams] = useSearchParams()
+  const projectId = params.get('project') ?? ''
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    let dead = false
+    listProjects()
+      .then((r) => !dead && setProjects(r.items.map((d) => ({ id: d.id, name: d.name }))))
+      .catch(() => undefined)
+    return () => {
+      dead = true
+    }
+  }, [])
 
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
+    setLiveProject(projectId)
+    setSnap(null)
+    setLoaded(null)
     const stageEl = document.createElement('div')
     const stage: Stage = createStage(stageEl)
     const vp: Shell = mountShell(box, { stage: stageEl, title: '即時腳本', globalKeys: false })
@@ -173,13 +191,13 @@ export function LiveScriptPage() {
     const connect = () => {
       if (es || document.visibilityState === 'hidden') return
       setConn('connecting')
-      es = new EventSource(LIVE_EVENTS)
+      es = new EventSource(liveEventsUrl(projectId))
       es.onopen = () => setConn('open')
       es.onerror = () => setConn('retrying')
       es.addEventListener('script', (ev) => {
         const data = (ev as MessageEvent<string>).data
         const s = parseSnapshot(data)
-        if (!s) return
+        if (!s || !projectId) return
         if (s.capture) return void capture(s.capture)
         if (s.control) return control(s.control)
         // 切回來時版本沒變:不用重新載入,停在原本的位置
@@ -205,8 +223,9 @@ export function LiveScriptPage() {
       document.removeEventListener('visibilitychange', onVisibility)
       es?.close()
       vp.destroy()
+      setLiveProject('')
     }
-  }, [])
+  }, [projectId])
 
   const chapters = chaptersOf(snap?.script)
   const size = chapters ? `${chapters.length} 章` : `${snap?.script.steps?.length ?? 0} 步`
@@ -218,6 +237,19 @@ export function LiveScriptPage() {
         在 AI 工具裡透過 MCP 改這份臨時腳本，這裡會即時照著演。只有用同一個帳號、而且正切在這一頁時，AI 才讀得到、改得了。加入 Claude Code：
         <code className={styles.cmd}>claude mcp add evoleap -- evoleap -api http://localhost:8190 mcp</code>
         （先用 <code>evoleap -api http://localhost:8190 login -console http://localhost:5190</code> 以管理員登入）。臨時腳本只放在伺服器的記憶體，重啟就沒了。
+      </p>
+      <p className={ui.lead}>
+        <label>
+          顯示的專案：
+          <select value={projectId} onChange={(e) => setParams(e.target.value ? { project: e.target.value } : {})}>
+            <option value="">（選擇專案）</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name || p.id}
+              </option>
+            ))}
+          </select>
+        </label>
       </p>
       <div className={styles.status} role="status">
         <span className={`${styles.dot} ${styles[conn]}`} aria-hidden="true" />

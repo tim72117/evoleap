@@ -16,7 +16,7 @@ import (
 	"github.com/tim72117/evoleap/internal/store"
 )
 
-// 遠端 MCP:Streamable HTTP 端點 /mcp。工具清單依使用者目前在哪一課而定(mcplocation.go):current_lesson 永遠在,
+// 遠端 MCP:Streamable HTTP 端點 /mcp。工具清單依使用者目前在哪一課而定(mcplocation.go):practice_current_lesson 永遠在,
 // Git 練習場的工具(定義與 stdio 版共用 internal/gittools)只在 Git 互動區才列。
 // 每個請求都要帶 OAuth access token(oauth.go);使用者由權杖決定,工具只碰他自己的練習場。
 // 只認 OAuth access token:evoleap login 的 CLI 權杖不能打 /mcp(401 invalid_token)。
@@ -126,16 +126,17 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 			} `json:"clientInfo"`
 		}
 		_ = json.Unmarshal(req.Params, &p)
+		s.liveExp.reset(user.ID)
 		w.Header().Set("Mcp-Session-Id", s.mcpClients.start(user.ID, p.ClientInfo.Name, p.ClientInfo.Title, p.ClientInfo.Version))
 		version := mcpVersions[0]
 		if slices.Contains(mcpVersions, p.ProtocolVersion) {
 			version = p.ProtocolVersion
 		}
-		instructions := "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 current_lesson 看位置和可用的工具。\n" +
+		instructions := "工具清單依使用者目前在 evoleap 網站的哪一課而定:先呼叫 practice_current_lesson 看位置和可用的工具。\n" +
 			gittools.Instructions + "\n使用者的練習頁:" + base + gitScenes[""].page + "\n課程「從做好到上線」0.3 開頭的互動區:" + base + gitScenes[gitCourseScene].page +
 			"\n課程「軟體課」2.5 的瀏覽器練習場:" + base + gitScenes[browserScene].page
 		if s.liveToolsAllowed(user) {
-			instructions += "\n\n" + livetools.Instructions
+			instructions += "\n\n" + livetools.LazyNotice + "\n" + livetools.Instructions
 		}
 		reply(map[string]any{
 			"protocolVersion": version,
@@ -150,10 +151,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 		for _, t := range toolsAt(s.git.location(user.ID)) {
 			tools = append(tools, t)
 		}
-		if s.liveToolsAllowed(user) {
-			for _, t := range liveToolList {
-				tools = append(tools, t)
-			}
+		for _, t := range s.liveToolsFor(user) {
+			tools = append(tools, t)
 		}
 		reply(map[string]any{"tools": tools})
 	case "tools/call":
@@ -165,7 +164,11 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, base string) 
 			fail(-32602, "invalid params")
 			return
 		}
-		if lt, ok := liveToolByName(p.Name); ok && s.liveToolsAllowed(user) {
+		if lt, ok := liveToolByName(p.Name); ok && s.liveToolUsable(user, lt.Name) {
+			// 展開組工具即使清單還沒列也照常放行(用戶端可能快取著舊清單),並順便展開
+			if livetools.Expands(lt.Name) || !livetools.IsEntry(lt.Name) {
+				s.liveExp.expand(user.ID)
+			}
 			content, err := s.callLiveTool(r.Context(), user, lt, p.Arguments)
 			if err != nil {
 				// 工具執行失敗回 isError,讓 AI 看到訊息自己修正(不是協定錯誤)

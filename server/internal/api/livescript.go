@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -51,9 +52,9 @@ import (
 //                                          (styles = 開啟風格選擇畫面,ids 省略就顯示全部風格;不需要腳本有步驟)
 //   POST   /api/live-script/style-choice  頁面回報使用者挑的風格 {"id","name"?,"guide"?,"palette"?}(204;存進專案,同時寫進專案檔 project.style)
 //   GET    /api/live-script/style-choice  MCP 讀選擇 ?wait=秒(0~60,預設 0):{"choice": {id,name,guide,at} 或 null};沒選擇就等到有或逾時
-//   GET    /api/live-projects             專案(一支影片)清單與目前開啟的是哪個 {"current","items":[{id,name,steps,version,createdAt,updatedAt,styleName}]};
-//                                          POST 建立並切換 {"name"?,"inherit"?};GET /{id} 唯讀取得腳本與素材(不切換);POST /{id}/open 切換;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
-//                                          其他即時腳本端點都作用在「目前開啟的專案」;每個 snapshot 帶 docId、docName、docs
+//   GET    /api/live-projects             專案(一支影片)清單 {"items":[{id,name,steps,version,createdAt,updatedAt,styleName}]};
+//                                          POST 建立(不切換)回 {"id","items"};GET /{id} 唯讀取得腳本與素材;PATCH /{id} 改名 {"name"};DELETE /{id} 刪除(見 livedocs.go)。
+//                                          其他即時腳本端點都要帶 ?project=<id>(沒有「目前專案」);每個 snapshot 帶 docId、docName、docs
 //   GET    /api/live-project              專案檔(製作設定:風格、對象、品牌、備註;不屬於腳本,存在專案裡)→ {"version","project"};不需要頁面開著
 //   PUT    /api/live-project              整份取代 {"project": {...}};PATCH 淺合併頂層欄位 {"set": {...}}(null 刪除)。成功會推一則 event: script(腳本版本不變,projectVersion 更新)
 //   POST   /api/live-script/capture       截圖 {"at": 毫秒?, "scope": "svg|stage|actor:<代號>"?}
@@ -98,10 +99,30 @@ type liveDoc struct {
 // liveSub 是一個連著的頁面(SSE)。腳本更新與控制/截圖走不同的通道:
 // scripts 只留最新一版(滿了就把舊的抽掉再放新的),events 是控制與截圖的佇列(滿了就回錯誤,不默默丟掉)。
 type liveSub struct {
-	// owner 是目前持有這個訂閱的專案(切換專案時跟著搬,只在持有這位使用者的鎖時讀寫)
+	// id 是這條連線的代號(auth_request 事件帶給這條連線,頁面回答授權時帶回來);owner 是這條連線顯示的專案
+	// (nil = 頁面在「選擇專案」畫面,沒顯示任何專案;專案被刪掉也會變 nil),只在持有這位使用者的鎖時讀寫
+	id      string
 	owner   *liveDoc
 	scripts chan liveSnapshot
 	events  chan liveSnapshot
+	// notes 是 docs(專案清單更新)與 auth_request 事件
+	notes chan liveNote
+}
+
+// liveNote 是 SSE 上 script 以外的事件:docs(專案清單,選擇專案畫面用)與 auth_request。
+type liveNote struct {
+	Event string
+	Data  any
+}
+
+// liveAuthReq 是一個等頁面回答的寫入授權請求(同一專案共用一個)。呼叫端等 done 關閉,再讀 allowed、reason。
+type liveAuthReq struct {
+	id      string
+	project string
+	done    chan struct{}
+	allowed bool
+	// reason 是沒放行的原因代碼:page_not_open(等的時候頁面全關了)或空(拒絕、逾時)
+	reason string
 }
 
 // liveEventQueue 是每個頁面控制/截圖佇列的長度。
@@ -222,7 +243,7 @@ type liveSnapshot struct {
 	// Project 是專案檔(製作設定,見 liveproject.go),沒內容時是 {};ProjectVersion 是它自己的版本,和腳本版本無關
 	Project        map[string]any `json:"project"`
 	ProjectVersion int            `json:"projectVersion"`
-	// DocID、DocName 是目前開啟的專案(一支影片),Docs 是這位管理員所有專案(依建立順序);前端靠它們判斷切換
+	// DocID、DocName 是這條連線顯示的專案(一支影片),Docs 是這位使用者所有專案(依建立順序);前端靠它們判斷切換
 	DocID   string       `json:"docId"`
 	DocName string       `json:"docName"`
 	Docs    []liveDocRef `json:"docs"`
@@ -232,9 +253,42 @@ type liveSnapshot struct {
 // mu 保護這位使用者的 lib、cur,以及他所有專案(liveDoc)、訂閱(liveSub)的內容。
 type liveUser struct {
 	mu sync.Mutex
-	// lib 是這位使用者全部的專案(見 livedocs.go),cur 是他「目前開啟的專案」;都在第一次存取時建立
+	// lib 是這位使用者全部的專案(見 livedocs.go),第一次存取時建立;沒有「目前開啟的專案」,每個請求都帶專案 id
 	lib *liveLib
-	cur *liveDoc
+	// conns 是這位使用者所有連著的頁面(SSE);顯示專案的連線同時掛在該專案的 subs
+	conns map[*liveSub]struct{}
+	// lastUsed 是最後一次被使用的時間(lockUser 更新),閒置回收用(livepersist.go sweep)
+	lastUsed time.Time
+	// restricted 為 true = 非管理員:目前只開放 svg 演員、不能建立網頁素材(html)。每個即時腳本請求進來時依身分更新(requireLiveUser)
+	restricted bool
+	// pending 是等頁面回答的寫入授權請求(專案 id → 請求)
+	pending map[string]*liveAuthReq
+	// authed 是已授權 AI 寫入的專案 id:這位使用者的頁面全關(超過 liveReconnectGrace 沒有任何連線)才清掉;
+	// 換顯示的專案、分頁隱藏都會斷線重連,不能因此失效
+	authed map[string]struct{}
+	// idle 是最後一條連線斷開後的寬限計時器(寬限內有新連線就取消)
+	idle *time.Timer
+}
+
+// resolvedLocked 通知所有頁面這個授權請求已經結束(回答、逾時、專案被刪、頁面關閉),頁面收回提示。呼叫時要持有這位使用者的鎖。
+func (u *liveUser) resolvedLocked(req *liveAuthReq) {
+	for sub := range u.conns {
+		sub.pushNote(liveNote{Event: "auth_resolved", Data: map[string]any{"requestId": req.id, "project": req.project}})
+	}
+}
+
+// liveReconnectGrace 是最後一條連線斷開後,等頁面重連的寬限時間(測試會改成 0:斷線立刻視為頁面關閉)。
+var liveReconnectGrace = 8 * time.Second
+
+// pageClosedLocked 頁面確定全關了:等著授權的請求結束(page_not_open)、已授權的專案全部失效。呼叫時要持有這位使用者的鎖。
+func (u *liveUser) pageClosedLocked() {
+	for pid, req := range u.pending {
+		req.reason = "page_not_open"
+		close(req.done)
+		delete(u.pending, pid)
+		u.resolvedLocked(req)
+	}
+	u.authed = map[string]struct{}{}
 }
 
 // 鎖的規則(順序只能由上往下拿,不能反過來):
@@ -251,11 +305,13 @@ type liveScripts struct {
 	pendMu  sync.Mutex
 	pend    livePending
 	flushMu sync.Mutex
+	// sweepStop 關閉時停止閒置回收的背景掃描(startSweeper 建立,stop 關閉)
+	sweepStop chan struct{}
 }
 
 func newLiveScripts() *liveScripts {
 	return &liveScripts{users: map[string]*liveUser{},
-		pend: livePending{dirty: map[*liveDoc]int{}, cur: map[string]string{}, curTries: map[string]int{}}}
+		pend: livePending{dirty: map[*liveDoc]int{}}}
 }
 
 // userOf 回這位使用者的狀態(沒有就建一個空的);只短暫持有 l.mu。
@@ -264,7 +320,7 @@ func (l *liveScripts) userOf(userID string) *liveUser {
 	defer l.mu.Unlock()
 	u := l.users[userID]
 	if u == nil {
-		u = &liveUser{}
+		u = &liveUser{conns: map[*liveSub]struct{}{}, pending: map[string]*liveAuthReq{}, authed: map[string]struct{}{}}
 		l.users[userID] = u
 	}
 	return u
@@ -274,6 +330,7 @@ func (l *liveScripts) userOf(userID string) *liveUser {
 func (l *liveScripts) lockUser(userID string) func() {
 	u := l.userOf(userID)
 	u.mu.Lock()
+	u.lastUsed = time.Now()
 	return u.mu.Unlock
 }
 
@@ -286,23 +343,31 @@ func emptyLiveScript() map[string]any {
 	}
 }
 
-// doc 回這位使用者目前開啟的專案;第一次存取時建立預設專案(有資料庫就先讀資料庫)。呼叫時要持有這位使用者的鎖。
-func (l *liveScripts) doc(userID string) *liveDoc {
+// libOf 回這位使用者的專案庫;第一次存取時建立(有資料庫就先讀資料庫),不會補任何預設專案(專案庫可以是空的)。呼叫時要持有這位使用者的鎖。
+func (l *liveScripts) libOf(userID string) *liveLib {
 	u := l.userOf(userID)
-	if l.persist != nil && u.cur != nil && u.lib.volatile && !u.lib.touched && time.Since(u.lib.failedAt) > liveRetryAfter {
+	if l.persist != nil && u.lib != nil && u.lib.volatile && !u.lib.touched && time.Since(u.lib.failedAt) > liveRetryAfter {
 		return l.loadUser(userID, u) // 之前讀取失敗又還沒人改過:再試著讀一次
 	}
-	if u.cur == nil {
+	if u.lib == nil {
 		if l.persist != nil {
 			return l.loadUser(userID, u)
 		}
-		lib := &liveLib{items: map[string]*liveDoc{}, l: l, userID: userID}
-		d := lib.add(liveDefaultDocName, false)
-		lib.current = d.id
-		u.lib = lib
-		u.cur = d
+		u.lib = &liveLib{items: map[string]*liveDoc{}, l: l, userID: userID}
 	}
-	return u.cur
+	return u.lib
+}
+
+// docOf 用專案 id 找這位使用者的專案:id 空白 400 project_required,找不到(或不是他的)404 project_not_found。呼叫時要持有這位使用者的鎖。
+func (l *liveScripts) docOf(userID, pid string) (*liveDoc, error) {
+	if pid == "" {
+		return nil, liveFail(http.StatusBadRequest, "project_required", "要帶 project(專案 id):先用 live_list_projects 或 GET /api/live-projects 取得 id")
+	}
+	d := l.libOf(userID).items[pid]
+	if d == nil {
+		return nil, docNotFound(pid)
+	}
+	return d, nil
 }
 
 // snapshot 是目前的版本;withAssets 為 true 時帶素材全文(GET 與腳本推播),否則只帶名稱。
@@ -353,7 +418,7 @@ func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 	}
 	if sent == 0 {
 		if len(d.subs) == 0 {
-			return liveFail(http.StatusConflict, "page_not_open", "沒有頁面切在即時腳本頁")
+			return liveFail(http.StatusConflict, "project_not_displayed", "編輯器沒有顯示這個專案:請使用者在影片編輯器打開這個專案")
 		}
 		return liveFail(http.StatusServiceUnavailable, "page_busy", "頁面來不及處理(控制與截圖的佇列滿了),稍後再試")
 	}
@@ -361,26 +426,28 @@ func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 }
 
 // update 在鎖裡改腳本(不跑腳本檢查,給內部與測試用;寫入路徑用 updateChecked);改成功就加版本並推給訂閱的頁面。回傳的快照只帶素材名稱。
-func (l *liveScripts) update(userID string, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	return l.doUpdate(userID, false, false, false, change)
+func (l *liveScripts) update(userID, pid string, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, pid, false, false, false, change)
 }
 
 // updateChecked 同 update,但寫入前用腳本檢查器檢查(見 livecheck.go):有新增 error 就拒絕(不加版本、不推送);
 // skip 為 true 略過檢查。回傳的快照帶 Check。
-func (l *liveScripts) updateChecked(userID string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	return l.doUpdate(userID, true, skip, false, change)
+func (l *liveScripts) updateChecked(userID, pid string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, pid, true, skip, false, change)
 }
 
 // updateNative 同 updateChecked,但 change 直接拿原始腳本(章節格式不展開),給章節與場景的結構操作用。
-func (l *liveScripts) updateNative(userID string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	return l.doUpdate(userID, true, skip, true, change)
+func (l *liveScripts) updateNative(userID, pid string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, pid, true, skip, true, change)
 }
 
-func (l *liveScripts) doUpdate(userID string, check, skip, native bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+func (l *liveScripts) doUpdate(userID, pid string, check, skip, native bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return liveSnapshot{}, err
+	}
 	var next map[string]any
-	var err error
 	if native {
 		next, err = change(cloneJSON(d.script))
 	} else {
@@ -391,6 +458,11 @@ func (l *liveScripts) doUpdate(userID string, check, skip, native bool, change f
 	}
 	if err := checkLiveScript(next); err != nil {
 		return liveSnapshot{}, err
+	}
+	if l.userOf(userID).restricted {
+		if err := checkMemberCast(next); err != nil {
+			return liveSnapshot{}, err
+		}
 	}
 	var rep *liveCheck
 	if check {
@@ -429,12 +501,18 @@ const (
 var liveAssetName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
 // setAsset 新增或取代一個素材(a 是 nil 就刪掉);成功就加版本並推給頁面。
-func (l *liveScripts) setAsset(userID, name string, a *liveAsset) (liveSnapshot, error) {
+func (l *liveScripts) setAsset(userID, pid, name string, a *liveAsset) (liveSnapshot, error) {
 	if !liveAssetName.MatchString(name) {
 		return liveSnapshot{}, badLive("素材名稱只能用小寫英數與連字號(最長 40 字),例如 my-page")
 	}
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return liveSnapshot{}, err
+	}
+	if a != nil && l.userOf(userID).restricted {
+		return liveSnapshot{}, liveFail(http.StatusForbidden, "html_admin_only", "網頁素材(html)目前只有管理員可以建立;一般會員目前只開放 svg 演員")
+	}
 	if a != nil {
 		if a.HTML == "" {
 			return liveSnapshot{}, badLive("素材要有 html(頁面內容,不是整份 HTML 文件)")
@@ -514,14 +592,17 @@ func checkLiveControl(op string, at *float64, step *int, nSteps int) error {
 }
 
 // control 把播放控制推給訂閱的頁面(不改版本、不動腳本)。
-func (l *liveScripts) control(userID, op string, at *float64, step *int) error {
-	return l.controlIds(userID, op, at, step, nil)
+func (l *liveScripts) control(userID, pid, op string, at *float64, step *int) error {
+	return l.controlIds(userID, pid, op, at, step, nil)
 }
 
 // controlIds 同 control,多了 styles 用的 ids(風格代碼)。
-func (l *liveScripts) controlIds(userID, op string, at *float64, step *int, ids []string) error {
+func (l *liveScripts) controlIds(userID, pid, op string, at *float64, step *int, ids []string) error {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return err
+	}
 	steps, _ := d.script["steps"].([]any)
 	if err := checkLiveControl(op, at, step, len(steps)); err != nil {
 		return err
@@ -579,18 +660,22 @@ var liveCaptureTimeout = 20 * time.Second
 
 // capture 請頁面截一張圖並等結果;頁面沒有連著(沒有訂閱)時呼叫端已經先擋掉了。
 // 佇列滿了回 503、頁面回報截不到 502、等不到 504。
-func (l *liveScripts) capture(userID string, at *float64, scope string) (liveCaptureResult, error) {
+func (l *liveScripts) capture(userID, pid string, at *float64, scope string) (liveCaptureResult, error) {
 	id := newLiveID()
 	ch := make(chan liveCaptureResult, 1)
 	unlock := l.lockUser(userID)
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		unlock()
+		return liveCaptureResult{}, err
+	}
 	if d.captures == nil {
 		d.captures = map[string]chan liveCaptureResult{}
 	}
 	d.captures[id] = ch
 	snap := d.snapshot(false)
 	snap.Capture = &liveCaptureReq{ID: id, At: at, Scope: scope}
-	err := d.pushEvent(snap)
+	err = d.pushEvent(snap)
 	unlock()
 	defer func() {
 		defer l.lockUser(userID)()
@@ -615,9 +700,8 @@ func (l *liveScripts) capture(userID string, at *float64, scope string) (liveCap
 // deliverCapture 收下頁面回傳的截圖;沒有人在等(已逾時)回傳 false。
 func (l *liveScripts) deliverCapture(userID, id string, r liveCaptureResult) bool {
 	defer l.lockUser(userID)()
-	l.doc(userID)
 	var ch chan liveCaptureResult
-	for _, x := range l.userOf(userID).lib.items { // 截圖送出後可能已切換專案:到每個專案找
+	for _, x := range l.libOf(userID).items { // 頁面可能已換顯示別的專案:到每個專案找
 		if c, found := x.captures[id]; found {
 			ch = c
 			break
@@ -639,42 +723,274 @@ func newLiveID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// get 回目前的版本(帶素材全文)。
-func (l *liveScripts) get(userID string) liveSnapshot {
+// get 回指定專案的版本(帶素材全文)。
+func (l *liveScripts) get(userID, pid string) (liveSnapshot, error) {
 	defer l.lockUser(userID)()
-	return l.doc(userID).snapshot(true)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return liveSnapshot{}, err
+	}
+	return d.snapshot(true), nil
 }
 
-func (l *liveScripts) subscribe(userID string) (*liveSub, liveSnapshot, func()) {
+// subscribe 登記一條頁面連線(SSE)。pid 是這個頁面現在顯示的專案;空字串 = 頁面在「選擇專案」畫面,沒顯示任何專案(只收 docs 與 auth_request)。
+// 回傳的 first 是連上時先送的內容:顯示專案時是 script 快照,選擇專案畫面時 snap 是空的、改用 list。
+func (l *liveScripts) subscribe(userID, pid string) (sub *liveSub, first liveSnapshot, list *liveDocList, cancel func(), err error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
-	sub := &liveSub{scripts: make(chan liveSnapshot, 1), events: make(chan liveSnapshot, liveEventQueue), owner: d}
-	d.subs[sub] = struct{}{}
-	return sub, d.snapshot(true), func() {
+	u := l.userOf(userID)
+	var d *liveDoc
+	if pid != "" {
+		if d, err = l.docOf(userID, pid); err != nil {
+			return nil, liveSnapshot{}, nil, nil, err
+		}
+	} else {
+		l.libOf(userID)
+	}
+	sub = &liveSub{id: newLiveID(), scripts: make(chan liveSnapshot, 1), events: make(chan liveSnapshot, liveEventQueue),
+		notes: make(chan liveNote, liveNoteQueue), owner: d}
+	u.conns[sub] = struct{}{}
+	if u.idle != nil {
+		u.idle.Stop()
+		u.idle = nil
+	}
+	if d != nil {
+		d.subs[sub] = struct{}{}
+		first = d.snapshot(true)
+	} else {
+		li := l.listLocked(userID)
+		list = &li
+	}
+	// 連上時已經有人在等授權(例如頁面重連):補送一次提示
+	for _, req := range u.pending {
+		if rd := u.lib.items[req.project]; rd != nil {
+			sub.notes <- liveNote{Event: "auth_request", Data: authRequestPayload(req, rd, sub, "")}
+		}
+	}
+	return sub, first, list, func() {
 		defer l.lockUser(userID)()
-		delete(sub.owner.subs, sub) // 切換專案後訂閱掛在別的專案上:從目前持有它的專案刪
+		delete(u.conns, sub)
+		if sub.owner != nil {
+			delete(sub.owner.subs, sub)
+		}
+		if len(u.conns) > 0 {
+			return
+		}
+		// 最後一條連線斷了:換專案、分頁隱藏都會斷線重連,寬限內有新連線就不算頁面關閉
+		if liveReconnectGrace <= 0 {
+			u.pageClosedLocked()
+			return
+		}
+		var t *time.Timer
+		t = time.AfterFunc(liveReconnectGrace, func() {
+			defer l.lockUser(userID)()
+			if u.idle == t && len(u.conns) == 0 {
+				u.idle = nil
+				u.pageClosedLocked()
+			}
+		})
+		u.idle = t
+	}, nil
+}
+
+// liveNoteQueue 是每個頁面 docs/auth_request 事件佇列的長度。
+const liveNoteQueue = 16
+
+// pushNote 把事件排給一條連線(佇列滿了就丟掉,docs 之後還會有新的;auth_request 會逾時)。
+func (sub *liveSub) pushNote(n liveNote) {
+	select {
+	case sub.notes <- n:
+	default:
 	}
 }
 
-// watching 回報這個帳號現在有沒有切在即時腳本頁。
-func (l *liveScripts) watching(userID string) bool {
+// requireDisplayed 檢查這位使用者有一條連線正顯示這個專案(timeline、截圖這類要頁面回報的請求用);
+// 沒有連線 409 page_not_open,有連線但沒顯示這個專案 409 project_not_displayed。專案不存在回 404。
+func (l *liveScripts) requireDisplayed(userID, pid string) error {
 	defer l.lockUser(userID)()
-	return len(l.doc(userID).subs) > 0
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return err
+	}
+	if len(d.subs) > 0 {
+		return nil
+	}
+	if len(l.userOf(userID).conns) == 0 {
+		return liveFail(http.StatusConflict, "page_not_open", "沒有頁面開著影片編輯器:請使用者用這個帳號打開 /member/editor")
+	}
+	return liveFail(http.StatusConflict, "project_not_displayed", "編輯器沒有顯示專案「%s」:請使用者在影片編輯器打開這個專案", d.name)
 }
 
-// requireLivePage 讓讀、改即時腳本只在這個帳號切到該頁時可用;不行就回 409 並回傳 false。
-func (s *Server) requireLivePage(w http.ResponseWriter, user store.User) bool {
-	if s.live.watching(user.ID) {
-		return true
+// liveAuthTimeout 是等頁面回答寫入授權的時間(測試會調短)。
+var liveAuthTimeout = 60 * time.Second
+
+// authRequestPayload 是 auth_request 事件的內容;connID 對每條連線不同(頁面回答時帶回來,授權就只算在那條連線上)。
+func authRequestPayload(req *liveAuthReq, d *liveDoc, sub *liveSub, summary string) map[string]any {
+	return map[string]any{"requestId": req.id, "project": d.id, "projectName": d.name, "summary": summary, "connId": sub.id}
+}
+
+// authorize 檢查 AI 對專案 pid 的寫入有沒有授權(契約見 docs):頁面正顯示該專案、或該專案已授權給某條存活的連線就放行;
+// 沒有任何連線 409 page_not_open;否則對所有連線推 auth_request 並阻塞等到頁面回答(最多 liveAuthTimeout),拒絕或逾時 403 not_authorized。
+// 不持有任何鎖地等待;同一專案同時的多個請求共用同一個提示。
+func (l *liveScripts) authorize(ctx context.Context, userID, pid, summary string) error {
+	unlock := l.lockUser(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		unlock()
+		return err
 	}
-	writeError(w, http.StatusConflict, "page_not_open", fmt.Sprintf("%s 現在沒有切在即時腳本頁:用這個帳號登入網站、打開並切到影片編輯器的 /member/editor 再試", user.Email))
-	return false
+	u := l.userOf(userID)
+	if len(d.subs) > 0 {
+		unlock()
+		return nil
+	}
+	if _, ok := u.authed[pid]; ok {
+		unlock()
+		return nil
+	}
+	if len(u.conns) == 0 {
+		unlock()
+		return liveFail(http.StatusConflict, "page_not_open", "沒有頁面開著影片編輯器:請使用者用這個帳號打開 /member/editor,AI 才能修改專案")
+	}
+	req := u.pending[pid]
+	if req == nil {
+		req = &liveAuthReq{id: newLiveID(), project: pid, done: make(chan struct{})}
+		u.pending[pid] = req
+		for sub := range u.conns {
+			sub.pushNote(liveNote{Event: "auth_request", Data: authRequestPayload(req, d, sub, summary)})
+		}
+	}
+	unlock()
+	timer := time.NewTimer(liveAuthTimeout)
+	defer timer.Stop()
+	select {
+	case <-req.done:
+	case <-timer.C:
+		l.finishAuth(userID, req, false, "")
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	<-req.done
+	if req.allowed {
+		return nil
+	}
+	if req.reason == "page_not_open" {
+		return liveFail(http.StatusConflict, "page_not_open", "編輯器頁面已關閉,沒有人可以授權")
+	}
+	if req.reason == "project_deleted" {
+		return docNotFound(pid)
+	}
+	return liveFail(http.StatusForbidden, "not_authorized", "使用者在編輯器拒絕了這次修改,或 %d 秒內沒有回應", int(liveAuthTimeout.Seconds()))
+}
+
+// finishAuth 結束一個授權請求(只結束一次):放行或拒絕,喚醒所有等它的請求。
+func (l *liveScripts) finishAuth(userID string, req *liveAuthReq, allow bool, reason string) {
+	defer l.lockUser(userID)()
+	u := l.userOf(userID)
+	if u.pending[req.project] != req {
+		return // 已經被回答、逾時或清掉了
+	}
+	delete(u.pending, req.project)
+	req.allowed = allow
+	req.reason = reason
+	close(req.done)
+	u.resolvedLocked(req)
+}
+
+// answerAuth 收下頁面對授權請求的回答。允許時把專案授權給 connID 那條連線(connID 空白或找不到就授權給目前所有連線)。
+func (l *liveScripts) answerAuth(userID, requestID, connID string, allow bool) error {
+	defer l.lockUser(userID)()
+	u := l.userOf(userID)
+	var req *liveAuthReq
+	for _, r := range u.pending {
+		if r.id == requestID {
+			req = r
+		}
+	}
+	if req == nil {
+		return liveFail(http.StatusNotFound, "request_not_found", "找不到這個授權請求(已經回答過、逾時,或頁面已關閉)")
+	}
+	if allow {
+		u.authed[req.project] = struct{}{} // 授權記在使用者層級(connID 只用來辨識是哪個頁面回答的,不再限定那條連線)
+	}
+	delete(u.pending, req.project)
+	req.allowed = allow
+	close(req.done)
+	u.resolvedLocked(req) // 其他開著的頁面也收回提示
+	return nil
+}
+
+// grantAll 把專案授權給這位使用者(建立專案者自動授權);沒有連線就沒有東西可授權。呼叫時要持有這位使用者的鎖。
+func (l *liveScripts) grantAll(userID, pid string) {
+	u := l.userOf(userID)
+	if len(u.conns) > 0 {
+		u.authed[pid] = struct{}{}
+	}
+}
+
+// liveGate 是 handler 的共用檢查:從 ?project= 取專案 id(沒帶 400 project_required),
+// write 為 true 時再做寫入授權(見 authorize),display 為 true 時要求頁面正顯示該專案(timeline、截圖)。失敗已寫回應,回傳 false。
+func (s *Server) liveGate(w http.ResponseWriter, r *http.Request, user store.User, write, display bool) (string, bool) {
+	pid := strings.TrimSpace(r.URL.Query().Get("project"))
+	var err error
+	switch {
+	case pid == "":
+		_, err = s.live.docOf2(user.ID, pid)
+	case display:
+		err = s.live.requireDisplayed(user.ID, pid)
+	case write:
+		err = s.liveAuthorize(r, user.ID, pid)
+	default:
+		_, err = s.live.docOf2(user.ID, pid)
+	}
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return "", false
+	}
+	return pid, true
+}
+
+// liveAuthorize 只對 AI(沒帶網站登入 cookie:CLI 權杖或 MCP 的 bearer 請求)做寫入授權;
+// 用瀏覽器 cookie 登入的請求視為使用者本人,不檢查授權、也不要求頁面開著(只確認專案存在)。
+func (s *Server) liveAuthorize(r *http.Request, userID, pid string) error {
+	if _, err := r.Cookie(sessionCookie); err == nil {
+		_, err := s.live.docOf2(userID, pid)
+		return err
+	}
+	return s.live.authorize(r.Context(), userID, pid, liveSummary(r))
+}
+
+// projectOf 回請求 ?project= 帶的專案 id(已經過 liveGate 檢查有帶)。
+func projectOf(r *http.Request) string {
+	return strings.TrimSpace(r.URL.Query().Get("project"))
+}
+
+// liveScript 回專案目前的腳本(找不到專案回 nil;之後的寫入會回正式的錯誤)。
+func (s *Server) liveScript(userID, pid string) map[string]any {
+	snap, err := s.live.get(userID, pid)
+	if err != nil {
+		return nil
+	}
+	return snap.Script
+}
+
+// liveSummary 是給使用者看的寫入說明(授權提示用)。
+func liveSummary(r *http.Request) string {
+	return r.Method + " " + r.URL.Path
+}
+
+// docOf2 是 docOf 的加鎖版,只檢查專案 id 有帶且存在。
+func (l *liveScripts) docOf2(userID, pid string) (*liveDoc, error) {
+	defer l.lockUser(userID)()
+	return l.docOf(userID, pid)
 }
 
 // setReport 收下頁面的載入結果;時間表另存(不放進 report),超量被截斷時回傳 truncated=true。
-func (l *liveScripts) setReport(userID string, b liveReportBody) (truncated bool, err error) {
+func (l *liveScripts) setReport(userID, pid string, b liveReportBody) (truncated bool, err error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return false, err
+	}
 	if b.Version != d.version {
 		return false, fmt.Errorf("回報的是第 %d 版,目前是第 %d 版", b.Version, d.version)
 	}
@@ -712,6 +1028,21 @@ func liveStatus(err error) int {
 		return e.status
 	}
 	return http.StatusInternalServerError
+}
+
+// liveMemberActors 是一般會員(非管理員)目前能用的演員;其他演員(含會執行 html 的)只有管理員能用。
+var liveMemberActors = map[string]bool{"svg": true}
+
+// checkMemberCast 檢查非管理員寫入的腳本只用開放的演員。
+func checkMemberCast(s map[string]any) error {
+	cast, _ := s["cast"].(map[string]any)
+	for id, c := range cast {
+		e, _ := c.(map[string]any)
+		if a, _ := e["actor"].(string); !liveMemberActors[a] {
+			return liveFail(http.StatusForbidden, "actor_admin_only", "cast.%s 的演員 %q 目前只有管理員能用;一般會員目前只開放 svg 演員(把畫面畫成 svg)", id, a)
+		}
+	}
+	return nil
 }
 
 // checkLiveScript 只檢查結構(cast 是物件、至少一位演員、steps 是物件的陣列);演員認不認得動作由頁面載入時檢查並回報。
@@ -822,14 +1153,21 @@ func stepIndex(r *http.Request, steps []any) (int, error) {
 }
 
 func (s *Server) handleLiveGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.live.get(user.ID))
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
 }
 
 func (s *Server) handleLivePut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -843,13 +1181,14 @@ func (s *Server) handleLivePut(w http.ResponseWriter, r *http.Request, user stor
 		writeLive(w, liveSnapshot{}, badLive("要寫 script(整份腳本)"))
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(map[string]any) (map[string]any, error) { return body.Script, nil })
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(map[string]any) (map[string]any, error) { return body.Script, nil })
 	writeLive(w, snap, err)
 }
 
 // handleLiveCapture:MCP 要一張目前舞台的截圖(POST /api/live-script/capture {"at": 毫秒?})。
 func (s *Server) handleLiveCapture(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, true)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -864,7 +1203,7 @@ func (s *Server) handleLiveCapture(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("scope 只能是 svg、stage 或 actor:<代號>(代號為英數、底線、連字號,最長 40 字)"))
 		return
 	}
-	res, err := s.live.capture(user.ID, body.At, strings.TrimSpace(body.Scope))
+	res, err := s.live.capture(user.ID, pid, body.At, strings.TrimSpace(body.Scope))
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
@@ -896,7 +1235,8 @@ func (s *Server) handleLiveCaptureDeliver(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleLiveAssetPut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body liveAsset
@@ -904,20 +1244,22 @@ func (s *Server) handleLiveAssetPut(w http.ResponseWriter, r *http.Request, user
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	snap, err := s.live.setAsset(user.ID, r.PathValue("name"), &body)
+	snap, err := s.live.setAsset(user.ID, pid, r.PathValue("name"), &body)
 	writeLive(w, snap, err)
 }
 
 func (s *Server) handleLiveAssetDelete(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
-	snap, err := s.live.setAsset(user.ID, r.PathValue("name"), nil)
+	snap, err := s.live.setAsset(user.ID, pid, r.PathValue("name"), nil)
 	writeLive(w, snap, err)
 }
 
 func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -932,7 +1274,7 @@ func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("要寫 step(一步的內容)"))
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		at := len(steps)
 		if body.At != nil {
@@ -949,7 +1291,8 @@ func (s *Server) handleLiveStepAdd(w http.ResponseWriter, r *http.Request, user 
 }
 
 func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -963,7 +1306,7 @@ func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, us
 		writeLive(w, liveSnapshot{}, badLive("要寫 set(要改的欄位;值寫 null 代表刪掉)"))
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {
@@ -986,10 +1329,11 @@ func (s *Server) handleLiveStepUpdate(w http.ResponseWriter, r *http.Request, us
 }
 
 func (s *Server) handleLiveStepDelete(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {
@@ -1002,13 +1346,22 @@ func (s *Server) handleLiveStepDelete(w http.ResponseWriter, r *http.Request, us
 }
 
 func (s *Server) handleLiveReport(w http.ResponseWriter, r *http.Request, user store.User) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
+		return
+	}
 	var body liveReportBody
 	if err := readLiveBodyMax(w, r, &body, liveReportMaxBytes); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	truncated, err := s.live.setReport(user.ID, body)
+	truncated, err := s.live.setReport(user.ID, pid, body)
 	if err != nil {
+		var le errLiveScript
+		if errors.As(err, &le) {
+			writeLive(w, liveSnapshot{}, err)
+			return
+		}
 		writeError(w, http.StatusConflict, "stale_version", err.Error())
 		return
 	}
@@ -1021,7 +1374,8 @@ func (s *Server) handleLiveReport(w http.ResponseWriter, r *http.Request, user s
 
 // handleLiveControl:MCP 請頁面控制播放(POST /api/live-script/control {"op","at"?,"step"?})。
 func (s *Server) handleLiveControl(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, true)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -1034,7 +1388,7 @@ func (s *Server) handleLiveControl(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	if err := s.live.controlIds(user.ID, body.Op, body.At, body.Step, body.Ids); err != nil {
+	if err := s.live.controlIds(user.ID, pid, body.Op, body.At, body.Step, body.Ids); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
@@ -1059,12 +1413,15 @@ type liveTimelineResp struct {
 	Truncated bool `json:"truncated,omitempty"`
 }
 
-func (l *liveScripts) timeline(userID string) liveTimelineResp {
+func (l *liveScripts) timeline(userID, pid string) (liveTimelineResp, error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return liveTimelineResp{}, err
+	}
 	res := liveTimelineResp{Version: d.version, ReportVersion: -1, Stale: true}
 	if d.report == nil {
-		return res
+		return res, nil
 	}
 	res.ReportVersion = d.report.Version
 	res.Error = d.report.Error
@@ -1078,19 +1435,26 @@ func (l *liveScripts) timeline(userID string) liveTimelineResp {
 		res.Timeline = d.timeline
 		res.Truncated = d.timelineTruncated
 	}
-	return res
+	return res, nil
 }
 
 func (s *Server) handleLiveTimeline(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, true)
+	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.live.timeline(user.ID))
+	res, err := s.live.timeline(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // handleLiveStepMove:把第 n 步移到第 to 步的位置(POST /api/live-script/steps/{n}/move {"to": m})。
 func (s *Server) handleLiveStepMove(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -1100,7 +1464,7 @@ func (s *Server) handleLiveStepMove(w http.ResponseWriter, r *http.Request, user
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		from, err := strconv.Atoi(r.PathValue("n"))
 		if err != nil {
@@ -1118,10 +1482,11 @@ func (s *Server) handleLiveStepMove(w http.ResponseWriter, r *http.Request, user
 
 // handleLiveStepDuplicate:複製第 n 步,放在它後面(POST /api/live-script/steps/{n}/duplicate)。
 func (s *Server) handleLiveStepDuplicate(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		i, err := stepIndex(r, steps)
 		if err != nil {
@@ -1174,7 +1539,11 @@ func (s *Server) handleLiveEvents(w http.ResponseWriter, r *http.Request, user s
 		writeError(w, http.StatusInternalServerError, "internal", "不支援即時推播")
 		return
 	}
-	sub, first, cancel := s.live.subscribe(user.ID)
+	sub, first, list, cancel, err := s.live.subscribe(user.ID, projectOf(r))
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -1191,7 +1560,22 @@ func (s *Server) handleLiveEvents(w http.ResponseWriter, r *http.Request, user s
 		flusher.Flush()
 		return true
 	}
-	if !send(first) {
+	sendNote := func(n liveNote) bool {
+		b, err := json.Marshal(n.Data)
+		if err != nil {
+			return false
+		}
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", n.Event, b); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
+	}
+	if list != nil { // 選擇專案畫面:沒有專案內容,先送專案清單
+		if !sendNote(liveNote{Event: "docs", Data: *list}) {
+			return
+		}
+	} else if !send(first) {
 		return
 	}
 	tick := time.NewTicker(liveHeartbeat)
@@ -1200,6 +1584,10 @@ func (s *Server) handleLiveEvents(w http.ResponseWriter, r *http.Request, user s
 		select {
 		case <-r.Context().Done():
 			return
+		case n := <-sub.notes:
+			if !sendNote(n) {
+				return
+			}
 		case snap := <-sub.scripts:
 			if !send(snap) {
 				return
@@ -1222,6 +1610,29 @@ func (s *Server) handleLiveEvents(w http.ResponseWriter, r *http.Request, user s
 			flusher.Flush()
 		}
 	}
+}
+
+// handleLiveAuth:頁面回答寫入授權請求(POST /api/live-script/auth {"requestId","allow":true|false,"connId"?});不需要 project。
+// connId 是 auth_request 事件帶給這條連線的代號,帶了就只授權給這條連線;沒帶就授權給目前所有連線。
+func (s *Server) handleLiveAuth(w http.ResponseWriter, r *http.Request, user store.User) {
+	var body struct {
+		RequestID string `json:"requestId"`
+		Allow     bool   `json:"allow"`
+		ConnID    string `json:"connId"`
+	}
+	if err := readLiveBody(w, r, &body); err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	if body.RequestID == "" {
+		writeLive(w, liveSnapshot{}, badLive("要寫 requestId"))
+		return
+	}
+	if err := s.live.answerAuth(user.ID, body.RequestID, body.ConnID, body.Allow); err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // serveSSE 先送 first,之後 ch 每來一筆送一筆(event 是事件名),直到瀏覽器斷線。

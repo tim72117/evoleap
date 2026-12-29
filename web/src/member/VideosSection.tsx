@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useT } from '../i18n/I18nProvider'
 import type { DocItem } from './editor/contract'
-import { createProject, deleteProject, listProjects, openProject, renameProject, type ProjectList } from './editor/liveDoc'
+import { createProject, deleteProject, listProjects, renameProject, type ProjectList } from './editor/liveDoc'
 import { MEMBER_PATH } from './paths'
 import { VideoPlayerDialog } from './VideoPlayerDialog'
 import styles from './member.module.css'
@@ -40,9 +40,8 @@ export function VideosSection() {
     void run(listProjects)
   }, [run])
 
-  const open = async (id: string) => {
-    if (await run(() => openProject(id))) navigate(`${MEMBER_PATH}/editor`)
-  }
+  // 沒有「目前專案」:用網址帶要顯示的專案給編輯器(只是預選,不存起來)
+  const open = (id: string) => navigate(`${MEMBER_PATH}/editor?project=${encodeURIComponent(id)}`)
   const create = async (e: FormEvent) => {
     e.preventDefault()
     if (await run(() => createProject(newName.trim() || undefined, true))) setNewName('')
@@ -76,7 +75,7 @@ export function VideosSection() {
       ) : (
         <ul className={own.grid}>
           {items.map((i) => (
-            <li key={i.id} className={`${own.card} ${i.id === list.current ? own.cardCurrent : ''}`}>
+            <li key={i.id} className={own.card}>
               {renaming?.id === i.id ? (
                 <form className={own.bar} onSubmit={rename}>
                   <input className={own.input} value={renaming.name} maxLength={NAME_MAX} autoFocus aria-label={m.rename} onChange={(e) => setRenaming({ id: i.id, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(null) }} />
@@ -84,7 +83,6 @@ export function VideosSection() {
                 </form>
               ) : (
                 <strong className={own.name}>
-                  {i.id === list.current ? <span className={own.badge}>{m.current}</span> : null}
                   {i.name}
                 </strong>
               )}
@@ -93,7 +91,7 @@ export function VideosSection() {
                 {i.updatedAt ? <><br />{new Date(i.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</> : null}
               </span>
               <span className={own.actions}>
-                <button type="button" className={`${own.action} ${own.actionMain}`} disabled={busy} onClick={() => void open(i.id)}>{m.open}</button>
+                <button type="button" className={`${own.action} ${own.actionMain}`} disabled={busy} onClick={() => open(i.id)}>{m.open}</button>
                 <button type="button" className={own.action} disabled={!i.steps} onClick={() => setPlaying(i)}>{m.play}</button>
                 <span className={own.spacer} />
                 <button type="button" className={`${own.action} ${own.actionQuiet}`} disabled={busy} onClick={() => setRenaming({ id: i.id, name: i.name })}>{m.rename}</button>

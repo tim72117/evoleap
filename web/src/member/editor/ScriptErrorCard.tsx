@@ -16,13 +16,13 @@ export function gotoErrorStep(step: number | undefined): void {
 /** 可直接貼給 Claude 的描述 */
 export function errorForAi(e: ParsedScriptError): string {
   const lines = [`影片編輯器的腳本載入失敗:${errorTitle(e)}`]
-  if (e.step) lines.push(`步驟編號:第 ${e.step} 步(update_live_step 的 index 是 ${e.step - 1},0 起算)`)
+  if (e.step) lines.push(`步驟編號:第 ${e.step} 步(live_update_step 的 index 是 ${e.step - 1},0 起算)`)
   if (e.actor) lines.push(`演員:${e.actor}${e.action ? `,動作:${e.action}` : ''}`)
   lines.push(`錯誤:${e.message}`)
   if (e.hint) lines.push(`建議:${e.hint}`)
   if (e.snippet) lines.push(`該步 JSON(可能被截斷):${e.snippet}`)
   lines.push(`原始訊息:${e.raw}`)
-  lines.push('請用 update_live_step / move_live_step 只修出錯的那一步(或調整順序),不要自己改整份腳本。')
+  lines.push('請用 live_update_step / live_move_step 只修出錯的那一步(或調整順序),不要自己改整份腳本。')
   return lines.join('\n')
 }
 

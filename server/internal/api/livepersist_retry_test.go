@@ -59,30 +59,24 @@ func (f *retryLiveStore) SetLiveCurrent(ctx context.Context, userID, id string) 
 	return nil
 }
 
-// 刪除專案、切換目前專案寫入失敗時會重試,但有次數上限。
+// 刪除專案寫入失敗時會重試,但有次數上限。
 func TestLiveFlushRetriesDeleteAndCurrent(t *testing.T) {
 	st := newRetryStore(0)
 	l := newLiveScripts()
 	l.persist = st
-	list, err := l.createDoc("A", "第二支", false)
+	list, err := l.createDoc("A", "第二支", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := list.Current
+	second := list.ID
 	l.flush(true) // 先把建立的寫完(前 2 次失敗的額度由各類別各自計)
 	l.flush(true)
 	l.flush(true)
-	first := ""
-	for _, d := range l.listDocs("A").Items {
-		if d.ID != second {
-			first = d.ID
-		}
-	}
 	if _, err := l.deleteDoc("A", second); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
-	st.failDel, st.failCur = st.delCalls+1, st.curCalls+1 // 各失敗一次(背景計時器若搶先跑也只會吃掉這一次)
+	st.failDel = st.delCalls + 1 // 各失敗一次(背景計時器若搶先跑也只會吃掉這一次)
 	st.mu.Unlock()
 	for i := 0; i < 3; i++ {
 		l.flush(false)
@@ -92,16 +86,13 @@ func TestLiveFlushRetriesDeleteAndCurrent(t *testing.T) {
 	if !st.deleted[second] {
 		t.Errorf("刪除失敗一次後沒有重試成功: calls=%d", st.delCalls)
 	}
-	if st.current["A"] != first {
-		t.Errorf("目前專案沒有寫成 %s: %v", first, st.current)
-	}
 }
 
 func TestLiveFlushRetryHasLimit(t *testing.T) {
 	st := newRetryStore(1000)
 	l := newLiveScripts()
 	l.persist = st
-	if _, err := l.createDoc("A", "x", false); err != nil {
+	if _, err := l.createDoc("A", "x", false, ""); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 10; i++ {
@@ -118,7 +109,7 @@ func TestFlushLiveRetriesOnShutdown(t *testing.T) {
 	st := newRetryStore(1)
 	l := newLiveScripts()
 	l.persist = st
-	if _, err := l.createDoc("A", "x", false); err != nil {
+	if _, err := l.createDoc("A", "x", false, ""); err != nil {
 		t.Fatal(err)
 	}
 	s := &Server{live: l}
@@ -137,7 +128,7 @@ func TestLiveCorruptProjectNotOverwritten(t *testing.T) {
 	st.loadItems = []store.LiveProject{{ID: "bad1", UserID: "A", Name: "壞的", Script: `{not json`, Settings: `{}`}}
 	l := newLiveScripts()
 	l.persist = st
-	if _, err := l.update("A", func(s map[string]any) (map[string]any, error) {
+	if _, err := l.update("A", "bad1", func(s map[string]any) (map[string]any, error) {
 		s["title"] = "改了"
 		return s, nil
 	}); err != nil {

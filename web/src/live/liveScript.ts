@@ -1,5 +1,5 @@
 // 即時腳本(研發基地 /base/live-script):後端的臨時腳本由 MCP(evoleap mcp)修改,這一頁用 SSE 訂閱,
-// 每次收到新版本就重新載入舞台,並把載入結果回報給後端(AI 用 wait_live_report 看)。API 見 server/internal/api/livescript.go。
+// 每次收到新版本就重新載入舞台,並把載入結果回報給後端(AI 用 live_wait_report 看)。API 見 server/internal/api/livescript.go。
 import type { StageScript } from './stage'
 
 /** 後端推來的一版 */
@@ -23,6 +23,21 @@ export type LiveSnapshot = {
 }
 
 export const LIVE_EVENTS = '/api/live-script/events'
+
+// 沒有「目前專案」:凡打 /api/live-script/*、/api/live-project 的請求都要帶 ?project=<頁面現在顯示的專案 id>。
+// 頁面(編輯器、即時腳本頁)選好專案時呼叫 setLiveProject;空字串 = 沒顯示任何專案。
+let liveProject = ''
+export function setLiveProject(id: string): void {
+  liveProject = id
+}
+export const getLiveProject = (): string => liveProject
+/** 幫路徑加上 ?project=;project 省略時用頁面顯示的專案(沒有就原樣回傳) */
+export function liveApi(path: string, project: string = liveProject): string {
+  if (!project) return path
+  return `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(project)}`
+}
+/** SSE 網址:不帶 project = 頁面在「選擇專案」畫面(只收專案清單與授權請求) */
+export const liveEventsUrl = (project: string): string => (project ? liveApi(LIVE_EVENTS, project) : LIVE_EVENTS)
 
 /** 解析推播的 data;格式不對回傳 null */
 export function parseSnapshot(data: string): LiveSnapshot | null {
@@ -48,7 +63,7 @@ export type ReportedTimeline = {
 /** 回報載入結果;回報失敗(例如已經有更新的版本)不影響播放 */
 export async function reportLoad(version: number, result: { duration: number; timeline?: ReportedTimeline } | { error: string }): Promise<void> {
   try {
-    await fetch('/api/live-script/report', {
+    await fetch(liveApi('/api/live-script/report'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },

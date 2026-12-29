@@ -2,8 +2,9 @@
 // 資料來源是後端的即時腳本(和 MCP 共用同一份):編輯 = 改完整份腳本 PUT 回去,後端再推新版本回來,所有人(含 MCP)看到同一份。
 import { useSyncExternalStore } from 'react'
 import type { StageScript } from '../../live/stage'
-import type { DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, PlayerHandle, Selection, Step, TimelineData, UiState } from './contract'
-import { commitScript, createProject, deleteProject, listProjects, openProject, patchProject, renameProject, type ProjectList } from './liveDoc'
+import type { DocItem, DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, PlayerHandle, Selection, Step, TimelineData, UiState } from './contract'
+import { setLiveProject } from '../../live/liveScript'
+import { answerAuth, commitScript, createProject, deleteProject, listProjects, patchProject, renameProject, type AuthRequest, type ProjectList } from './liveDoc'
 import { defineSig, diffAll } from './changeLog'
 import { diffScenes, sceneKey } from './sceneDiff'
 import { diffCast } from './castDiff'
@@ -31,6 +32,7 @@ const INITIAL: EditorState = {
   docItems: null,
   projectsError: null,
   projectsBusy: false,
+  authRequests: [],
   version: 0,
   script: null,
   assets: {},
@@ -162,38 +164,54 @@ export class EditorStore {
     this.set(patch)
   }
 
-  // ----- 多專案(一個專案 = 一支影片,各自有腳本、素材、影片設定;全放後端記憶體)-----
-  /** 建立後要自動開風格選擇視窗的專案 id(換專案的重置會關掉視窗,所以等切過去再開) */
+  // ----- 多專案(一個專案 = 一支影片,各自有腳本、素材、影片設定;沒有「目前專案」)-----
+  // 編輯器開啟時 docId = '':顯示「選擇專案」畫面,SSE 不帶 project。選了專案才顯示,換專案 = 重連(liveDoc.connectLiveDoc 看 docId)。
+  // 選擇不存 localStorage。
+  /** 建立後要自動開風格選擇視窗的專案 id */
   private openPickerFor: string | null = null
 
-  /** 收到 snapshot 的專案資訊。docId 變了(且原本已有)= 換專案:整個重置、回傳 true,呼叫端接著當第一次載入收專案檔與腳本。
-   *  第一次收到 docId 只是初始載入;同 docId 只更新名稱與清單。 */
-  receiveDoc(docId: string, docName: string, docs?: DocRef[]): boolean {
-    const cur = this.state
-    if (cur.docId && cur.docId !== docId) {
-      const byMcp = !cur.projectsBusy && !this.fromSelfProject()
-      this.switchReset({ docId, docName, docs: docs ?? cur.docs })
-      if (byMcp) this.markMcp(['switcher'])
-      if (this.openPickerFor === docId) {
-        this.openPickerFor = null
-        this.openStylePicker()
-      }
-      return true
+  /** 頁面改顯示某個專案('' = 回到選擇專案畫面):整個重置,再由 SSE 用新的 ?project= 重連載入 */
+  showProject(id: string): void {
+    if (id === this.state.docId) return
+    const name = this.state.docs.find((d) => d.id === id)?.name ?? ''
+    setLiveProject(id)
+    this.switchReset({ docId: id, docName: name, docs: this.state.docs })
+    if (id && this.openPickerFor === id) {
+      this.openPickerFor = null
+      this.openStylePicker()
     }
-    const patch: Partial<EditorState> = {}
-    if (cur.docId !== docId) patch.docId = docId
-    if (cur.docName !== docName) {
-      patch.docName = docName
-      if (cur.docName && !cur.projectsBusy && !this.fromSelfProject()) {
-        const m = this.glowPatch(['switcher'])
-        if (m) patch.mcpActivity = m
-      }
-    }
-    if (docs && JSON.stringify(docs) !== JSON.stringify(cur.docs)) patch.docs = docs
-    this.set(patch)
-    return false
   }
-  /** 換專案的重置:等同 reset(),但保留連線、專案清單與介面偏好(分頁、方向、縮放);風格選擇視窗關閉 */
+  /** 收到顯示中專案的名稱;名稱被別處(MCP)改了就亮呼吸燈。其他專案的資訊忽略(清單走 receiveDocs)。 */
+  receiveDoc(docId: string, docName: string): void {
+    const cur = this.state
+    if (docId !== cur.docId || cur.docName === docName) return
+    const patch: Partial<EditorState> = { docName }
+    if (cur.docName && !cur.projectsBusy && !this.fromSelfProject()) {
+      const m = this.glowPatch(['switcher'])
+      if (m) patch.mcpActivity = m
+    }
+    this.set(patch)
+  }
+  /** 專案清單更新(SSE docs 事件或 script 快照附帶)。帶摘要欄位(步驟數等)的順便更新 docItems;顯示中的專案被刪了就回到選擇畫面。 */
+  receiveDocs(list: DocRef[]): void {
+    const cur = this.state
+    const docs = list.map((d) => ({ id: d.id, name: d.name }))
+    const patch: Partial<EditorState> = {}
+    if (JSON.stringify(docs) !== JSON.stringify(cur.docs)) patch.docs = docs
+    if (list.some((d) => 'steps' in d || 'updatedAt' in d || 'styleName' in d)) patch.docItems = list as DocItem[]
+    if (cur.docId) {
+      const mine = docs.find((d) => d.id === cur.docId)
+      if (!mine) {
+        this.set(patch)
+        return this.showProject('')
+      }
+      this.set(patch)
+      if (mine.name !== cur.docName) this.receiveDoc(cur.docId, mine.name)
+      return
+    }
+    this.set(patch)
+  }
+  /** 換顯示的專案(或回選擇畫面)的重置:等同 reset(),但保留連線、專案清單、授權請求與介面偏好(分頁、方向、縮放);風格選擇視窗關閉 */
   private switchReset(doc: { docId: string; docName: string; docs: DocRef[] }): void {
     const old = this.state
     // 播放位置回到開頭(載入器用目前位置續播,新專案不該接著舊專案的進度)
@@ -210,6 +228,7 @@ export class EditorStore {
       docItems: old.docItems,
       projectsError: null,
       projectsBusy: old.projectsBusy,
+      authRequests: old.authRequests,
       aspect: old.aspect,
       pxPerSec: old.pxPerSec,
       ui: { ...old.ui, stylePicker: { open: false } },
@@ -231,7 +250,7 @@ export class EditorStore {
     const items = Array.isArray(r.items) ? r.items : []
     this.set({ docItems: items, docs: items.map((d) => ({ id: d.id, name: d.name })), projectsError: null })
   }
-  /** 單一旗標:操作送出中再點會被忽略(回傳 false);成功後狀態靠 SSE(docId 變)驅動 */
+  /** 單一旗標:操作送出中再點會被忽略(回傳 null) */
   private async projOp(fn: () => Promise<ProjectList>): Promise<ProjectList | null> {
     if (this.state.projectsBusy) return null
     this.set({ projectsBusy: true, projectsError: null })
@@ -255,26 +274,53 @@ export class EditorStore {
       this.set({ projectsError: e instanceof Error ? e.message : String(e) })
     }
   }
-  /** 建立並切換到新專案;inherit = 沿用目前風格。沒沿用時,切過去後自動開風格選擇視窗 */
+  /** 使用者自己按「新增」:建立後顯示新專案(MCP 建立的不會走這裡,只出現在清單)。沒沿用風格時,切過去後自動開風格選擇視窗 */
   async createDoc(name?: string, inherit = true): Promise<boolean> {
     const n = name?.trim() || undefined
-    const r = await this.projOp(() => createProject(n, inherit))
-    if (!r) return false
-    if (!inherit) {
-      if (this.state.docId === r.current) this.openStylePicker()
-      else this.openPickerFor = r.current
-    }
+    const r = await this.projOp(() => createProject(n, inherit, this.state.docId || undefined))
+    if (!r?.id) return false
+    if (!inherit) this.openPickerFor = r.id
+    this.showProject(r.id)
     return true
   }
-  async openDoc(id: string): Promise<boolean> {
-    if (id === this.state.docId) return true
-    return (await this.projOp(() => openProject(id))) !== null
+  /** 顯示某個專案(換專案 = 重連);'' = 回選擇畫面 */
+  openDoc(id: string): void {
+    this.showProject(id)
   }
   async renameDoc(id: string, name: string): Promise<boolean> {
     return (await this.projOp(() => renameProject(id, name.trim()))) !== null
   }
   async deleteDoc(id: string): Promise<boolean> {
-    return (await this.projOp(() => deleteProject(id))) !== null
+    const r = await this.projOp(() => deleteProject(id))
+    if (r && id === this.state.docId) this.showProject('')
+    return r !== null
+  }
+  /** 從草稿載入建立專案後顯示它(回應的 id);回應沒帶 id 就只更新清單 */
+  showCreated(id: string | undefined): void {
+    if (id) this.showProject(id)
+    else void this.loadDocItems()
+  }
+
+  // ----- 授權(AI 要改一個不是畫面上顯示的專案,後端等頁面允許或拒絕,最多 60 秒)-----
+  receiveAuthRequest(r: AuthRequest): void {
+    const cur = this.state.authRequests
+    if (cur.some((x) => x.requestId === r.requestId)) return
+    this.set({ authRequests: [...cur, r] })
+  }
+  /** 後端說這個授權請求已經結束(別的頁面回答、逾時、專案被刪、AI 取消):收回提示 */
+  resolveAuthRequest(requestId: string): void {
+    const cur = this.state.authRequests
+    if (cur.some((x) => x.requestId === requestId)) this.set({ authRequests: cur.filter((x) => x.requestId !== requestId) })
+  }
+  /** 回答第一個待授權請求;授權只在這個頁面期間有效,不另存 */
+  async answerAuthRequest(requestId: string, allow: boolean): Promise<void> {
+    const connId = this.state.authRequests.find((x) => x.requestId === requestId)?.connId
+    this.set({ authRequests: this.state.authRequests.filter((x) => x.requestId !== requestId) })
+    try {
+      await answerAuth(requestId, allow, connId)
+    } catch (e) {
+      this.set({ projectsError: e instanceof Error ? e.message : String(e) })
+    }
   }
 
   // ----- 影片設定檔(後端稱專案檔;製作設定,不屬於腳本;不動復原堆疊與舞台)-----
@@ -305,7 +351,7 @@ export class EditorStore {
     const run = async (): Promise<boolean> => {
       this.projPending++
       try {
-        const r = await patchProject(patch)
+        const r = await patchProject(patch, this.state.docId)
         this.receiveProject(r.project ?? {}, r.version)
         this.set({ projectError: null })
         return true
@@ -338,6 +384,8 @@ export class EditorStore {
 
   /** 重設成初始狀態(離開再進編輯器時用);保留訂閱者與播放器綁定 */
   reset(): void {
+    setLiveProject('')
+    this.openPickerFor = null
     this.state = INITIAL
     this.undoStack = []
     this.redoStack = []
@@ -465,7 +513,7 @@ export class EditorStore {
         this.set({ saveError: null })
         return true
       }
-      await commitScript(draft)
+      await commitScript(draft, this.state.docId)
     } catch (e) {
       this.set({ saveError: e instanceof Error ? e.message : String(e) })
       return false

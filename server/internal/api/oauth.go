@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -47,6 +48,10 @@ const (
 	oauthConsentPath = "/connect/mcp"
 	oauthCSRFTTL     = 10 * time.Minute
 	oauthMaxBody     = 8 << 10
+	// 一次最多註冊幾個 redirect_uri(Gemini 一次送 6 個 Google 中繼網址)
+	maxRedirectURIs = 10
+	// state 最長(Gemini 的 state 是一長串加密內容,超過 1000 字)
+	maxStateLen = 4096
 
 	// 每個來源 IP 每分鐘的次數(不看 AuthRateLimit,本機也限)
 	oauthRegisterLimit = 10
@@ -190,11 +195,13 @@ func (s *Server) handleOAuthRegister(w http.ResponseWriter, r *http.Request, _ s
 		RedirectURIs []string `json:"redirect_uris"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, oauthMaxBody)).Decode(&req); err != nil {
+		log.Printf("oauth register 400 invalid JSON: %v (ua=%q ct=%q len=%d)", err, r.UserAgent(), r.Header.Get("Content-Type"), r.ContentLength)
 		oauthError(w, http.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
 		return
 	}
-	if len(req.RedirectURIs) == 0 || len(req.RedirectURIs) > 5 || slices.ContainsFunc(req.RedirectURIs, func(u string) bool { return !validRedirectURI(u) }) {
-		oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", "1-5 redirect_uris; https, or http on localhost / 127.0.0.1 / [::1]; no fragment")
+	if len(req.RedirectURIs) == 0 || len(req.RedirectURIs) > maxRedirectURIs || slices.ContainsFunc(req.RedirectURIs, func(u string) bool { return !validRedirectURI(u) }) {
+		log.Printf("oauth register 400 invalid redirect_uris: n=%d uris=%q (ua=%q)", len(req.RedirectURIs), req.RedirectURIs, r.UserAgent())
+		oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", "1-10 redirect_uris; https, or http on localhost / 127.0.0.1 / [::1]; no fragment")
 		return
 	}
 	c, err := s.cfg.Store.CreateOAuthClient(r.Context(), cleanClientName(req.ClientName), req.RedirectURIs)
@@ -259,7 +266,7 @@ func (s *Server) checkAuthorize(w http.ResponseWriter, r *http.Request, base str
 		return fail("只支援 authorization code 流程。")
 	case p.CodeChallengeMethod != "S256" || !validPKCE(p.CodeChallenge, 43, 43):
 		return fail("這個工具沒有使用 PKCE(S256),已拒絕。")
-	case len(p.State) > 1000:
+	case len(p.State) > maxStateLen:
 		return fail("state 太長。")
 	case p.Resource != "" && !sameResource(p.Resource, base):
 		return fail("要求授權的資源不是這個網站的練習場。請確認 AI 工具填的網址和目前網站的位址一致。")

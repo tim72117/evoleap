@@ -13,17 +13,18 @@ import (
 )
 
 // 多專案:一個專案 = 一支影片 = 一個 liveDoc(各自有腳本、素材、專案設定檔、風格選擇、報告與時間表)。
-// 每位管理員有一個專案庫(liveLib,工作副本在記憶體、存進資料庫),其中一個是「目前開啟的專案」;liveScripts.userOf(userID).cur 永遠指向它,
-// 所以既有的 /api/live-script、/api/live-project 與 MCP 工具都作用在目前專案。
-// 注意:單數的 /api/live-project 是「目前專案的設定檔」;這裡的複數 /api/live-projects 是專案本身的管理。
+// 每位管理員有一個專案庫(liveLib,工作副本在記憶體、存進資料庫)。後端不記「目前開哪個專案」:
+// 專案內容的請求(/api/live-script/*、/api/live-project)每次都用 ?project=<id> 指定,沒帶 400 project_required、找不到 404 project_not_found;
+// 專案庫可以是空的(也不會自動補預設專案)。頁面現在顯示哪個專案,看它連的 SSE(GET /api/live-script/events?project=<id>,不帶 = 選擇專案畫面)。
+// 注意:單數的 /api/live-project 是某個專案的設定檔;這裡的複數 /api/live-projects 是專案本身的管理。
 //
-//	GET    /api/live-projects              {"current":"<id>","items":[{id,name,steps,version,createdAt,updatedAt,styleName}]}(依建立順序)
-//	POST   /api/live-projects              {"name"?,"inherit"?} 建立並切換成新專案(空白腳本);inherit=true 複製目前專案設定檔的 style、audience、brand
-//	POST   /api/live-projects/{id}/open    切換目前專案
-//	PATCH  /api/live-projects/{id}         {"name"} 改名
-//	DELETE /api/live-projects/{id}         刪除(只剩一個時 400;刪目前專案會切到相鄰的)
+//	GET    /api/live-projects              {"items":[{id,name,steps,version,createdAt,updatedAt,styleName}]}(依建立順序)
+//	POST   /api/live-projects              {"name"?,"inherit"?} 建立空白專案,不切換;回 {"id":"<新 id>","items":[...]}。inherit=true 且 "from":"<來源專案 id>" 時複製它設定檔的 style、audience、brand
+//	PATCH  /api/live-projects/{id}         {"name"} 改名(寫入,要授權)
+//	DELETE /api/live-projects/{id}         刪除(寫入,要授權;最後一個也可以刪)
 //
-// 切換時 SSE 訂閱整批搬到新專案,並推完整 snapshot;建立、改名、刪除也會對目前專案的訂閱者推一則(版本不變)。
+// 建立、改名、刪除會對所有連線推更新:顯示專案的連線收 script 快照(版本不變),選擇專案畫面的連線收 docs 事件。
+// 建立專案的人自動對該專案取得授權(授權給呼叫當下所有存活的連線)。
 
 const (
 	liveDefaultDocName = "未命名影片"
@@ -32,9 +33,8 @@ const (
 
 // liveLib 是一位使用者的專案庫。
 type liveLib struct {
-	order   []string
-	items   map[string]*liveDoc
-	current string
+	order []string
+	items map[string]*liveDoc
 	// l、userID 是所屬的 liveScripts 與使用者(寫回資料庫用);volatile 代表從資料庫讀取失敗,只放記憶體不寫回
 	l        *liveScripts
 	userID   string
@@ -64,11 +64,16 @@ type liveDocItem struct {
 }
 
 type liveDocList struct {
-	Current string        `json:"current"`
-	Items   []liveDocItem `json:"items"`
+	Items []liveDocItem `json:"items"`
 }
 
-// add 在庫裡新增一個專案(不改 current)。
+// liveDocCreated 是建立專案的回應:新專案的 id 與清單。
+type liveDocCreated struct {
+	ID string `json:"id"`
+	liveDocList
+}
+
+// add 在庫裡新增一個專案。
 func (lib *liveLib) add(name string, setTitle bool) *liveDoc {
 	now := time.Now()
 	d := &liveDoc{id: newLiveID(), name: name, createdAt: now, updatedAt: now, lib: lib,
@@ -115,9 +120,8 @@ func (lib *liveLib) uniqueName(base, exclude string) string {
 }
 
 func (l *liveScripts) listLocked(userID string) liveDocList {
-	l.doc(userID)
-	lib := l.userOf(userID).lib
-	out := liveDocList{Current: lib.current, Items: make([]liveDocItem, 0, len(lib.order))}
+	lib := l.libOf(userID)
+	out := liveDocList{Items: make([]liveDocItem, 0, len(lib.order))}
 	for _, id := range lib.order {
 		d := lib.items[id]
 		steps, _ := stepsForm(d.script)["steps"].([]any)
@@ -142,44 +146,63 @@ func checkDocName(name string) (string, error) {
 }
 
 func docNotFound(id string) error {
-	return liveFail(http.StatusNotFound, "not_found", "找不到專案 %s", id)
+	return liveFail(http.StatusNotFound, "project_not_found", "找不到專案 %s(id 不存在或不是你的):先用 live_list_projects 取得 id", id)
 }
 
-// switchLocked 把目前專案換成 target:訂閱整批搬過去,再推完整 snapshot。呼叫時要持有這位使用者的鎖(lockUser)。
-func (l *liveScripts) switchLocked(userID string, target *liveDoc) {
-	old := l.doc(userID)
-	if old != target {
-		for sub := range old.subs {
-			sub.owner = target
-			target.subs[sub] = struct{}{}
+// notifyDocsLocked 通知這位使用者所有連線專案清單變了:顯示專案的連線收新的 script 快照(帶最新的專案清單),
+// 選擇專案畫面(沒顯示專案)的連線收 docs 事件。呼叫時要持有這位使用者的鎖(lockUser)。
+func (l *liveScripts) notifyDocsLocked(userID string) {
+	u := l.userOf(userID)
+	lib := l.libOf(userID)
+	for _, d := range lib.items {
+		if len(d.subs) > 0 {
+			d.pushScript(d.snapshot(true))
 		}
-		old.subs = map[*liveSub]struct{}{}
-		l.userOf(userID).cur = target
-		target.lib.current = target.id
-		l.markCurrent(target.lib, target.id)
 	}
-	target.pushScript(target.snapshot(true))
+	var list *liveDocList
+	for sub := range u.conns {
+		if sub.owner == nil {
+			if list == nil {
+				li := l.listLocked(userID)
+				list = &li
+			}
+			sub.pushNote(liveNote{Event: "docs", Data: *list})
+		}
+	}
 }
 
-func (l *liveScripts) createDoc(userID, name string, inherit bool) (liveDocList, error) {
+// createLocked 建立專案後的共同收尾:自動授權給所有存活的連線、通知、回傳 {id, items}。
+func (l *liveScripts) createdLocked(userID string, d *liveDoc) liveDocCreated {
+	l.grantAll(userID, d.id)
+	l.notifyDocsLocked(userID)
+	return liveDocCreated{ID: d.id, liveDocList: l.listLocked(userID)}
+}
+
+// createDoc 建立專案(不切換任何頁面)。inherit 為 true 時 from 是來源專案 id(複製它設定檔的 style、audience、brand)。
+func (l *liveScripts) createDoc(userID, name string, inherit bool, from string) (liveDocCreated, error) {
 	name, err := checkDocName(name)
 	if err != nil {
-		return liveDocList{}, err
+		return liveDocCreated{}, err
 	}
 	if name == "" {
 		name = liveDefaultDocName
 	}
 	defer l.lockUser(userID)()
-	cur := l.doc(userID)
-	lib := cur.lib
+	var src *liveDoc
+	if inherit && from != "" {
+		if src, err = l.docOf(userID, from); err != nil {
+			return liveDocCreated{}, err
+		}
+	}
+	lib := l.libOf(userID)
 	if len(lib.order) >= liveDocMax {
-		return liveDocList{}, badLive("專案最多 %d 個,先刪掉不用的", liveDocMax)
+		return liveDocCreated{}, badLive("專案最多 %d 個,先刪掉不用的", liveDocMax)
 	}
 	d := lib.add(lib.uniqueName(name, ""), true)
-	if inherit {
+	if src != nil {
 		p := map[string]any{}
 		for _, k := range []string{"style", "audience", "brand"} {
-			if v, ok := cur.project[k]; ok {
+			if v, ok := src.project[k]; ok {
 				p[k] = v
 			}
 		}
@@ -189,20 +212,14 @@ func (l *liveScripts) createDoc(userID, name string, inherit bool) (liveDocList,
 		}
 	}
 	d.markDirty(true)
-	l.switchLocked(userID, d)
-	return l.listLocked(userID), nil
+	return l.createdLocked(userID, d), nil
 }
 
 func (l *liveScripts) findDoc(userID, id string) (*liveDoc, error) {
-	l.doc(userID)
-	d := l.userOf(userID).lib.items[id]
-	if d == nil {
-		return nil, docNotFound(id)
-	}
-	return d, nil
+	return l.docOf(userID, id)
 }
 
-// readDoc 唯讀取得一個專案的腳本與素材(影片管理頁播放用),不改變目前開啟的專案。
+// readDoc 唯讀取得一個專案的腳本與素材(影片管理頁播放用)。
 func (l *liveScripts) readDoc(userID, id string) (liveSnapshot, error) {
 	defer l.lockUser(userID)()
 	d, err := l.findDoc(userID, id)
@@ -210,16 +227,6 @@ func (l *liveScripts) readDoc(userID, id string) (liveSnapshot, error) {
 		return liveSnapshot{}, err
 	}
 	return d.snapshot(true), nil
-}
-
-func (l *liveScripts) openDoc(userID, id string) (liveDocList, error) {
-	defer l.lockUser(userID)()
-	d, err := l.findDoc(userID, id)
-	if err != nil {
-		return liveDocList{}, err
-	}
-	l.switchLocked(userID, d)
-	return l.listLocked(userID), nil
 }
 
 func (l *liveScripts) renameDoc(userID, id, name string) (liveDocList, error) {
@@ -238,8 +245,7 @@ func (l *liveScripts) renameDoc(userID, id, name string) (liveDocList, error) {
 	d.name = d.lib.uniqueName(name, id)
 	d.updatedAt = time.Now()
 	d.markDirty(true)
-	cur := l.userOf(userID).cur
-	cur.pushScript(cur.snapshot(true))
+	l.notifyDocsLocked(userID)
 	return l.listLocked(userID), nil
 }
 
@@ -250,9 +256,6 @@ func (l *liveScripts) deleteDoc(userID, id string) (liveDocList, error) {
 		return liveDocList{}, err
 	}
 	lib := d.lib
-	if len(lib.order) <= 1 {
-		return liveDocList{}, badLive("只剩一個專案,不能刪除")
-	}
 	idx := 0
 	for i, x := range lib.order {
 		if x == id {
@@ -273,16 +276,20 @@ func (l *liveScripts) deleteDoc(userID, id string) (liveDocList, error) {
 		close(d.styleWake)
 		d.styleWake = nil
 	}
-	if l.userOf(userID).cur == d {
-		next := idx
-		if next >= len(lib.order) {
-			next = len(lib.order) - 1
-		}
-		l.switchLocked(userID, lib.items[lib.order[next]])
-	} else {
-		cur := l.userOf(userID).cur
-		cur.pushScript(cur.snapshot(true))
+	// 正顯示這個專案的頁面變成沒有專案(頁面端看到 docs 事件就回選擇專案畫面)
+	for sub := range d.subs {
+		sub.owner = nil
 	}
+	d.subs = map[*liveSub]struct{}{}
+	// 等著授權這個專案的請求直接拒絕
+	u := l.userOf(userID)
+	if req := u.pending[id]; req != nil {
+		delete(u.pending, id)
+		req.reason = "project_deleted"
+		close(req.done)
+		u.resolvedLocked(req)
+	}
+	l.notifyDocsLocked(userID)
 	return l.listLocked(userID), nil
 }
 
@@ -302,13 +309,19 @@ func (s *Server) handleLiveDocsCreate(w http.ResponseWriter, r *http.Request, us
 	var body struct {
 		Name    string `json:"name"`
 		Inherit bool   `json:"inherit"`
+		// From 是 inherit 要複製設定檔的來源專案 id(選填;沒給就不沿用)
+		From string `json:"from"`
 	}
 	if err := readLiveDocsBody(w, r, &body); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	list, err := s.live.createDoc(user.ID, body.Name, body.Inherit)
-	writeLiveDocs(w, list, err)
+	created, err := s.live.createDoc(user.ID, body.Name, body.Inherit, strings.TrimSpace(body.From))
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, created)
 }
 
 func (s *Server) handleLiveDocsGet(w http.ResponseWriter, r *http.Request, user store.User) {
@@ -316,12 +329,11 @@ func (s *Server) handleLiveDocsGet(w http.ResponseWriter, r *http.Request, user 
 	writeLive(w, snap, err)
 }
 
-func (s *Server) handleLiveDocsOpen(w http.ResponseWriter, r *http.Request, user store.User) {
-	list, err := s.live.openDoc(user.ID, r.PathValue("id"))
-	writeLiveDocs(w, list, err)
-}
-
 func (s *Server) handleLiveDocsRename(w http.ResponseWriter, r *http.Request, user store.User) {
+	if err := s.liveAuthorize(r, user.ID, r.PathValue("id")); err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	var body struct {
 		Name string `json:"name"`
 	}
@@ -334,6 +346,10 @@ func (s *Server) handleLiveDocsRename(w http.ResponseWriter, r *http.Request, us
 }
 
 func (s *Server) handleLiveDocsDelete(w http.ResponseWriter, r *http.Request, user store.User) {
+	if err := s.liveAuthorize(r, user.ID, r.PathValue("id")); err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	list, err := s.live.deleteDoc(user.ID, r.PathValue("id"))
 	writeLiveDocs(w, list, err)
 }

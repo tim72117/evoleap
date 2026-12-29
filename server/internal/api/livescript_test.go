@@ -47,7 +47,7 @@ func liveSnap(t *testing.T, rec *httptest.ResponseRecorder) liveSnapshot {
 func openPage(t *testing.T, env adminEnv, who *http.Cookie) func() {
 	t.Helper()
 	srv := httptest.NewServer(env.h)
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events", nil)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events?project="+liveTestProject(env.h, who, nil), nil)
 	req.AddCookie(who)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil || res.StatusCode != http.StatusOK {
@@ -84,21 +84,35 @@ func TestLiveScriptAccess(t *testing.T) {
 		if rec := call(env.h, p.method, p.path, p.body, nil); rec.Code != http.StatusUnauthorized {
 			t.Errorf("訪客 %s %s: %d, want 401", p.method, p.path, rec.Code)
 		}
-		if rec := call(env.h, p.method, p.path, p.body, amy); rec.Code != http.StatusForbidden {
-			t.Errorf("一般會員 %s %s: %d, want 403", p.method, p.path, rec.Code)
+		if strings.HasSuffix(p.path, "/events") {
+			continue // 會員能連 SSE(串流不會結束,不在這裡打)
+		}
+		if rec := call(env.h, p.method, p.path, p.body, amy); rec.Code == http.StatusForbidden || rec.Code == http.StatusUnauthorized {
+			t.Errorf("一般會員 %s %s: %d, 登入會員能用(各用自己的專案庫)", p.method, p.path, rec.Code)
 		}
 	}
-	// 沒切到頁面:管理員自己也不能讀、改
+	// 沒切到頁面:AI(CLI 權杖,bearer)不能改;讀不需要頁面;網站登入(cookie)的人視為使用者本人,不擋
+	token := cliToken(t, env, boss)
+	bearer := map[string]string{"Authorization": "Bearer " + token}
+	if rec := call(env.h, http.MethodGet, "/api/live-script", "", boss); rec.Code != http.StatusOK {
+		t.Errorf("沒開頁面讀取: %d %s", rec.Code, rec.Body)
+	}
 	for _, p := range []struct{ method, path, body string }{
-		{http.MethodGet, "/api/live-script", ""},
 		{http.MethodPut, "/api/live-script", `{"script":{}}`},
 		{http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"x":1}}`},
 		{http.MethodPatch, "/api/live-script/steps/1", `{"set":{"x":1}}`},
 		{http.MethodDelete, "/api/live-script/steps/1", ""},
 	} {
-		if rec := call(env.h, p.method, p.path, p.body, boss); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "page_not_open") {
+		if rec := callHeader(env.h, p.method, p.path, p.body, bearer); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "page_not_open") {
 			t.Errorf("沒開頁面 %s %s: %d %s", p.method, p.path, rec.Code, rec.Body)
 		}
+	}
+	// 沒帶 project:400 project_required;不存在的:404 project_not_found
+	if rec := callRaw(env.h, http.MethodGet, "/api/live-script", "", boss); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "project_required") {
+		t.Errorf("沒帶 project: %d %s", rec.Code, rec.Body)
+	}
+	if rec := callRaw(env.h, http.MethodGet, "/api/live-script?project=nope", "", boss); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "project_not_found") {
+		t.Errorf("不存在的 project: %d %s", rec.Code, rec.Body)
 	}
 	leave := openPage(t, env, boss)
 	if s := liveSnap(t, call(env.h, http.MethodGet, "/api/live-script", "", boss)); s.Version != 0 || len(stepsOf(s)) != 0 {
@@ -106,8 +120,6 @@ func TestLiveScriptAccess(t *testing.T) {
 	}
 
 	// CLI token(evoleap mcp 用的)和網站登入的管理員是同一個人,看到同一份
-	token := cliToken(t, env, boss)
-	bearer := map[string]string{"Authorization": "Bearer " + token}
 	rec := callHeader(env.h, http.MethodPost, "/api/live-script/steps?skip_check=true", `{"step":{"show":"browser"}}`, bearer)
 	if s := liveSnap(t, rec); s.Version != 1 {
 		t.Errorf("CLI 加一步: %+v", s)
@@ -196,7 +208,7 @@ func TestLiveScriptEvents(t *testing.T) {
 	srv := httptest.NewServer(env.h)
 	defer srv.Close()
 
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events", nil)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events?project="+liveTestProject(env.h, boss, nil), nil)
 	req.AddCookie(boss)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -349,23 +361,24 @@ func TestLiveControl(t *testing.T) {
 
 	// 推播:訂閱者收到 control,版本不變;無效指令不推
 	l := newLiveScripts()
-	sub, _, cancel := l.subscribe("u")
+	id := mustDoc(t, l, "u")
+	sub, _, _, cancel, _ := l.subscribe("u", id)
 	defer cancel()
-	if _, err := l.update("u", func(s map[string]any) (map[string]any, error) {
+	if _, err := l.update("u", id, func(s map[string]any) (map[string]any, error) {
 		s["steps"] = []any{map[string]any{"show": "browser"}}
 		return s, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	<-sub.scripts
-	if err := l.control("u", "seek", f(2000), nil); err != nil {
+	if err := l.control("u", id, "seek", f(2000), nil); err != nil {
 		t.Fatal(err)
 	}
 	snap := <-sub.events
 	if snap.Control == nil || snap.Control.Op != "seek" || *snap.Control.At != 2000 || snap.Control.ID == "" || snap.Version != 1 || snap.Capture != nil {
 		t.Errorf("control 推播: %+v", snap)
 	}
-	if err := l.control("u", "select", nil, i(5)); err == nil {
+	if err := l.control("u", id, "select", nil, i(5)); err == nil {
 		t.Error("超出步數要拒絕")
 	}
 	select {
@@ -375,7 +388,7 @@ func TestLiveControl(t *testing.T) {
 		t.Errorf("無效指令不該推播: %+v", s)
 	default:
 	}
-	if l.get("u").Control != nil {
+	if got, _ := l.get("u", id); got.Control != nil {
 		t.Error("control 不能留在文件快照裡")
 	}
 }
@@ -384,8 +397,8 @@ func TestLiveControlAndScopeHTTP(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	boss := env.googleCookie(t, "boss@example.com")
 	amy := registerCookie(t, env.h, "amy@example.com")
-	if rec := call(env.h, http.MethodPost, "/api/live-script/control", `{"op":"play"}`, amy); rec.Code != http.StatusForbidden {
-		t.Errorf("一般會員: %d", rec.Code)
+	if rec := call(env.h, http.MethodPost, "/api/live-script/control", `{"op":"play"}`, amy); rec.Code == http.StatusForbidden {
+		t.Errorf("一般會員能用: %d", rec.Code)
 	}
 	if rec := call(env.h, http.MethodPost, "/api/live-script/control", `{"op":"play"}`, boss); rec.Code != http.StatusConflict {
 		t.Errorf("沒開頁面: %d", rec.Code)
@@ -540,10 +553,11 @@ func TestLiveDuplicateCheckpoint(t *testing.T) {
 // 通道:腳本只留最新一版(不會丟掉最新的);控制/截圖有自己的佇列,滿了回 503,不默默丟掉
 func TestLiveChannels(t *testing.T) {
 	l := newLiveScripts()
-	sub, _, cancel := l.subscribe("u")
+	id := mustDoc(t, l, "u")
+	sub, _, _, cancel, _ := l.subscribe("u", id)
 	defer cancel()
 	for i := 0; i < 3; i++ {
-		if _, err := l.update("u", func(s map[string]any) (map[string]any, error) {
+		if _, err := l.update("u", id, func(s map[string]any) (map[string]any, error) {
 			s["steps"] = append(s["steps"].([]any), map[string]any{"wait": 1})
 			return s, nil
 		}); err != nil {
@@ -560,26 +574,30 @@ func TestLiveChannels(t *testing.T) {
 	}
 	// 控制佇列:排得下的都成功,滿了回 503
 	for i := 0; i < liveEventQueue; i++ {
-		if err := l.control("u", "play", nil, nil); err != nil {
+		if err := l.control("u", id, "play", nil, nil); err != nil {
 			t.Fatalf("第 %d 個控制: %v", i+1, err)
 		}
 	}
-	err := l.control("u", "pause", nil, nil)
+	err := l.control("u", id, "pause", nil, nil)
 	if err == nil || liveStatus(err) != http.StatusServiceUnavailable {
 		t.Fatalf("佇列滿了要回 503: %v", err)
 	}
 	// 截圖也走同一個佇列:滿了立刻 503,不會等到逾時,也不留下等待中的請求
-	if _, err := l.capture("u", nil, ""); err == nil || liveStatus(err) != http.StatusServiceUnavailable {
+	if _, err := l.capture("u", id, nil, ""); err == nil || liveStatus(err) != http.StatusServiceUnavailable {
 		t.Fatalf("截圖佇列滿了要回 503: %v", err)
 	}
-	if n := len(l.doc("u").captures); n != 0 {
+	unlock := l.lockUser("u")
+	d, _ := l.docOf("u", id)
+	n := len(d.captures)
+	unlock()
+	if n != 0 {
 		t.Errorf("失敗的截圖請求要清掉: %d", n)
 	}
 	// 控制不改版本、不帶素材全文;腳本更新仍然照常送到(不受控制佇列影響)
 	if ev := <-sub.events; ev.Control == nil || ev.Version != 3 || ev.Assets != nil {
 		t.Errorf("控制事件: %+v", ev)
 	}
-	if _, err := l.update("u", func(s map[string]any) (map[string]any, error) { return s, nil }); err != nil {
+	if _, err := l.update("u", id, func(s map[string]any) (map[string]any, error) { return s, nil }); err != nil {
 		t.Fatal(err)
 	}
 	if snap := <-sub.scripts; snap.Version != 4 || snap.Assets == nil {
@@ -591,7 +609,7 @@ func TestLiveChannels(t *testing.T) {
 func sseData(t *testing.T, env adminEnv, who *http.Cookie) <-chan string {
 	t.Helper()
 	srv := httptest.NewServer(env.h)
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events", nil)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/live-script/events?project="+liveTestProject(env.h, who, nil), nil)
 	req.AddCookie(who)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil || res.StatusCode != http.StatusOK {
@@ -691,10 +709,10 @@ func TestLiveAssets(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	boss := env.googleCookie(t, "boss@example.com")
 	amy := registerCookie(t, env.h, "amy@example.com")
-	if rec := call(env.h, http.MethodPut, "/api/live-script/assets/my-page", `{"html":"<p>x</p>"}`, amy); rec.Code != http.StatusForbidden {
-		t.Errorf("一般會員: %d", rec.Code)
+	if rec := call(env.h, http.MethodPut, "/api/live-script/assets/my-page", `{"html":"<p>x</p>"}`, amy); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "html_admin_only") {
+		t.Errorf("一般會員不能建立 html 素材: %d %s", rec.Code, rec.Body)
 	}
-	if rec := call(env.h, http.MethodPut, "/api/live-script/assets/my-page", `{"html":"<p>x</p>"}`, boss); rec.Code != http.StatusConflict {
+	if rec := call(env.h, http.MethodPut, "/api/live-script/assets/my-page", `{"html":"<p>x</p>"}`, nil); rec.Code != http.StatusUnauthorized {
 		t.Errorf("沒開頁面: %d", rec.Code)
 	}
 	openPage(t, env, boss)

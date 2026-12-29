@@ -11,7 +11,7 @@ import (
 )
 
 // Instructions 是 initialize 回給 AI 的說明。
-const Instructions = "Git 練習場:git_status、create_file、git_add、git_commit 等工具是「模擬」的 git,只改伺服器記憶體裡的練習場," +
+const Instructions = "Git 練習場:git_status、git_create_file、git_add、git_commit 等工具是「模擬」的 git,只改伺服器記憶體裡的練習場," +
 	"不會動到使用者電腦上的任何檔案或真的 repository。使用者要在練習場操作時用這些工具,不要用終端機的 git 代替。" +
 	"使用者要用同一個帳號登入網站、打開並切在 /practice/git,或課程 /courses/launch/0-3 開頭的 Git 互動區,才能用;" +
 	"工具作用在使用者目前連著的那一個(課程練習場的狀態第一行會寫明);先 git_status 看現況。\n" +
@@ -74,7 +74,7 @@ const DescriptionPrefix = "(Git 練習場,模擬,不碰真的檔案)"
 // BrowserDescriptionPrefix 是瀏覽器練習場工具說明開頭的提醒。
 const BrowserDescriptionPrefix = "(2.5 瀏覽器練習場,模擬,不執行真的 JS、不碰真的檔案)"
 
-// BrowserTools 是瀏覽器練習場(課程 2.5)的工具;重置用 Tools 裡的 reset_playground。
+// BrowserTools 是瀏覽器練習場(課程 2.5)的工具;重置用 Tools 裡的 git_reset_playground。
 func BrowserTools() []Tool {
 	tool := func(name, op, desc string, params ...string) Tool {
 		props := map[string]any{}
@@ -137,18 +137,18 @@ func Tools() []Tool {
 	return []Tool{
 		tool("git_status", "", "看目前的狀態:分支、暫存區、工作區、被忽略的檔案、有哪些檔案。操作前先看。"),
 		tool("git_log", "log", "看目前分支的 commit 紀錄(新的在前)。"),
-		tool("create_file", "create", "在練習場建立一個檔案(只有檔名,沒有內容)。", "path", path),
-		tool("edit_file", "edit", "模擬修改一個已經存在的檔案。", "path", path),
-		tool("delete_file", "delete", "刪掉一個已經 commit 過的檔案。", "path", path),
+		tool("git_create_file", "create", "在練習場建立一個檔案(只有檔名,沒有內容)。", "path", path),
+		tool("git_edit_file", "edit", "模擬修改一個已經存在的檔案。", "path", path),
+		tool("git_delete_file", "delete", "刪掉一個已經 commit 過的檔案。", "path", path),
 		tool("git_add", "add", "git add:把變更放進暫存區。", "path", "檔名;寫 . 代表工作區全部"),
 		tool("git_unstage", "unstage", "git restore --staged:從暫存區拿回工作區。", "path", path),
 		tool("git_restore", "restore", "git restore:丟掉工作區裡這個檔案的修改(新檔不行)。", "path", path),
 		tool("git_commit", "commit", "git commit:把暫存區存成一個 commit。", "message", "commit 訊息(一行)"),
-		tool("gitignore_add", "ignore", "在 .gitignore 加一條規則。", "path", "規則:完整檔名(.env)、資料夾(node_modules/)或 *.副檔名(*.log)"),
-		tool("gitignore_remove", "unignore", "從 .gitignore 移除一條規則;只被它擋住的檔案會回到工作區。", "path", "要移除的規則,和 .gitignore 裡的寫法相同,例如 *.log"),
+		tool("git_ignore_add", "ignore", "在 .gitignore 加一條規則。", "path", "規則:完整檔名(.env)、資料夾(node_modules/)或 *.副檔名(*.log)"),
+		tool("git_ignore_remove", "unignore", "從 .gitignore 移除一條規則;只被它擋住的檔案會回到工作區。", "path", "要移除的規則,和 .gitignore 裡的寫法相同,例如 *.log"),
 		tool("git_branch", "branch", "開新分支並切過去(等於 git switch -c)。", "branch", "新分支名稱,例如 feature/contact"),
 		tool("git_switch", "switch", "切換到已經有的分支(工作區和暫存區要是乾淨的)。", "branch", "分支名稱"),
 		tool("git_merge", "merge", "把指定的分支合併進目前分支。", "branch", "要合併進來的分支名稱"),
-		tool("reset_playground", "reset", "把目前這個練習場重置成它一開始的樣子。目前的練習紀錄會清掉。"),
+		tool("git_reset_playground", "reset", "把目前這個練習場重置成它一開始的樣子。目前的練習紀錄會清掉。"),
 	}
 }

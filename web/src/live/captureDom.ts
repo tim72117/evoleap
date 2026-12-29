@@ -1,4 +1,4 @@
-// 即時腳本截圖(MCP 的 screenshot_live)的 DOM 版:scope = stage(整個舞台)與 actor:<代號>(單一演員)。
+// 即時腳本截圖(MCP 的 live_screenshot)的 DOM 版:scope = stage(整個舞台)與 actor:<代號>(單一演員)。
 // 沒有加函式庫:同步階段把目標元素深複製,把「算好的樣式」逐一寫進複本(複本離開頁面後不再吃 CSS),
 // 非同步階段把圖片、背景圖轉成 data URL,包成 <svg><foreignObject> 交給 <img> 解碼,再畫進 canvas 輸出 PNG。
 // 同步階段要在舞台畫到想截的時間之後、再畫回去之前呼叫(和 captureSvg 的 serializeBoards 一樣)。
@@ -237,7 +237,7 @@ function cloneInto(src: Node, win: Win, parentCs: CSSStyleDeclaration | null, sh
 }
 
 function describeNotVisible(what: string): Error {
-  return new Error(`${what}目前看不到(未登場、已退場或完全透明):請用 seek_live / at_ms 選一個它在場的時間點再截`)
+  return new Error(`${what}目前看不到(未登場、已退場或完全透明):請用 live_seek / at_ms 選一個它在場的時間點再截`)
 }
 
 /** 同步階段:把目標元素複製成可以序列化的一塊(目標 = 整個舞台或單一演員的 .slot) */

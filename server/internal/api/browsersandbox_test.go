@@ -222,7 +222,7 @@ func TestMCPBrowserTools(t *testing.T) {
 	}
 	openGitPage(t, adminEnv{h: e.h}, amy, "?scene="+browserScene)
 	got := e.toolNames(t, access)
-	want := []string{"current_lesson", "browser_console", "browser_elements", "browser_network", "browser_eval", "browser_styles", "browser_fix", "browser_reload", "reset_playground"}
+	want := []string{"practice_current_lesson", "browser_console", "browser_elements", "browser_network", "browser_eval", "browser_styles", "browser_fix", "browser_reload", "git_reset_playground"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("工具清單: %v", got)
 	}
@@ -243,14 +243,14 @@ func TestMCPBrowserTools(t *testing.T) {
 	if text, _ = e.tool(t, access, "browser_reload", `{}`); !strings.Contains(text, "Console 是空的") {
 		t.Errorf("browser_reload: %s", text)
 	}
-	if text, _ = e.tool(t, access, "reset_playground", `{}`); !strings.Contains(text, "練習場已重置") {
-		t.Errorf("reset_playground: %s", text)
+	if text, _ = e.tool(t, access, "git_reset_playground", `{}`); !strings.Contains(text, "練習場已重置") {
+		t.Errorf("git_reset_playground: %s", text)
 	}
 	if text, _ = e.tool(t, access, "browser_console", `{}`); !strings.Contains(text, "[error]") {
 		t.Errorf("重置後: %s", text)
 	}
-	if text, _ := e.tool(t, access, "current_lesson", `{}`); !strings.Contains(text, "browser_fix") || !strings.Contains(text, "第 2.5 課") && !strings.Contains(text, "software") {
-		t.Errorf("current_lesson: %s", text)
+	if text, _ := e.tool(t, access, "practice_current_lesson", `{}`); !strings.Contains(text, "browser_fix") || !strings.Contains(text, "第 2.5 課") && !strings.Contains(text, "software") {
+		t.Errorf("practice_current_lesson: %s", text)
 	}
 }
 

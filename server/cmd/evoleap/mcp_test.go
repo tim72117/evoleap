@@ -55,6 +55,8 @@ func runLines(t *testing.T, c *client, lines ...string) map[string]map[string]an
 	}
 	res := map[string]map[string]any{}
 	sc := bufio.NewScanner(strings.NewReader(out.String()))
+	// tools/list 的回應已超過 Scanner 預設的 64KB 一行上限(工具說明很長),放寬到 1MB
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
 		var m map[string]any
 		if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
@@ -84,10 +86,10 @@ func TestMCPProtocol(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test"}}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_live_script","arguments":{"script":{"cast":{"b":{"actor":"browser"}},"steps":[]}}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"add_live_step","arguments":{"step":{"show":"b"},"at":0}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"update_live_step","arguments":{"n":9,"set":{"ms":100}}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"remove_live_step","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"live_set_script","arguments":{"project":"p1","script":{"cast":{"b":{"actor":"browser"}},"steps":[]}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"live_add_step","arguments":{"project":"p1","step":{"show":"b"},"at":0}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"live_update_step","arguments":{"project":"p1","n":9,"set":{"ms":100}}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"live_remove_step","arguments":{"project":"p1","project":"p1"}}}`,
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"nope"}}`,
 		`{"jsonrpc":"2.0","id":8,"method":"nope"}`,
 		`not json`,
@@ -104,14 +106,14 @@ func TestMCPProtocol(t *testing.T) {
 	for _, x := range tools {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,get_live_project,set_live_project,list_live_projects,create_live_project,open_live_project,rename_live_project,delete_live_project,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,open_style_picker,get_style_choice,move_live_step,duplicate_live_step,set_live_step_ms,"+
-		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,remove_live_scene,list_actors,wait_live_report,get_live_cast,get_live_ask,get_live_demo,set_live_cast,set_live_ask,set_live_demo,move_live_scene,add_live_chapter,set_live_chapter,move_live_chapter,remove_live_chapter,load_draft_script,save_draft_script,"+
-		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
+	// 延遲載入:還沒呼叫入口之前只列入口工具(+ git 工具)
+	if strings.Join(names, ",") != "live_list_projects,live_create_project,live_rename_project,live_delete_project,live_list_actors,live_load_draft_script,"+
+		"git_status,git_log,git_create_file,git_edit_file,git_delete_file,git_add,git_unstage,git_restore,git_commit,git_ignore_add,git_ignore_remove,git_branch,git_switch,git_merge,git_reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)
 	}
 	if text, isErr := textOf(t, res["3"]); isErr || !strings.Contains(text, `"version":3`) {
-		t.Errorf("set_live_script: %s", text)
+		t.Errorf("live_set_script: %s", text)
 	}
 	if text, isErr := textOf(t, res["5"]); !isErr || !strings.Contains(text, "沒有第 9 步") {
 		t.Errorf("後端的錯誤訊息要原樣交給 AI(isError): %s", text)
@@ -135,13 +137,13 @@ func TestMCPProtocol(t *testing.T) {
 func TestMCPWaitReport(t *testing.T) {
 	srv, _ := fakeLiveAPI(t)
 	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
-	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wait_live_report","arguments":{"timeout_ms":3000}}}`)
+	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"live_wait_report","arguments":{"project":"p1","timeout_ms":3000}}}`)
 	text, isErr := textOf(t, res["1"])
 	if isErr || !strings.Contains(text, `"ok":false`) || !strings.Contains(text, "演員表裡沒有") {
 		t.Errorf("等到頁面回報: %s", text)
 	}
 	// 沒有登入:訊息叫人先 evoleap login
-	res = runLines(t, &client{api: srv.URL, http: http.DefaultClient}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_live_script"}}`)
+	res = runLines(t, &client{api: srv.URL, http: http.DefaultClient}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"live_get_script","arguments":{"project":"p1"}}}`)
 	if text, isErr := textOf(t, res["1"]); !isErr || !strings.Contains(text, "evoleap login") {
 		t.Errorf("沒登入: %s", text)
 	}
@@ -166,12 +168,12 @@ func TestMCPGitTools(t *testing.T) {
 	var lines []string
 	for i, x := range []string{
 		`"name":"git_status"`,
-		`"name":"create_file","arguments":{"path":"a.txt"}`,
+		`"name":"git_create_file","arguments":{"path":"a.txt"}`,
 		`"name":"git_add","arguments":{"path":"."}`,
 		`"name":"git_commit","arguments":{"message":"m"}`,
 		`"name":"git_switch","arguments":{"branch":"dev"}`,
 		`"name":"git_log"`,
-		`"name":"reset_playground"`,
+		`"name":"git_reset_playground"`,
 		`"name":"git_merge","arguments":{}`,
 	} {
 		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{%s}}`, i+1, x))
@@ -260,21 +262,21 @@ func TestMCPSceneTools(t *testing.T) {
 	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
 	var lines []string
 	for i, x := range []string{
-		`"name":"list_live_scenes"`,
-		`"name":"get_live_scene","arguments":{"checkpoint":"cp1","scene":"sc1"}`,
-		`"name":"get_live_scene","arguments":{"checkpoint":"2","scene":"a b"}`,
-		`"name":"get_live_scene","arguments":{"checkpoint":"cp1"}`,
-		`"name":"set_live_scene","arguments":{"checkpoint":"cp1","scene":"sc1","set":{"title":"x","old":null},"demo":[{"id":"d1"}],"hash":"abc"}`,
-		`"name":"set_live_scene","arguments":{"checkpoint":"cp1","scene":"nope","set":{"title":"x"}}`,
-		`"name":"add_live_scene","arguments":{"checkpoint":"cp1","id":"sc9","title":"九","interact":true,"after":"sc1"}`,
-		`"name":"add_live_scene","arguments":{"id":"sc9"}`,
-		`"name":"get_live_scene","arguments":{"scene":"top 1"}`,
-		`"name":"set_live_scene","arguments":{"scene":"top1","set":{"title":"x"},"hash":"abc"}`,
-		`"name":"add_live_scene","arguments":{"id":"t9","from":"d1","to":"d2","title":"頂","after":"t1"}`,
-		`"name":"add_live_scene","arguments":{"id":"t8","demo":[{"id":"n1"}]}`,
-		`"name":"add_live_scene","arguments":{"id":"t7","demo":[{"id":"n2"}],"checkpoint":"cp2"}`,
-		`"name":"add_live_scene","arguments":{"id":"t6","storage":"step"}`,
-		`"name":"add_live_scene","arguments":{"id":"t5","from":"d1"}`,
+		`"name":"live_list_scenes","arguments":{"project":"p1"}`,
+		`"name":"live_get_scene","arguments":{"project":"p1","checkpoint":"cp1","scene":"sc1"}`,
+		`"name":"live_get_scene","arguments":{"project":"p1","checkpoint":"2","scene":"a b"}`,
+		`"name":"live_get_scene","arguments":{"project":"p1","checkpoint":"cp1"}`,
+		`"name":"live_set_scene","arguments":{"project":"p1","checkpoint":"cp1","scene":"sc1","set":{"title":"x","old":null},"demo":[{"id":"d1"}],"hash":"abc"}`,
+		`"name":"live_set_scene","arguments":{"project":"p1","checkpoint":"cp1","scene":"nope","set":{"title":"x"}}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","checkpoint":"cp1","id":"sc9","title":"九","interact":true,"after":"sc1"}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"sc9"}`,
+		`"name":"live_get_scene","arguments":{"project":"p1","scene":"top 1"}`,
+		`"name":"live_set_scene","arguments":{"project":"p1","scene":"top1","set":{"title":"x"},"hash":"abc"}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"t9","from":"d1","to":"d2","title":"頂","after":"t1"}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"t8","demo":[{"id":"n1"}]}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"t7","demo":[{"id":"n2"}],"checkpoint":"cp2"}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"t6","storage":"step"}`,
+		`"name":"live_add_scene","arguments":{"project":"p1","id":"t5","from":"d1"}`,
 	} {
 		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{%s}}`, i+1, x))
 	}
@@ -347,7 +349,7 @@ func callTool(t *testing.T, c *client, name, args string) (string, bool) {
 func TestMCPTimeline(t *testing.T) {
 	ok := `{"version":3,"reportVersion":3,"stale":false,"duration":4000.4,"timeline":{"blocks":[{"index":0,"kind":"show","actor":"b","start":0,"dur":1500.6,"label":"出場"}],"narrations":[{"start":10,"text":"哈囉"}],"chapters":[{"at":0,"label":"開場"}]}}`
 	c, _ := fakeTimelineAPI(t, ok)
-	text, isErr := callTool(t, c, "get_live_timeline", `{}`)
+	text, isErr := callTool(t, c, "live_get_timeline", `{"project":"p1"}`)
 	if isErr || !strings.Contains(text, `"step":1`) || !strings.Contains(text, `"dur_ms":1501`) || !strings.Contains(text, `"duration_ms":4000`) || !strings.Contains(text, "哈囉") || !strings.Contains(text, "開場") {
 		t.Errorf("時間表: %q isError=%v", text, isErr)
 	}
@@ -358,7 +360,7 @@ func TestMCPTimeline(t *testing.T) {
 	defer func() { livetools.TimelineWait = old }()
 	c, n := fakeTimelineAPI(t, `{"version":4,"reportVersion":4,"stale":true,"error":"第 2 步:演員表裡沒有「x」"}`)
 	start := time.Now()
-	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
+	text, isErr = callTool(t, c, "live_get_timeline", `{"project":"p1"}`)
 	if !isErr || !strings.Contains(text, "這一版腳本載入失敗") || !strings.Contains(text, "演員表裡沒有") {
 		t.Errorf("載入失敗: %q isError=%v", text, isErr)
 	}
@@ -369,20 +371,20 @@ func TestMCPTimeline(t *testing.T) {
 	// 頁面回報的是舊版(沒有 error):等到逾時才回錯誤,並說明最新回報是哪一版
 	livetools.TimelineWait = 700 * time.Millisecond
 	c, _ = fakeTimelineAPI(t, `{"version":5,"reportVersion":4,"stale":true,"error":"舊版的錯"}`)
-	text, isErr = callTool(t, c, "get_live_timeline", `{}`)
+	text, isErr = callTool(t, c, "live_get_timeline", `{"project":"p1"}`)
 	if !isErr || !strings.Contains(text, "還沒有第 5 版") || !strings.Contains(text, "第 4 版") {
 		t.Errorf("逾時: %q isError=%v", text, isErr)
 	}
 
 	// 先過期、之後頁面回報成功:等得到
 	c, _ = fakeTimelineAPI(t, `{"version":3,"reportVersion":2,"stale":true}`, ok)
-	if text, isErr = callTool(t, c, "get_live_timeline", `{}`); isErr || !strings.Contains(text, `"step":1`) {
+	if text, isErr = callTool(t, c, "live_get_timeline", `{"project":"p1"}`); isErr || !strings.Contains(text, `"step":1`) {
 		t.Errorf("等到新版: %q isError=%v", text, isErr)
 	}
 
 	// 非 2xx:伺服器訊息原樣交給 AI
 	c, _ = fakeTimelineAPI(t, `!502 頁面錯誤`)
-	if text, isErr = callTool(t, c, "get_live_timeline", `{}`); !isErr || !strings.Contains(text, "頁面錯誤") || !strings.Contains(text, "502") {
+	if text, isErr = callTool(t, c, "live_get_timeline", `{"project":"p1"}`); !isErr || !strings.Contains(text, "頁面錯誤") || !strings.Contains(text, "502") {
 		t.Errorf("非 2xx: %q isError=%v", text, isErr)
 	}
 }
@@ -397,7 +399,7 @@ func TestFormatTimelineEmpty(t *testing.T) {
 func TestMCPScreenshot(t *testing.T) {
 	// 回圖片:附成 image 內容,文字說明不帶 base64
 	c, _ := fakeTimelineAPI(t, `{"image":"aGVsbG8=","at":1200,"scope":"stage","truncated":false}`)
-	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"screenshot_live","arguments":{"at_ms":1200,"scope":"stage"}}}`)
+	res := runLines(t, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"live_screenshot","arguments":{"project":"p1","at_ms":1200,"scope":"stage"}}}`)
 	result := res["1"]["result"].(map[string]any)
 	content := result["content"].([]any)
 	if len(content) != 2 || result["isError"] == true {
@@ -411,14 +413,14 @@ func TestMCPScreenshot(t *testing.T) {
 
 	// 沒有 image 欄位(或欄位不存在):維持純文字、不當成錯誤
 	c, _ = fakeTimelineAPI(t, `{"ok":true}`)
-	if text, isErr := callTool(t, c, "screenshot_live", `{}`); isErr || !strings.Contains(text, `"ok":true`) {
+	if text, isErr := callTool(t, c, "live_screenshot", `{"project":"p1"}`); isErr || !strings.Contains(text, `"ok":true`) {
 		t.Errorf("無圖: %q isError=%v", text, isErr)
 	}
 
 	// 逾時 504 / 頁面錯誤 502 / 舊頁面不支援 409:訊息原樣回、isError
 	for code, msg := range map[int]string{504: "頁面逾時沒有回應", 502: "頁面截圖失敗", 409: "舊頁面不支援"} {
 		c, _ = fakeTimelineAPI(t, fmt.Sprintf(`!%d %s`, code, msg))
-		text, isErr := callTool(t, c, "screenshot_live", `{"scope":"actor:b"}`)
+		text, isErr := callTool(t, c, "live_screenshot", `{"project":"p1","scope":"actor:b"}`)
 		if !isErr || !strings.Contains(text, msg) || !strings.Contains(text, fmt.Sprintf("HTTP %d", code)) {
 			t.Errorf("%d: %q isError=%v", code, text, isErr)
 		}
@@ -427,7 +429,7 @@ func TestMCPScreenshot(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(504) }))
 	defer srv.Close()
 	c = &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
-	if text, isErr := callTool(t, c, "screenshot_live", `{}`); !isErr || !strings.Contains(text, "504") {
+	if text, isErr := callTool(t, c, "live_screenshot", `{"project":"p1"}`); !isErr || !strings.Contains(text, "504") {
 		t.Errorf("無訊息: %q isError=%v", text, isErr)
 	}
 }
@@ -441,10 +443,10 @@ func TestMCPAssetName(t *testing.T) {
 	defer srv.Close()
 	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
 	for _, call := range [][2]string{
-		{"set_live_asset", `{"html":"<p>x</p>"}`},
-		{"set_live_asset", `{"name":"  ","html":"<p>x</p>"}`},
-		{"remove_live_asset", `{}`},
-		{"remove_live_asset", `{"name":""}`},
+		{"live_set_asset", `{"project":"p1","html":"<p>x</p>"}`},
+		{"live_set_asset", `{"project":"p1","name":"  ","html":"<p>x</p>"}`},
+		{"live_remove_asset", `{"project":"p1"}`},
+		{"live_remove_asset", `{"project":"p1","name":""}`},
 	} {
 		if text, isErr := callTool(t, c, call[0], call[1]); !isErr || !strings.Contains(text, "要寫 name") {
 			t.Errorf("%s %s: %q isError=%v", call[0], call[1], text, isErr)
@@ -453,10 +455,10 @@ func TestMCPAssetName(t *testing.T) {
 	if len(got) != 0 {
 		t.Errorf("沒給 name 不該打到後端: %v", got)
 	}
-	if _, isErr := callTool(t, c, "set_live_asset", `{"name":"v1","html":"<p>x</p>"}`); isErr {
+	if _, isErr := callTool(t, c, "live_set_asset", `{"project":"p1","name":"v1","html":"<p>x</p>"}`); isErr {
 		t.Error("有 name 要成功")
 	}
-	if _, isErr := callTool(t, c, "remove_live_asset", `{"name":"v1"}`); isErr {
+	if _, isErr := callTool(t, c, "live_remove_asset", `{"project":"p1","name":"v1"}`); isErr {
 		t.Error("有 name 要成功")
 	}
 	if strings.Join(got, ",") != "PUT /api/live-script/assets/v1,DELETE /api/live-script/assets/v1" {
@@ -464,14 +466,14 @@ func TestMCPAssetName(t *testing.T) {
 	}
 	// 素材不收 js:說明要講清楚,參數也不能有 js
 	for _, tool := range livetools.Tools() {
-		if tool.Name != "set_live_asset" {
+		if tool.Name != "live_set_asset" {
 			continue
 		}
 		if !strings.Contains(tool.Description, "不接受 js") {
-			t.Error("set_live_asset 說明要寫素材不接受 js")
+			t.Error("live_set_asset 說明要寫素材不接受 js")
 		}
 		if props, _ := tool.InputSchema["properties"].(map[string]any); props["js"] != nil {
-			t.Error("set_live_asset 不能有 js 參數")
+			t.Error("live_set_asset 不能有 js 參數")
 		}
 	}
 }
@@ -492,24 +494,89 @@ func TestMCPSelectStep(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
-	if text, isErr := callTool(t, c, "select_live_step", `{"step":3}`); isErr || !strings.Contains(text, `"ok":true`) || got[0] != `{"op":"select","step":2}` {
+	if text, isErr := callTool(t, c, "live_select_step", `{"project":"p1","step":3}`); isErr || !strings.Contains(text, `"ok":true`) || got[0] != `{"op":"select","step":2}` {
 		t.Errorf("1 起算轉 0 起算: %q %v", text, got)
 	}
-	if text, isErr := callTool(t, c, "select_live_step", `{"step":0}`); !isErr || !strings.Contains(text, "從 1 算起") {
+	if text, isErr := callTool(t, c, "live_select_step", `{"project":"p1","step":0}`); !isErr || !strings.Contains(text, "從 1 算起") {
 		t.Errorf("step 0: %q", text)
 	}
 	msg = "step 要在 0 到 -1 之間(目前共 0 步)"
-	text, isErr := callTool(t, c, "select_live_step", `{"step":1}`)
+	text, isErr := callTool(t, c, "live_select_step", `{"project":"p1","step":1}`)
 	if !isErr || strings.Contains(text, "-1") || !strings.Contains(text, "沒有任何步驟") {
 		t.Errorf("空腳本: %q", text)
 	}
 	msg = "step 要在 0 到 1 之間(目前共 2 步)"
-	text, isErr = callTool(t, c, "select_live_step", `{"step":5}`)
+	text, isErr = callTool(t, c, "live_select_step", `{"project":"p1","step":5}`)
 	if !isErr || !strings.Contains(text, "1 到 2") || !strings.Contains(text, "第 5 步") {
 		t.Errorf("超出範圍: %q", text)
 	}
 	msg = "沒有開著的編輯器頁面"
-	if text, isErr = callTool(t, c, "select_live_step", `{"step":1}`); !isErr || !strings.Contains(text, "沒有開著的編輯器頁面") {
+	if text, isErr = callTool(t, c, "live_select_step", `{"project":"p1","step":1}`); !isErr || !strings.Contains(text, "沒有開著的編輯器頁面") {
 		t.Errorf("其他錯誤原樣回: %q", text)
+	}
+}
+
+// rawLines 送一串請求進 MCP,依輸出順序回傳每一行(含通知)。
+func rawLines(t *testing.T, c *client, lines ...string) []map[string]any {
+	t.Helper()
+	var out strings.Builder
+	if err := runMCP(c, strings.NewReader(strings.Join(lines, "\n")+"\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	var all []map[string]any
+	sc := bufio.NewScanner(strings.NewReader(out.String()))
+	sc.Buffer(make([]byte, 0, 64*1024), 8<<20)
+	for sc.Scan() {
+		var m map[string]any
+		if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
+			t.Fatalf("stdout 只能有 JSON-RPC: %q", sc.Text())
+		}
+		all = append(all, m)
+	}
+	return all
+}
+
+func toolCount(m map[string]any) int {
+	return len(m["result"].(map[string]any)["tools"].([]any))
+}
+
+func TestMCPLazyExpand(t *testing.T) {
+	srv, _ := fakeLiveAPI(t)
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	out := rawLines(t, c,
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"live_list_projects","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/list"}`,
+	)
+	// 順序:initialize、list(小)、call 結果、list_changed 通知、list(大)
+	if len(out) != 5 {
+		t.Fatalf("輸出行數 %d: %v", len(out), out)
+	}
+	caps := out[0]["result"].(map[string]any)["capabilities"].(map[string]any)["tools"].(map[string]any)
+	if caps["listChanged"] != true {
+		t.Errorf("要宣告 tools.listChanged: %v", caps)
+	}
+	if out[3]["method"] != "notifications/tools/list_changed" || out[3]["id"] != nil {
+		t.Errorf("呼叫入口後要推 list_changed: %v", out[3])
+	}
+	small, big := toolCount(out[1]), toolCount(out[4])
+	if small >= big || big < 40 {
+		t.Errorf("展開前 %d、展開後 %d", small, big)
+	}
+}
+
+func TestMCPLazyDirectCall(t *testing.T) {
+	srv, _ := fakeLiveAPI(t)
+	c := &client{api: srv.URL, token: "evc_test", http: &http.Client{Timeout: 5 * time.Second}}
+	out := rawLines(t, c,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"live_get_script","arguments":{"project":"p1"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+	)
+	if len(out) != 3 || out[0]["error"] != nil {
+		t.Fatalf("還沒展開的展開組工具要直接放行: %v", out)
+	}
+	if out[1]["method"] != "notifications/tools/list_changed" || toolCount(out[2]) < 40 {
+		t.Errorf("直接呼叫也要展開並通知: %v", out[1:])
 	}
 }

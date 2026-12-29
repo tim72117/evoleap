@@ -43,7 +43,11 @@ type rpcResponse struct {
 
 // runMCP 讀 stdin 的 JSON-RPC,一則一則回應到 stdout,直到 stdin 結束。
 func runMCP(c *client, in io.Reader, out io.Writer) error {
-	tools := append(livetools.Tools(), gitTools()...)
+	live := livetools.Tools()
+	tools := append(append([]livetools.Tool{}, live...), gitTools()...)
+	// 延遲載入(livetools/lazy.go):沒展開時只列入口工具 + git 工具;呼叫過入口(或直接呼叫展開組工具)後展開並送 list_changed
+	entry := append(livetools.Entry(live), gitTools()...)
+	expanded, notify := false, false
 	byName := map[string]livetools.Tool{}
 	for _, t := range tools {
 		byName[t.Name] = t
@@ -77,14 +81,18 @@ func runMCP(c *client, in io.Reader, out io.Writer) error {
 			}
 			res.Result = map[string]any{
 				"protocolVersion": pv,
-				"capabilities":    map[string]any{"tools": map[string]any{}},
+				"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 				"serverInfo":      map[string]any{"name": "evoleap", "version": version},
-				"instructions":    gitInstructions + "\n\n" + livetools.Instructions,
+				"instructions":    gitInstructions + "\n\n" + livetools.LazyNotice + "\n" + livetools.Instructions,
 			}
 		case "ping":
 			res.Result = map[string]any{}
 		case "tools/list":
-			res.Result = map[string]any{"tools": tools}
+			if expanded {
+				res.Result = map[string]any{"tools": tools}
+			} else {
+				res.Result = map[string]any{"tools": entry}
+			}
 		case "tools/call":
 			var p struct {
 				Name      string         `json:"name"`
@@ -103,6 +111,10 @@ func runMCP(c *client, in io.Reader, out io.Writer) error {
 				p.Arguments = map[string]any{}
 			}
 			text, err := t.Run(c, p.Arguments)
+			// 入口(會展開的)或直接呼叫展開組工具:展開;回應送出後推 list_changed
+			if !expanded && (livetools.Expands(t.Name) || (!livetools.IsEntry(t.Name) && livetools.IsLive(live, t.Name))) {
+				expanded, notify = true, true
+			}
 			if err != nil {
 				// 工具執行失敗回 isError,讓 AI 看到訊息自己修正(不是協定錯誤)
 				res.Result = map[string]any{"content": []map[string]any{{"type": "text", "text": err.Error()}}, "isError": true}
@@ -115,6 +127,12 @@ func runMCP(c *client, in io.Reader, out io.Writer) error {
 		}
 		if err := enc.Encode(res); err != nil {
 			return err
+		}
+		if notify {
+			notify = false
+			if err := enc.Encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}); err != nil {
+				return err
+			}
 		}
 	}
 	return sc.Err()

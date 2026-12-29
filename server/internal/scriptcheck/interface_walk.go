@@ -142,6 +142,9 @@ func (w *walker) loadCast() {
 		w.cast[id] = it
 		w.checkActorName(it, p)
 		w.removedInside(c["props"], p+"/props")
+		if it.actor == "svg" && props != nil {
+			w.svgProps(props, p+"/props")
+		}
 		if it.spec != nil {
 			w.checkProps(it, p)
 			w.checkEnums(it, p)
@@ -679,6 +682,9 @@ func isList(v any) bool { _, ok := v.([]any); return ok }
 func (w *walker) actorStep(st map[string]any, path, only string) {
 	if !w.has {
 		return
+	}
+	if w.svgOwns(st, only) {
+		w.svgStep(st, path)
 	}
 	var cand []string
 	if only != "" {

@@ -41,7 +41,7 @@ func TestMCPLocationTools(t *testing.T) {
 	_, access, _ := e.grant(t, amy)
 	current := func() string {
 		t.Helper()
-		text, isErr := e.tool(t, access, "current_lesson", `{}`)
+		text, isErr := e.tool(t, access, "practice_current_lesson", `{}`)
 		if isErr {
 			t.Fatal(text)
 		}
@@ -57,7 +57,7 @@ func TestMCPLocationTools(t *testing.T) {
 		t.Errorf("沒有這一課: %d %s", rec.Code, rec.Body)
 	}
 
-	// 在沒有互動區的課:只有 current_lesson
+	// 在沒有互動區的課:只有 practice_current_lesson
 	e.presence(t, amy, lesson)
 	if text := current(); !strings.Contains(text, "第 0.1 課") || !strings.Contains(text, "在可操作的互動區:否") || !strings.Contains(text, "測試課五") {
 		t.Errorf("0.1: %s", text)

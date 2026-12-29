@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,65 @@ func newTestServer(t *testing.T) http.Handler {
 
 // call 送出請求;body 非空時以 JSON 送出,並帶上 cookie。
 func call(h http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
+	if needsLiveProject(path) {
+		path = withLiveProject(path, liveTestProject(h, cookie, nil))
+	}
+	return callRaw(h, method, path, body, cookie)
+}
+
+// needsLiveProject 判斷這個路徑是不是要帶 ?project= 的即時腳本端點(沒帶 project 的測試請求自動補上該使用者的第一個專案;
+// 要測「沒帶 project」就用 callRaw)。
+func needsLiveProject(path string) bool {
+	p := path
+	if i := strings.IndexByte(p, '?'); i >= 0 {
+		if strings.Contains(p[i:], "project=") {
+			return false
+		}
+		p = p[:i]
+	}
+	return strings.HasPrefix(p, "/api/live-script") && p != "/api/live-script/auth" || p == "/api/live-project"
+}
+
+func withLiveProject(path, id string) string {
+	if strings.Contains(path, "?") {
+		return path + "&project=" + id
+	}
+	return path + "?project=" + id
+}
+
+// liveTestProject 回這個使用者的第一個專案 id,沒有就建一個(用 cookie 或 headers 認人)。
+func liveTestProject(h http.Handler, cookie *http.Cookie, headers map[string]string) string {
+	list := func() []struct {
+		ID string `json:"id"`
+	} { var out struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}; req := httptest.NewRequest(http.MethodGet, "/api/live-projects", nil); if cookie != nil {
+		req.AddCookie(cookie)
+	}; for k, v := range headers {
+		req.Header.Set(k, v)
+	}; rec := httptest.NewRecorder(); h.ServeHTTP(rec, req); _ = json.Unmarshal(rec.Body.Bytes(), &out); return out.Items }
+	if items := list(); len(items) > 0 {
+		return items[0].ID
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/live-projects", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if items := list(); len(items) > 0 {
+		return items[0].ID
+	}
+	return ""
+}
+
+// callRaw 同 call,但不自動補 ?project=。
+func callRaw(h http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -32,6 +92,9 @@ func call(h http.Handler, method, path, body string, cookie *http.Cookie) *httpt
 
 // callHeader 同 call,但帶自訂標頭(例如 evoleap CLI 的 Authorization: Bearer)而不是 cookie
 func callHeader(h http.Handler, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
+	if needsLiveProject(path) {
+		path = withLiveProject(path, liveTestProject(h, nil, headers))
+	}
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")

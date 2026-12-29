@@ -1,7 +1,6 @@
 // 會員空間的「影片編輯」入口:全螢幕頁面,自己處理登入檢查(不放進會員空間的窄版外框)。
-// 編輯器本體是獨立的 chunk,進到這頁才下載。後端的即時腳本 API 目前只開給管理員:
-// 一般會員進來會看到「尚未開放」(403),登入過期(401)則導去登入頁;
-// 之後開放會員時只需要改後端權限與這裡的檢查。
+// 編輯器本體是獨立的 chunk,進到這頁才下載。後端的即時腳本 API 開給所有登入會員(各用自己的專案庫),站內腳本草稿的讀寫仍只有管理員:
+// 沒登入(401)導去登入頁;後端若收回權限(403),會員會看到「尚未開放」。
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -15,13 +14,13 @@ const VideoEditorPage = lazy(() => import('./VideoEditorPage').then((m) => ({ de
 
 type Access = 'checking' | 'ok' | 'closed' | 'expired' | 'error'
 
-/** 問後端這個帳號能不能用即時腳本:401 = 登入過期、403 = 尚未開放;其他狀態(含「頁面還沒開」的 409)都算可以 */
+/** 問後端這個帳號能不能用即時腳本:401 = 登入過期、403 = 尚未開放;其他狀態都算可以 */
 function useEditorAccess(enabled: boolean): Access {
   const [access, setAccess] = useState<Access>('checking')
   useEffect(() => {
     if (!enabled) return
     let dead = false
-    fetch('/api/live-script', { credentials: 'same-origin' })
+    fetch('/api/live-projects', { credentials: 'same-origin' })
       .then((r) => {
         if (dead) return
         setAccess(r.status === 401 ? 'expired' : r.status === 403 ? 'closed' : r.status >= 500 ? 'error' : 'ok')

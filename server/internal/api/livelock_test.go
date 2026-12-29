@@ -37,7 +37,16 @@ func (s *slowLiveStore) SaveLiveProject(ctx context.Context, p store.LiveProject
 }
 
 func (s *slowLiveStore) DeleteLiveProject(ctx context.Context, userID, id string) error { return nil }
-func (s *slowLiveStore) SetLiveCurrent(ctx context.Context, userID, id string) error   { return nil }
+
+// mustDoc 幫使用者建一個專案,回它的 id。
+func mustDoc(t testing.TB, l *liveScripts, userID string) string {
+	t.Helper()
+	c, err := l.createDoc(userID, "測試專案", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.ID
+}
 
 // 一位使用者第一次載入資料庫很慢,另一位使用者的請求不能被擋住。
 func TestLiveLoadDoesNotBlockOtherUsers(t *testing.T) {
@@ -47,7 +56,7 @@ func TestLiveLoadDoesNotBlockOtherUsers(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		l.get("slow")
+		l.listDocs("slow")
 		close(done)
 	}()
 	select {
@@ -56,20 +65,20 @@ func TestLiveLoadDoesNotBlockOtherUsers(t *testing.T) {
 		t.Fatal("slow 使用者沒有開始載入")
 	}
 
-	other := make(chan liveSnapshot, 1)
-	go func() { other <- l.get("fast") }()
+	other := make(chan liveDocList, 1)
+	go func() { other <- l.listDocs("fast") }()
 	select {
-	case snap := <-other:
-		if snap.DocID == "" {
-			t.Fatal("fast 使用者沒有拿到專案")
+	case list := <-other:
+		if list.Items == nil {
+			t.Fatal("fast 使用者沒有拿到專案清單")
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("slow 使用者載入資料庫時,fast 使用者被擋住了")
 	}
 
 	// 同一位使用者自己的其他請求要等載入完成,而且只載入一次
-	second := make(chan liveSnapshot, 1)
-	go func() { second <- l.get("slow") }()
+	second := make(chan liveDocList, 1)
+	go func() { second <- l.listDocs("slow") }()
 	select {
 	case <-second:
 		t.Fatal("同一位使用者的第二個請求沒有等載入完成")
@@ -91,20 +100,21 @@ func TestLiveConcurrentUsers(t *testing.T) {
 	l.persist = st
 	var wg sync.WaitGroup
 	for _, u := range []string{"a", "b", "c"} {
+		id := mustDoc(t, l, u)
 		for range 4 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				for i := range 20 {
-					_, _ = l.update(u, func(s map[string]any) (map[string]any, error) {
+					_, _ = l.update(u, id, func(s map[string]any) (map[string]any, error) {
 						s["title"] = "t"
 						return s, nil
 					})
 					if i%7 == 0 {
-						_, _ = l.createDoc(u, "x", false)
+						_, _ = l.createDoc(u, "x", false, "")
 					}
 					_ = l.listDocs(u)
-					sub, _, cancel := l.subscribe(u)
+					sub, _, _, cancel, _ := l.subscribe(u, id)
 					_ = sub
 					cancel()
 					l.flush(false)
@@ -133,37 +143,35 @@ func (s *flakyLiveStore) LoadLiveProjects(ctx context.Context, userID string) ([
 	return []store.LiveProject{{ID: "real1", UserID: userID, Name: "真的專案", Script: `{"title":"來自資料庫","cast":{},"steps":[]}`, Settings: `{}`, Version: 7}}, "real1", nil
 }
 
-// 第一次讀資料庫失敗後,沒人改過的話下一次請求要重新讀,讀成功就換成資料庫的專案,開著的頁面跟著搬過去。
+// 第一次讀資料庫失敗後,沒人改過的話下一次請求要重新讀,讀成功就換成資料庫的專案,選擇專案畫面的頁面收到新清單。
 func TestLiveReloadsAfterFailedLoad(t *testing.T) {
 	st := &flakyLiveStore{}
 	l := newLiveScripts()
 	l.persist = st
 
-	sub, first, cancel := l.subscribe("u")
-	defer cancel()
-	if first.DocName == "真的專案" {
-		t.Fatal("第一次讀取應該失敗,拿到的是暫時的預設專案")
+	sub, _, list, cancel, err := l.subscribe("u", "")
+	if err != nil || list == nil {
+		t.Fatalf("subscribe: %v %v", list, err)
 	}
-	// 還沒過重試間隔:不會重讀
-	if l.get("u").DocName == "真的專案" {
+	defer cancel()
+	if len(list.Items) != 0 {
+		t.Fatal("第一次讀取應該失敗,拿到的是暫時的空專案庫")
+	}
+	if len(l.listDocs("u").Items) != 0 {
 		t.Fatal("太快重試了")
 	}
-	// 把失敗時間往前調,等於過了重試間隔
 	l.userOf("u").lib.failedAt = time.Now().Add(-time.Minute)
-	got := l.get("u")
-	if got.DocName != "真的專案" || got.Version != 7 {
-		t.Fatalf("重試後應該是資料庫的專案,得到 %q v%d", got.DocName, got.Version)
+	got := l.listDocs("u")
+	if len(got.Items) != 1 || got.Items[0].Name != "真的專案" || got.Items[0].Version != 7 {
+		t.Fatalf("重試後應該是資料庫的專案,得到 %+v", got.Items)
 	}
 	select {
-	case snap := <-sub.scripts:
-		if snap.DocName != "真的專案" {
-			t.Fatalf("頁面收到的是 %q", snap.DocName)
+	case n := <-sub.notes:
+		if n.Event != "docs" || len(n.Data.(liveDocList).Items) != 1 {
+			t.Fatalf("頁面收到的是 %+v", n)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("開著的頁面沒有收到資料庫的專案")
-	}
-	if sub.owner != l.userOf("u").cur {
-		t.Fatal("訂閱沒有搬到新的專案上")
+		t.Fatal("選擇專案畫面沒有收到資料庫的專案清單")
 	}
 }
 
@@ -172,15 +180,16 @@ func TestLiveNoReloadAfterEditWhileVolatile(t *testing.T) {
 	st := &flakyLiveStore{}
 	l := newLiveScripts()
 	l.persist = st
-	_ = l.get("u") // 讀取失敗,進入 volatile
-	if _, err := l.update("u", func(s map[string]any) (map[string]any, error) {
+	id := mustDoc(t, l, "u") // 讀取失敗,進入 volatile,記憶體裡建了一個專案
+	if _, err := l.update("u", id, func(s map[string]any) (map[string]any, error) {
 		s["title"] = "只在記憶體"
 		return s, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	l.userOf("u").lib.failedAt = time.Now().Add(-time.Minute)
-	if got := l.get("u"); got.DocName == "真的專案" || got.Script["title"] != "只在記憶體" {
-		t.Fatalf("改過之後不該被資料庫的專案蓋掉: %q %v", got.DocName, got.Script["title"])
+	got := l.listDocs("u")
+	if len(got.Items) != 1 || got.Items[0].ID != id {
+		t.Fatalf("改過之後不該被資料庫的專案蓋掉: %+v", got.Items)
 	}
 }

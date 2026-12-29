@@ -10,7 +10,7 @@ import (
 )
 
 // 是哪個 AI 軟體連進來:initialize 的 clientInfo,加上 OAuth 註冊時的 client_name。
-// 兩者都是軟體自己填的、可以造假:只拿來顯示(current_lesson、練習場狀態列),絕不用於權限判斷。
+// 兩者都是軟體自己填的、可以造假:只拿來顯示(practice_current_lesson、練習場狀態列),絕不用於權限判斷。
 //
 // /mcp 沒有狀態,所以 initialize 時發一個 Mcp-Session-Id,之後的請求帶它回來就對得上 clientInfo(只放記憶體,
 // 以帳號加 session id 為鍵)。共用同一個授權的兩個軟體各自 initialize,分得開;自報的名稱版本完全相同時分不出。
@@ -112,7 +112,7 @@ func (c mcpCaller) label() string {
 	return ""
 }
 
-// describe 是 current_lesson 裡的那一行。
+// describe 是 practice_current_lesson 裡的那一行。
 func (c mcpCaller) describe() string {
 	var parts []string
 	if name := c.title + c.name; name != "" {

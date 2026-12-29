@@ -30,10 +30,10 @@ export interface FromDraftRequest {
   name?: string
 }
 
-/** from-draft 的回應:專案清單(同 GET /api/live-projects)加上新專案的 source;新專案內容另行 GET /api/live-projects/{current} 或靠 SSE */
+/** from-draft 的回應:新專案 id(後端不切換,由頁面決定要不要顯示)與專案清單、source */
 export interface FromDraftResult {
-  current: string
-  items: Array<{ id: string; name: string; source?: DraftSource }>
+  id: string
+  items?: Array<{ id: string; name: string; source?: DraftSource }>
   source?: DraftSource
 }
 
@@ -103,7 +103,7 @@ export async function listDrafts(): Promise<DraftItem[]> {
   return Array.isArray(j.drafts) ? j.drafts : []
 }
 
-/** 從草稿(或已發布版本的複本)建立並開啟新專案;回傳的 snapshot 含 source。專案切換靠 SSE 驅動。 */
+/** 從草稿(或已發布版本的複本)建立新專案(不切換);回傳新專案 id 與 source,頁面再自己顯示它。 */
 export function loadFromDraft(req: FromDraftRequest): Promise<FromDraftResult> {
   return post('/api/live-projects/from-draft', req, '從草稿載入失敗')
 }

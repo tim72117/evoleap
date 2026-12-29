@@ -61,7 +61,7 @@ func (s *Server) serveMCPStream(w http.ResponseWriter, r *http.Request, user sto
 		return true
 	}
 	const changed = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n"
-	listed := func() int { return len(toolsAt(s.git.location(user.ID))) }
+	listed := func() int { return len(toolsAt(s.git.location(user.ID))) + len(s.liveToolsFor(user)) }
 	last := listed()
 	// 開著串流之前清單可能已經變了:一連上先請用戶端重抓一次
 	if !send(changed) {

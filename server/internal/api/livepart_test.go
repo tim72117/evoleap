@@ -196,7 +196,7 @@ func TestLiveDemo(t *testing.T) {
 	}
 	okMap(t, do(http.MethodPut, "/api/live-script/demo", `{"id":"d1b","remove":true,"fix_scenes":true}`))
 	// 場景只剩一項時 fix 也不行
-	wantFail(t, do(http.MethodPut, "/api/live-script/demo", `{"id":"d1","remove":true,"fix_scenes":true}`), http.StatusBadRequest, "remove_live_scene")
+	wantFail(t, do(http.MethodPut, "/api/live-script/demo", `{"id":"d1","remove":true,"fix_scenes":true}`), http.StatusBadRequest, "live_remove_scene")
 	wantFail(t, do(http.MethodPut, "/api/live-script/demo", `{"id":"d1"}`), http.StatusBadRequest, "二選一")
 }
 

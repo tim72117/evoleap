@@ -24,7 +24,7 @@ const (
 	presenceTTL       = 45 * time.Second // 網頁每 15 秒回報一次
 	presenceMaxPages  = 16               // 一個帳號同時記的分頁數
 	presenceMaxUsers  = 1000
-	currentLessonTool = "current_lesson"
+	currentLessonTool = "practice_current_lesson"
 )
 
 // mcpPlace 是一個位置;course、lesson 都是空字串代表 Git 練習頁。
@@ -152,7 +152,7 @@ func sceneTools(scene string) []gittools.Tool {
 	return gittools.Tools()
 }
 
-// toolsAt 是這個位置的工具清單:current_lesson 永遠在;練習場的工具只在互動區。
+// toolsAt 是這個位置的工具清單:practice_current_lesson 永遠在;練習場的工具只在互動區。
 func toolsAt(loc mcpLocation) []gittools.Tool {
 	out := []gittools.Tool{{
 		Name: currentLessonTool,
@@ -204,7 +204,7 @@ func yesNo(b bool) string {
 	return "否"
 }
 
-// currentLesson 是 current_lesson 工具的回傳。
+// currentLesson 是 practice_current_lesson 工具的回傳。
 func (s *Server) currentLesson(ctx context.Context, user store.User, base string, caller mcpCaller) (string, error) {
 	loc := s.git.location(user.ID)
 	if loc.interactive {

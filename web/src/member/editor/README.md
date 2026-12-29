@@ -37,10 +37,10 @@ MCP 送 control `{id, op:'styles', ids?: string[]}`(`ids` 省略 = 全部風格;
 - 前端:`editorStore.project` / `projectVersion` / `projectError`、`receiveProject(project, version)`(只收較新版本;非自己送出的會在異動紀錄記「MCP 修改專案設定:風格、備註」並顯示短提示)、`saveProject(patch)`(PATCH,依序排隊;失敗保留原值並設 `projectError`)。`liveDoc.ts` 的 `patchProject` 負責呼叫。介面是左側「專案」頁籤(`panels/ProjectPanel.tsx`)。
 
 ## 多專案
-一個「專案」= 一支影片(各自有腳本、素材、影片設定檔),每位管理員可建立多個並切換目前開啟的專案,全放伺服器記憶體。原本左側的「專案」頁籤(風格/對象/品牌/備註)改名「影片設定」,只管單支影片的製作資訊;「專案」一詞留給多專案。
+一個「專案」= 一支影片(各自有腳本、素材、影片設定檔),每位登入會員(各用自己的專案庫;非管理員目前只開放 svg 演員、不能建立網頁素材、不能讀寫站內腳本草稿)可建立多個。專案存在資料庫,伺服器記憶體是工作副本(閒置 15 分鐘且寫回完成後釋放,下次用到再讀)。**沒有「目前專案」**:編輯器開啟時是「選擇專案」畫面,選了才顯示,換專案 = SSE 帶新的 `?project=<id>` 重連;每個內容請求都帶 `?project=`。原本左側的「專案」頁籤(風格/對象/品牌/備註)改名「影片設定」,只管單支影片的製作資訊;「專案」一詞留給多專案。
 
-- 推播:SSE `script` 事件的 snapshot 每則多帶 `docId`(目前專案)、`docName`、`docs`(`[{id,name}]`,建立順序)。換專案時 `docId` 變、腳本版本號重新算(可能和舊專案相同或更小),所以前端**用 `docId` 判斷換專案,不能只看 version**。建立/改名/刪除也會推一則 snapshot(版本不變,docs 或 docName 變)。
-- 端點:`GET /api/live-projects` → `{current, items:[{id,name,steps,version,createdAt,updatedAt,styleName}]}`;`POST /api/live-projects {name?, inherit?}` 建立並切換;`POST /api/live-projects/{id}/open` 切換;`PATCH /api/live-projects/{id} {name}` 改名;`DELETE /api/live-projects/{id}`。回應都是清單格式,錯誤 `{code,message}`。上限 20 個、名稱 ≤60 字、只剩一個不能刪。
+- 推播:SSE `script` 事件的 snapshot 多帶 `docId`(這條連線顯示的專案)、`docName`、`docs`(`[{id,name}]`,建立順序)。SSE 不帶 project 時只收 `docs`(專案清單)與 `auth_request`/`auth_resolved`(AI 要改非畫面專案的授權提示與收回)事件。建立/改名/刪除會對所有連線推更新(顯示專案的連線收 snapshot,版本不變;選擇畫面的收 `docs`)。
+- 端點:`GET /api/live-projects` → `{items:[{id,name,steps,version,createdAt,updatedAt,styleName}]}`;`POST /api/live-projects {name?, inherit?, from?}` 建立(不切換)回 `{id, items}`;`PATCH /api/live-projects/{id} {name}` 改名;`DELETE /api/live-projects/{id}`(最後一個也可刪,專案庫可以是空的)。錯誤 `{error,message}`。上限 20 個、名稱 ≤60 字。`POST /api/live-script/auth {requestId, allow, connId?}` 回答授權。
 - store:`docId` / `docName` / `docs` / `docItems`(清單摘要,打開切換器時抓)/ `projectsError` / `projectsBusy`;動作 `createDoc(name?, inherit?)`、`openDoc(id)`、`renameDoc(id, name)`、`deleteDoc(id)`、`loadDocItems()`。動作用單一旗標防連點,成功後不自己改狀態,靠 SSE 的 `docId` 變化驅動。
 - 切換流程:`liveDoc.ts` 收到 snapshot 先呼叫 `receiveDoc(docId, docName, docs)`。第一次收到 docId 只是初始載入;同 docId 只更新名稱與清單;docId 變了 = `switchReset`:清掉選取、復原/重做、編輯佇列與待送狀態、異動紀錄、場景提示與呼吸燈、影片設定檔狀態、風格選擇視窗,播放位置回 0;保留連線、專案清單與介面偏好(分頁、方向、縮放)。接著腳本與影片設定照第一次載入收,**不產生「MCP 修改了…」異動紀錄或提示、不自動切窗格**。
 - 新專案沒勾「沿用目前風格」:建立成功後自動開風格選擇視窗(切過去後才開,避免被重置關掉)。
@@ -53,7 +53,7 @@ MCP(外部來源)改了某個部位時,該部位的介面出現柔和的呼吸�
 **演員圖層列**:MCP 新增或修改腳本 `cast` 裡的演員時,時間軸對應的圖層列標籤(左側)閃爍 `PULSE_MS`(8 秒,金黃色,沿用場景色塊的閃爍風格)。`castDiff.ts` 的 `diffCast` 用鍵排序後的 JSON 比對新舊 cast,回傳 `changed`(新增或內容改變,要閃)、`added`、`removed`(刪除的不閃,供異動紀錄);只在 `source === 'mcp'` 時把 `changed` 記進 `editorStore.actorFlash`(代號 → 時間戳,60 秒清理),本機編輯不記。`timeline/useActorPulse.ts` 回傳 `(id) => boolean`,`ActorRows` 對成立的列加 `actorPulse` class。
 
 **新增場景的撐開動畫**:MCP(`source === 'mcp'`)讓場景數增加時,時間軸把新場景「塞」進去:新場景色塊寬度從 0 長到完整寬度並淡入,插入點之後的東西(場景、旁白、章節、舞台與演員圖層的區塊)從往左 `shift` 的位置滑回原位,約 700ms、緩動平順。`insertAnim.ts` 的 `planInsertAnim(prev, next, changes)` 是純函式(有測試):用 `diffScenes` 的 `added` 在新時間軸找出新場景,`at` = 最早新場景的起點,`shift` = 時間軸變長的量(上限為新場景總長),舊版時間軸是空的(初次載入)回 null。時間軸是腳本到達之後才由預覽載入重算,所以 `timeline/useInsertAnim.ts` 在 `timeline` 換新時,拿上一份時間軸與最新一筆 `sceneChanges` 算計畫(每筆異動只播一次,超過 15 秒的視為過期),再用 Web Animations API 對帶 `data-t`(起點毫秒)的元素播動畫;位移量一律是 `msToPx(shift, pps)`,所以跟著目前縮放,結束後自動還原、不擋操作。本機編輯、初次載入、`prefers-reduced-motion` 都不播;刪除場景不動畫。
-- 步驟:用共同前後綴找出被改區段 → 時間軸該步區塊(`step:i`)、腳本面板該列、屬性面板、時間軸與腳本分頁;改動幾乎整份(≥60% 且 ≥4 步,如 set_live_script)則只亮時間軸與腳本面板整體。
-- 場景差異 → 場景;角色 define 差異 → 角色預覽;素材差異 → 素材庫;專案檔欄位 → 影片設定(含風格欄位則風格按鈕);換專案/改名 → 專案切換器;open_style_picker → 風格按鈕。
+- 步驟:用共同前後綴找出被改區段 → 時間軸該步區塊(`step:i`)、腳本面板該列、屬性面板、時間軸與腳本分頁;改動幾乎整份(≥60% 且 ≥4 步,如 live_set_script)則只亮時間軸與腳本面板整體。
+- 場景差異 → 場景;角色 define 差異 → 角色預覽;素材差異 → 素材庫;專案檔欄位 → 影片設定(含風格欄位則風格按鈕);換專案/改名 → 專案切換器;live_open_style_picker → 風格按鈕。
 - 每次都同時亮「AI · MCP」並在頂列顯示「AI 正在製作:<部位>」。分頁按鈕也亮(面板不在目前分頁時看得到)。
 - `prefers-reduced-motion: reduce` 改靜態外框;不影響 pointer-events。關閉:在 `glowPatch`/`markMcp` 不寫入即可(或把 `GLOW_MS` 設 0)。

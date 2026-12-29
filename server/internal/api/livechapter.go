@@ -64,9 +64,9 @@ func addChapterScene(script map[string]any, q addReq) error {
 }
 
 // editChapters 在章節格式上做結構操作(不展開),回 {version, check, chapters, changed}。
-func (s *Server) editChapters(w http.ResponseWriter, user store.User, skip bool, change func(script map[string]any) (map[string]any, error)) {
+func (s *Server) editChapters(w http.ResponseWriter, user store.User, pid string, skip bool, change func(script map[string]any) (map[string]any, error)) {
 	var changed map[string]any
-	snap, err := s.live.updateNative(user.ID, skip, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateNative(user.ID, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		if !scriptscene.HasChapters(sc) {
 			return nil, badLive("目前的腳本不是章節格式(沒有 chapters),不能做章節操作")
 		}
@@ -83,25 +83,26 @@ func (s *Server) editChapters(w http.ResponseWriter, user store.User, skip bool,
 	writeJSON(w, http.StatusOK, map[string]any{"version": snap.Version, "check": snap.Check, "chapters": scriptscene.ChapterOutline(snap.Script), "changed": changed})
 }
 
-func (s *Server) readChapterReq(w http.ResponseWriter, r *http.Request, user store.User) (chapterReq, bool) {
+func (s *Server) readChapterReq(w http.ResponseWriter, r *http.Request, user store.User) (chapterReq, string, bool) {
 	var q chapterReq
-	if !s.requireLivePage(w, user) {
-		return q, false
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
+		return q, "", false
 	}
 	if err := readLiveBody(w, r, &q); err != nil {
 		writeLive(w, liveSnapshot{}, err)
-		return q, false
+		return q, "", false
 	}
 	q.SkipCheck = q.SkipCheck || skipCheckQuery(r)
-	return q, true
+	return q, pid, true
 }
 
 func (s *Server) handleLiveChapterAdd(w http.ResponseWriter, r *http.Request, user store.User) {
-	q, ok := s.readChapterReq(w, r, user)
+	q, pid, ok := s.readChapterReq(w, r, user)
 	if !ok {
 		return
 	}
-	s.editChapters(w, user, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
+	s.editChapters(w, user, pid, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
 		var scene addReq
 		if q.Scene != nil {
 			scene = *q.Scene
@@ -120,12 +121,12 @@ func (s *Server) handleLiveChapterAdd(w http.ResponseWriter, r *http.Request, us
 }
 
 func (s *Server) handleLiveChapterRename(w http.ResponseWriter, r *http.Request, user store.User) {
-	q, ok := s.readChapterReq(w, r, user)
+	q, pid, ok := s.readChapterReq(w, r, user)
 	if !ok {
 		return
 	}
 	id := r.PathValue("chapter")
-	s.editChapters(w, user, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
+	s.editChapters(w, user, pid, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
 		if q.Title == nil {
 			return nil, badLive("要寫 title(新的章節名稱)")
 		}
@@ -134,23 +135,24 @@ func (s *Server) handleLiveChapterRename(w http.ResponseWriter, r *http.Request,
 }
 
 func (s *Server) handleLiveChapterMove(w http.ResponseWriter, r *http.Request, user store.User) {
-	q, ok := s.readChapterReq(w, r, user)
+	q, pid, ok := s.readChapterReq(w, r, user)
 	if !ok {
 		return
 	}
 	id := r.PathValue("chapter")
-	s.editChapters(w, user, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
+	s.editChapters(w, user, pid, q.SkipCheck, func(sc map[string]any) (map[string]any, error) {
 		return map[string]any{"moved": id}, chapterErr(scriptscene.MoveChapter(sc, id, scriptscene.Pos{After: q.After, Before: q.Before, Index: q.Index}))
 	})
 }
 
 func (s *Server) handleLiveChapterRemove(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	id := r.PathValue("chapter")
 	cleanup := r.URL.Query().Get("cleanup") == "true"
-	s.editChapters(w, user, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	s.editChapters(w, user, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		scenes, items, err := scriptscene.RemoveChapter(sc, id)
 		if err != nil {
 			return nil, chapterErr(err)

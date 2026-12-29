@@ -16,9 +16,9 @@ import (
 // 讀取不改版本;寫入一律走 updateChecked(取鎖、改複本、腳本檢查器、版本 +1、推送頁面),回 {version, check, changed, …}。
 // 改的是原始腳本 JSON(map[string]any),不認得的欄位原樣保留。
 
-func (s *Server) liveEdit(w http.ResponseWriter, user store.User, skip bool, change func(script map[string]any) (map[string]any, error)) {
+func (s *Server) liveEdit(w http.ResponseWriter, user store.User, pid string, skip bool, change func(script map[string]any) (map[string]any, error)) {
 	var extra map[string]any
-	snap, err := s.live.updateChecked(user.ID, skip, func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		var err error
 		if extra, err = change(sc); err != nil {
 			return nil, err
@@ -111,13 +111,18 @@ func sortedKeys(m map[string]any) []string {
 	return ks
 }
 
-// ---------- get_live_cast / set_live_cast ----------
+// ---------- live_get_cast / live_set_cast ----------
 
 func (s *Server) handleLiveCastGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	snap := s.live.get(user.ID)
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	cast := castOf(snap.Script)
 	code := r.URL.Query().Get("actor")
 	if code == "" {
@@ -203,7 +208,8 @@ func refText(refs []sceneRef) string {
 }
 
 func (s *Server) handleLiveCastPut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -226,7 +232,7 @@ func (s *Server) handleLiveCastPut(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("要寫 set(要合併進演員定義的物件,值 null 刪鍵;例:{\"actor\":\"b\",\"set\":{\"hidden\":true}}),或 remove:true 刪整個演員"))
 		return
 	}
-	s.liveEdit(w, user, skip, func(sc map[string]any) (map[string]any, error) {
+	s.liveEdit(w, user, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		cast := castOf(sc)
 		if cast == nil {
 			cast = map[string]any{}
@@ -284,7 +290,7 @@ func resolveAskActor(script map[string]any, actor string) (string, map[string]an
 	case 1:
 		return codes[0], cast[codes[0]].(map[string]any), nil
 	case 0:
-		return "", nil, notFound("cast 沒有 ai-assistant 演員;要寫 actor 指定演員代號(或先用 set_live_cast 新增)")
+		return "", nil, notFound("cast 沒有 ai-assistant 演員;要寫 actor 指定演員代號(或先用 live_set_cast 新增)")
 	}
 	return "", nil, badLive("有多位 ai-assistant(%s),要寫 actor 指定是哪一位", strings.Join(codes, "、"))
 }
@@ -318,10 +324,15 @@ func summarize(v any, n int) string {
 }
 
 func (s *Server) handleLiveAskGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	snap := s.live.get(user.ID)
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	q := r.URL.Query()
 	code, a, err := resolveAskActor(snap.Script, q.Get("actor"))
 	if err != nil {
@@ -412,7 +423,8 @@ func checkAskDef(id string, d map[string]any) error {
 }
 
 func (s *Server) handleLiveAskPut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -443,7 +455,7 @@ func (s *Server) handleLiveAskPut(w http.ResponseWriter, r *http.Request, user s
 		writeLive(w, liveSnapshot{}, badLive("set(深度合併)、definition(整個取代)、remove(刪除)三選一"))
 		return
 	}
-	s.liveEdit(w, user, skip, func(sc map[string]any) (map[string]any, error) {
+	s.liveEdit(w, user, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		code, a, err := resolveAskActor(sc, body.Actor)
 		if err != nil {
 			return nil, err
@@ -607,10 +619,15 @@ func allDemoIDs(script map[string]any) []string {
 }
 
 func (s *Server) handleLiveDemoGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	snap := s.live.get(user.ID)
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	script := stepsForm(snap.Script)
 	steps, _ := script["steps"].([]any)
 	ranges := sceneRanges(script)
@@ -680,7 +697,8 @@ func orEmpty(v any) any {
 }
 
 func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -715,7 +733,7 @@ func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("改項目寫 set(合併 say/ms/segment/do,do 整個取代,值 null 刪鍵),刪項目寫 remove:true,二選一"))
 		return
 	}
-	s.liveEdit(w, user, skip, func(sc map[string]any) (map[string]any, error) {
+	s.liveEdit(w, user, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		steps, _ := sc["steps"].([]any)
 		if inserting {
 			anchor := body.InsertAfter
@@ -746,7 +764,7 @@ func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user 
 		}
 		si, i := findDemo(sc, body.ID)
 		if si < 0 {
-			return nil, notFound("找不到 demo 項目「%s」(不帶參數的 get_live_demo 可列出全部項目)", body.ID)
+			return nil, notFound("找不到 demo 項目「%s」(不帶參數的 live_get_demo 可列出全部項目)", body.ID)
 		}
 		step := steps[si].(map[string]any)
 		items := demoItems(step)
@@ -769,7 +787,7 @@ func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user 
 					continue
 				}
 				if rg.lo == rg.hi {
-					return nil, badLive("場景「%s」只有「%s」這一項,沒辦法把邊界移到鄰近項目;請先用 remove_live_scene 刪場景,或用 set_live_scene 換 demo", rg.id, body.ID)
+					return nil, badLive("場景「%s」只有「%s」這一項,沒辦法把邊界移到鄰近項目;請先用 live_remove_scene 刪場景,或用 live_set_scene 換 demo", rg.id, body.ID)
 				}
 				if from == body.ID {
 					rg.scene["from"] = itemID(items[rg.lo+1])
@@ -780,7 +798,7 @@ func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user 
 				fixed = append(fixed, rg.id)
 			}
 			if len(blocked) > 0 {
-				return nil, badLive("「%s」是場景 %s 的 from/to 邊界,沒有刪除。加 fix_scenes:true 會把這些場景的邊界移到鄰近項目;或先用 set_live_scene / remove_live_scene 處理場景", body.ID, strings.Join(blocked, "、"))
+				return nil, badLive("「%s」是場景 %s 的 from/to 邊界,沒有刪除。加 fix_scenes:true 會把這些場景的邊界移到鄰近項目;或先用 live_set_scene / live_remove_scene 處理場景", body.ID, strings.Join(blocked, "、"))
 			}
 			step["demo"] = append(append([]any{}, items[:i]...), items[i+1:]...)
 			return map[string]any{"changed": map[string]any{"removed": body.ID, "step": si + 1, "fixed_scenes": fixed, "demo_count": map[string]any{"before": len(items), "after": len(items) - 1}}}, nil
@@ -801,10 +819,11 @@ func (s *Server) handleLiveDemoPut(w http.ResponseWriter, r *http.Request, user 
 	})
 }
 
-// ---------- move_live_scene ----------
+// ---------- live_move_scene ----------
 
 func (s *Server) handleLiveSceneMove(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -818,9 +837,9 @@ func (s *Server) handleLiveSceneMove(w http.ResponseWriter, r *http.Request, use
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	if scriptscene.HasChapters(s.live.get(user.ID).Script) {
+	if scriptscene.HasChapters(s.liveScript(user.ID, pid)) {
 		id := r.PathValue("scene")
-		s.editChapters(w, user, body.SkipCheck || skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+		s.editChapters(w, user, pid, body.SkipCheck || skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 			changed, err := scriptscene.MoveScene(sc, id, body.Chapter, scriptscene.Pos{After: body.After, Before: body.Before, Index: body.Index})
 			if err != nil {
 				return nil, chapterErr(err)
@@ -846,7 +865,7 @@ func (s *Server) handleLiveSceneMove(w http.ResponseWriter, r *http.Request, use
 	}
 	id := r.PathValue("scene")
 	skip := body.SkipCheck || skipCheckQuery(r)
-	s.liveEdit(w, user, skip, func(sc map[string]any) (map[string]any, error) {
+	s.liveEdit(w, user, pid, skip, func(sc map[string]any) (map[string]any, error) {
 		changed, err := moveScene(sc, id, body.After, body.Before, body.Index)
 		if err != nil {
 			return nil, err
@@ -868,7 +887,7 @@ func moveScene(sc map[string]any, id, after, before string, index *int) (map[str
 		}
 	}
 	if src == nil {
-		return nil, notFound("找不到場景「%s」,或它的 from/to 範圍指不到 demo 項目(list_live_scenes 看有哪些場景)", id)
+		return nil, notFound("找不到場景「%s」,或它的 from/to 範圍指不到 demo 項目(live_list_scenes 看有哪些場景)", id)
 	}
 	orderBefore := sceneOrder(ranges)
 	// 決定目標場景與方向
@@ -916,7 +935,7 @@ func moveScene(sc map[string]any, id, after, before string, index *int) (map[str
 	}
 	for _, o := range ranges {
 		if o.id != id && o.step == src.step && o.lo <= src.hi && src.lo <= o.hi {
-			return nil, badLive("場景「%s」的範圍與要搬的場景「%s」重疊(都用到同一些 demo 項目),沒辦法整塊搬;先用 set_live_scene 調整其中一個的 demo 範圍", o.id, id)
+			return nil, badLive("場景「%s」的範圍與要搬的場景「%s」重疊(都用到同一些 demo 項目),沒辦法整塊搬;先用 live_set_scene 調整其中一個的 demo 範圍", o.id, id)
 		}
 	}
 	srcStep := steps[src.step].(map[string]any)

@@ -1,5 +1,5 @@
 // 預覽播放器的腳本載入器:一次只載一版,載入中又來新版就載完再載最新;失敗時退回上一個能演的版本,播放位置用 resumeAt 保持。
-// 載入結果同步到 editorStore,並回報給後端(MCP 的 wait_live_report / get_timeline 讀這個)。
+// 載入結果同步到 editorStore,並回報給後端(MCP 的 live_wait_report / get_timeline 讀這個)。
 import { setLiveSites } from '../../live/actors/browser/actor'
 import type { Stage, StageScript } from '../../live/stage'
 import type { Shell } from '../../live/shell'

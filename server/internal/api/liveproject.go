@@ -12,7 +12,7 @@ import (
 )
 
 // 專案檔:放在即時腳本「旁邊」的製作設定(風格、對象、品牌、備註),不是播放內容。
-// 不屬於腳本、不受 set_live_script 整份取代影響;隨專案存進資料庫,每個專案一份。
+// 不屬於腳本、不受 live_set_script 整份取代影響;隨專案存進資料庫,每個專案一份。
 //
 //	GET   /api/live-project              {"version":n,"project":{...}}
 //	PUT   /api/live-project              整份取代 {"project": {...}}
@@ -206,9 +206,12 @@ func (d *liveDoc) commitProject(next map[string]any) error {
 }
 
 // updateProject 在鎖裡改專案檔;change 拿到目前的複本,回傳新的整份。
-func (l *liveScripts) updateProject(userID string, change func(cur map[string]any) (map[string]any, error)) (int, map[string]any, error) {
+func (l *liveScripts) updateProject(userID, pid string, change func(cur map[string]any) (map[string]any, error)) (int, map[string]any, error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return 0, nil, err
+	}
 	next, err := change(d.projectSnapshot())
 	if err != nil {
 		return 0, nil, err
@@ -222,10 +225,13 @@ func (l *liveScripts) updateProject(userID string, change func(cur map[string]an
 	return d.projectVersion, d.projectSnapshot(), nil
 }
 
-func (l *liveScripts) getProject(userID string) (int, map[string]any) {
+func (l *liveScripts) getProject(userID, pid string) (int, map[string]any, error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
-	return d.projectVersion, d.projectSnapshot()
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return 0, nil, err
+	}
+	return d.projectVersion, d.projectSnapshot(), nil
 }
 
 func writeLiveProject(w http.ResponseWriter, version int, project map[string]any, err error) {
@@ -238,12 +244,20 @@ func writeLiveProject(w http.ResponseWriter, version int, project map[string]any
 
 // handleLiveProjectGet:GET /api/live-project。
 func (s *Server) handleLiveProjectGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	v, p := s.live.getProject(user.ID)
-	writeLiveProject(w, v, p, nil)
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
+		return
+	}
+	v, p, err := s.live.getProject(user.ID, pid)
+	writeLiveProject(w, v, p, err)
 }
 
 // handleLiveProjectPut:PUT /api/live-project {"project": {...}} 整份取代。
 func (s *Server) handleLiveProjectPut(w http.ResponseWriter, r *http.Request, user store.User) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
+		return
+	}
 	var body struct {
 		Project map[string]any `json:"project"`
 	}
@@ -255,12 +269,16 @@ func (s *Server) handleLiveProjectPut(w http.ResponseWriter, r *http.Request, us
 		writeLive(w, liveSnapshot{}, badLive("要寫 project(整份專案檔,物件)"))
 		return
 	}
-	v, p, err := s.live.updateProject(user.ID, func(map[string]any) (map[string]any, error) { return body.Project, nil })
+	v, p, err := s.live.updateProject(user.ID, pid, func(map[string]any) (map[string]any, error) { return body.Project, nil })
 	writeLiveProject(w, v, p, err)
 }
 
 // handleLiveProjectPatch:PATCH /api/live-project {"set": {...}} 頂層欄位淺合併,null 刪除該欄位。
 func (s *Server) handleLiveProjectPatch(w http.ResponseWriter, r *http.Request, user store.User) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
+		return
+	}
 	var body struct {
 		Set map[string]any `json:"set"`
 	}
@@ -272,7 +290,7 @@ func (s *Server) handleLiveProjectPatch(w http.ResponseWriter, r *http.Request, 
 		writeLive(w, liveSnapshot{}, badLive("要寫 set(要改的頂層欄位,物件)"))
 		return
 	}
-	v, p, err := s.live.updateProject(user.ID, func(cur map[string]any) (map[string]any, error) {
+	v, p, err := s.live.updateProject(user.ID, pid, func(cur map[string]any) (map[string]any, error) {
 		keys := make([]string, 0, len(body.Set))
 		for k := range body.Set {
 			keys = append(keys, k)

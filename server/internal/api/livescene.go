@@ -240,7 +240,7 @@ func locateScene(script map[string]any, ref, id string) (*sceneLoc, error) {
 			}
 			return nil, liveFail(http.StatusNotFound, "not_found", "這個互動點沒有場景「%s」", id)
 		}
-		return nil, liveFail(http.StatusNotFound, "not_found", "找不到場景「%s」(用 list_live_scenes 看有哪些場景)", id)
+		return nil, liveFail(http.StatusNotFound, "not_found", "找不到場景「%s」(用 live_list_scenes 看有哪些場景)", id)
 	}
 	return nil, badLive("場景 id「%s」在整份腳本裡不只一個(例如複製過互動點),請帶 checkpoint 指定是哪個互動點的", id)
 }
@@ -438,7 +438,7 @@ func addScene(script map[string]any, q addReq) error {
 			return badLive("storage=step(掛在互動點底下)要寫 checkpoint")
 		}
 		if q.From != "" || q.To != "" || q.Demo != nil {
-			return badLive("掛在互動點底下的場景是先建空場景,內容之後用 set_live_scene 填;要直接指定 from/to 或 demo,請改成頂層場景(storage=top)")
+			return badLive("掛在互動點底下的場景是先建空場景,內容之後用 live_set_scene 填;要直接指定 from/to 或 demo,請改成頂層場景(storage=top)")
 		}
 		step, _, err := findCheckpoint(steps, q.Checkpoint)
 		if err != nil {
@@ -579,10 +579,15 @@ func addTopScene(script map[string]any, steps []any, q addReq) error {
 }
 
 func (s *Server) handleLiveSceneList(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	snap := s.live.get(user.ID)
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	outline, err := outlineOf(snap.Script)
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
@@ -615,10 +620,15 @@ func outlineOf(script map[string]any) ([]any, error) {
 }
 
 func (s *Server) handleLiveSceneGet(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
 		return
 	}
-	snap := s.live.get(user.ID)
+	snap, err := s.live.get(user.ID, pid)
+	if err != nil {
+		writeLive(w, liveSnapshot{}, err)
+		return
+	}
 	l, err := locateScene(stepsForm(snap.Script), r.PathValue("checkpoint"), r.PathValue("scene"))
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
@@ -630,7 +640,8 @@ func (s *Server) handleLiveSceneGet(w http.ResponseWriter, r *http.Request, user
 }
 
 func (s *Server) handleLiveScenePut(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	_, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -737,7 +748,8 @@ func slicesContain(list []string, s string) bool {
 
 // handleLiveSceneAdd 同時服務 POST /scenes(頂層場景)與 POST /scenes/{checkpoint}(舊路徑:路徑的互動點就是 checkpoint)。
 func (s *Server) handleLiveSceneAdd(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var q addReq
@@ -748,8 +760,8 @@ func (s *Server) handleLiveSceneAdd(w http.ResponseWriter, r *http.Request, user
 	if cp := r.PathValue("checkpoint"); cp != "" {
 		q.Checkpoint = cp
 	}
-	if scriptscene.HasChapters(s.live.get(user.ID).Script) {
-		snap, err := s.live.updateNative(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	if scriptscene.HasChapters(s.liveScript(user.ID, pid)) {
+		snap, err := s.live.updateNative(user.ID, pid, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 			return sc, addChapterScene(sc, q)
 		})
 		s.replyScene(w, snap, err, "", q.ID, func(view map[string]any) { view["chapters"] = scriptscene.ChapterOutline(snap.Script) })
@@ -771,7 +783,7 @@ func (s *Server) writeScene(w http.ResponseWriter, r *http.Request, user store.U
 
 // writeSceneExtra 同 writeScene,成功後可在回應(view)上多加欄位。
 func (s *Server) writeSceneExtra(w http.ResponseWriter, r *http.Request, user store.User, ref, sceneID string, change func(script map[string]any) error, extra func(view map[string]any)) {
-	snap, err := s.live.updateChecked(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+	snap, err := s.live.updateChecked(user.ID, projectOf(r), skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
 		if err := change(sc); err != nil {
 			return nil, err
 		}
@@ -938,7 +950,7 @@ func collectAiSend(v any, out *[]string) {
 	}
 }
 
-// cleanupAsks 是 remove_live_scene 的 cleanup:場景已刪完後,清掉孤兒提問的定義與 asksOn 殘留。
+// cleanupAsks 是 live_remove_scene 的 cleanup:場景已刪完後,清掉孤兒提問的定義與 asksOn 殘留。
 // 孤兒提問 = id 等於被刪場景 id,或被刪 demo 項目 aiSend 過、且現在整份腳本已沒有別處 aiSend 指向它。
 // 另外被刪場景 id 出現在 asksOn 也一併移除。不動其他提問與任何旁白。
 // 回傳 cleaned:{asks:[刪掉的提問 id], asksOn:[被移除的 asksOn 元素位置(清理前的陣列索引)]}。
@@ -1034,7 +1046,8 @@ func cleanupAsks(script map[string]any, sceneID string, removedItems []any) map[
 // handleLiveSceneRemove:DELETE /api/live-script/scenes/{scene}(也接 /by-id/{scene}、/{checkpoint}/{scene});
 // hash、checkpoint、demo、cleanup 可放 query 或 JSON body(query 優先)。
 func (s *Server) handleLiveSceneRemove(w http.ResponseWriter, r *http.Request, user store.User) {
-	if !s.requireLivePage(w, user) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -1084,12 +1097,12 @@ func (s *Server) handleLiveSceneRemove(w http.ResponseWriter, r *http.Request, u
 	var demoRemoved []string
 	var refs []sceneRef
 	var cleaned map[string]any
-	chaptered := scriptscene.HasChapters(s.live.get(user.ID).Script)
+	chaptered := scriptscene.HasChapters(s.liveScript(user.ID, pid))
 	update := s.live.updateChecked
 	if chaptered {
 		update = s.live.updateNative
 	}
-	snap, err := update(user.ID, skip, func(script map[string]any) (map[string]any, error) {
+	snap, err := update(user.ID, pid, skip, func(script map[string]any) (map[string]any, error) {
 		if chaptered {
 			l, err := locateScene(stepsForm(script), "", id)
 			if err != nil {

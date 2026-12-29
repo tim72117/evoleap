@@ -44,7 +44,7 @@ func checkStyleIDs(ids []string) error {
 }
 
 // setStyleChoice 先把風格寫進專案檔 project.style(驗證失敗就整個不記),再記下選擇並喚醒等待中的 GET。
-func (l *liveScripts) setStyleChoice(userID string, c liveStyleChoice, palette []any) error {
+func (l *liveScripts) setStyleChoice(userID, pid string, c liveStyleChoice, palette []any) error {
 	style := map[string]any{"id": c.ID}
 	if c.Name != "" {
 		style["name"] = c.Name
@@ -59,7 +59,10 @@ func (l *liveScripts) setStyleChoice(userID string, c liveStyleChoice, palette [
 		return err
 	}
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return err
+	}
 	next := d.projectSnapshot()
 	next["style"] = style
 	if err := d.commitProject(next); err != nil {
@@ -76,21 +79,28 @@ func (l *liveScripts) setStyleChoice(userID string, c liveStyleChoice, palette [
 }
 
 // styleChoiceOrWait 回目前的選擇;沒有就回一個會在有新選擇時關閉的 channel(不持鎖等待)。
-func (l *liveScripts) styleChoiceOrWait(userID string) (*liveStyleChoice, <-chan struct{}) {
+func (l *liveScripts) styleChoiceOrWait(userID, pid string) (*liveStyleChoice, <-chan struct{}, error) {
 	defer l.lockUser(userID)()
-	d := l.doc(userID)
+	d, err := l.docOf(userID, pid)
+	if err != nil {
+		return nil, nil, err
+	}
 	if d.styleChoice != nil {
 		c := *d.styleChoice
-		return &c, nil
+		return &c, nil, nil
 	}
 	if d.styleWake == nil {
 		d.styleWake = make(chan struct{})
 	}
-	return nil, d.styleWake
+	return nil, d.styleWake, nil
 }
 
 // handleLiveStyleChoicePost:頁面回報使用者挑的風格(POST /api/live-script/style-choice {"id","name"?,"guide"?})。
 func (s *Server) handleLiveStyleChoicePost(w http.ResponseWriter, r *http.Request, user store.User) {
+	pid, ok := s.liveGate(w, r, user, true, false)
+	if !ok {
+		return
+	}
 	var body struct {
 		ID    string `json:"id"`
 		Name  string `json:"name"`
@@ -110,7 +120,7 @@ func (s *Server) handleLiveStyleChoicePost(w http.ResponseWriter, r *http.Reques
 		writeLive(w, liveSnapshot{}, badLive("guide 最多 %d 字", liveStyleMaxGuide))
 		return
 	}
-	if err := s.live.setStyleChoice(user.ID, liveStyleChoice{ID: body.ID, Name: body.Name, Guide: body.Guide}, body.Palette); err != nil {
+	if err := s.live.setStyleChoice(user.ID, pid, liveStyleChoice{ID: body.ID, Name: body.Name, Guide: body.Guide}, body.Palette); err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
@@ -119,6 +129,10 @@ func (s *Server) handleLiveStyleChoicePost(w http.ResponseWriter, r *http.Reques
 
 // handleLiveStyleChoiceGet:MCP 讀使用者的選擇(GET /api/live-script/style-choice?wait=秒);沒選擇就等到有或逾時,逾時回 {"choice":null}。
 func (s *Server) handleLiveStyleChoiceGet(w http.ResponseWriter, r *http.Request, user store.User) {
+	pid, ok := s.liveGate(w, r, user, false, false)
+	if !ok {
+		return
+	}
 	wait := 0
 	if v := r.URL.Query().Get("wait"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -131,7 +145,11 @@ func (s *Server) handleLiveStyleChoiceGet(w http.ResponseWriter, r *http.Request
 	timer := time.NewTimer(time.Duration(wait) * time.Second)
 	defer timer.Stop()
 	for {
-		choice, ch := s.live.styleChoiceOrWait(user.ID)
+		choice, ch, err := s.live.styleChoiceOrWait(user.ID, pid)
+		if err != nil {
+			writeLive(w, liveSnapshot{}, err)
+			return
+		}
 		if choice != nil {
 			writeJSON(w, http.StatusOK, map[string]any{"choice": choice})
 			return

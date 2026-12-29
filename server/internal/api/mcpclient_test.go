@@ -43,7 +43,7 @@ func TestMCPClientName(t *testing.T) {
 	if a == "" || a == b {
 		t.Fatalf("session id: %q %q", a, b)
 	}
-	if text := call(a, "current_lesson"); !strings.Contains(text, "claude-code 版本 2.1.0") || !strings.Contains(text, "授權時登記「測試工具」") {
+	if text := call(a, "practice_current_lesson"); !strings.Contains(text, "claude-code 版本 2.1.0") || !strings.Contains(text, "授權時登記「測試工具」") {
 		t.Errorf("a: %s", text)
 	}
 	if got := operator(); got != "claude-code" {
@@ -54,7 +54,7 @@ func TestMCPClientName(t *testing.T) {
 		t.Errorf("b 操作中: %q", got)
 	}
 	// 不認得的 session:只剩授權登記的名稱;別人的 session id 查不到
-	if text := call("nope", "current_lesson"); strings.Contains(text, "連線時自報") || !strings.Contains(text, "授權時登記「測試工具」") || operator() != "測試工具" {
+	if text := call("nope", "practice_current_lesson"); strings.Contains(text, "連線時自報") || !strings.Contains(text, "授權時登記「測試工具」") || operator() != "測試工具" {
 		t.Errorf("沒有 session: %s", text)
 	}
 	if got := newMCPClients(); got.info("u", got.start("v", "n", "", "")).name != "" {

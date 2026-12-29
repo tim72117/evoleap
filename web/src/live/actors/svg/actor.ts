@@ -11,8 +11,10 @@
 //
 // 形狀(draw 的一筆;id 必填,英數、底線、連字號、點,最長 64 字;不能用 __proto__、constructor、prototype、toString 這類保留名稱):
 //   { "id": "ball", "type": "circle", "cx": 200, "cy": 450, "r": 60, "fill": "#e8590c" }
-//   type:rect(x y w h rx)、circle(cx cy r)、ellipse(cx cy rx ry)、line(x1 y1 x2 y2)、polygon(points: "x,y x,y …")、
-//         path(d: SVG 路徑)、text(x y text size anchor weight)、g(群組;別的形狀用 parent 放進來)
+//   type:rect(x y width height rx)、circle(cx cy r)、ellipse(cx cy rx ry)、line(x1 y1 x2 y2)、polygon(points: "x,y x,y …")、
+//         path(d: SVG 路徑)、text(x y text font-size text-anchor font-weight)、g(群組;別的形狀用 parent 放進來)
+//   屬性名稱用標準 SVG 寫法(width、height、stroke-width、stroke-linecap、stroke-linejoin、stroke-dasharray、font-size、font-weight(bold、normal 或 100–900)、text-anchor、class);舊簡寫(w、h、strokeWidth、linecap、linejoin、dash、size、weight、anchor、cls)仍可用。
+//   刻意不照標準的:transform 用 tx ty rotate scale scaleX scaleY origin;filter 用 blur;style 用 cls 加 props.css。
 //   通用:fill、stroke、strokeWidth、opacity(0–1)、tx、ty(平移)、rotate(度)、scale、scaleX、scaleY、origin(旋轉縮放的中心)、parent
 //
 // 動作:
@@ -138,7 +140,7 @@ function checkColor(key: string, v: unknown): string {
 /** 檢查並整理一筆屬性值;partial 為 true 時(tween、snap)不要求必填 */
 function checkAttr(type: ShapeType, key: string, v: unknown): number | string {
   const kind = own(COMMON, key) ?? own(BY_TYPE[type], key)
-  if (!kind) return fail(`${type} 沒有屬性「${key}」(可用:${[...Object.keys(BY_TYPE[type]), ...Object.keys(COMMON)].join('、')})`)
+  if (!kind) return fail(`${type} 沒有屬性「${key}」(可用:${[...Object.keys(BY_TYPE[type]), ...Object.keys(COMMON)].map((k) => stdName(type, k)).join('、')})`)
   if (kind === NUM) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return fail(`${key} 要是數字`)
     if (Math.abs(v) > LIMIT) return fail(`${key} 超出範圍(±${LIMIT})`)
@@ -166,11 +168,44 @@ function checkAttr(type: ShapeType, key: string, v: unknown): number | string {
   return fail(`${key} 不認得`)
 }
 
+/**
+ * 標準 SVG 名稱 → 內部名稱。標準寫法是主要寫法;舊的簡寫(w、h、dash、size…)仍可用。
+ * 刻意不照標準的(有風險或要解析字串的):transform(用 tx、ty、rotate、scale、origin)、filter(用 blur)、style(用 cls 加 props.css)。
+ */
+const STD_ALIAS: Record<string, { to: string; only?: ShapeType }> = {
+  width: { to: 'w', only: 'rect' },
+  height: { to: 'h', only: 'rect' },
+  'stroke-width': { to: 'strokeWidth' },
+  'stroke-linecap': { to: 'linecap' },
+  'stroke-linejoin': { to: 'linejoin' },
+  'stroke-dasharray': { to: 'dash' },
+  'font-size': { to: 'size', only: 'text' },
+  'font-weight': { to: 'weight', only: 'text' },
+  'text-anchor': { to: 'anchor', only: 'text' },
+  class: { to: 'cls' },
+}
+/** 內部名稱 → 標準名稱(錯誤訊息的可用清單顯示標準寫法) */
+function stdName(type: ShapeType, key: string): string {
+  for (const [std, a] of Object.entries(STD_ALIAS)) if (a.to === key && (!a.only || a.only === type)) return std
+  return key
+}
+/** font-weight 的標準值:bold、normal 與數字字串,轉成 100–900 的數字 */
+function weightValue(v: unknown): unknown {
+  if (typeof v !== 'string') return v
+  const t = v.trim().toLowerCase()
+  if (t === 'bold') return 700
+  if (t === 'normal') return 400
+  return /^[1-9]00$/.test(t) ? Number(t) : v
+}
+
 function checkAttrs(type: ShapeType, raw: Record<string, unknown>, skip: string[]): Attrs {
   const out: Attrs = {}
-  for (const [k, v] of Object.entries(raw)) {
+  for (const [k, v0] of Object.entries(raw)) {
     if (skip.includes(k)) continue
-    out[k] = checkAttr(type, k, v)
+    const alias = Object.hasOwn(STD_ALIAS, k) ? STD_ALIAS[k] : undefined
+    const key = alias && (!alias.only || alias.only === type) ? alias.to : k
+    if (key !== k && Object.hasOwn(raw, key)) fail(`${type} 的「${k}」和「${key}」是同一個屬性,只能寫一個(建議用 ${k})`)
+    out[key] = checkAttr(type, key, key === 'weight' ? weightValue(v0) : v0)
   }
   return out
 }

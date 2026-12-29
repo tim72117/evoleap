@@ -53,7 +53,7 @@ export const player: Messages['player'] = {
     mcpClose: 'Close',
     mcpStepInstall: 'Run this in a terminal to add the connector to Claude Code:',
     mcpStepAuth: (email: string) => `In Claude Code type /mcp, choose evoleap, sign in as ${email} and allow access.`,
-    mcpStepAsk: 'Stay on this exercise and tell Claude: “Check current_lesson first, then follow it to work on this exercise.”',
+    mcpStepAsk: 'Stay on this exercise and tell Claude: “Check practice_current_lesson first, then follow it to work on this exercise.”',
     mcpCopy: 'Copy',
     mcpCopied: 'Copied',
     mcpCopyFailed: 'Copy failed',

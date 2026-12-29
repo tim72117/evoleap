@@ -27,7 +27,7 @@ func chapterTools() []Tool {
 		return func(c Client, args map[string]any) (string, error) {
 			id, _ := args["chapter"].(string)
 			if id == "" {
-				return "", fmt.Errorf("要寫 chapter(章節 id,list_live_scenes 的 chapters 看得到)")
+				return "", fmt.Errorf("要寫 chapter(章節 id,live_list_scenes 的 chapters 看得到)")
 			}
 			path := "/api/live-script/chapters/" + url.PathEscape(id) + suffix
 			var body map[string]any
@@ -49,7 +49,7 @@ func chapterTools() []Tool {
 	}
 	return []Tool{
 		{
-			Name:        "add_live_chapter",
+			Name:        "live_add_chapter",
 			Description: "章節格式腳本:新增章節(至少含一個場景,不寫 scene 就建 <章節 id>-1 的空場景)。位置用 after/before/index,不寫放最後。",
 			InputSchema: obj(pos(map[string]any{
 				"chapter": str("新章節 id"),
@@ -71,19 +71,19 @@ func chapterTools() []Tool {
 			},
 		},
 		{
-			Name:        "set_live_chapter",
+			Name:        "live_set_chapter",
 			Description: "章節格式腳本:改章節名稱。",
 			InputSchema: obj(map[string]any{"chapter": str("章節 id"), "title": str("新名稱")}, "chapter", "title"),
 			Run:         run("PUT", "", "title"),
 		},
 		{
-			Name:        "move_live_chapter",
+			Name:        "live_move_chapter",
 			Description: "章節格式腳本:整章搬移(after、before、index 三選一)。",
 			InputSchema: obj(pos(map[string]any{"chapter": str("章節 id")}), "chapter"),
 			Run:         run("POST", "/move", "after", "before", "index"),
 		},
 		{
-			Name:        "remove_live_chapter",
+			Name:        "live_remove_chapter",
 			Description: "章節格式腳本:刪除整章(含裡面的場景與內容;至少要留一章)。cleanup:true 連同孤兒提問一起清。回傳 changed.references 是仍引用被刪場景的位置。",
 			InputSchema: obj(map[string]any{"chapter": str("章節 id"), "cleanup": map[string]any{"type": "boolean", "description": "清孤兒提問"}}, "chapter"),
 			Run:         run("DELETE", ""),

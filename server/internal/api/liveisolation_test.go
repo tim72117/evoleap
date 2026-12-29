@@ -11,36 +11,34 @@ func TestLiveUsersAreIsolated(t *testing.T) {
 	l := newLiveScripts()
 	l.persist = st
 
-	// A 改腳本、加素材、建第二個專案
-	if _, err := l.update("A", func(s map[string]any) (map[string]any, error) {
+	// A 建專案、改腳本、加素材、建第二個專案
+	aFirst := mustDoc(t, l, "A")
+	if _, err := l.update("A", aFirst, func(s map[string]any) (map[string]any, error) {
 		s["title"] = "A 的影片"
 		return s, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.setAsset("A", "secret", &liveAsset{HTML: "<p>A only</p>"}); err != nil {
+	if _, err := l.setAsset("A", aFirst, "secret", &liveAsset{HTML: "<p>A only</p>"}); err != nil {
 		t.Fatal(err)
 	}
-	listA, err := l.createDoc("A", "A 的第二支", false)
+	created, err := l.createDoc("A", "A 的第二支", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	aDoc := listA.Current
+	aDoc := created.ID
 
-	// B 看到的是自己的預設專案,沒有 A 的內容
-	b := l.get("B")
-	if b.Script["title"] == "A 的影片" || len(b.AssetNames) != 0 || len(b.Docs) != 1 {
-		t.Fatalf("B 看到了 A 的資料: title=%v assets=%v docs=%d", b.Script["title"], b.AssetNames, len(b.Docs))
+	// B 沒有任何專案(不補預設專案),看不到 A 的
+	if n := len(l.listDocs("B").Items); n != 0 {
+		t.Fatalf("B 的專案庫應該是空的: %d", n)
 	}
-	for _, d := range l.listDocs("B").Items {
-		if d.ID == aDoc || d.Name == "A 的第二支" {
-			t.Fatal("B 的專案清單出現 A 的專案")
-		}
+	if _, err := l.get("B", aFirst); err == nil || liveStatus(err) != 404 {
+		t.Fatalf("B 讀到了 A 的專案: %v", err)
 	}
-	// B 不能用 A 的專案 id 開啟、改名、刪除(一律找不到)
-	if _, err := l.openDoc("B", aDoc); err == nil {
-		t.Fatal("B 開啟了 A 的專案")
+	if _, err := l.get("B", ""); err == nil || liveStatus(err) != 400 {
+		t.Fatalf("沒帶專案 id 應該 400: %v", err)
 	}
+	// B 不能用 A 的專案 id 改名、刪除(一律找不到)
 	if _, err := l.renameDoc("B", aDoc, "被改名"); err == nil {
 		t.Fatal("B 改了 A 的專案名稱")
 	}
@@ -50,36 +48,32 @@ func TestLiveUsersAreIsolated(t *testing.T) {
 	if l.listDocs("A").Items[1].Name != "A 的第二支" {
 		t.Fatal("A 的專案被 B 動到")
 	}
-
-	// 唯讀讀取:拿得到非目前專案的腳本與素材,且不切換;B 讀不到 A 的
-	first := l.listDocs("A").Items[0].ID
-	if snap, err := l.readDoc("A", first); err != nil || snap.Script["title"] != "A 的影片" || snap.Assets == nil || (*snap.Assets)["secret"].HTML == "" {
+	// 唯讀讀取:拿得到專案的腳本與素材;B 讀不到 A 的
+	if snap, err := l.readDoc("A", aFirst); err != nil || snap.Script["title"] != "A 的影片" || snap.Assets == nil || (*snap.Assets)["secret"].HTML == "" {
 		t.Fatalf("readDoc: snap=%v err=%v", snap.Script, err)
 	}
-	if got := l.listDocs("A").Current; got != aDoc {
-		t.Fatalf("readDoc 切換了目前專案: %s", got)
-	}
-	if _, err := l.readDoc("B", first); err == nil {
+	if _, err := l.readDoc("B", aFirst); err == nil {
 		t.Fatal("B 讀到了 A 的專案")
 	}
 
-	// B 改自己的,A 不受影響
-	if _, err := l.update("B", func(s map[string]any) (map[string]any, error) {
+	// B 建自己的並改,A 不受影響
+	bDoc := mustDoc(t, l, "B")
+	if _, err := l.update("B", bDoc, func(s map[string]any) (map[string]any, error) {
 		s["title"] = "B 的影片"
 		return s, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := l.get("A").Script["title"]; got == "B 的影片" {
+	if snap, _ := l.get("A", aFirst); snap.Script["title"] == "B 的影片" {
 		t.Fatal("A 看到 B 的腳本")
 	}
 
 	// 訂閱只收自己的推播
-	subA, _, cancelA := l.subscribe("A")
+	subA, _, _, cancelA, _ := l.subscribe("A", aFirst)
 	defer cancelA()
-	subB, _, cancelB := l.subscribe("B")
+	subB, _, _, cancelB, _ := l.subscribe("B", bDoc)
 	defer cancelB()
-	if _, err := l.update("B", func(s map[string]any) (map[string]any, error) { s["title"] = "B 再改"; return s, nil }); err != nil {
+	if _, err := l.update("B", bDoc, func(s map[string]any) (map[string]any, error) { s["title"] = "B 再改"; return s, nil }); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -92,12 +86,16 @@ func TestLiveUsersAreIsolated(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("B 的頁面沒收到自己的推播")
 	}
+	// B 不能訂閱 A 的專案
+	if _, _, _, _, err := l.subscribe("B", aFirst); err == nil || liveStatus(err) != 404 {
+		t.Fatalf("B 訂閱了 A 的專案: %v", err)
+	}
 
 	// 截圖:B 不能替 A 的截圖請求交付結果
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = l.capture("A", nil, "svg")
+		_, _ = l.capture("A", aFirst, nil, "svg")
 	}()
 	var capID string
 	select {

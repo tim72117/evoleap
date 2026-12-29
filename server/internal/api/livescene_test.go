@@ -56,6 +56,7 @@ func TestLiveSceneAccess(t *testing.T) {
 	env := newAdminEnv(t, "boss@example.com")
 	boss := env.googleCookie(t, "boss@example.com")
 	amy := registerCookie(t, env.h, "amy@example.com")
+	bearer := map[string]string{"Authorization": "Bearer " + cliToken(t, env, boss)}
 	paths := []struct{ method, path, body string }{
 		{http.MethodGet, "/api/live-script/scenes", ""},
 		{http.MethodPost, "/api/live-script/scenes/cp1", `{"id":"x"}`},
@@ -69,11 +70,14 @@ func TestLiveSceneAccess(t *testing.T) {
 		if rec := call(env.h, p.method, p.path, p.body, nil); rec.Code != http.StatusUnauthorized {
 			t.Errorf("訪客 %s %s: %d, want 401", p.method, p.path, rec.Code)
 		}
-		if rec := call(env.h, p.method, p.path, p.body, amy); rec.Code != http.StatusForbidden {
-			t.Errorf("一般會員 %s %s: %d, want 403", p.method, p.path, rec.Code)
+		if rec := call(env.h, p.method, p.path, p.body, amy); rec.Code == http.StatusForbidden || rec.Code == http.StatusUnauthorized {
+			t.Errorf("一般會員 %s %s: %d, 登入會員能用", p.method, p.path, rec.Code)
 		}
-		if rec := call(env.h, p.method, p.path, p.body, boss); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "page_not_open") {
-			t.Errorf("沒開頁面 %s %s: %d %s", p.method, p.path, rec.Code, rec.Body)
+		if p.method == http.MethodGet {
+			continue // 讀取不需要頁面開著
+		}
+		if rec := callHeader(env.h, p.method, p.path, p.body, bearer); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "page_not_open") {
+			t.Errorf("沒開頁面(AI) %s %s: %d %s", p.method, p.path, rec.Code, rec.Body)
 		}
 	}
 }

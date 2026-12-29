@@ -41,6 +41,19 @@ func (s *Server) isAdmin(u store.User) bool {
 	return u.GoogleVerified && IsAdminEmail(u.Email, s.cfg.AdminEmails)
 }
 
+// requireLiveUser 是即時腳本(影片編輯器、MCP 工具)的路由包裝:登入會員都能用(各用自己的專案庫),
+// 同時記下這位使用者是不是管理員;非管理員目前只開放 svg 演員、不能建立網頁素材(livescript.go checkMemberCast)。
+func (s *Server) requireLiveUser(h func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request, user store.User) {
+		admin := s.cfg.OpenAdmin || s.isAdmin(user)
+		u := s.live.userOf(user.ID)
+		unlock := s.live.lockUser(user.ID)
+		u.restricted = !admin
+		unlock()
+		h(w, r, user)
+	})
+}
+
 // requireAdmin 要求已登入且在管理員白名單內;未登入 401、非管理員 403。
 // cfg.OpenAdmin(本機 -open-studio)時不檢查:有登入就帶著那位使用者,沒登入給一個空的使用者。
 func (s *Server) requireAdmin(h func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {

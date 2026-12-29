@@ -1,6 +1,8 @@
-// 即時腳本的截圖(MCP 的 screenshot_live):把舞台上 svg 演員的畫板畫成 PNG,讓 AI 看得到自己畫的東西。
+// 即時腳本的截圖(MCP 的 live_screenshot):把舞台上 svg 演員的畫板畫成 PNG,讓 AI 看得到自己畫的東西。
 // 做法:把每個 .sv-board 的 SVG 序列化(CSS 的 transform 已寫在元素的 style 上,只要補上演員樣式表裡必要的幾條),
 // 交給 <img> 解碼再畫進 canvas。不需要額外的函式庫;限制:只截得到 svg 演員,其他演員(HTML 畫的)不會出現在圖裡。
+
+import { liveApi } from './liveScript'
 
 const MAX_WIDTH = 1280
 
@@ -93,7 +95,7 @@ export async function rasterize(shots: BoardShot[]): Promise<{ image: string; wi
 /** 把結果交回後端(等著的 MCP 工具會收到) */
 export async function deliverCapture(id: string, body: Record<string, unknown>): Promise<void> {
   try {
-    await fetch(`/api/live-script/capture/${encodeURIComponent(id)}`, {
+    await fetch(liveApi(`/api/live-script/capture/${encodeURIComponent(id)}`), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },

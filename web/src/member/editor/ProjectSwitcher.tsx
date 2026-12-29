@@ -1,6 +1,7 @@
 // 頂列的「專案」切換器:一個專案 = 一支影片(各自有腳本、素材、影片設定)。清單、切換、改名、刪除、新增。
-// 切換的結果靠後端 SSE(docId 變)驅動,這裡只送請求;見 editorStore.createDoc / openDoc / renameDoc / deleteDoc。
+// 沒有「目前專案」:選了專案 = 頁面改顯示它並用 ?project= 重連(editorStore.openDoc);新增 / 從草稿載入後頁面自己顯示新專案。
 import { useEffect, useRef, useState } from 'react'
+import { useAuth } from '../../auth/AuthContext'
 import { DraftSave } from './DraftSave'
 import { filterDrafts, listDrafts, loadFromDraft, sourceLabel, type DraftItem } from './draftApi'
 import { editorStore, useEditor } from './editorStore'
@@ -9,20 +10,24 @@ import styles from './ProjectSwitcher.module.css'
 
 const NAME_MAX = 60
 
-export function ProjectSwitcher() {
+/** variant 'page' = 「選擇專案」畫面:清單直接攤開在頁面上(沒有觸發鈕、沒有「沿用目前風格」);預設 = 頂列的切換器 */
+export function ProjectSwitcher({ variant = 'menu' }: { variant?: 'menu' | 'page' }) {
+  const page = variant === 'page'
   const docId = useEditor((s) => s.docId)
   const docName = useEditor((s) => s.docName)
   const docs = useEditor((s) => s.docs)
   const docItems = useEditor((s) => s.docItems)
   const error = useEditor((s) => s.projectsError)
   const busy = useEditor((s) => s.projectsBusy)
-  const [open, setOpen] = useState(false)
+  const [openMenu, setOpen] = useState(false)
+  const open = page || openMenu
   const [renaming, setRenaming] = useState<string | null>(null)
   const [renameText, setRenameText] = useState('')
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [inherit, setInherit] = useState(true)
+  const isAdmin = !!useAuth().real.user?.isAdmin // 站內腳本草稿只有管理員能讀寫
   const [picking, setPicking] = useState(false)
   const [drafts, setDrafts] = useState<DraftItem[] | null>(null)
   const [draftQuery, setDraftQuery] = useState('')
@@ -33,7 +38,7 @@ export function ProjectSwitcher() {
   const glow = useMcpGlow('switcher')
 
   const close = () => {
-    setOpen(false)
+    if (!page) setOpen(false)
     setRenaming(null)
     setConfirmDel(null)
     setAdding(false)
@@ -45,6 +50,7 @@ export function ProjectSwitcher() {
   useEffect(() => {
     if (!open) return
     void editorStore.loadDocItems()
+    if (page) return
     const onDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) close()
     }
@@ -60,7 +66,7 @@ export function ProjectSwitcher() {
       document.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, page])
 
   // 換專案了(docId 變)就收起面板
   useEffect(() => {
@@ -71,11 +77,10 @@ export function ProjectSwitcher() {
     ...d,
     item: docItems?.find((x) => x.id === d.id),
   }))
-  const only = docs.length <= 1
 
-  const pick = async (id: string) => {
+  const pick = (id: string) => {
     if (id === docId) return close()
-    await editorStore.openDoc(id)
+    editorStore.openDoc(id)
   }
   const commitRename = async (id: string) => {
     const v = renameText.trim()
@@ -103,12 +108,13 @@ export function ProjectSwitcher() {
     setDraftBusy(d.path)
     setDraftError('')
     try {
-      await loadFromDraft({
+      const r = await loadFromDraft({
         path: d.path,
         source: asPublished ? 'published' : 'draft',
       })
       await editorStore.loadDocItems()
       close()
+      editorStore.showCreated(r.id)
     } catch (e) {
       setDraftError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -117,7 +123,7 @@ export function ProjectSwitcher() {
   }
   const shownDrafts = drafts ? filterDrafts(drafts, draftQuery) : []
   const create = async () => {
-    const ok = await editorStore.createDoc(newName, inherit)
+    const ok = await editorStore.createDoc(newName, page ? false : inherit)
     if (ok) {
       setNewName('')
       setAdding(false)
@@ -126,14 +132,15 @@ export function ProjectSwitcher() {
 
   return (
     <>
-      <div className={styles.root} ref={rootRef}>
-        <button className={`${styles.trigger} ${glow}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} title="切換專案(一個專案 = 一支影片)">
+      <div className={`${styles.root} ${page ? styles.pageRoot : ''}`} ref={rootRef}>
+        {!page && <button className={`${styles.trigger} ${glow}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} title="切換專案(一個專案 = 一支影片)">
           <span className={styles.label}>專案</span>
-          <strong className={styles.cur}>{docName || '載入中…'}</strong>
+          <strong className={styles.cur}>{docName || '選擇專案'}</strong>
           <span aria-hidden="true">▾</span>
-        </button>
+        </button>}
         {open && (
-          <div className={styles.pop} role="dialog" aria-label="專案清單">
+          <div className={page ? styles.popPage : styles.pop} role="dialog" aria-label="專案清單">
+            {page && !rows.length && <div className={styles.meta}>還沒有專案,先新增一個,或從草稿載入。</div>}
             <div className={styles.list} role="listbox" aria-label="專案">
               {rows.map((d) => {
                 const on = d.id === docId
@@ -178,10 +185,10 @@ export function ProjectSwitcher() {
                 }
                 return (
                   <div key={d.id} className={on ? styles.rowOn : styles.row}>
-                    <button role="option" aria-selected={on} className={styles.pick} disabled={busy} onClick={() => void pick(d.id)}>
+                    <button role="option" aria-selected={on} className={styles.pick} disabled={busy} onClick={() => pick(d.id)}>
                       <span className={styles.name}>
                         {d.name}
-                        {on && <i className={styles.now}>目前</i>}
+                        {on && <i className={styles.now}>顯示中</i>}
                       </span>
                       {d.item?.source && <span className={styles.src}>{sourceLabel(d.item.source)}</span>}
                       {d.item && (
@@ -203,11 +210,9 @@ export function ProjectSwitcher() {
                     >
                       改名
                     </button>
-                    {!only && (
-                      <button className={styles.mini} title="刪除" aria-label={`刪除:${d.name}`} onClick={() => setConfirmDel(d.id)}>
-                        刪除
-                      </button>
-                    )}
+                    <button className={styles.mini} title="刪除" aria-label={`刪除:${d.name}`} onClick={() => setConfirmDel(d.id)}>
+                      刪除
+                    </button>
                   </div>
                 )
               })}
@@ -264,10 +269,12 @@ export function ProjectSwitcher() {
                     }
                   }}
                 />
-                <label className={styles.check}>
-                  <input type="checkbox" checked={inherit} onChange={(e) => setInherit(e.target.checked)} />
-                  沿用目前風格
-                </label>
+                {!page && docId && (
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={inherit} onChange={(e) => setInherit(e.target.checked)} />
+                    沿用目前風格
+                  </label>
+                )}
                 <div className={styles.formBtns}>
                   <button className={styles.primary} disabled={busy} onClick={() => void create()}>
                     建立
@@ -280,9 +287,11 @@ export function ProjectSwitcher() {
                 <button className={styles.add} onClick={() => setAdding(true)}>
                   ＋ 新專案
                 </button>
-                <button className={styles.add} onClick={() => void openPicker()}>
-                  從草稿載入…
-                </button>
+                {isAdmin && (
+                  <button className={styles.add} onClick={() => void openPicker()}>
+                    從草稿載入…
+                  </button>
+                )}
               </>
             )}
             {(error || draftError) && (
@@ -293,7 +302,7 @@ export function ProjectSwitcher() {
           </div>
         )}
       </div>
-      <DraftSave />
+      {!page && isAdmin && <DraftSave />}
     </>
   )
 }

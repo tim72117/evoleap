@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { AuthPrompt } from './AuthPrompt'
 import { LabTabs } from './character/LabTabs'
 import { connectLiveDoc } from './liveDoc'
 import { editorStore, useEditor } from './editorStore'
@@ -96,10 +97,19 @@ export function VideoEditorPage() {
   const canRedo = useEditor((s) => s.canRedo)
   const saveError = useEditor((s) => s.saveError)
   const aspect = useEditor((s) => s.aspect)
+  const docId = useEditor((s) => s.docId)
 
   useEffect(() => {
     editorStore.reset()
-    return connectLiveDoc(editorStore)
+    const stop = connectLiveDoc(editorStore)
+    // 網址帶 ?project=<id>(例如「我的影片」的開啟)只是預選:確認專案存在才顯示;不存 localStorage
+    const want = new URLSearchParams(window.location.search).get('project')
+    if (want) {
+      void editorStore.loadDocItems().then(() => {
+        if (editorStore.get().docs.some((d) => d.id === want)) editorStore.openDoc(want)
+      })
+    }
+    return stop
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -127,6 +137,27 @@ export function VideoEditorPage() {
   const leftId = leftTabs.some((t) => t.id === left) ? left : leftTabs[0].id
   const rightTabs = RIGHT.filter((t) => (labOpen || t.id !== 'lab') && (showMock || !t.mock))
   const rightId = rightTabs.some((t) => t.id === right) ? right : rightTabs[0].id
+  // 沒有「目前專案」:一開始不載入任何專案,先選(選了才用 ?project= 連線顯示)
+  if (!docId)
+    return (
+      <div className={styles.page}>
+        <header className={styles.top}>
+          <Link to="/member" className={styles.back}>
+            ← 會員空間
+          </Link>
+          <strong>影片編輯器</strong>
+          <span className={styles.status}>
+            <i className={`${styles.dot} ${styles[conn]}`} />
+            {conn === 'open' ? '已連線' : conn === 'connecting' ? '連線中…' : '重新連線中…'}
+          </span>
+        </header>
+        <div className={styles.chooser}>
+          <h2 className={styles.chooserTitle}>選擇專案</h2>
+          <ProjectSwitcher variant="page" />
+        </div>
+        <AuthPrompt />
+      </div>
+    )
   return (
     <div className={styles.page}>
       <header className={styles.top}>
@@ -174,6 +205,7 @@ export function VideoEditorPage() {
         </section>
       </main>
       <StylePicker />
+      <AuthPrompt />
     </div>
   )
 }

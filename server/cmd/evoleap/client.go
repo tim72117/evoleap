@@ -52,7 +52,7 @@ func (c *client) raw(method, path string, body []byte) ([]byte, error) {
 		case res.StatusCode == http.StatusUnauthorized:
 			return nil, fmt.Errorf("沒有登入或登入已過期,請先執行 evoleap login(%s)", c.api)
 		case res.StatusCode == http.StatusForbidden && e.Message != "":
-			return nil, fmt.Errorf("沒有權限:%s", e.Message)
+			return nil, &httpError{Status: res.StatusCode, Code: e.Error, msg: fmt.Sprintf("沒有權限:%s", e.Message)}
 		case e.Message != "":
 			return nil, &httpError{Status: res.StatusCode, Code: e.Error, msg: fmt.Sprintf("%s(HTTP %d)", e.Message, res.StatusCode)}
 		}
@@ -69,6 +69,9 @@ type httpError struct {
 }
 
 func (e *httpError) Error() string { return e.msg }
+
+// ErrorCode 讓 livetools 依後端的 error 代碼(page_not_open、not_authorized、project_not_displayed…)補上 AI 看得懂的處理建議
+func (e *httpError) ErrorCode() string { return e.Code }
 
 // exitNotFound:指令因為伺服器回 404(找不到資源,例如沒有草稿)而結束
 const exitNotFound = 4
@@ -101,6 +104,9 @@ func (c *client) doBody(method, path string, body []byte, out any) error {
 //
 // 頁面剛斷線(後端重啟、重新整理、分頁切換)時伺服器回 409 page_not_open,這時什麼都還沒改,所以可以安全重試:
 // 每秒一次、最多 pageRetryWait 秒,等頁面重新連上;仍連不上才把錯誤交回(訊息註明已等候多久)。
+//
+// 只對 page_not_open 重試:not_authorized(使用者拒絕或 60 秒沒回應)、project_not_displayed 等都不重試,直接把錯誤交回,
+// 由 AI 照訊息請使用者處理(後端已經為授權提示阻塞等待過 60 秒,再重試只會再吵使用者一次)。
 //
 // 寫入工具重試安全的前提:後端在 409 page_not_open 時尚未修改任何東西(page_not_open 一律在改 doc 之前檢查)。
 // 每次重試會往 stderr 印一行提示;只能寫 stderr,MCP 走 stdio JSON-RPC,stdout 不能被污染。

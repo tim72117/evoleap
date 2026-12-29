@@ -473,16 +473,16 @@ func (r *gitRepo) do(o gitOp) (steps []gitStep, command, output string, err erro
 		command = map[string]string{"create": "建立檔案 ", "edit": "修改檔案 ", "delete": "刪除檔案 "}[o.Op] + p
 		ignored := slices.Contains(r.ignored, p)
 		if o.Op == "create" && r.exists(p) {
-			return fail("「%s」已經存在,要改內容請用 edit_file", p)
+			return fail("「%s」已經存在,要改內容請用 git_edit_file", p)
 		}
 		if o.Op != "create" && !r.exists(p) {
 			return fail("沒有「%s」這個檔案;目前的檔案:%s", p, strings.Join(r.files(), "、"))
 		}
 		if r.isIgnoredBy(p) && r.known(p) {
-			return fail("「%s」已經在版控裡,.gitignore 對它沒有作用;練習場演不出這個情況,不支援再改它(用 reset_playground 重來,先加忽略規則再建立檔案)", p)
+			return fail("「%s」已經在版控裡,.gitignore 對它沒有作用;練習場演不出這個情況,不支援再改它(用 git_reset_playground 重來,先加忽略規則再建立檔案)", p)
 		}
 		if o.Op == "create" && !r.tree()[p] && len(r.files()) >= gitMaxFiles {
-			return fail("練習場最多 %d 個檔案;用 reset_playground 重來", gitMaxFiles)
+			return fail("練習場最多 %d 個檔案;用 git_reset_playground 重來", gitMaxFiles)
 		}
 		switch o.Op {
 		case "create":
@@ -598,7 +598,7 @@ func (r *gitRepo) do(o gitOp) (steps []gitStep, command, output string, err erro
 			return nil, "", "", err
 		}
 		if len(r.commits) >= gitMaxCommits {
-			return fail("練習場最多 %d 個 commit;用 reset_playground 重來", gitMaxCommits)
+			return fail("練習場最多 %d 個 commit;用 git_reset_playground 重來", gitMaxCommits)
 		}
 		n := len(r.stage)
 		run("commit", msg)
@@ -689,7 +689,7 @@ func (r *gitRepo) do(o gitOp) (steps []gitStep, command, output string, err erro
 			return fail("merge:工作區或暫存區還有變更,先 commit 再合併")
 		}
 		if len(r.commits) >= gitMaxCommits {
-			return fail("練習場最多 %d 個 commit;用 reset_playground 重來", gitMaxCommits)
+			return fail("練習場最多 %d 個 commit;用 git_reset_playground 重來", gitMaxCommits)
 		}
 		run("merge", name)
 		return steps, command, fmt.Sprintf("把 %s 合併進 %s(多一個合併 commit %s)", name, r.head, r.branches[r.head]), nil
@@ -929,7 +929,7 @@ func (g *gitSandboxes) do(userID, scene string, o gitOp, fromPage bool) (gitSnap
 		d.reset()
 	case d.browser != nil:
 		if len(d.steps) >= gitMaxSteps {
-			return gitSnapshot{}, badGit("練習場操作太多次了,用 reset_playground 重來")
+			return gitSnapshot{}, badGit("練習場操作太多次了,用 git_reset_playground 重來")
 		}
 		steps, command, output, err := d.browser.do(o)
 		if err != nil {
@@ -951,7 +951,7 @@ func (g *gitSandboxes) do(userID, scene string, o gitOp, fromPage bool) (gitSnap
 		return g.publish(d, output), nil
 	default:
 		if len(d.steps) >= gitMaxSteps {
-			return gitSnapshot{}, badGit("練習場操作太多次了,用 reset_playground 重來")
+			return gitSnapshot{}, badGit("練習場操作太多次了,用 git_reset_playground 重來")
 		}
 		steps, command, output, err := d.repo.do(o)
 		if err != nil {
