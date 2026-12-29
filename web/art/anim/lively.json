@@ -1,0 +1,36 @@
+{
+  "duration": 9000,
+  "set": "park",
+  "camera": [
+    { "at": 0, "x": 960, "zoom": 1.15 },
+    { "at": 2600, "x": 1000, "zoom": 1.15 },
+    { "at": 3300, "x": 960, "zoom": 1.15, "shake": 12, "ease": "linear" },
+    { "at": 6900, "x": 960, "zoom": 1.15 },
+    { "at": 6901, "x": 1000, "zoom": 1.5, "ease": "cut" }
+  ],
+  "actors": [
+    {
+      "id": "a",
+      "character": "dot",
+      "x": 500,
+      "actions": [
+        { "do": "walk", "at": 0, "dur": 1800, "toX": 740 },
+        { "do": "jump", "at": 2400, "dur": 1200, "height": 160, "toX": 860 },
+        { "do": "wave", "at": 4000, "dur": 1400 },
+        { "do": "talk", "at": 4100, "dur": 1200 },
+        { "do": "shrug", "at": 7000, "dur": 1500 }
+      ]
+    },
+    {
+      "id": "b",
+      "character": "dot",
+      "x": 1220,
+      "facing": "left",
+      "actions": [
+        { "do": "surprise", "at": 3300, "dur": 1300 },
+        { "do": "angry", "at": 5400, "dur": 1500 },
+        { "do": "sad", "at": 7200, "dur": 1600 }
+      ]
+    }
+  ]
+}

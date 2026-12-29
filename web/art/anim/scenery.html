@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>佈景物件預覽</title>
+<style>body{margin:0;background:#111;color:#eee;font:14px monospace}#v{display:block;margin:0 auto;width:min(100%,160vh)}#v svg{display:block;width:100%;height:auto}div.bar{display:flex;gap:8px;padding:8px}input{flex:1}</style>
+<div id="v"></div>
+<div class="bar"><button id="b">暫停</button><input id="r" type="range" min="0" step="10" value="0"><span id="t"></span></div>
+<script type="module">
+// 要用 Vite dev server 開(直接載入 web/src/anim 的 .ts);改 scenery.json 後重新整理即可
+import { checkScene, formatIssues, frameSvg } from '/src/anim/index.ts'
+import scene from './scenery.json'
+const issues = checkScene(scene)
+if (issues.length) console.warn(formatIssues(issues))
+const [v, r, b, t] = ['v', 'r', 'b', 't'].map((id) => document.getElementById(id))
+r.max = scene.duration
+let ms = Number(new URLSearchParams(location.search).get('ms') ?? 0)
+let on = !location.search.includes('ms=')
+let last
+const show = () => { v.innerHTML = frameSvg(scene, ms); r.value = ms; t.textContent = (ms / 1000).toFixed(2) + 's' }
+const tick = (now) => {
+  if (on) { ms = (ms + Math.min(100, now - (last ?? now))) % scene.duration; show() }
+  last = now
+  requestAnimationFrame(tick)
+}
+r.oninput = () => { on = false; b.textContent = '播放'; ms = Number(r.value); show() }
+b.onclick = () => { on = !on; b.textContent = on ? '暫停' : '播放' }
+if (!on) b.textContent = '播放'
+show()
+requestAnimationFrame(tick)
+</script>

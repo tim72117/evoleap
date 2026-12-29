@@ -60,6 +60,7 @@ import { REMOVED_ACTORS } from './aiActors'
 import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
 import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, stackFloats, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
+import type { SceneryLayer } from './stageScenery'
 import { isAiActor } from './aiActors'
 import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
 import { FADE_MS, fadesAt, type LayoutChange } from './fade'
@@ -292,6 +293,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   let views: Record<string, ActorView<unknown>> = {} // 有狀態的演員:代號 → 目前畫面的 { state, prev, ev }(render 與 target 用)
   let blocking: BlockingSpec | null = null
   let blockCues: BlockCue[] = []
+  /** 腳本的 scenery(舞台最底層);沒寫是 null。模組和場景組用到才下載 */
+  let scenery: SceneryLayer | null = null
   let slotXform: Record<string, { tx: number; ty: number; s: number }> = {} // 調度:代號 → 外框目前的位移(px)與縮放,量位置時換算
   // 觸發式回應(react):依觸發順序記下每個動作,各段回應有自己的時鐘;load 時清空
   let reactLog: ReactEvent[] = []
@@ -484,6 +487,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     castWatch?.disconnect()
     castWatch = null
     for (const id of Object.keys(cast)) cast[id].inst.destroy?.()
+    scenery?.remove()
+    scenery = null
   }
   let signalHost: HTMLElement | null = null
   const onSignal = (e: Event): void => forward((e.target as HTMLElement | null)?.closest<HTMLElement>('.slot[data-cast]')?.dataset.cast)
@@ -653,6 +658,14 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const gen = ++loadGen
     await ensureActors(castActorNames(script), script)
     if (gen !== loadGen) return total
+    let mountScenery: ((root: HTMLElement) => SceneryLayer) | null = null
+    if (script.scenery !== undefined) {
+      const mod = await import('./stageScenery')
+      if (gen !== loadGen) return total
+      mountScenery = mod.prepareScenery(script.scenery) // 寫錯在這裡丟錯
+    }
+    scenery?.remove()
+    scenery = mountScenery?.(root) ?? null
     const voice = opts.voice || {}
     voiceDur = voice
     voiceLevels = opts.levels
@@ -1679,7 +1692,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
 
   function renderCamera(ms: number): void {
     const cam = $('.st-cam')
-    kit.css(cam, kit.cameraStyle(cameraPoseAt(camKeys, ms, { w: cam.clientWidth, h: cam.clientHeight }, measure)))
+    const view = { w: cam.clientWidth, h: cam.clientHeight }
+    const pose = cameraPoseAt(camKeys, ms, view, measure)
+    kit.css(cam, kit.cameraStyle(pose))
+    scenery?.draw(pose, view, ms)
   }
 
   function renderCard(e: ActorEvent | null): void {

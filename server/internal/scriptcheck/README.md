@@ -63,6 +63,7 @@ node web/scripts/gen-interface-spec.mjs --check   # 只比對
 | `cast-shape` `cast-ref-exists` `scene-range-exists` `scene-id-unique` `field-types` | error | (structure)cast 形狀(含 stack 只能是 free)、各種參照的 cast 代號存在、場景 from/to 指到同互動點 demo 項目、場景 id 不重複、常見欄位型別 |
 | `scene-structure` | error | (structure)腳本頂層 `scenes[]`(通用場景)展開失敗:場景 id 重複或缺 id、`from`/`to` 不是 demo 項目 id、跨步驟、demo 項目 id 全腳本重複。路徑盡量指到 `scenes[0:id]`,整體問題指 `scenes` |
 | `cover-valid` | error | (structure)課前封面 `cover`(選填):物件、`art` 必填且是內建插圖代號(`rule_structure.go` 的 `coverArts`,與 `web/src/live/cover.ts` 同步)、label/title/subtitle/play 是文字、不認得的欄位報錯 |
+| `scenery-valid` | error | (structure)舞台佈景 `scenery`(選填):場景組、色調、欄位、`fade`/`blur`、`objects`/`scatter` 參數、svg 只收畫圖元素;規則與訊息照 `web/src/live/sceneryModel.ts`,改前端時 `rule_scenery.go` 要跟著改(`TestSceneryMatchesFrontend` 會比對)。常數由 `node web/scripts/gen-scenery-spec.mjs` 產生到 `scenespec/spec.json`(`--check` 只比對;`scenespec` 的測試會檢查過期) |
 
 略過:規範標 `pending` 的演員(改動中)、沒有 interface-spec 的演員(只查名稱存在)、沒有 `cast` 的舊腳本(不驗參照)。尚未涵蓋:`tool`/`listens`/`safeArea`/`place` 值與 `env-tabs` 內嵌分頁(node 版有前三項)。這些規則**沒有接到上傳/發布流程**,只在 CLI 與 `POST /api/admin/script-check` 跑。
 

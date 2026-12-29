@@ -1,0 +1,26 @@
+{
+  "duration": 12000,
+  "set": "scenery_park",
+  "sets": {"scenery_park":{"sky":"#cfeafd","ground":"#b5d99c","layers":[{"id":"far","depth":4000,"span":[-800,2720],"svg":"<path transform=\"translate(0 -100)\" d=\"M-800 700 Q-400 380 0 600 Q300 360 700 590 Q1000 420 1300 580 Q1650 350 2000 600 Q2350 430 2720 700 Z\" fill=\"#b7cfe0\"/>"},{"id":"mid","depth":1500,"span":[-800,2720],"svg":"<g fill=\"#8fbf9a\"><circle cx=\"-800\" cy=\"548\" r=\"52\"/><circle cx=\"-692\" cy=\"541\" r=\"53\"/><circle cx=\"-584\" cy=\"534\" r=\"54\"/><circle cx=\"-476\" cy=\"527\" r=\"55\"/><circle cx=\"-368\" cy=\"520\" r=\"56\"/><circle cx=\"-260\" cy=\"543\" r=\"57\"/><circle cx=\"-152\" cy=\"536\" r=\"58\"/><circle cx=\"-44\" cy=\"529\" r=\"59\"/><circle cx=\"64\" cy=\"522\" r=\"60\"/><circle cx=\"172\" cy=\"545\" r=\"61\"/><circle cx=\"280\" cy=\"538\" r=\"62\"/><circle cx=\"388\" cy=\"531\" r=\"63\"/><circle cx=\"496\" cy=\"524\" r=\"64\"/><circle cx=\"604\" cy=\"547\" r=\"65\"/><circle cx=\"712\" cy=\"540\" r=\"66\"/><circle cx=\"820\" cy=\"533\" r=\"67\"/><circle cx=\"928\" cy=\"526\" r=\"68\"/><circle cx=\"1036\" cy=\"519\" r=\"69\"/><circle cx=\"1144\" cy=\"542\" r=\"70\"/><circle cx=\"1252\" cy=\"535\" r=\"71\"/><circle cx=\"1360\" cy=\"528\" r=\"72\"/><circle cx=\"1468\" cy=\"521\" r=\"73\"/><circle cx=\"1576\" cy=\"544\" r=\"74\"/><circle cx=\"1684\" cy=\"537\" r=\"75\"/><circle cx=\"1792\" cy=\"530\" r=\"76\"/><circle cx=\"1900\" cy=\"523\" r=\"77\"/><circle cx=\"2008\" cy=\"546\" r=\"52\"/><circle cx=\"2116\" cy=\"539\" r=\"53\"/><circle cx=\"2224\" cy=\"532\" r=\"54\"/><circle cx=\"2332\" cy=\"525\" r=\"55\"/><circle cx=\"2440\" cy=\"548\" r=\"56\"/><circle cx=\"2548\" cy=\"541\" r=\"57\"/><circle cx=\"2656\" cy=\"534\" r=\"58\"/><circle cx=\"2764\" cy=\"527\" r=\"59\"/><rect x=\"-800\" y=\"540\" width=\"3520\" height=\"30\"/></g>"}],"props":[]}},
+  "objects": {
+    "cloud": {"width":300,"svg":"<g fill=\"#fff\"><ellipse cx=\"0\" cy=\"10\" rx=\"150\" ry=\"44\"/><ellipse cx=\"50\" cy=\"-22\" rx=\"80\" ry=\"44\"/><ellipse cx=\"-50\" cy=\"-8\" rx=\"66\" ry=\"34\"/></g>","motion":[{"do":"drift","speed":[14,30]}]},
+    "bird": {"width":60,"svg":"<path d=\"M-30 -6 Q-14 -20 0 0 Q14 -20 30 -6 Q14 -10 0 8 Q-14 -10 -30 -6 Z\" fill=\"#3b3b50\"/>","motion":[{"do":"drift","speed":[110,160]},{"do":"bob","amp":16,"period":1400}]},
+    "tree": {"width":260,"svg":"<rect x=\"-22\" y=\"-260\" width=\"44\" height=\"260\" rx=\"12\" fill=\"#8a5a3b\" stroke=\"#2b2b3a\" stroke-width=\"5\"/><g fill=\"#5b9a57\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-80\" cy=\"-290\" r=\"90\"/><circle cx=\"85\" cy=\"-295\" r=\"85\"/><circle cy=\"-380\" r=\"115\"/></g>","motion":[{"do":"sway","angle":1.2,"period":4200}]},
+    "pine": {"width":200,"svg":"<rect x=\"-16\" y=\"-80\" width=\"32\" height=\"80\" fill=\"#8a5a3b\" stroke=\"#2b2b3a\" stroke-width=\"5\"/><path d=\"M0 -430 L90 -270 H45 L125 -150 H70 L150 -60 H-150 L-70 -150 H-125 L-45 -270 H-90 Z\" fill=\"#4f8a66\" stroke=\"#2b2b3a\" stroke-width=\"5\"/>","motion":[{"do":"sway","angle":1,"period":3800}]},
+    "bush": {"width":200,"svg":"<g fill=\"#3f7d4a\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-90\" cy=\"-45\" r=\"70\"/><circle cx=\"90\" cy=\"-40\" r=\"65\"/><circle cy=\"-70\" r=\"95\"/></g>"},
+    "tuft": {"width":60,"svg":"<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>","motion":[{"do":"sway","angle":7,"period":1800}]},
+    "leaf": {"width":30,"svg":"<path d=\"M-18 0 Q0 -16 18 0 Q0 16 -18 0 Z\" fill=\"#e9a23b\" stroke=\"#8a5a2b\" stroke-width=\"3\"/><path d=\"M-18 0 H14\" stroke=\"#8a5a2b\" stroke-width=\"2\"/>","motion":[{"do":"fall","speed":110,"wobble":45,"spin":90}]}
+  },
+  "scatter": [
+    {"object":"cloud","count":7,"y":[70,300],"depth":[6000,19000],"scale":[0.6,1.2],"flip":true,"seed":3},
+    {"object":"bird","count":5,"x":[-800,3200],"y":[150,380],"depth":[1800,2600],"scale":[1,1.5],"seed":8},
+    {"object":["tree","pine"],"every":330,"depth":[1300,2400],"scale":[0.8,1.1],"flip":true,"seed":11},
+    {"object":["tree","pine"],"every":900,"depth":[350,800],"scale":[0.85,1.15],"jitter":0.8,"seed":5},
+    {"object":"bush","every":700,"depth":[200,600],"scale":[0.45,0.7],"seed":21},
+    {"object":"tuft","every":190,"depth":[-100,900],"scale":[0.7,1.2],"flip":true,"seed":2},
+    {"object":"leaf","count":26,"x":[-600,3200],"y":[350,"ground"],"depth":[-150,700],"scale":[1,1.4],"seed":9},
+    {"object":"bush","every":1400,"depth":-400,"scale":0.9,"jitter":0.5,"seed":4}
+  ],
+  "camera": [{"at":0,"x":500},{"at":1000,"x":500},{"at":9000,"x":1800},{"at":12000,"x":1650,"zoom":1.15}],
+  "actors": [{"id":"a","character":"dot","x":300,"actions":[{"do":"walk","at":800,"dur":8200,"toX":1700},{"do":"wave","at":9400,"dur":1800}]}]
+}

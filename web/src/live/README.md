@@ -1115,6 +1115,32 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 - 旁白只在自動播放出現,不描述介面;每一段只講已經發生的事和現在要做的事。
 
 ## 時間軸探針(`web/scripts/probe-script.mjs`)
+## 佈景(`scenery`)
+
+舞台底色換成佈景(資料模型與驗證在 `sceneryModel.ts`,不碰 DOM;畫法在 `stageScenery.ts`;沿用 `anim/` 的場景組與佈景物件)。沒寫 `scenery` 時畫面和 DOM 完全不變,模組也不下載。最短寫法:
+
+```json
+{ "title": "…", "scenery": { "set": "park" }, "cast": { }, "steps": [] }
+```
+
+| 欄位 | 說明 |
+| --- | --- |
+| `set` | 場景組:`park`、`classroom`(`anim/data/sets/`;資料跟著佈景模組,用到才下載) |
+| `mood` | `day`(預設)、`dusk`、`night`,或場景組自訂的 |
+| `objects`、`scatter` | 自帶的散佈物件,格式同 [anim](../anim/README.md) 的佈景物件;可指到場景組的物件。沒寫 `set` 時一定要有 `scatter`(底色維持原本的) |
+| `fade` | 調淡 0–1,預設 0.4 |
+| `blur` | 模糊 px(0–20),預設 2 |
+
+- 在舞台最底層,不接點擊,不參與鏡頭量測;橫式、直式(取中間、往上多看天空)、flat(安全區範圍、圓角)都支援。
+- 畫面只由時間軸 `ms` 與鏡頭決定:暫停、拖進度、錄影一致。鏡頭推近(`focus`)時越遠的圖層動得越少。
+- `objects` 的 `svg` 只收畫圖元素(不收 `script`、`image`、事件屬性、外部連結);`url()` 只能指頁內的定義(`url(#g)`、`url('#g')`、`url("#g")`);色調與遠景淡化只改 `#rgb` / `#rrggbb` 顏色,其他寫法(`white`、`rgb()`)照原色。
+- 寫錯(場景組、色調、參數、型別、物件名稱)載入時丟錯,一次列出所有問題,訊息以「腳本的 scenery:」開頭(整個 `scenery` 不是物件時是「scenery 要寫成物件」)。
+- 目前整支腳本只有一份佈景,步驟不能換景;`sceneryModel.ts` 的 `mergeSceneryPatch` / `sceneryAt(基底, 事件, ms)`(物件深度合併、陣列整個取代、`null` 刪鍵)是預留給步驟換景的,舞台還沒接。
+- 後端檢查:`scriptcheck` 的 `scenery-valid`(`server/internal/scriptcheck/rule_scenery.go`)和前端同一套規則與訊息,改一邊另一邊要跟著改(`rule_scenery_test.go` 會拿同一批案例比對)。
+- 即時腳本(MCP):`live_get_scenery` 只讀佈景(沒寫回 `null`);`live_set_scenery` 三選一:`set`(深度合併,`null` 刪鍵)、`definition`(整個取代)、`remove: true`。REST 是 `GET`/`PUT /api/live-script/scenery`。
+- 改了場景組、色調、欄位或 svg 規則後重跑 `node web/scripts/gen-scenery-spec.mjs`(`--check` 只比對、`--stdout` 印出),把 `server/internal/scriptcheck/scenespec/spec.json` 一起提交。
+- 本機示範:http://localhost:5190/art/anim/stage-scenery.html (`?aspect=portrait`、`?mode=flat`、`?scenery=0`、`?ms=7800`)。
+
 - 用途:不開瀏覽器,算某一刻的退避/淡化/位移/不透明度;用 rolldown 即時打包真正的 `planDemo`、`sceneScreen`、`workShare`、`yieldProgress`(約 0.1 秒)。
 - 單點:`npm run probe -- 腳本.json --ms k6+3500 --width 390`(`--ms` 可寫全域毫秒或 `項目id+local`)。
 - 事件表:`npm run probe -- 腳本.json --table --from k5+16000 --to k5+29000`(`--item k5` 限定一項),列出 ms、演員、動作、面板/基底、主動/被動。

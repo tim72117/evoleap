@@ -9,6 +9,7 @@
 // 說明見 web/src/live/README.md「畫面快速檢查(canvas MCP)」。
 import fs from 'node:fs'
 import path from 'node:path'
+import { animTools } from './canvas/anim.mjs'
 import { compose, diffPng, inspect, listHistory, OUT, render, resolveArt, slugOf, writeOut, closeAll, REPO } from './canvas/art.mjs'
 import { createSerial, DEFAULT_TIMEOUT_MS } from './canvas/queue.mjs'
 import { createMcpServer, png, text } from './canvas/rpc.mjs'
@@ -195,12 +196,12 @@ const artTools = [
 
 // 所有工具共用同一個瀏覽器頁面:一次只跑一個,而且每個呼叫都有逾時(見 canvas/queue.mjs):逾時就中止並重設瀏覽器,不會讓後面的呼叫永遠排隊
 const serial = createSerial({ timeoutMs: Number(process.env.CANVAS_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS, onTimeout: () => closeAll() })
-const tools = [...artTools, ...stageTools].map((t) => ({ ...t, run: serial(t.run) }))
+const tools = [...artTools, ...stageTools, ...animTools].map((t) => ({ ...t, run: serial(t.run) }))
 
 const server = createMcpServer({
   name: 'evoleap-canvas',
   version: '0.1.0',
-  instructions: `畫圖時的快速迴圈:art_render 看全圖(overlays 加格線/圖層外框)、art_zoom 放大細節、art_compare 和上一版比、art_inspect 量 bbox 與檢查。舞台腳本用 canvas_*(需要 Vite dev server)。輸出存在 ${OUT}。`,
+  instructions: `畫圖時的快速迴圈:art_render 看全圖(overlays 加格線/圖層外框)、art_zoom 放大細節、art_compare 和上一版比、art_inspect 量 bbox 與檢查。舞台腳本用 canvas_*(需要 Vite dev server)。2D 動畫用 anim_*(先 anim_guide)。輸出存在 ${OUT}。`,
   tools,
 })
 server.listen(process.stdin, process.stdout)

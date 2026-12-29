@@ -1,0 +1,280 @@
+{
+  "motion": {
+    "stride": 1.05,
+    "bounce": 0.6
+  },
+  "roles": {
+    "pelvis": "waist",
+    "chest": "jumper",
+    "head": "skull",
+    "armNear": "uarmR",
+    "forearmNear": "farmR",
+    "handNear": "palmR",
+    "armFar": "uarmL",
+    "forearmFar": "farmL",
+    "handFar": "palmL",
+    "thighNear": "thighR",
+    "shinNear": "shankR",
+    "footNear": "shoeR",
+    "thighFar": "thighL",
+    "shinFar": "shankL",
+    "footFar": "shoeL",
+    "eyes": "gaze",
+    "mouth": "lips",
+    "brows": "brow"
+  },
+  "parts": [
+    {
+      "id": "waist",
+      "at": [
+        0,
+        -276
+      ],
+      "z": 3,
+      "svg": "<rect x=\"-30\" y=\"-18\" width=\"60\" height=\"38\" rx=\"12\" fill=\"#514a63\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "jumper",
+      "parent": "waist",
+      "at": [
+        0,
+        -6
+      ],
+      "z": 4,
+      "svg": "<path d=\"M-34 10 L-38 -130 Q-32 -168 -12 -170 L16 -170 Q40 -160 40 -126 L34 10 Z\" fill=\"#2a9d8f\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "chest_neck",
+      "parent": "jumper",
+      "at": [
+        4,
+        -168
+      ],
+      "z": 3.9,
+      "svg": "<rect x=\"-12\" y=\"-22\" width=\"24\" height=\"32\" fill=\"#f0b890\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "skull",
+      "parent": "jumper",
+      "at": [
+        5,
+        -182
+      ],
+      "z": 5,
+      "tip": [
+        0,
+        -112
+      ],
+      "svg": "<ellipse cy=\"-48\" rx=\"48\" ry=\"54\" fill=\"#f0b890\" stroke=\"#2b2b3a\" stroke-width=\"4\"/><path d=\"M-48 -50 Q-54 -108 2 -106 Q48 -106 50 -68 Q18 -66 0 -84 Q-18 -56 -32 -54 Q-36 -30 -46 -22 Z\" fill=\"#2f2a35\"/>"
+    },
+    {
+      "id": "bun",
+      "parent": "skull",
+      "at": [
+        -18,
+        -98
+      ],
+      "z": 4.8,
+      "sway": 0.6,
+      "svg": "<circle cx=\"-6\" cy=\"-12\" r=\"24\" fill=\"#2f2a35\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>"
+    },
+    {
+      "id": "gaze",
+      "parent": "skull",
+      "at": [
+        22,
+        -50
+      ],
+      "z": 5.1,
+      "variants": {
+        "open": "<circle cx=\"-10\" r=\"5\" fill=\"#2b2b3a\"/><circle cx=\"17\" r=\"5\" fill=\"#2b2b3a\"/>",
+        "closed": "<path d=\"M-16 0 h12 M11 0 h12\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "wide": "<circle cx=\"-10\" r=\"8\" fill=\"#fff\" stroke=\"#2b2b3a\" stroke-width=\"3\"/><circle cx=\"17\" r=\"8\" fill=\"#fff\" stroke=\"#2b2b3a\" stroke-width=\"3\"/><circle cx=\"-8\" r=\"3.5\" fill=\"#2b2b3a\"/><circle cx=\"19\" r=\"3.5\" fill=\"#2b2b3a\"/>",
+        "happy": "<path d=\"M-16 3 q6 -10 12 0 M11 3 q6 -10 12 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>"
+      }
+    },
+    {
+      "id": "specs",
+      "parent": "skull",
+      "at": [
+        22,
+        -50
+      ],
+      "z": 5.3,
+      "svg": "<g fill=\"none\" stroke=\"#8d6a3f\" stroke-width=\"3.5\"><circle cx=\"-10\" r=\"13\"/><circle cx=\"18\" r=\"13\"/><path d=\"M3 -2 h2 M-23 -2 L-52 -6\"/></g>"
+    },
+    {
+      "id": "brow",
+      "parent": "skull",
+      "at": [
+        24,
+        -66
+      ],
+      "z": 5.4,
+      "variants": {
+        "none": "<path d=\"M-19 0 h12 M9 0 h12\" stroke=\"#2f2a35\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "up": "<path d=\"M-19 -4 q6 -7 12 -2 M9 -6 q6 -5 12 2\" fill=\"none\" stroke=\"#2f2a35\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "angry": "<path d=\"M-19 -5 L-5 4 M23 -5 L9 4\" stroke=\"#2f2a35\" stroke-width=\"5\" stroke-linecap=\"round\"/>",
+        "sad": "<path d=\"M-19 4 L-6 -4 M23 4 L10 -4\" stroke=\"#2f2a35\" stroke-width=\"4\" stroke-linecap=\"round\"/>"
+      }
+    },
+    {
+      "id": "lips",
+      "parent": "skull",
+      "at": [
+        24,
+        -22
+      ],
+      "z": 5.1,
+      "variants": {
+        "smile": "<path d=\"M-11 -2 q11 10 22 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>",
+        "closed": "<path d=\"M-8 2 h16\" stroke=\"#2b2b3a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>",
+        "frown": "<path d=\"M-11 6 q11 -11 22 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>",
+        "open": "<ellipse cy=\"3\" rx=\"9\" ry=\"9\" fill=\"#7a2e2e\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>",
+        "wide": "<ellipse cy=\"4\" rx=\"12\" ry=\"13\" fill=\"#7a2e2e\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>"
+      }
+    },
+    {
+      "id": "uarmL",
+      "parent": "jumper",
+      "at": [
+        -12,
+        -150
+      ],
+      "z": 1,
+      "svg": "<rect x=\"-14\" y=\"-14\" width=\"28\" height=\"126\" rx=\"14\" fill=\"#1f7a70\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "farmL",
+      "parent": "uarmL",
+      "at": [
+        0,
+        98
+      ],
+      "z": 1.1,
+      "svg": "<rect x=\"-11\" y=\"-11\" width=\"22\" height=\"114\" rx=\"11\" fill=\"#1f7a70\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "palmL",
+      "parent": "farmL",
+      "at": [
+        0,
+        92
+      ],
+      "z": 1.2,
+      "tip": [
+        0,
+        32
+      ],
+      "variants": {
+        "fist": "<circle cy=\"13\" r=\"15\" fill=\"#f0b890\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>",
+        "open": "<path d=\"M-11 0 L-16 28 M-4 4 L-5 36 M5 4 L6 36 M11 0 L18 26\" stroke=\"#2b2b3a\" stroke-width=\"15\" stroke-linecap=\"round\"/><circle cy=\"11\" r=\"16\" fill=\"#2b2b3a\"/><path d=\"M-11 0 L-16 28 M-4 4 L-5 36 M5 4 L6 36 M11 0 L18 26\" stroke=\"#f0b890\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cy=\"11\" r=\"14\" fill=\"#f0b890\"/>"
+      }
+    },
+    {
+      "id": "thighL",
+      "parent": "waist",
+      "at": [
+        -9,
+        0
+      ],
+      "z": 2,
+      "svg": "<rect x=\"-17\" y=\"-17\" width=\"34\" height=\"164\" rx=\"17\" fill=\"#3d374b\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shankL",
+      "parent": "thighL",
+      "at": [
+        0,
+        130
+      ],
+      "z": 2.1,
+      "svg": "<rect x=\"-14\" y=\"-14\" width=\"28\" height=\"158\" rx=\"14\" fill=\"#3d374b\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shoeL",
+      "parent": "shankL",
+      "at": [
+        0,
+        130
+      ],
+      "z": 2.2,
+      "tip": [
+        46,
+        12
+      ],
+      "svg": "<path d=\"M-18 -10 Q6 -16 28 -4 Q50 0 48 16 L-18 16 Z\" fill=\"#7a4a2b\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "thighR",
+      "parent": "waist",
+      "at": [
+        9,
+        0
+      ],
+      "z": 3.2,
+      "svg": "<rect x=\"-17\" y=\"-17\" width=\"34\" height=\"164\" rx=\"17\" fill=\"#514a63\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shankR",
+      "parent": "thighR",
+      "at": [
+        0,
+        130
+      ],
+      "z": 3.3000000000000003,
+      "svg": "<rect x=\"-14\" y=\"-14\" width=\"28\" height=\"158\" rx=\"14\" fill=\"#514a63\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shoeR",
+      "parent": "shankR",
+      "at": [
+        0,
+        130
+      ],
+      "z": 3.4000000000000004,
+      "tip": [
+        46,
+        12
+      ],
+      "svg": "<path d=\"M-18 -10 Q6 -16 28 -4 Q50 0 48 16 L-18 16 Z\" fill=\"#7a4a2b\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "uarmR",
+      "parent": "jumper",
+      "at": [
+        8,
+        -150
+      ],
+      "z": 6,
+      "svg": "<rect x=\"-14\" y=\"-14\" width=\"28\" height=\"126\" rx=\"14\" fill=\"#3bb5a6\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "farmR",
+      "parent": "uarmR",
+      "at": [
+        0,
+        98
+      ],
+      "z": 6.1,
+      "svg": "<rect x=\"-11\" y=\"-11\" width=\"22\" height=\"114\" rx=\"11\" fill=\"#3bb5a6\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "palmR",
+      "parent": "farmR",
+      "at": [
+        0,
+        92
+      ],
+      "z": 6.2,
+      "tip": [
+        0,
+        32
+      ],
+      "variants": {
+        "fist": "<circle cy=\"13\" r=\"15\" fill=\"#f0b890\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>",
+        "open": "<path d=\"M-11 0 L-16 28 M-4 4 L-5 36 M5 4 L6 36 M11 0 L18 26\" stroke=\"#2b2b3a\" stroke-width=\"15\" stroke-linecap=\"round\"/><circle cy=\"11\" r=\"16\" fill=\"#2b2b3a\"/><path d=\"M-11 0 L-16 28 M-4 4 L-5 36 M5 4 L6 36 M11 0 L18 26\" stroke=\"#f0b890\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cy=\"11\" r=\"14\" fill=\"#f0b890\"/>"
+      }
+    }
+  ]
+}

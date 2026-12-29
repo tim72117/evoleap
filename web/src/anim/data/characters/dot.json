@@ -1,0 +1,236 @@
+{
+  "parts": [
+    {
+      "id": "hips",
+      "at": [
+        0,
+        -200
+      ],
+      "z": 3,
+      "svg": "<rect x=\"-36\" y=\"-18\" width=\"72\" height=\"36\" rx=\"16\" fill=\"#3d5a80\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "torso",
+      "parent": "hips",
+      "at": [
+        0,
+        -6
+      ],
+      "z": 4,
+      "svg": "<path d=\"M-42 6 Q-50 -110 -20 -132 L22 -132 Q52 -110 42 6 Z\" fill=\"#ee6c4d\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "head",
+      "parent": "torso",
+      "at": [
+        4,
+        -134
+      ],
+      "z": 5,
+      "tip": [
+        0,
+        -150
+      ],
+      "svg": "<circle cy=\"-68\" r=\"72\" fill=\"#ffd3b0\" stroke=\"#2b2b3a\" stroke-width=\"4\"/><path d=\"M-72 -72 Q-70 -148 6 -142 Q66 -140 70 -92 Q30 -88 6 -112 Q-20 -76 -48 -74 Q-56 -52 -68 -44 Z\" fill=\"#4a3428\"/>"
+    },
+    {
+      "id": "tuft",
+      "parent": "head",
+      "at": [
+        2,
+        -138
+      ],
+      "z": 4.9,
+      "sway": 1,
+      "svg": "<path d=\"M-10 6 Q-6 -34 -40 -36 Q-18 -46 0 -30 Q12 -16 10 6 Z\" fill=\"#4a3428\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>"
+    },
+    {
+      "id": "brows",
+      "parent": "head",
+      "at": [
+        34,
+        -88
+      ],
+      "z": 5.2,
+      "variants": {
+        "none": "",
+        "up": "<path d=\"M-24 -4 q8 -8 16 -2 M10 -6 q8 -6 16 2\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"5\" stroke-linecap=\"round\"/>",
+        "angry": "<path d=\"M-24 -6 L-6 5 M26 -6 L10 5\" stroke=\"#2b2b3a\" stroke-width=\"6\" stroke-linecap=\"round\"/>",
+        "sad": "<path d=\"M-24 5 L-8 -5 M28 5 L12 -5\" stroke=\"#2b2b3a\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
+    },
+    {
+      "id": "eyes",
+      "parent": "head",
+      "at": [
+        30,
+        -66
+      ],
+      "z": 5.1,
+      "variants": {
+        "open": "<circle cx=\"-12\" r=\"7\" fill=\"#2b2b3a\"/><circle cx=\"22\" r=\"7\" fill=\"#2b2b3a\"/>",
+        "closed": "<path d=\"M-20 0 h16 M14 0 h16\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "wide": "<circle cx=\"-12\" r=\"11\" fill=\"#fff\" stroke=\"#2b2b3a\" stroke-width=\"4\"/><circle cx=\"22\" r=\"11\" fill=\"#fff\" stroke=\"#2b2b3a\" stroke-width=\"4\"/><circle cx=\"-10\" r=\"4\" fill=\"#2b2b3a\"/><circle cx=\"24\" r=\"4\" fill=\"#2b2b3a\"/>",
+        "happy": "<path d=\"M-20 4 q8 -12 16 0 M14 4 q8 -12 16 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>"
+      }
+    },
+    {
+      "id": "mouth",
+      "parent": "head",
+      "at": [
+        34,
+        -36
+      ],
+      "z": 5.1,
+      "variants": {
+        "smile": "<path d=\"M-14 -2 q14 14 28 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "frown": "<path d=\"M-14 8 q14 -14 28 0\" fill=\"none\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "closed": "<path d=\"M-10 2 h20\" stroke=\"#2b2b3a\" stroke-width=\"4\" stroke-linecap=\"round\"/>",
+        "open": "<ellipse cy=\"4\" rx=\"12\" ry=\"11\" fill=\"#7a2e2e\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>",
+        "wide": "<ellipse cy=\"5\" rx=\"16\" ry=\"15\" fill=\"#7a2e2e\" stroke=\"#2b2b3a\" stroke-width=\"3\"/>"
+      }
+    },
+    {
+      "id": "arm_back",
+      "parent": "torso",
+      "at": [
+        -14,
+        -112
+      ],
+      "z": 1,
+      "svg": "<rect x=\"-15\" y=\"-15\" width=\"30\" height=\"102\" rx=\"15\" fill=\"#c9553a\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "forearm_back",
+      "parent": "arm_back",
+      "at": [
+        0,
+        72
+      ],
+      "z": 1.1,
+      "svg": "<rect x=\"-12\" y=\"-12\" width=\"24\" height=\"90\" rx=\"12\" fill=\"#c9553a\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "hand_back",
+      "parent": "forearm_back",
+      "at": [
+        0,
+        66
+      ],
+      "z": 1.2,
+      "tip": [
+        0,
+        30
+      ],
+      "variants": {
+        "fist": "<circle cy=\"12\" r=\"16\" fill=\"#ffd3b0\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>",
+        "open": "<path d=\"M-13 0 L-18 26 M-5 4 L-6 34 M5 4 L7 34 M13 0 L20 24\" stroke=\"#2b2b3a\" stroke-width=\"16\" stroke-linecap=\"round\"/><circle cy=\"10\" r=\"17\" fill=\"#2b2b3a\"/><path d=\"M-13 0 L-18 26 M-5 4 L-6 34 M5 4 L7 34 M13 0 L20 24\" stroke=\"#ffd3b0\" stroke-width=\"9\" stroke-linecap=\"round\"/><circle cy=\"10\" r=\"15\" fill=\"#ffd3b0\"/>"
+      }
+    },
+    {
+      "id": "thigh_back",
+      "parent": "hips",
+      "at": [
+        -10,
+        0
+      ],
+      "z": 2,
+      "svg": "<rect x=\"-18\" y=\"-18\" width=\"36\" height=\"128\" rx=\"18\" fill=\"#2f4766\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shin_back",
+      "parent": "thigh_back",
+      "at": [
+        0,
+        92
+      ],
+      "z": 2.1,
+      "svg": "<rect x=\"-15\" y=\"-15\" width=\"30\" height=\"122\" rx=\"15\" fill=\"#2f4766\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "foot_back",
+      "parent": "shin_back",
+      "at": [
+        0,
+        92
+      ],
+      "z": 2.2,
+      "tip": [
+        40,
+        12
+      ],
+      "svg": "<path d=\"M-18 -10 Q4 -16 24 -4 Q44 0 42 16 L-18 16 Z\" fill=\"#2b2b3a\"/>"
+    },
+    {
+      "id": "thigh_front",
+      "parent": "hips",
+      "at": [
+        10,
+        0
+      ],
+      "z": 3.2,
+      "svg": "<rect x=\"-18\" y=\"-18\" width=\"36\" height=\"128\" rx=\"18\" fill=\"#3d5a80\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "shin_front",
+      "parent": "thigh_front",
+      "at": [
+        0,
+        92
+      ],
+      "z": 3.3000000000000003,
+      "svg": "<rect x=\"-15\" y=\"-15\" width=\"30\" height=\"122\" rx=\"15\" fill=\"#3d5a80\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "foot_front",
+      "parent": "shin_front",
+      "at": [
+        0,
+        92
+      ],
+      "z": 3.4000000000000004,
+      "tip": [
+        40,
+        12
+      ],
+      "svg": "<path d=\"M-18 -10 Q4 -16 24 -4 Q44 0 42 16 L-18 16 Z\" fill=\"#2b2b3a\"/>"
+    },
+    {
+      "id": "arm_front",
+      "parent": "torso",
+      "at": [
+        8,
+        -112
+      ],
+      "z": 6,
+      "svg": "<rect x=\"-15\" y=\"-15\" width=\"30\" height=\"102\" rx=\"15\" fill=\"#f4a261\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "forearm_front",
+      "parent": "arm_front",
+      "at": [
+        0,
+        72
+      ],
+      "z": 6.1,
+      "svg": "<rect x=\"-12\" y=\"-12\" width=\"24\" height=\"90\" rx=\"12\" fill=\"#f4a261\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>"
+    },
+    {
+      "id": "hand_front",
+      "parent": "forearm_front",
+      "at": [
+        0,
+        66
+      ],
+      "z": 6.2,
+      "tip": [
+        0,
+        30
+      ],
+      "variants": {
+        "fist": "<circle cy=\"12\" r=\"16\" fill=\"#ffd3b0\" stroke=\"#2b2b3a\" stroke-width=\"4\"/>",
+        "open": "<path d=\"M-13 0 L-18 26 M-5 4 L-6 34 M5 4 L7 34 M13 0 L20 24\" stroke=\"#2b2b3a\" stroke-width=\"16\" stroke-linecap=\"round\"/><circle cy=\"10\" r=\"17\" fill=\"#2b2b3a\"/><path d=\"M-13 0 L-18 26 M-5 4 L-6 34 M5 4 L7 34 M13 0 L20 24\" stroke=\"#ffd3b0\" stroke-width=\"9\" stroke-linecap=\"round\"/><circle cy=\"10\" r=\"15\" fill=\"#ffd3b0\"/>"
+      }
+    }
+  ]
+}

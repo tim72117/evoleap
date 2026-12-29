@@ -17,7 +17,7 @@ var checkedWriteTools = map[string]bool{
 	"live_set_script": true, "live_add_step": true, "live_update_step": true, "live_remove_step": true,
 	"live_move_step": true, "live_duplicate_step": true, "live_set_step_ms": true,
 	"live_set_scene": true, "live_add_scene": true, "live_remove_scene": true,
-	"live_set_cast": true, "live_set_ask": true, "live_set_demo": true, "live_move_scene": true,
+	"live_set_cast": true, "live_set_scenery": true, "live_set_ask": true, "live_set_demo": true, "live_move_scene": true,
 	"live_add_chapter": true, "live_set_chapter": true, "live_remove_chapter": true, "live_move_chapter": true,
 }
 

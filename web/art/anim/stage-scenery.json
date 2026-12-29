@@ -1,0 +1,26 @@
+{
+  "title": "舞台佈景示範",
+  "scenery": {
+    "set": "park",
+    "mood": "dusk",
+    "objects": {
+      "leaf": { "width": 40, "svg": "<path d=\"M-16 0 Q0 -14 16 0 Q0 14 -16 0 Z\" fill=\"#d98b3a\"/>", "motion": [{ "do": "fall", "speed": 90, "wobble": 50 }] },
+      "cloud": { "width": 300, "svg": "<g fill=\"#ffffff\"><ellipse rx=\"140\" ry=\"40\"/><ellipse cx=\"40\" cy=\"-26\" rx=\"70\" ry=\"42\"/></g>", "motion": [{ "do": "drift", "speed": [20, 40] }] }
+    },
+    "scatter": [
+      { "object": "cloud", "count": 5, "y": [80, 320], "depth": [3000, 9000] },
+      { "object": "leaf", "count": 30, "y": [80, "ground"], "depth": [-100, 600] }
+    ]
+  },
+  "cast": {
+    "chat": { "actor": "chat", "props": { "title": "小森烘焙" }, "place": { "landscape": { "x": 660, "y": 140, "w": 600, "h": 760 }, "portrait": { "x": 190, "y": 420, "w": 700, "h": 900 } } }
+  },
+  "steps": [
+    { "receive": "我要訂一個生日蛋糕,明天拿", "from": "客人甲", "narration": "客人傳來一則訂單訊息。" },
+    { "wait": 2000 },
+    { "reply": "好的,幫您記下來", "focus": { "target": "chat:msg:last", "zoom": 2 }, "narration": "先回覆客人,鏡頭推近看內容。" },
+    { "wait": 2500 },
+    { "receive": "要草莓口味", "from": "客人甲", "focus": false, "narration": "客人補充口味。" },
+    { "wait": 2500 }
+  ]
+}

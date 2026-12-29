@@ -13,7 +13,7 @@ import (
 )
 
 // Instructions 是 MCP initialize 回的使用說明(即時腳本部分)。
-const Instructions = "操作 evoleap 的即時腳本:改後端的臨時腳本,影片編輯器頁面(/member/editor)會即時演出。先 live_get_script 看現況,改完用 live_wait_report 確認有沒有演出來。\n\n" + EditorFlow + "\n\n" + ScriptFormat
+var Instructions = "操作 evoleap 的即時腳本:改後端的臨時腳本,影片編輯器頁面(/member/editor)會即時演出。先 live_get_script 看現況,改完用 live_wait_report 確認有沒有演出來。\n\n" + EditorFlow + "\n\n" + ScriptFormat
 
 // Client 是工具打後端即時腳本 API 的管道:stdio 版走 HTTP(帶 evoleap login 的 token),後端 /mcp 走行程內呼叫同一批處理函式。
 // Do 送出請求(body 是 nil 或可轉成 JSON 的值),成功時把回應解進 out(out 可為 nil);失敗時回可以直接給 AI 看的錯誤訊息。
@@ -33,7 +33,9 @@ type Tool struct {
 	Image bool `json:"-"`
 }
 
-const ScriptFormat = `腳本格式(JSON,和 web/src/live/ 的即時教學畫面相同,規格見 web/src/live/README.md):
+var ScriptFormat = scriptFormatBase + "\n" + sceneryNote
+
+const scriptFormatBase = `腳本格式(JSON,和 web/src/live/ 的即時教學畫面相同,規格見 web/src/live/README.md):
 {"title": "標題", "cast": {"<演員代號>": {"actor": "<演員名稱>", "props": {...}, "place": {"x":0,"y":0,"w":1920,"h":1080}, "hidden": true}}, "steps": [ 一步一個動作 ]}
 - 舞台是 1920×1080;cast 至少一位演員。常用演員:browser(瀏覽器)、claude-desktop、chat(手機聊天)、person(人物)、notes(便條)、editor(程式編輯器)、finder,兒童課有 kid-web、kid-tree、lt8-kid-page 等。
 - 演員要拆開,不要把所有東西都塞進同一位演員(尤其是 svg):一位演員 = 舞台上一個獨立的東西。拆分準則:
@@ -57,7 +59,7 @@ const EditorFlow = `使用流程:
 步驟編號一律從 1 算起。`
 
 func Tools() []Tool {
-	return withLazyNotice(withProject(withSkipCheck(append(append(append(baseTools(), partTools()...), chapterTools()...), draftTools()...))))
+	return withLazyNotice(withProject(withSkipCheck(append(append(append(append(baseTools(), sceneryTools()...), partTools()...), chapterTools()...), draftTools()...))))
 }
 
 func baseTools() []Tool {

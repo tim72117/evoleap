@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>舞台佈景示範</title>
+<style>
+  body { margin: 0; background: #e9e5dc; font: 14px system-ui, sans-serif; }
+  nav { position: fixed; z-index: 100; left: 8px; top: 8px; display: flex; gap: 8px; }
+  nav a { background: #fff; color: #222; padding: 4px 10px; border-radius: 999px; text-decoration: none; }
+  #host { position: fixed; inset: 0; }
+  #host.flat .vp-stage { position: absolute; left: 24px; right: 24px; top: 48px; bottom: 96px; container-type: size; container-name: fs; }
+</style>
+<nav>
+  <a href="?">橫式</a><a href="?aspect=portrait">直式</a><a href="?mode=flat">flat</a><a href="?scenery=0">不用佈景</a>
+</nav>
+<div id="host"></div>
+<script type="module">
+// 要用 Vite dev server 開。參數:aspect=portrait、mode=flat、scenery=0、ms=停在某一刻(不自動播)
+import { createStage } from '/src/live/stage.ts'
+import { mountShell } from '/src/live/shell.ts'
+import { watchSafeArea } from '/src/live/flatStage.ts'
+import '/src/live/shell.css'
+import script from './stage-scenery.json'
+const q = new URLSearchParams(location.search)
+const flat = q.get('mode') === 'flat'
+const aspect = !flat && q.get('aspect') === 'portrait' ? 'portrait' : 'landscape'
+const base = flat ? { ...script, cast: { chat: { ...script.cast.chat, props: { ...script.cast.chat.props, look: 'card' }, place: 'full' } } } : script
+const data = q.get('scenery') === '0' ? { ...base, scenery: undefined } : base
+const host = document.getElementById('host')
+const el = document.createElement('div')
+const stage = createStage(el, { aspect })
+let lastMs = 0
+const render = (ms) => { lastMs = ms; stage.renderAt(ms) }
+let shell
+const mount = (total, captions) => mountShell(host, { stage: el, title: '舞台佈景示範', layout: 'capsule', aspect, flat, autoLandscape: false, duration: total, renderAt: render, captions, chapters: stage.chapters })
+const total = await stage.load(data, { aspect })
+const cap = (ms) => stage.captions.find((c) => ms >= c.from && ms < c.to)?.text ?? ''
+shell = mount(total, cap)
+if (flat) {
+  host.classList.add('fs-root', 'flat')
+  const safe = host.querySelector('.vp-stage')
+  safe.classList.add('fs-safe')
+  safe.dataset.fsSafe = ''
+  watchSafeArea(host, safe, () => stage.renderAt(lastMs))
+}
+window.__demo = { stage, total, render, shell }
+if (q.has('ms')) shell.seek(Number(q.get('ms')))
+else shell.play()
+</script>

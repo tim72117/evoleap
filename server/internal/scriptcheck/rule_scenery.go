@@ -1,0 +1,461 @@
+package scriptcheck
+
+// 舞台佈景 scenery(選填):和前端 web/src/live/sceneryModel.ts 的 resolveScenery、web/src/anim/scenery.ts 的 sceneryErrors 同一套規則與訊息
+// (場景組、色調、欄位等常數由 scenespec 內嵌)。改前端規則時這裡要跟著改,rule_scenery_test.go 會拿同一批案例比對兩邊。
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/tim72117/evoleap/internal/scriptcheck/scenespec"
+)
+
+func init() {
+	Register(Rule{
+		ID:       "scenery-valid",
+		Doc:      "舞台佈景 scenery(選填):場景組、色調、fade/blur、objects/scatter 參數要正確(和前端載入時的檢查一致)",
+		Tags:     []string{"structure"},
+		Severity: SeverityError,
+		Check: func(s *Script) []Issue {
+			raw, has := s.Raw["scenery"]
+			if !has {
+				return nil
+			}
+			var out []Issue
+			for _, msg := range sceneryErrors(raw) {
+				out = append(out, Issue{Path: "scenery", Message: "腳本的 scenery:" + msg, Fix: `最短寫法 {"set": "park"};場景組:` + strings.Join(scenespec.SetNames(), "、")})
+			}
+			return out
+		},
+	})
+}
+
+// jsNum 模擬前端比大小時的型別轉換(null → 0、布林 → 0/1、數字字串 → 數字),轉不了是 NaN。
+func jsNum(v any) float64 {
+	switch x := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if x {
+			return 1
+		}
+		return 0
+	case float64:
+		return x
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return 0
+		}
+		if f, err := strconv.ParseFloat(strings.TrimSpace(x), 64); err == nil {
+			return f
+		}
+	}
+	return math.NaN()
+}
+
+func jsText(v any, has bool) string {
+	switch {
+	case !has:
+		return "undefined"
+	case v == nil:
+		return "null"
+	}
+	return fmt.Sprint(v)
+}
+
+func isNum(v any) bool { _, ok := v.(float64); return ok }
+
+func isInt(v any) bool {
+	f, ok := v.(float64)
+	return ok && f == math.Trunc(f)
+}
+
+// numRange:數字,或 [最小, 最大];回傳最小值。
+func numRange(v any) (float64, bool) {
+	if f, ok := v.(float64); ok {
+		return f, true
+	}
+	a, ok := v.([]any)
+	if !ok || len(a) != 2 || !isNum(a[0]) || !isNum(a[1]) || a[0].(float64) > a[1].(float64) {
+		return 0, false
+	}
+	return a[0].(float64), true
+}
+
+// SVG 白名單檢查:和前端 sceneryModel.ts 的 unsafeSvg 同一套寫法與訊息(清單由 scenespec 內嵌)。
+// 只收一小部分寫得完整的 SVG,確保「這裡讀到的」和「瀏覽器讀到的」一樣。
+const svgSpace = `[\t\n\f\r ]`
+
+var (
+	sceneryOpenRe  = regexp.MustCompile(`^<([A-Za-z]+)`)
+	sceneryCloseRe = regexp.MustCompile(`^</([A-Za-z]+)` + svgSpace + `*>`)
+	sceneryAttrRe  = regexp.MustCompile(`^` + svgSpace + `+([A-Za-z_:][A-Za-z0-9_:.-]*)(?:` + svgSpace + `*=` + svgSpace + `*(?:"([^"<]*)"|'([^'<]*)'|([^\t\n\f\r "'=<>` + "`" + `]+)))?`)
+	sceneryEndRe   = regexp.MustCompile(`^` + svgSpace + `*/?>`)
+	// 屬性值裡不准的東西:控制字元、HTML 實體、CSS 跳脫與註解(瀏覽器解碼後會變成別的字)
+	sceneryBadRe   = regexp.MustCompile(`[\x00-\x08\x0b\x0e-\x1f&\\@]|/\*`)
+	sceneryFuncRe  = regexp.MustCompile(`([A-Za-z-]+)` + svgSpace + `*$`)
+	sceneryLocalRe = regexp.MustCompile(`^` + svgSpace + `*(?:#[A-Za-z0-9_.:-]+|'#[A-Za-z0-9_.:-]+'|"#[A-Za-z0-9_.:-]+")` + svgSpace + `*\)`)
+	sceneryPropRe  = regexp.MustCompile(`^` + svgSpace + `*([A-Za-z-]+)` + svgSpace + `*:`)
+	sceneryIDRe    = regexp.MustCompile(`^[A-Za-z0-9_.:-]*$`)
+)
+
+const (
+	svgExternal  = "不能有事件屬性、連結或外部資源"
+	svgMalformed = "svg 寫法不完整(屬性之間要空格、引號要成對;文字裡的 < 請寫 &lt;)"
+)
+
+func badSVGValue(name, value string) string {
+	why := func(m string) string { return "屬性「" + name + "」" + m + "(" + svgExternal + ")" }
+	if sceneryBadRe.MatchString(value) {
+		return why("的值不能用 &、反斜線、@、註解或控制字元")
+	}
+	for at := range len(value) {
+		if value[at] != '(' {
+			continue
+		}
+		fn := ""
+		if m := sceneryFuncRe.FindStringSubmatch(value[:at]); m != nil {
+			fn = strings.ToLower(m[1])
+		}
+		if !slices.Contains(scenespec.Data.SVGFuncs, fn) {
+			return why("用了不支援的函式")
+		}
+		if fn == "url" && !sceneryLocalRe.MatchString(value[at+1:]) {
+			return why("的 url() 只能寫 url(#id)")
+		}
+	}
+	if name == "id" && !sceneryIDRe.MatchString(value) {
+		return why("只能用英數、底線、連字號、點、冒號")
+	}
+	if name == "style" {
+		for _, decl := range strings.Split(value, ";") {
+			if strings.Trim(decl, "\t\n\f\r ") == "" {
+				continue
+			}
+			m := sceneryPropRe.FindStringSubmatch(decl)
+			if m == nil || !slices.Contains(scenespec.Data.SVGStyleProps, strings.ToLower(m[1])) {
+				return why("只能寫畫圖用的樣式")
+			}
+		}
+	}
+	return ""
+}
+
+// unsafeSVG 回傳一段 svg 不能用的原因;沒問題回空字串。
+func unsafeSVG(svg string) string {
+	at := 0
+	for {
+		next := strings.IndexByte(svg[at:], '<')
+		if next < 0 {
+			return ""
+		}
+		at += next
+		tag := sceneryCloseRe.FindStringSubmatch(svg[at:])
+		closing := tag != nil
+		if !closing {
+			tag = sceneryOpenRe.FindStringSubmatch(svg[at:])
+		}
+		if tag == nil {
+			return svgMalformed
+		}
+		if !slices.Contains(scenespec.Data.SVGTags, strings.ToLower(tag[1])) {
+			return "不能用 <" + tag[1] + ">(只能用畫圖的元素)"
+		}
+		at += len(tag[0])
+		if closing {
+			continue
+		}
+		for {
+			m := sceneryAttrRe.FindStringSubmatch(svg[at:])
+			if m == nil {
+				break
+			}
+			at += len(m[0])
+			name := strings.ToLower(m[1])
+			if !slices.Contains(scenespec.Data.SVGAttrs, name) {
+				return "不能用屬性「" + m[1] + "」(" + svgExternal + ")"
+			}
+			// 三種引號寫法只會有一個有值
+			if bad := badSVGValue(name, m[2]+m[3]+m[4]); bad != "" {
+				return bad
+			}
+		}
+		end := sceneryEndRe.FindString(svg[at:])
+		if end == "" {
+			return svgMalformed
+		}
+		at += len(end)
+	}
+}
+
+func sceneryErrors(raw any) []string {
+	d := scenespec.Data
+	spec, ok := raw.(map[string]any)
+	if !ok {
+		return []string{`scenery 要寫成物件,例如 { "set": "park" }`}
+	}
+	var errs []string
+	add := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
+	for _, k := range sortedMapKeys(spec) {
+		if !slices.Contains(d.Fields, k) {
+			add("不認得的欄位「%s」(有:%s)", k, strings.Join(d.Fields, "、"))
+		}
+	}
+	var set *scenespec.Set
+	setRaw, hasSet := spec["set"]
+	if hasSet {
+		name, _ := setRaw.(string)
+		if i := slices.IndexFunc(d.Sets, func(s scenespec.Set) bool { return s.Name == name }); i >= 0 {
+			set = &d.Sets[i]
+		} else {
+			add("找不到場景組「%s」(有:%s)", jsText(setRaw, true), strings.Join(scenespec.SetNames(), "、"))
+		}
+	}
+	moods := slices.Clone(d.Moods)
+	if set != nil {
+		for _, m := range set.Moods {
+			if !slices.Contains(moods, m) {
+				moods = append(moods, m)
+			}
+		}
+	}
+	var mood any = "day"
+	if v := spec["mood"]; v != nil {
+		mood = v
+	}
+	if name, _ := mood.(string); !slices.Contains(moods, name) {
+		add("找不到色調「%s」(有:%s)", jsText(mood, true), strings.Join(moods, "、"))
+	}
+	within := func(key string, fallback, top float64) bool {
+		v := spec[key]
+		if v == nil {
+			v = fallback
+		}
+		f, ok := v.(float64)
+		return ok && f >= 0 && f <= top
+	}
+	if !within("fade", d.DefaultFade, 1) {
+		add("fade 要在 0–1")
+	}
+	if !within("blur", d.DefaultBlur, 20) {
+		add("blur 要在 0–20(px)")
+	}
+	var own []any
+	switch v := spec["scatter"].(type) {
+	case []any:
+		own = v
+	case map[string]any: // 前端的 flatMap 把單一物件當成一條規則
+		own = []any{v}
+	case nil:
+	default:
+		add("scatter 要是陣列")
+	}
+	if list, _ := spec["scatter"].([]any); !hasSet && len(list) == 0 {
+		add("要寫 set(場景組)或 scatter(散佈物件)")
+	}
+	ownObjects, isObj := spec["objects"].(map[string]any)
+	if !isObj && spec["objects"] != nil {
+		add("objects 要是物件")
+	}
+
+	if len(errs) == 0 {
+		objects := map[string]any{}
+		var order []string
+		var scatter []any
+		if set != nil {
+			for _, k := range sortedMapKeys(set.Objects) {
+				objects[k] = set.Objects[k]
+				order = append(order, k)
+			}
+			scatter = append(scatter, set.Scatter...)
+		}
+		for _, k := range sortedMapKeys(ownObjects) {
+			if _, dup := objects[k]; !dup {
+				order = append(order, k)
+			}
+			objects[k] = ownObjects[k]
+		}
+		errs = append(errs, mergedSceneryErrors(objects, order, append(scatter, own...))...)
+	}
+	for _, name := range sortedMapKeys(ownObjects) {
+		o, _ := ownObjects[name].(map[string]any)
+		if svg, ok := o["svg"].(string); ok && svg != "" {
+			if bad := unsafeSVG(svg); bad != "" {
+				add("物件「%s」:%s", name, bad)
+			}
+		}
+	}
+	return errs
+}
+
+func sortedMapKeys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// mergedSceneryErrors 檢查合併後(場景組 + 腳本自帶)的 objects 與 scatter;order 是物件名稱的列出順序。
+func mergedSceneryErrors(objects map[string]any, order []string, scatter []any) []string {
+	d := scenespec.Data
+	var out []string
+	add := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
+	unknown := func(where string, given map[string]any, allowed []string) {
+		for _, k := range sortedMapKeys(given) {
+			if !slices.Contains(allowed, k) {
+				add("%s:不認得的參數「%s」(有:%s)", where, k, strings.Join(allowed, "、"))
+			}
+		}
+	}
+	motionNames := []string{"drift", "sway", "bob", "fall"}
+	falls := map[string]bool{}
+	for _, name := range order {
+		where := "物件「" + name + "」"
+		o, ok := objects[name].(map[string]any)
+		if !ok {
+			add("%s:要是物件", where)
+			continue
+		}
+		unknown(where, o, d.ObjectKeys)
+		if svg, _ := o["svg"].(string); svg == "" {
+			add("%s:要有 svg 字串", where)
+		}
+		if w, has := o["width"]; has && !(jsNum(w) > 0) {
+			add("%s:width 要大於 0", where)
+		}
+		motion, isList := o["motion"].([]any)
+		if !isList && o["motion"] != nil {
+			add("%s:motion 要是陣列", where)
+		}
+		for _, raw := range motion {
+			m, _ := raw.(map[string]any)
+			do, hasDo := m["do"]
+			kind, _ := do.(string)
+			if kind == "fall" {
+				falls[name] = true
+			}
+			keys, known := d.MotionKeys[kind]
+			if !known {
+				add("%s:不認得的動法「%s」(有:%s)", where, jsText(do, hasDo), strings.Join(motionNames, "、"))
+				continue
+			}
+			unknown(where+" "+kind, m, append([]string{"do"}, keys...))
+			for _, k := range sortedMapKeys(m) {
+				if k == "do" || !slices.Contains(keys, k) {
+					continue
+				}
+				v := m[k]
+				ok := isNum(v)
+				if kind == "drift" {
+					_, ok = numRange(v)
+				}
+				if !ok {
+					tail := ""
+					if kind == "drift" {
+						tail = "或 [最小,最大]"
+					}
+					add("%s %s:%s 要是數字%s", where, kind, k, tail)
+				} else if (k == "period" || (k == "speed" && kind == "fall")) && !(jsNum(v) > 0) {
+					add("%s %s:%s 要大於 0", where, kind, k)
+				}
+			}
+			if _, has := m["speed"]; kind == "drift" && !has {
+				add("%s drift:要給 speed(px/秒)", where)
+			}
+		}
+	}
+	for i, raw := range scatter {
+		where := fmt.Sprintf("scatter[%d]", i)
+		rule, ok := raw.(map[string]any)
+		if !ok {
+			add("%s:要是物件", where)
+			continue
+		}
+		unknown(where, rule, d.RuleKeys)
+		names, isList := rule["object"].([]any)
+		if !isList {
+			names = []any{rule["object"]}
+		}
+		allText := len(names) > 0
+		anyFall := false
+		for _, n := range names {
+			s, ok := n.(string)
+			allText = allText && ok
+			anyFall = anyFall || falls[s]
+		}
+		if !allText {
+			add("%s:object 要寫物件名稱", where)
+		} else {
+			list := strings.Join(order, "、")
+			if list == "" {
+				list = "無,先寫 objects"
+			}
+			for _, n := range names {
+				if objects[n.(string)] == nil {
+					add("%s:找不到物件「%s」(有:%s)", where, n, list)
+				}
+			}
+		}
+		count, hasCount := rule["count"]
+		every, hasEvery := rule["every"]
+		if hasCount == hasEvery {
+			add("%s:count 和 every 要給其中一個", where)
+		}
+		if hasCount && !(isInt(count) && jsNum(count) >= 1 && jsNum(count) <= d.MaxCount) {
+			add("%s:count 要是 1–%v 的整數", where, d.MaxCount)
+		}
+		if hasEvery && !(jsNum(every) >= d.MinEvery) {
+			add("%s:every 至少 %v", where, d.MinEvery)
+		}
+		if x, has := rule["x"]; has {
+			a, isArr := x.([]any)
+			if _, ok := numRange(x); !isArr || !ok || !(a[0].(float64) < a[1].(float64)) {
+				add("%s:x 要是 [左,右]", where)
+			}
+		}
+		if y, has := rule["y"]; has {
+			pair, _ := y.([]any)
+			var a, b any
+			if len(pair) > 0 {
+				a = pair[0]
+			}
+			if len(pair) > 1 {
+				b = pair[1]
+			}
+			okB := b == "ground"
+			if isNum(b) {
+				okB = isNum(a) && a.(float64) <= b.(float64)
+			}
+			if !isNum(a) || !okB {
+				add(`%s:y 要是 [上,下],落下的物件可寫 [高度,"ground"]`, where)
+			} else if b == "ground" && !anyFall {
+				add(`%s:只有 fall 的物件能用 "ground";地面物件不要寫 y`, where)
+			}
+		} else if anyFall {
+			add(`%s:fall 的物件要給 y(例 [300,"ground"])`, where)
+		}
+		if v, has := rule["depth"]; has {
+			if low, ok := numRange(v); !ok || low < d.MinDepth {
+				add("%s:depth 要是數字或 [近,遠],最小 %v", where, d.MinDepth)
+			}
+		}
+		if v, has := rule["scale"]; has {
+			if low, ok := numRange(v); !ok || !(low > 0) {
+				add("%s:scale 要是大於 0 的數字或 [最小,最大]", where)
+			}
+		}
+		if v, has := rule["jitter"]; has && !(jsNum(v) >= 0 && jsNum(v) <= 1) {
+			add("%s:jitter 要在 0–1", where)
+		}
+		if v, has := rule["seed"]; has && !isInt(v) {
+			add("%s:seed 要是整數", where)
+		}
+	}
+	return out
+}

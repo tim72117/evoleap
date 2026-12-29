@@ -1,0 +1,141 @@
+{
+  "sky": "#cfeafd",
+  "ground": "#b5d99c",
+  "layers": [
+    {
+      "id": "clouds",
+      "depth": 19000,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g fill=\"#fff\"><ellipse cx=\"380\" cy=\"180\" rx=\"150\" ry=\"50\"/><ellipse cx=\"470\" cy=\"150\" rx=\"90\" ry=\"48\"/><ellipse cx=\"1420\" cy=\"250\" rx=\"170\" ry=\"46\"/><ellipse cx=\"1340\" cy=\"222\" rx=\"80\" ry=\"40\"/></g>"
+    },
+    {
+      "id": "far",
+      "depth": 4000,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<path transform=\"translate(0 -100)\" d=\"M-800 700 Q-400 380 0 600 Q300 360 700 590 Q1000 420 1300 580 Q1650 350 2000 600 Q2350 430 2720 700 Z\" fill=\"#b7cfe0\"/>"
+    },
+    {
+      "id": "mid",
+      "depth": 1500,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g fill=\"#8fbf9a\"><circle cx=\"-800\" cy=\"548\" r=\"52\"/><circle cx=\"-692\" cy=\"541\" r=\"53\"/><circle cx=\"-584\" cy=\"534\" r=\"54\"/><circle cx=\"-476\" cy=\"527\" r=\"55\"/><circle cx=\"-368\" cy=\"520\" r=\"56\"/><circle cx=\"-260\" cy=\"543\" r=\"57\"/><circle cx=\"-152\" cy=\"536\" r=\"58\"/><circle cx=\"-44\" cy=\"529\" r=\"59\"/><circle cx=\"64\" cy=\"522\" r=\"60\"/><circle cx=\"172\" cy=\"545\" r=\"61\"/><circle cx=\"280\" cy=\"538\" r=\"62\"/><circle cx=\"388\" cy=\"531\" r=\"63\"/><circle cx=\"496\" cy=\"524\" r=\"64\"/><circle cx=\"604\" cy=\"547\" r=\"65\"/><circle cx=\"712\" cy=\"540\" r=\"66\"/><circle cx=\"820\" cy=\"533\" r=\"67\"/><circle cx=\"928\" cy=\"526\" r=\"68\"/><circle cx=\"1036\" cy=\"519\" r=\"69\"/><circle cx=\"1144\" cy=\"542\" r=\"70\"/><circle cx=\"1252\" cy=\"535\" r=\"71\"/><circle cx=\"1360\" cy=\"528\" r=\"72\"/><circle cx=\"1468\" cy=\"521\" r=\"73\"/><circle cx=\"1576\" cy=\"544\" r=\"74\"/><circle cx=\"1684\" cy=\"537\" r=\"75\"/><circle cx=\"1792\" cy=\"530\" r=\"76\"/><circle cx=\"1900\" cy=\"523\" r=\"77\"/><circle cx=\"2008\" cy=\"546\" r=\"52\"/><circle cx=\"2116\" cy=\"539\" r=\"53\"/><circle cx=\"2224\" cy=\"532\" r=\"54\"/><circle cx=\"2332\" cy=\"525\" r=\"55\"/><circle cx=\"2440\" cy=\"548\" r=\"56\"/><circle cx=\"2548\" cy=\"541\" r=\"57\"/><circle cx=\"2656\" cy=\"534\" r=\"58\"/><circle cx=\"2764\" cy=\"527\" r=\"59\"/><rect x=\"-800\" y=\"540\" width=\"3520\" height=\"30\"/></g>"
+    }
+  ],
+  "props": [
+    {
+      "id": "tree_far",
+      "x": 1750,
+      "depth": 900,
+      "svg": "<rect x=\"-22\" y=\"-260\" width=\"44\" height=\"260\" rx=\"12\" fill=\"#8a5a3b\" stroke=\"#2b2b3a\" stroke-width=\"5\"/><g fill=\"#6aaa64\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-80\" cy=\"-290\" r=\"90\"/><circle cx=\"85\" cy=\"-295\" r=\"85\"/><circle cy=\"-380\" r=\"115\"/></g>"
+    },
+    {
+      "id": "tree_left",
+      "x": 150,
+      "depth": 450,
+      "svg": "<rect x=\"-22\" y=\"-260\" width=\"44\" height=\"260\" rx=\"12\" fill=\"#8a5a3b\" stroke=\"#2b2b3a\" stroke-width=\"5\"/><g fill=\"#5b9a57\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-80\" cy=\"-290\" r=\"90\"/><circle cx=\"85\" cy=\"-295\" r=\"85\"/><circle cy=\"-380\" r=\"115\"/></g>"
+    },
+    {
+      "id": "tree",
+      "x": 1600,
+      "depth": 250,
+      "svg": "<rect x=\"-22\" y=\"-260\" width=\"44\" height=\"260\" rx=\"12\" fill=\"#8a5a3b\" stroke=\"#2b2b3a\" stroke-width=\"5\"/><g fill=\"#4f9153\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-80\" cy=\"-290\" r=\"90\"/><circle cx=\"85\" cy=\"-295\" r=\"85\"/><circle cy=\"-380\" r=\"115\"/></g>"
+    },
+    {
+      "id": "bench",
+      "x": 620,
+      "depth": 180,
+      "svg": "<g fill=\"#b5763f\" stroke=\"#2b2b3a\" stroke-width=\"5\"><rect x=\"-130\" y=\"-150\" width=\"260\" height=\"28\" rx=\"8\"/><rect x=\"-130\" y=\"-90\" width=\"260\" height=\"30\" rx=\"8\"/><rect x=\"-112\" y=\"-62\" width=\"20\" height=\"62\"/><rect x=\"92\" y=\"-62\" width=\"20\" height=\"62\"/></g>"
+    },
+    {
+      "id": "tuft0",
+      "x": 200,
+      "depth": 700,
+      "svg": "<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>"
+    },
+    {
+      "id": "tuft1",
+      "x": 800,
+      "depth": 300,
+      "svg": "<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>"
+    },
+    {
+      "id": "tuft2",
+      "x": 1500,
+      "depth": 500,
+      "svg": "<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>"
+    },
+    {
+      "id": "tuft3",
+      "x": 2100,
+      "depth": 100,
+      "svg": "<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>"
+    },
+    {
+      "id": "tuft4",
+      "x": -200,
+      "depth": 200,
+      "svg": "<path d=\"M-30 0 L-18 -26 L-8 0 L2 -36 L12 0 L22 -22 L32 0 Z\" fill=\"#6fa85c\"/>"
+    },
+    {
+      "id": "bush_front",
+      "x": 450,
+      "depth": -250,
+      "svg": "<g fill=\"#3f7d4a\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-90\" cy=\"-45\" r=\"70\"/><circle cx=\"90\" cy=\"-40\" r=\"65\"/><circle cy=\"-70\" r=\"95\"/></g>"
+    },
+    {
+      "id": "bush_right",
+      "x": 1720,
+      "depth": -250,
+      "svg": "<g fill=\"#3f7d4a\" stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"-90\" cy=\"-45\" r=\"70\"/><circle cx=\"90\" cy=\"-40\" r=\"65\"/><circle cy=\"-70\" r=\"95\"/></g>"
+    }
+  ],
+  "anchors": {
+    "bench": {
+      "x": 620,
+      "depth": 80
+    },
+    "tree": {
+      "x": 1500,
+      "depth": 200
+    },
+    "leftTree": {
+      "x": 260,
+      "depth": 420
+    },
+    "far": {
+      "x": 1750,
+      "depth": 700
+    },
+    "center": {
+      "x": 960,
+      "depth": 0
+    },
+    "offLeft": {
+      "x": -250,
+      "depth": 0
+    },
+    "offRight": {
+      "x": 2170,
+      "depth": 0
+    }
+  },
+  "walkable": {
+    "x": [
+      -300,
+      2220
+    ],
+    "depth": [
+      -100,
+      900
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "duration": 7000,
+  "actors": [
+    {
+      "id": "a",
+      "character": "dot",
+      "x": 300,
+      "actions": [
+        { "do": "walk", "at": 0, "dur": 2800, "toX": 860 },
+        { "do": "wave", "at": 3000, "dur": 1600 },
+        { "do": "talk", "at": 3200, "dur": 1400 },
+        { "do": "reach", "at": 5000, "dur": 1600, "target": [990, 640] }
+      ]
+    },
+    {
+      "id": "b",
+      "character": "dot",
+      "x": 1300,
+      "facing": "left",
+      "actions": [
+        { "do": "wave", "at": 3600, "dur": 1500 },
+        { "do": "talk", "at": 5200, "dur": 1400 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "duration": 9000,
+  "set": "park",
+  "camera": [
+    { "at": 0, "x": 960, "zoom": 1 },
+    { "at": 5000, "x": 1150 },
+    { "at": 8500, "x": 1100, "zoom": 1.25 }
+  ],
+  "actors": [
+    {
+      "id": "a",
+      "character": "dot",
+      "x": 1750,
+      "depth": 700,
+      "facing": "left",
+      "actions": [
+        { "do": "walk", "at": 300, "dur": 4500, "toX": 960, "toDepth": 0 },
+        { "do": "wave", "at": 5200, "dur": 1600 },
+        { "do": "talk", "at": 5400, "dur": 1500 }
+      ]
+    },
+    {
+      "id": "b",
+      "character": "dot",
+      "x": 1300,
+      "facing": "left",
+      "actions": [
+        { "do": "wave", "at": 6000, "dur": 1500 },
+        { "do": "talk", "at": 7200, "dur": 1500 }
+      ]
+    }
+  ]
+}

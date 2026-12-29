@@ -1,6 +1,7 @@
 // types.ts — 即時教學畫面引擎共用的型別:腳本格式、演員介面、舞台與演員之間傳遞的資料。
 // 規格見 README.md「舞台與演員」。演員一律用 defineActor 宣告,缺少必要成員或型別不符時 tsc 會報錯。
 import type { Point, Rect } from './kit'
+import type { StageScenery } from './sceneryModel'
 import type { LayoutSpec } from './stageLayout'
 import type { DispatchOut } from './stageBridge'
 import type { ToolDefault, ToolSpec, ToolState } from './stageToolbar'
@@ -101,6 +102,9 @@ export type SafeAreaSpec = {
   reserve?: { tools?: 'auto' | 'none' }
 }
 
+/** 舞台底層的佈景;定義在 sceneryModel.ts */
+export type { StageScenery }
+
 /** 舞台腳本(JSON) */
 export interface LessonPage {
   title: string
@@ -124,6 +128,8 @@ export interface StageScript {
   /** flat 舞台的安全區覆寫(都選填;標題列、進度列、字幕、控制列由舞台自動讓開,不用寫) */
   safeArea?: SafeAreaSpec
   camera?: 'auto'
+  /** 舞台底層的佈景(選填);沒寫就是原本的底色 */
+  scenery?: StageScenery
   /** 成品下載(選填):單課頁右上角放一顆下載連結;url 只收 https */
   download?: { label: string; url: string }
   /** 課程專頁(選填):有寫才有 /courses/<課>/<單課>/project(courses/lessonPage/) */

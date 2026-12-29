@@ -325,6 +325,8 @@ func (s *Server) registerLiveToolRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/live-script/chapters/{chapter}", s.requireLiveUser(s.handleLiveChapterRemove))
 	mux.HandleFunc("POST /api/live-script/chapters/{chapter}/move", s.requireLiveUser(s.handleLiveChapterMove))
 	mux.HandleFunc("POST /api/live-script/scenes/by-id/{scene}/move", s.requireLiveUser(s.handleLiveSceneMove))
+	mux.HandleFunc("GET /api/live-script/scenery", s.requireLiveUser(s.handleLiveSceneryGet))
+	mux.HandleFunc("PUT /api/live-script/scenery", s.requireLiveUser(s.handleLiveSceneryPut))
 	mux.HandleFunc("GET /api/live-script/cast", s.requireLiveUser(s.handleLiveCastGet))
 	mux.HandleFunc("PUT /api/live-script/cast/{actor}", s.requireLiveUser(s.handleLiveCastPut))
 	mux.HandleFunc("GET /api/live-script/asks", s.requireLiveUser(s.handleLiveAskGet))
