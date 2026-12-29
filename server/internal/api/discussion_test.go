@@ -13,9 +13,70 @@ import (
 	"github.com/tim72117/evoleap/internal/store"
 )
 
+// discussionServer 是最近一次 newDiscussionServer 建的伺服器(直接塞資料、重置限流用)
+var discussionServer *Server
+
+// newDiscussionServer 建一個有一課開了專頁與討論區的伺服器,回傳那一課的固定 key(board)。
+func newDiscussionServer(t *testing.T) (http.Handler, string) {
+	t.Helper()
+	st := openTestStore(t)
+	ctx := context.Background()
+	m, err := st.CourseMapOf(ctx, "launch", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lesson := m.Units[0].Lessons[0]
+	script := `{"title":"t","page":{"title":"專頁","intro":"i","discussion":true},"cast":{},"steps":[]}`
+	if err := st.PutScript(ctx, "test", lesson.Script, "launch", lesson.ID, []byte(script)); err != nil {
+		t.Fatal(err)
+	}
+	discussionServer = New(Config{Store: st, Signer: auth.NewSigner("test-secret", time.Hour)})
+	return discussionServer.Routes(), lesson.Key
+}
+
+func TestLessonPage(t *testing.T) {
+	h, board := newDiscussionServer(t)
+	var m struct {
+		Units []struct {
+			Lessons []struct{ ID, Key string }
+		}
+	}
+	if err := json.Unmarshal(call(h, http.MethodGet, "/api/courses/launch/map", "", nil).Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	var all []struct{ ID, Key string }
+	for _, u := range m.Units {
+		all = append(all, u.Lessons...)
+	}
+	first, second := all[0], all[1]
+	rec := call(h, http.MethodGet, "/api/lesson-page/launch/"+first.ID, "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "專頁") || !strings.Contains(rec.Body.String(), board) || strings.Contains(rec.Body.String(), `"steps"`) {
+		t.Fatalf("page: %d %s", rec.Code, rec.Body)
+	}
+	// 沒寫 page 的課:沒有專頁,也沒有討論區
+	for _, path := range []string{"/api/lesson-page/launch/" + second.ID, "/api/discussion/" + second.Key, "/api/discussion/video-editor"} {
+		if rec := call(h, http.MethodGet, path, "", nil); rec.Code != http.StatusNotFound {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestCourseMapMarksLessonPage(t *testing.T) {
+	h, _ := newDiscussionServer(t)
+	var m store.CourseMap
+	if err := json.Unmarshal(call(h, http.MethodGet, "/api/courses/launch/map", "", nil).Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	for i, l := range m.Units[0].Lessons {
+		if l.Page != (i == 0) {
+			t.Fatalf("lesson %s page=%v", l.ID, l.Page)
+		}
+	}
+}
+
 func TestDiscussion(t *testing.T) {
-	h := newTestServer(t)
-	const base = "/api/discussion/video-editor"
+	h, board := newDiscussionServer(t)
+	base := "/api/discussion/" + board
 	register := func(email, name string) *http.Cookie {
 		rec := call(h, http.MethodPost, "/api/auth/register", `{"email":"`+email+`","password":"secret123","name":"`+name+`"}`, nil)
 		if rec.Code != http.StatusOK {
@@ -98,18 +159,19 @@ func TestPublicName(t *testing.T) {
 
 // 回覆上限、每日上限、分頁、兒童模式不能刪。
 func TestDiscussionLimits(t *testing.T) {
-	s := New(Config{Store: openTestStore(t), Signer: auth.NewSigner("test-secret", time.Hour)})
+	_, board := newDiscussionServer(t)
+	s := discussionServer
 	h := s.Routes()
-	const base = "/api/discussion/video-editor"
+	base := "/api/discussion/" + board
 	rec := call(h, http.MethodPost, "/api/auth/register", `{"email":"cat@example.com","password":"secret123","name":"Cat"}`, nil)
 	cat := sessionFrom(t, rec)
 	ctx := context.Background()
-	top, err := s.cfg.Store.CreateDiscussionPost(ctx, "video-editor", "", "other", "top")
+	top, err := s.cfg.Store.CreateDiscussionPost(ctx, board, "", "other", "top")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range store.MaxDiscussionReplies {
-		if _, err := s.cfg.Store.CreateDiscussionPost(ctx, "video-editor", top, "other", "r"); err != nil {
+		if _, err := s.cfg.Store.CreateDiscussionPost(ctx, board, top, "other", "r"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -117,7 +179,7 @@ func TestDiscussionLimits(t *testing.T) {
 		t.Fatalf("full thread: %d %s", rec.Code, rec.Body)
 	}
 	for range store.DiscussionPageSize {
-		s.cfg.Store.CreateDiscussionPost(ctx, "video-editor", "", "other", "more")
+		s.cfg.Store.CreateDiscussionPost(ctx, board, "", "other", "more")
 	}
 	if got := call(h, http.MethodGet, base, "", nil).Body.String(); !strings.Contains(got, `"more":true`) || strings.Contains(got, `"body":"top"`) {
 		t.Fatalf("page 1: %s", got)

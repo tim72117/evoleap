@@ -88,7 +88,7 @@ function LevelCard({ level, index }: { level: Level; index: number | null }) {
   const t = useT()
   const m = t.home.software
   // 開放了哪幾課照資料庫(只有列出單課的等級有)
-  const lessons = (level.lessons ?? []).map((l) => ({ ...l, label: lessonLabel(l), to: lessonUrl(level.course, l.id) }))
+  const lessons = (level.lessons ?? []).map((l) => ({ ...l, label: lessonLabel(l), to: `${lessonUrl(level.course, l.id)}${l.page ? '/project' : ''}` }))
   const opened = lessons.filter((l) => l.status === 'open')
   return (
     <li id={`level-${level.id}`} className={opened.length ? styles.step : `${styles.step} ${styles.planned}`} style={{ '--step': index ?? 0 } as CSSProperties}>

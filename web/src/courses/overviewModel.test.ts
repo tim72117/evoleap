@@ -3,7 +3,7 @@ import { COURSES, lessonUrl } from '../content/catalog'
 import { fixtureCourse as seedCourse } from '../test/courseFixture'
 import type { CourseMap, MapLesson, MapUnit } from '../content/courseMap'
 import { courseRoutes } from './routes'
-import { artOf, DEFAULT_ART, lessonLink, overviewGroups, rowLabel, rowLink, startLesson, unitAnchor, unitGroupTitle } from './overviewModel'
+import { artOf, DEFAULT_ART, lessonLink, overviewGroups, rowLabel, rowLink, startLesson, unitAnchor, unitGroupTitle, coverLink } from './overviewModel'
 
 const lesson = (id: string, status: MapLesson['status'] = 'open', extra: Partial<MapLesson> = {}): MapLesson => ({
   id,
@@ -192,5 +192,13 @@ describe('artOf', () => {
 describe('軟體課的單課路由', () => {
   it('只有一條參數化路由,不列課號', () => {
     expect(courseRoutes.map((r) => r.path).filter((p) => p.startsWith('/courses/software/'))).toEqual(['/courses/software/:lesson'])
+  })
+})
+
+describe('coverLink:有專頁的課,封面連到專頁', () => {
+  it('有 page 加 /project,沒有照舊,連不過去的仍是 null', () => {
+    expect(coverLink('ai-agent', lesson('1.1-ai', 'open', { script: 's', page: true }))).toBe('/courses/ai-agent/1-1-ai/project')
+    expect(coverLink('ai-agent', lesson('1.1-ai', 'open', { script: 's' }))).toBe('/courses/ai-agent/1-1-ai')
+    expect(coverLink('ai-agent', lesson('1.1-ai', 'planned', { page: true }))).toBeNull()
   })
 })

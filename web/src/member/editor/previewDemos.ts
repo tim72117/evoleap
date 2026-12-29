@@ -25,6 +25,8 @@ export interface DemoExpansion {
   checkpoints: ExpandedCheckpoint[]
   /** 原本寫在腳本頂層 scenes 的場景 id(場景軌標示用) */
   topScenes: Set<string>
+  /** 章節格式:腳本沒有步驟可改,時間軸區塊一律唯讀 */
+  chapters: boolean
 }
 
 export const hasDemo = (script: StageScript): boolean => (script.steps as unknown as { demo?: unknown }[]).some((x) => x && Array.isArray(x.demo))
@@ -51,7 +53,7 @@ export function expandDemos(raw: StageScript, durations: Record<string, number> 
     for (let k = 0; k < count; k++) origin.push(k === 0 ? i : -1)
   })
   if (origin.length !== flat.steps.length) throw new Error(`demo 展開的步數對不上(${origin.length} ≠ ${flat.steps.length})`)
-  return { script: flat, origin, checkpoints, topScenes }
+  return { script: flat, origin, checkpoints, topScenes, chapters: 'chapters' in raw }
 }
 
 /** 把舞台錯誤訊息裡的「第 N 步」(展開後)換算回真實腳本的步號;換算不出來(展開出來的假步驟)就保持原樣並在前面註明「展開後」 */

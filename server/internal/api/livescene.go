@@ -397,6 +397,16 @@ type addReq struct {
 	From       string `json:"from"`
 	To         string `json:"to"`
 	Demo       *[]any `json:"demo"`
+	// 以下只給章節格式
+	Chapter string         `json:"chapter"`
+	Before  string         `json:"before"`
+	Index   *int           `json:"index"`
+	Content *[]any         `json:"content"`
+	Initial []any          `json:"initial"`
+	Entry   map[string]any `json:"entry"`
+	Trigger string         `json:"trigger"`
+	// 章節格式:場景走位
+	Blocking map[string]any `json:"blocking"`
 }
 
 func (q addReq) newScene(from, to string) map[string]any {
@@ -578,7 +588,11 @@ func (s *Server) handleLiveSceneList(w http.ResponseWriter, r *http.Request, use
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"version": snap.Version, "checkpoints": outline})
+	resp := map[string]any{"version": snap.Version, "checkpoints": outline}
+	if ch := scriptscene.ChapterOutline(snap.Script); ch != nil {
+		resp["chapters"] = ch
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // outlineOf 是整份腳本的場景大綱(Normalize 後,頂層場景標 storage=top)。
@@ -605,7 +619,7 @@ func (s *Server) handleLiveSceneGet(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 	snap := s.live.get(user.ID)
-	l, err := locateScene(snap.Script, r.PathValue("checkpoint"), r.PathValue("scene"))
+	l, err := locateScene(stepsForm(snap.Script), r.PathValue("checkpoint"), r.PathValue("scene"))
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
@@ -734,6 +748,17 @@ func (s *Server) handleLiveSceneAdd(w http.ResponseWriter, r *http.Request, user
 	if cp := r.PathValue("checkpoint"); cp != "" {
 		q.Checkpoint = cp
 	}
+	if scriptscene.HasChapters(s.live.get(user.ID).Script) {
+		snap, err := s.live.updateNative(user.ID, skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+			return sc, addChapterScene(sc, q)
+		})
+		s.replyScene(w, snap, err, "", q.ID, func(view map[string]any) { view["chapters"] = scriptscene.ChapterOutline(snap.Script) })
+		return
+	}
+	if q.Chapter != "" || q.Content != nil {
+		writeLive(w, liveSnapshot{}, badLive("chapter、content 只給章節格式的腳本"))
+		return
+	}
 	s.writeScene(w, r, user, q.Checkpoint, q.ID, func(script map[string]any) error {
 		return addScene(script, q)
 	})
@@ -752,11 +777,16 @@ func (s *Server) writeSceneExtra(w http.ResponseWriter, r *http.Request, user st
 		}
 		return sc, nil
 	})
+	s.replyScene(w, snap, err, ref, sceneID, extra)
+}
+
+// replyScene 回這個場景改完的樣子(寫入失敗回錯誤)。
+func (s *Server) replyScene(w http.ResponseWriter, snap liveSnapshot, err error, ref, sceneID string, extra func(view map[string]any)) {
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
 	}
-	l, err := locateScene(snap.Script, ref, sceneID)
+	l, err := locateScene(stepsForm(snap.Script), ref, sceneID)
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return
@@ -1054,7 +1084,35 @@ func (s *Server) handleLiveSceneRemove(w http.ResponseWriter, r *http.Request, u
 	var demoRemoved []string
 	var refs []sceneRef
 	var cleaned map[string]any
-	snap, err := s.live.updateChecked(user.ID, skip, func(script map[string]any) (map[string]any, error) {
+	chaptered := scriptscene.HasChapters(s.live.get(user.ID).Script)
+	update := s.live.updateChecked
+	if chaptered {
+		update = s.live.updateNative
+	}
+	snap, err := update(user.ID, skip, func(script map[string]any) (map[string]any, error) {
+		if chaptered {
+			l, err := locateScene(stepsForm(script), "", id)
+			if err != nil {
+				return nil, err
+			}
+			items := demoItems(l.step)
+			if body.Hash != "" && body.Hash != sceneHash(l.scene, append([]any{}, items[l.lo:l.hi+1]...)) {
+				return nil, liveFail(http.StatusConflict, "scene_conflict", "場景「%s」在你讀取之後被改過了(hash 不符),請重新讀取再改", id)
+			}
+			removedItems, err := scriptscene.RemoveScene(script, id, body.Demo)
+			if err != nil {
+				return nil, chapterErr(err)
+			}
+			demoRemoved = []string{}
+			for _, it := range removedItems {
+				demoRemoved = append(demoRemoved, itemID(it))
+			}
+			if body.Cleanup {
+				cleaned = cleanupAsks(script, id, removedItems)
+			}
+			refs = findSceneRefs(script, id)
+			return script, nil
+		}
 		l, err := locateScene(script, ref, id)
 		if err != nil {
 			return nil, err

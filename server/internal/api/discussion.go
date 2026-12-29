@@ -13,6 +13,8 @@ import (
 )
 
 // 公開頁面的討論區:
+// board 是課的固定 key;只有專頁開了討論區的課才有(lessonpage.go)。
+//
 //   GET    /api/discussion/{board}       任何人可讀;?offset=N 跳過前 N 則主文;回 {"posts", "canPost", "more"}
 //   POST   /api/discussion/{board}       網站登入的會員發文或回覆,body {"body", "parentId"}
 //   DELETE /api/discussion/{board}/{id}  作者刪自己的;管理員刪任何一則
@@ -23,9 +25,6 @@ const (
 	discussionPostLimit = 5  // 每位會員每分鐘
 	discussionDayLimit  = 30 // 每位會員每 24 小時(含回覆)
 )
-
-// discussionBoards 是開放的討論區;不在名單上的一律 404,免得被拿來塞任意資料。
-var discussionBoards = map[string]bool{"video-editor": true}
 
 type discussionPost struct {
 	ID        string    `json:"id"`
@@ -71,13 +70,37 @@ func cleanDiscussionBody(body string) (string, string) {
 	return body, ""
 }
 
+// discussionBoard 檢查 board:要是某一課的固定 key,而且看的人看得到它開了討論區的專頁
+// (未開放的課只有管理員看得到)。其他一律 404,免得被拿來塞任意資料。
 func (s *Server) discussionBoard(w http.ResponseWriter, r *http.Request) (string, bool) {
-	board := r.PathValue("board")
-	if s.cfg.Store == nil || !discussionBoards[board] {
+	notFound := func() (string, bool) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到這個討論區")
 		return "", false
 	}
-	return board, true
+	if s.cfg.Store == nil {
+		return notFound()
+	}
+	l, err := s.cfg.Store.LessonByKey(r.Context(), r.PathValue("board"))
+	if errors.Is(err, store.ErrNotFound) {
+		return notFound()
+	}
+	if err != nil {
+		internalError(w, err)
+		return "", false
+	}
+	// 管理員:草稿或已發布任一版開了就算(草稿階段也能試討論區)
+	page, _, err := s.lessonPage(r, l, false)
+	if err == nil && !page.discussion() && s.isAdminRequest(r) {
+		page, _, err = s.lessonPage(r, l, true)
+	}
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !page.discussion()) {
+		return notFound()
+	}
+	if err != nil {
+		internalError(w, err)
+		return "", false
+	}
+	return l.Key, true
 }
 
 func (s *Server) handleDiscussionList(w http.ResponseWriter, r *http.Request) {

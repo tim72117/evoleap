@@ -34,7 +34,7 @@ export function useBlockDrag(snapOn: boolean, closeMenu: () => void) {
         return { dur: Math.max(MIN_DUR, round10(end - b.start)), dx, slot: null as number | null, line: null as number | null }
       }
       const t = b.start + pxToMs(dx, pxs) // 以區塊左緣被拖到的時間為準
-      const near = nearestBoundary(st.timeline.blocks, st.script?.steps.length ?? 0, t)
+      const near = nearestBoundary(st.timeline.blocks, st.script?.steps?.length ?? 0, t)
       return { dur: b.dur, dx, slot: near ? near.index : null, line: near ? near.time : null }
     }
     const move = (ev: PointerEvent) => {

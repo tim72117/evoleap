@@ -240,6 +240,23 @@ func buildOutline(data []byte, narrationLen int) (*scriptOutline, error) {
 			}
 		}
 	}
+	// 章節格式:先展開成內部結構再列大綱
+	if _, ok := top["chapters"]; ok {
+		var raw map[string]any
+		b, _ := json.Marshal(top)
+		if err := json.Unmarshal(b, &raw); err != nil {
+			return nil, err
+		}
+		flat, err := scriptscene.Expand(raw)
+		if err != nil {
+			return nil, err
+		}
+		b, _ = json.Marshal(flat)
+		top = nil
+		if err := json.Unmarshal(b, &top); err != nil {
+			return nil, err
+		}
+	}
 	var steps []json.RawMessage
 	if raw, ok := top["steps"]; ok {
 		if err := json.Unmarshal(raw, &steps); err != nil {

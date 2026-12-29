@@ -2,6 +2,7 @@
   "asOf": "2026-12-16",
   "rules": [
     {"kind":"exact","from":"/courses","to":"/","status":301,"zhOnly":true},
+    {"kind":"exact","from":"/projects/video-editor","to":"/courses/ai-agent/1-1-ai/project","status":302},
     {"kind":"exact","from":"/courses/tools","to":"/courses/software#stage-tools","status":301},
     {"kind":"exact","from":"/courses/ai-tools","to":"/courses/software#stage-ai-tools","status":301},
     {"kind":"exact","from":"/courses/vibe-coding","to":"/courses/software#stage-vibe-coding-basics","status":301},

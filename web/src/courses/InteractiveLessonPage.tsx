@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { loginHref } from '../auth/paths'
-import { courseMapId, coursePath, type Course } from '../content/catalog'
+import { courseMapId, coursePath, lessonUrl, type Course } from '../content/catalog'
 import type { MapLesson } from '../content/courseMap'
 import { useCourseName } from '../content/courseMap'
 import { lessonDocTitle, lessonHeading } from '../content/lessonDisplay'
@@ -106,21 +106,21 @@ function useSelfContained(script: string, ready: boolean): boolean | null {
   return result?.script === script ? result.value : null
 }
 
-/** 腳本寫了 download 的課(成品下載):右上角放一顆下載連結;只收 https 網址 */
-function useLessonDownload(script: string, ready: boolean): StageScript['download'] {
-  const [result, setResult] = useState<{ script: string; value: StageScript['download'] } | null>(null)
+/** 腳本的附加入口:download(成品下載,只收 https)與 page(課程專頁),右上角各放一顆連結 */
+function useLessonExtras(script: string, ready: boolean) {
+  const [result, setResult] = useState<{ script: string; download: StageScript['download']; page: boolean } | null>(null)
   useEffect(() => {
     if (!ready) return
     let cancelled = false
     loadScript(script).then(
-      (data) => !cancelled && setResult({ script, value: data.download?.url.startsWith('https://') ? data.download : undefined }),
+      (data) => !cancelled && setResult({ script, download: data.download?.url.startsWith('https://') ? data.download : undefined, page: !!data.page }),
       () => {}, // 讀不到腳本:錯誤由播放器顯示
     )
     return () => {
       cancelled = true
     }
   }, [script, ready])
-  return result?.script === script ? result.value : undefined
+  return result?.script === script ? result : undefined
 }
 
 type Props = {
@@ -135,7 +135,8 @@ export function InteractiveLessonPage({ course, lesson }: Props) {
   const { status, user } = useAuth()
   const selfContained = useSelfContained(script, status !== 'loading')
   const prepare = prepareOf(script)
-  const download = useLessonDownload(script, status !== 'loading')
+  const extras = useLessonExtras(script, status !== 'loading')
+  const download = extras?.download
   const draftSwitch = useContext(DraftSlot)
   const memberId = user?.id ?? null
   const location = useLocation()
@@ -156,6 +157,12 @@ export function InteractiveLessonPage({ course, lesson }: Props) {
       value={
         <>
           {draftSwitch}
+          {/* 被嵌在別頁(例如課程專頁的影片框)時不放,避免框裡再開一層專頁 */}
+          {extras?.page && course.slug !== 'kids' && window.parent === window && (
+            <Link className={downloadStyles.link} to={`${lessonUrl(course.slug, lesson.id)}/project${location.search}`}>
+              課程專頁
+            </Link>
+          )}
           {download && (
             <a className={downloadStyles.link} href={download.url} download>
               {download.label}

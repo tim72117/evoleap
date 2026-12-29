@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useAuth } from '../auth/AuthContext'
-import { LoginDialog } from '../auth/LoginDialog'
+import { useAuth } from '../../auth/AuthContext'
+import { LoginDialog } from '../../auth/LoginDialog'
 import styles from './Discussion.module.css'
 
 // 討論區(server/internal/api/discussion.go)。內容一律當純文字放進 React 文字節點,不解析 HTML 或連結。
@@ -25,6 +25,27 @@ async function call(url: string, init?: RequestInit) {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.message ?? '送出失敗,請稍後再試')
   return data
+}
+
+// 「剛剛、5分鐘、3天、2週」這種短時間
+function ago(iso: string): string {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
+  if (m < 1) return '剛剛'
+  if (m < 60) return `${m}分鐘`
+  if (m < 1440) return `${Math.floor(m / 60)}小時`
+  const d = Math.floor(m / 1440)
+  if (d < 7) return `${d}天`
+  return d < 365 ? `${Math.floor(d / 7)}週` : `${Math.floor(d / 365)}年`
+}
+
+// 沒有存大頭照:用名稱第一個字,底色依名稱固定
+function Avatar({ name, gone }: { name: string; gone?: boolean }) {
+  const hue = [...name].reduce((n, c) => (n * 31 + c.codePointAt(0)!) % 360, 7)
+  return (
+    <span className={styles.avatar} style={{ background: gone ? 'var(--site-surface-2)' : `hsl(${hue} 32% 40%)` }} aria-hidden="true">
+      {gone ? null : [...name][0]?.toUpperCase()}
+    </span>
+  )
 }
 
 function Composer({ label, onSend }: { label: string; onSend: (body: string) => Promise<boolean> }) {
@@ -92,40 +113,40 @@ export function Discussion({ board }: { board: string }) {
 
   const item = (p: Post) => (
     <div className={styles.post}>
-      {p.deleted ? (
-        <p className={styles.gone}>這則留言已刪除</p>
-      ) : (
-        <>
-          <div className={styles.meta}>
-            <strong>{p.name}</strong>
-            {p.staff && <span className={styles.staff}>站方</span>}
-            <time dateTime={p.createdAt}>{new Date(p.createdAt).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })}</time>
-          </div>
-          <p className={styles.body}>{p.body}</p>
-        </>
-      )}
-      <div className={styles.tools}>
-        {data?.canPost && !p.parentId && !p.deleted && (
-          <button type="button" onClick={() => setReplyTo(replyTo === p.id ? '' : p.id)}>
-            回覆
-          </button>
+      <Avatar name={p.name} gone={p.deleted} />
+      <div className={styles.content}>
+        {p.deleted ? (
+          <p className={styles.gone}>這則留言已刪除</p>
+        ) : (
+          <>
+            <div className={styles.meta}>
+              <strong>{p.name}</strong>
+              <time dateTime={p.createdAt} title={new Date(p.createdAt).toLocaleString('zh-TW')}>· {ago(p.createdAt)}</time>
+              {p.staff && <span className={styles.staff}>· 站方</span>}
+            </div>
+            <p className={styles.body}>{p.body}</p>
+          </>
         )}
-        {p.canDelete && (
-          <button type="button" onClick={() => remove(p)}>
-            刪除
-          </button>
-        )}
+        <div className={styles.tools}>
+          {data?.canPost && !p.parentId && !p.deleted && (
+            <button type="button" onClick={() => setReplyTo(replyTo === p.id ? '' : p.id)}>
+              回覆
+            </button>
+          )}
+          {p.canDelete && (
+            <button type="button" onClick={() => remove(p)}>
+              刪除
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
 
   const threads = data?.posts.filter((p) => !p.parentId) ?? []
   return (
-    <section aria-labelledby="discussion-title">
-      <h2 id="discussion-title" className={styles.heading}>
-        討論區
-      </h2>
-      <p className={styles.note}>聊聊這套軟體怎麼做、接下來往哪裡走。</p>
+    <section className={styles.board} aria-label="討論區">
+      <p className={styles.note}>聊聊這個專案怎麼做、接下來往哪裡走。</p>
       {data?.canPost ? (
         <Composer label="想法、問題或建議" onSend={send('')} />
       ) : (
@@ -144,7 +165,7 @@ export function Discussion({ board }: { board: string }) {
       {data && threads.length === 0 && <p className={styles.note}>還沒有留言,歡迎第一個分享想法。</p>}
       <ul className={styles.list}>
         {threads.map((t) => (
-          <li className={styles.thread} key={t.id}>
+          <li key={t.id}>
             {item(t)}
             <ul className={styles.replies}>
               {data?.posts

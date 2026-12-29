@@ -1,7 +1,9 @@
 // 場景面板(唯讀):「腳本場景」(頂層 scenes)群組 + 互動點 → 場景樹,剛被異動的場景高亮 6 秒(新增綠、修改黃、刪除紅幽靈列),下方是最近異動清單。
 import { useEffect, useMemo, useState } from 'react'
 import type { SceneChange } from '../contract'
+import { chaptersOf } from '../chaptersModel'
 import { editorStore, useEditor } from '../editorStore'
+import { ChapterList } from './ChapterList'
 import { describeChange, locationLabel, sceneKey, sceneOutline, type OutlineScene } from '../sceneDiff'
 import s from './panels.module.css'
 
@@ -97,6 +99,9 @@ export function ScenesPanel() {
       <span className={s.pill}>已刪除</span>
     </div>
   )
+
+  // 章節格式:清單就是「章節 → 場景」,點場景在右邊編輯
+  if (chaptersOf(script)) return <div className={s.root}><ChapterList /></div>
 
   return (
     <div className={s.root}>

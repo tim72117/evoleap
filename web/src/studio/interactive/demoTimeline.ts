@@ -17,7 +17,7 @@ export function withDemoTimeline(script: StageScript, demos: { id: string; demo?
     if (!m.demo) continue
     // 角色自己的聲音(voice.speakers):demo[].do 裡演員的 say 有音檔時,排進項目的時間(planLines)
     const speakers = script.voice?.speakers
-    const speech = speakers && Object.keys(speakers).length ? { speakers, focus: m.stage?.focus?.split(':')[0], ms: (t: string) => durations?.[t] } : undefined
+    const speech = (speakers && Object.keys(speakers).length) || m.demo.some((d) => d.spoken) ? { speakers: speakers ?? {}, focus: m.stage?.focus?.split(':')[0], ms: (t: string) => durations?.[t] } : undefined
     plans[m.id] = planDemo(m.demo, (line) => durations?.[line] ?? captionMs(line), speech)
     if (m.scenes?.length) plans[m.id].scenes = planScenes(plans[m.id], m.scenes)
   }
@@ -39,7 +39,7 @@ export function demoSpeech(plan: DemoPlan, at: number, durations: Record<string,
   plan.items.forEach((item, i) => {
     if (!item.say) return
     const from = at + plan.starts[i]
-    narrations.push({ at: from, text: item.say })
+    if (item.voice !== false) narrations.push({ at: from, text: item.say })
     captions.push({ from, to: from + Math.min(plan.lengths[i], durations?.[item.say] ?? captionMs(item.say)), text: item.say })
   })
   // 角色台詞的配音:不另外出字幕(畫面上有對話泡泡)

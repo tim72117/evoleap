@@ -169,6 +169,15 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 				redirect(w, r, name)
 			}
 			pg := lookup(name)
+			// 課程專頁 /courses/<課>/<單課>/project:沒有自己的 HTML,用單課頁的(canonical 指向單課頁,不進 sitemap),
+			// 有沒有專頁由前端照 /api/lesson-page 判斷
+			if base, ok := projectBase(name); pg == nil && ok && lookup(base) != nil {
+				if name != r.URL.Path {
+					redirect(w, r, name)
+					return
+				}
+				pg, route = lookup(base), base
+			}
 			if pg != nil && name != r.URL.Path {
 				canonical(name)
 				return
@@ -259,6 +268,12 @@ func newStaticHandlerWithCourses(dist fs.FS, access accessFunc, courses *courseS
 		}
 		fileServer.ServeHTTP(w, r)
 	})
+}
+
+// projectBase 把課程專頁的網址換回它的單課網址;不是專頁網址回 false。
+func projectBase(name string) (string, bool) {
+	base, ok := strings.CutSuffix(name, "/project")
+	return base, ok && strings.HasPrefix(base, "/courses/") && strings.Count(base, "/") == 3
 }
 
 // denyInternal 回應沒有權限的內部路徑請求。

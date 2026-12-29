@@ -1,9 +1,18 @@
 // narrationLines.mjs — voice.mjs 的純函式:腳本裡哪些句子要有語音、哪些沿用舊音檔(不讀寫任何東西,可單獨測試)。
+import { lowerItem, newLowered } from '../../src/studio/interactive/sceneLines.mjs'
 
 // 互動點自動示範的台詞欄位:demo 是扁平的項目清單(台詞在 say,沒台詞的略過;live/README.md);
 // demoNarration 是「示範段落 → 台詞」,也收清單寫法(每項是字串或帶台詞的物件)
 const DEMO_KEYS = ['demoNarration', 'demo']
 const LINE_KEYS = ['narration', 'line', 'say', 'text']
+
+/** 腳本的步驟清單;章節格式(chapters → scenes → content)等同一個帶 demo 的互動點 */
+export function stepsOf(script) {
+  if (!script?.chapters) return script?.steps || []
+  const low = newLowered(script.speakers, script)
+  const demo = script.chapters.flatMap((c) => (c.scenes || []).flatMap((s) => (s.content || []).map((it) => lowerItem(it, s.id, low))))
+  return [{ checkpoint: script.player?.title ?? script.title, id: script.player?.id ?? 'lesson', stage: script.player?.stage, demo }]
+}
 
 /** 一個步驟(或子腳本)上的示範台詞 */
 export function demoLines(step) {
@@ -14,6 +23,7 @@ export function demoLines(step) {
     // demoNarration 的物件是「段落 → 台詞或項目」;demo 只收清單,免得誤收別的設定物件
     if (!Array.isArray(v) && key !== 'demoNarration') continue
     for (const item of Object.values(v)) {
+      if (item?.voice === false) continue // 這一句明寫不配音
       // 清單的一項除了自己的台詞,還可以有 lines:同一步裡後面接著講的句子
       for (const one of [item, ...(Array.isArray(item?.lines) ? item.lines : [])]) {
         const line = typeof one === 'string' ? (key === 'demoNarration' ? one : null) : LINE_KEYS.map((k) => one?.[k]).find((x) => typeof x === 'string')
@@ -54,7 +64,7 @@ const topLevel = (steps) =>
 /** 一份腳本要有語音的句子(依出現順序、不重複)。teacher 是 src/live/teacher.json */
 export function narrationLines(script, { kids = false, teacher = {} } = {}) {
   const intro = script.teacher ? [script.teacher.greeting ?? teacher.greeting, script.teacher.line] : []
-  const all = [...intro, ...(kids ? deepNarrations({ steps: script.steps, interact: script.interact }) : topLevel(script.steps))]
+  const all = [...intro, ...(kids ? deepNarrations({ steps: stepsOf(script), interact: script.interact }) : topLevel(stepsOf(script)))]
   return [...new Set(all.filter(Boolean))]
 }
 
@@ -88,17 +98,23 @@ export function isHandEdited(clip, { manifest, cfg, prefix, ownFiles }) {
 export function demoSpeakerLines(script, narrationTexts = []) {
   const speakers = script?.voice?.speakers || {}
   const out = { lines: [], problems: [] }
+  // 章節台詞裡 voice:true 的句子:用說話者的聲音(voice.speakers 沒列就用腳本聲音)
+  for (const [i, s] of stepsOf(script).entries()) {
+    for (const item of Array.isArray(s?.demo) ? s.demo : []) {
+      for (const l of item?.spoken ?? []) if (!out.lines.some((x) => x.text === l.text)) out.lines.push({ text: l.text, who: l.who, step: i + 1, where: `demo[${item.id}]` })
+    }
+  }
   if (!Object.keys(speakers).length) return out
   const narr = new Set(narrationTexts)
   // 沒寫 on 又沒有 stage.focus 時,只有 cast 裡有多位配音演員(分不出是誰)才要求寫 on;其餘情況舞台也不會配音這句,靜默略過
   const castIds = script.cast ? Object.keys(script.cast) : Object.keys(speakers)
   const ambiguous = castIds.filter((id) => speakers[id]).length > 1
-  for (const [i, s] of (script.steps || []).entries()) {
+  for (const [i, s] of stepsOf(script).entries()) {
     if (!s?.checkpoint || !Array.isArray(s.demo)) continue
     const focus = typeof s.stage?.focus === 'string' ? s.stage.focus.split(':')[0] : undefined
     for (const [j, item] of s.demo.entries()) {
       for (const a of [item?.do ?? []].flat()) {
-        if (!a || typeof a !== 'object' || typeof a.say !== 'string') continue
+        if (!a || typeof a !== 'object' || typeof a.say !== 'string' || item.muted?.includes(a.say)) continue
         const where = `demo[${item?.id ?? j}]`
         const who = a.on ?? focus
         if (!who) { if (ambiguous) out.problems.push({ step: i + 1, msg: `${where}:有角色配音(voice.speakers)時,do 裡的 say 要寫 on 指定是誰說的(互動點也沒有 stage.focus 可預設)` }); continue }

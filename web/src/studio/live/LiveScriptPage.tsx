@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { mountShell, type Shell } from '../../live/shell'
 import '../../live/shell.css'
 import { createStage, type Stage } from '../../live/stage'
+import { chaptersOf } from '../../member/editor/chaptersModel'
+import { normalizeScenes } from '../interactive/sceneNormalize'
 import { ProposalLayout } from '../proposal/ProposalLayout'
 import ui from '../proposal/proposal.module.css'
 import { deliverCapture, rasterize, serializeBoards } from '../../live/captureSvg'
@@ -132,7 +134,7 @@ export function LiveScriptPage() {
       try {
         await document.fonts.ready
         setLiveSites(s.assets)
-        const duration = await stage.load(s.script)
+        const duration = await stage.load(normalizeScenes(s.script) as typeof s.script)
         if (disposed) return
         vp.update({ title: s.script.title || '即時腳本', duration, renderAt: (ms) => stage.renderAt(ms), chapters: stage.chapters, stops: stage.stops })
         vp.seek(resumeAt(prev, duration))
@@ -148,7 +150,7 @@ export function LiveScriptPage() {
         if (lastGood && !disposed) {
           try {
             setLiveSites(lastGood.assets)
-            const duration = await stage.load(lastGood.script)
+            const duration = await stage.load(normalizeScenes(lastGood.script) as typeof lastGood.script)
             vp.update({ duration, chapters: stage.chapters, stops: stage.stops })
             vp.seek(resumeAt(prev, duration))
             stage.renderAt(vp.time)
@@ -206,7 +208,8 @@ export function LiveScriptPage() {
     }
   }, [])
 
-  const steps = snap?.script.steps?.length ?? 0
+  const chapters = chaptersOf(snap?.script)
+  const size = chapters ? `${chapters.length} 章` : `${snap?.script.steps?.length ?? 0} 步`
   const stale = snap && loaded && loaded.version !== snap.version
   return (
     <ProposalLayout title="即時腳本" footer="API：server/internal/api/livescript.go · MCP：evoleap mcp">
@@ -221,7 +224,7 @@ export function LiveScriptPage() {
         <span>{CONN_LABEL[conn]}</span>
         {snap && (
           <span>
-            第 {snap.version} 版 · {steps} 步
+            第 {snap.version} 版 · {size}
           </span>
         )}
         {loaded && !loaded.error && !stale && <span>已載入，長度 {((loaded.duration ?? 0) / 1000).toFixed(1)} 秒</span>}
@@ -238,6 +241,19 @@ export function LiveScriptPage() {
         </p>
       )}
       <div ref={boxRef} className={styles.box} data-testid="live-script-player" />
+      {chapters && (
+        <details className={styles.source} open>
+          <summary>章節 → 場景（修改旁白與動作請用影片編輯器）</summary>
+          <ul>
+            {chapters.map((c) => (
+              <li key={c.id}>
+                {c.title || c.id}
+                <ul>{c.scenes.map((sc) => <li key={sc.id}>{sc.title || sc.id}{sc.interact ? '（互動）' : ''}</li>)}</ul>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {snap && (
         <details className={styles.source}>
           <summary>目前的腳本（第 {snap.version} 版）</summary>

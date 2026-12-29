@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/tim72117/evoleap/internal/scriptscene"
 	"github.com/tim72117/evoleap/internal/store"
 )
 
@@ -610,7 +611,7 @@ func (s *Server) handleLiveDemoGet(w http.ResponseWriter, r *http.Request, user 
 		return
 	}
 	snap := s.live.get(user.ID)
-	script := snap.Script
+	script := stepsForm(snap.Script)
 	steps, _ := script["steps"].([]any)
 	ranges := sceneRanges(script)
 	scenesOf := func(si, i int) []string {
@@ -810,10 +811,27 @@ func (s *Server) handleLiveSceneMove(w http.ResponseWriter, r *http.Request, use
 		After     string `json:"after"`
 		Before    string `json:"before"`
 		Index     *int   `json:"index"`
+		Chapter   string `json:"chapter"`
 		SkipCheck bool   `json:"skip_check"`
 	}
 	if err := readLiveBody(w, r, &body); err != nil {
 		writeLive(w, liveSnapshot{}, err)
+		return
+	}
+	if scriptscene.HasChapters(s.live.get(user.ID).Script) {
+		id := r.PathValue("scene")
+		s.editChapters(w, user, body.SkipCheck || skipCheckQuery(r), func(sc map[string]any) (map[string]any, error) {
+			changed, err := scriptscene.MoveScene(sc, id, body.Chapter, scriptscene.Pos{After: body.After, Before: body.Before, Index: body.Index})
+			if err != nil {
+				return nil, chapterErr(err)
+			}
+			changed["scene"] = id
+			return changed, nil
+		})
+		return
+	}
+	if body.Chapter != "" {
+		writeLive(w, liveSnapshot{}, badLive("chapter 只給章節格式的腳本"))
 		return
 	}
 	n := 0

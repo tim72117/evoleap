@@ -1,0 +1,69 @@
+/* 課程專頁。顏色一律用 SiteLayout 的 --site-* token。
+   全頁(含 Discussion.module.css)同一套樣式:區塊不加框線,靠留白分開;需要襯底的(輸入框、提示詞、縮圖)都用 --site-surface-2;
+   圓角 16px,按鈕是膠囊形的主色。 */
+.page { padding: 32px clamp(16px, 2.5vw, 48px) 96px; overflow-wrap: anywhere; }
+.media, .aside { min-width: 0; }
+.player { display: block; width: 100%; height: clamp(420px, 80vh, 720px); margin-bottom: 32px; border: 0; border-radius: 16px; background: #000; }
+
+/* 標題右側並排下載鈕;太窄就換到下一行 */
+.titleRow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px 32px; margin-bottom: 16px; }
+.hero h1 { flex: 1 1 20ch; min-width: 0; margin: 0; font-size: clamp(26px, 3vw, 36px); line-height: 1.35; }
+.hero p { max-width: 46em; margin: 0; color: var(--site-muted); }
+.download { display: flex; flex: none; flex-direction: column; align-items: center; gap: 10px; }
+.download small { font-size: 13px; line-height: 1.6; color: var(--site-muted); }
+.download .secondary { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 26px; border-radius: 999px; background: var(--site-accent-solid); color: var(--site-accent-contrast); font-weight: 700; text-decoration: none; transition: filter 0.15s; }
+.download .secondary:hover { filter: brightness(1.08); }
+.downloadVersion { font-size: 13px; font-weight: 500; }
+
+/* 版本歷程:圓點時間軸,最新一版的圓點用主色 */
+.stages { display: grid; gap: 40px; margin: 0; padding: 0 0 0 28px; list-style: none; }
+.stage { position: relative; }
+.stage::before { content: ''; position: absolute; left: -27px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--site-muted); opacity: 0.5; }
+.stage:first-child::before { background: var(--site-accent); opacity: 1; }
+.stage::after { content: ''; position: absolute; left: -23px; top: 27px; bottom: -37px; width: 2px; border-radius: 1px; background: var(--site-surface-2); }
+.stage:last-child::after { display: none; }
+.version { display: block; font-size: 14px; font-weight: 700; line-height: 24px; color: var(--site-accent-strong); }
+.stage h2 { margin: 6px 0 8px; font-size: 18px; line-height: 1.5; }
+.stage p { max-width: 46em; margin: 0; font-size: 15px; line-height: 1.8; color: var(--site-muted); }
+.promptBox { margin-top: 8px; font-size: 15px; }
+.promptBox summary { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 36px; border-radius: 8px; font-size: 14px; font-weight: 700; list-style: none; cursor: pointer; }
+.promptBox summary::-webkit-details-marker { display: none; }
+.promptBox summary::before { content: ''; width: 7px; height: 7px; margin: 0 2px; border: solid var(--site-muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.15s; }
+.promptBox[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+.promptBox summary:hover { color: var(--site-accent-strong); }
+.promptBox small { display: block; margin: 4px 0 12px; font-size: 13px; color: var(--site-muted); }
+.promptBox blockquote { margin: 8px 0 0; padding: 16px 18px; border-radius: 16px; background: var(--site-surface-2); line-height: 1.8; white-space: pre-wrap; }
+.changes { max-width: 46em; margin: 4px 0 8px; padding-left: 20px; line-height: 1.8; list-style: disc; }
+.changes li { margin: 6px 0; }
+.changes li::marker { color: var(--site-muted); }
+
+/* 更多影片 */
+.heading { margin: 56px 0 20px; font-size: 20px; line-height: 1.5; }
+.videos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.videos h3 { margin: 12px 0 0; font-size: 16px; line-height: 1.6; }
+.video a { display: block; border-radius: 16px; color: inherit; text-decoration: none; }
+.video a:hover h3 { color: var(--site-accent-strong); }
+.thumb { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 16px; background: var(--site-surface-2); font-size: 14px; color: var(--site-muted); }
+/* 還沒推出的影片、製作中的版本:標題退成次要色 */
+.soon h2, .soon h3 { color: var(--site-muted); }
+
+.page :is(a, summary):focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+
+@media (min-width: 960px) {
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 460px); gap: clamp(28px, 2.5vw, 48px); align-items: start; }
+  /* 全寬時影片跟著視窗高度長;右欄和影片同高,版本多就在欄內捲動,底部淡出 */
+  .split .player { height: clamp(420px, 80vh, 1200px); }
+  .side { max-height: clamp(420px, 80vh, 1200px); padding: 4px 12px 48px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--site-border) transparent; mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); }
+}
+@media (max-width: 959px) {
+  /* 上下排時版本歷程排在討論區前面,留言再多也看得到 */
+  .split { display: flex; flex-direction: column; }
+  .split .media { display: contents; }
+  .split .aside { order: 1; margin-top: 48px; }
+  .split .talk { order: 2; margin-top: 40px; }
+}
+@media (max-width: 720px) {
+  .page { padding-top: 16px; padding-bottom: 64px; }
+  .download { align-items: flex-start; }
+  .player { height: 78vh; height: 78dvh; margin-bottom: 24px; }
+}

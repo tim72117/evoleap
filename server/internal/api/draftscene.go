@@ -134,7 +134,7 @@ func (s *Server) handleDraftSceneGet(w http.ResponseWriter, r *http.Request, _ s
 		writeDraftSceneErr(w, err)
 		return
 	}
-	l, err := locateScene(script, r.URL.Query().Get("checkpoint"), r.PathValue("scene"))
+	l, err := locateScene(stepsForm(script), r.URL.Query().Get("checkpoint"), r.PathValue("scene"))
 	if err != nil {
 		writeDraftSceneErr(w, err)
 		return
@@ -190,12 +190,15 @@ func (s *Server) handleDraftSceneAdd(w http.ResponseWriter, r *http.Request, use
 		q.Checkpoint = cp
 	}
 	s.writeDraftScene(w, r, user, path, q.Checkpoint, q.ID, func(script map[string]any) error {
+		if scriptscene.HasChapters(script) {
+			return addChapterScene(script, q)
+		}
 		return addScene(script, q)
-	})
+	}, true)
 }
 
 // writeDraftScene 在鎖內「讀草稿 → 套用 change → 寫回草稿」,成功後回這個場景改完的樣子、新 hash 與檢查結果。
-func (s *Server) writeDraftScene(w http.ResponseWriter, r *http.Request, user store.User, path, ref, sceneID string, change func(script map[string]any) error) {
+func (s *Server) writeDraftScene(w http.ResponseWriter, r *http.Request, user store.User, path, ref, sceneID string, change func(script map[string]any) error, native ...bool) {
 	unlock := lockDraftScene(path)
 	defer unlock()
 	content, err := s.cfg.Store.ScriptDraftContent(r.Context(), path)
@@ -208,7 +211,12 @@ func (s *Server) writeDraftScene(w http.ResponseWriter, r *http.Request, user st
 		writeDraftSceneErr(w, err)
 		return
 	}
-	if err := change(script); err != nil {
+	if len(native) > 0 && native[0] && scriptscene.HasChapters(script) {
+		err = change(script) // 章節格式的新增直接改 chapters
+	} else {
+		script, err = editAsSteps(script, func(m map[string]any) (map[string]any, error) { return m, change(m) })
+	}
+	if err != nil {
 		writeDraftSceneErr(w, err)
 		return
 	}
@@ -223,7 +231,7 @@ func (s *Server) writeDraftScene(w http.ResponseWriter, r *http.Request, user st
 		writeDraftError(w, err)
 		return
 	}
-	l, err := locateScene(script, ref, sceneID)
+	l, err := locateScene(stepsForm(script), ref, sceneID)
 	if err != nil {
 		writeDraftSceneErr(w, err)
 		return

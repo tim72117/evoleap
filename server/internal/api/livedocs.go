@@ -120,7 +120,7 @@ func (l *liveScripts) listLocked(userID string) liveDocList {
 	out := liveDocList{Current: lib.current, Items: make([]liveDocItem, 0, len(lib.order))}
 	for _, id := range lib.order {
 		d := lib.items[id]
-		steps, _ := d.script["steps"].([]any)
+		steps, _ := stepsForm(d.script)["steps"].([]any)
 		style, _ := d.project["style"].(map[string]any)
 		styleName, _ := style["name"].(string)
 		out.Items = append(out.Items, liveDocItem{ID: id, Name: d.name, Steps: len(steps), Version: d.version, CreatedAt: d.createdAt, UpdatedAt: d.updatedAt, StyleName: styleName, Source: d.source.clone()})

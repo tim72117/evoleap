@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tim72117/evoleap/internal/scriptscene"
 	"github.com/tim72117/evoleap/internal/store"
 )
 
@@ -361,19 +362,30 @@ func (d *liveDoc) pushEvent(snap liveSnapshot) error {
 
 // update 在鎖裡改腳本(不跑腳本檢查,給內部與測試用;寫入路徑用 updateChecked);改成功就加版本並推給訂閱的頁面。回傳的快照只帶素材名稱。
 func (l *liveScripts) update(userID string, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	return l.doUpdate(userID, false, false, change)
+	return l.doUpdate(userID, false, false, false, change)
 }
 
 // updateChecked 同 update,但寫入前用腳本檢查器檢查(見 livecheck.go):有新增 error 就拒絕(不加版本、不推送);
 // skip 為 true 略過檢查。回傳的快照帶 Check。
 func (l *liveScripts) updateChecked(userID string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
-	return l.doUpdate(userID, true, skip, change)
+	return l.doUpdate(userID, true, skip, false, change)
 }
 
-func (l *liveScripts) doUpdate(userID string, check, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+// updateNative 同 updateChecked,但 change 直接拿原始腳本(章節格式不展開),給章節與場景的結構操作用。
+func (l *liveScripts) updateNative(userID string, skip bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
+	return l.doUpdate(userID, true, skip, true, change)
+}
+
+func (l *liveScripts) doUpdate(userID string, check, skip, native bool, change func(script map[string]any) (map[string]any, error)) (liveSnapshot, error) {
 	defer l.lockUser(userID)()
 	d := l.doc(userID)
-	next, err := change(cloneJSON(d.script))
+	var next map[string]any
+	var err error
+	if native {
+		next, err = change(cloneJSON(d.script))
+	} else {
+		next, err = editAsSteps(cloneJSON(d.script), change)
+	}
 	if err != nil {
 		return liveSnapshot{}, err
 	}
@@ -717,9 +729,15 @@ func checkLiveScript(s map[string]any) error {
 			return badLive("cast.%s 要寫 actor(演員名稱)", id)
 		}
 	}
+	if scriptscene.HasChapters(s) {
+		if _, err := scriptscene.Expand(s); err != nil {
+			return badLive("%v", err)
+		}
+		return nil
+	}
 	steps, ok := s["steps"].([]any)
 	if !ok {
-		return badLive("腳本要有 steps(步驟的陣列)")
+		return badLive("腳本要有 steps(步驟的陣列)或 chapters(章節)")
 	}
 	for i, st := range steps {
 		if _, ok := st.(map[string]any); !ok {
@@ -727,6 +745,36 @@ func checkLiveScript(s map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// editAsSteps 讓局部修改工具(場景、示範項目、演員…)也能改章節格式的腳本:先展開成內部結構給 change 改,
+// 改完收回章節格式。change 整份換掉腳本(結果不是展開結果)時原樣使用。
+func editAsSteps(script map[string]any, change func(map[string]any) (map[string]any, error)) (map[string]any, error) {
+	if !scriptscene.HasChapters(script) {
+		return change(script)
+	}
+	flat, err := scriptscene.ExpandForEdit(script)
+	if err != nil {
+		return nil, badLive("%v", err)
+	}
+	next, err := change(flat)
+	if err != nil {
+		return nil, err
+	}
+	out, err := scriptscene.Collapse(next)
+	if err != nil {
+		return nil, badLive("%v", err)
+	}
+	return out, nil
+}
+
+// stepsForm 給唯讀查詢用:章節格式展開成內部結構(展開失敗就原樣回傳,寫入時本來就擋下不合格的)。
+func stepsForm(script map[string]any) map[string]any {
+	// 和 editAsSteps 用同一種展開:讀到的內容與雜湊要對得上,場景走位(blocking)也照原本寫的顯示
+	if flat, err := scriptscene.ExpandForEdit(script); err == nil {
+		return flat
+	}
+	return script
 }
 
 func cloneJSON(v map[string]any) map[string]any {

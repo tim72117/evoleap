@@ -879,6 +879,22 @@ packs/<name>/
 
 目前只有兒童課播放器(`kids/KidsPlayer.tsx` 的全頁浮動版 `layout="page" floating`)接了封面,其他播放器(`LivePlayer`、`InteractiveScenePage`)會忽略 `cover`。只在「還在開頭」時蓋:會員有續播進度(播放位置 ≥ 1 秒)、或已經開始播過,就不再蓋封面;按過一次後同一次造訪不再出現(含暫停、拖回開頭)。邏輯在 `cover.ts`(`parseCover`、`coverShouldShow`,有單元測試)。腳本檢查器規則 `cover-valid`(structure)檢查格式。
 
+## 場景走位(章節格式)
+
+和下一節腳本頂層的 `blocking`(同一塊地方前後景輪換)是兩回事。這裡寫在章節格式的**場景**上,說明這個場景誰上場、誰當主畫面、誰在前、誰不在場;只寫變更,沒寫沿用前一場景:
+
+```json
+{ "id": "why", "blocking": { "base": "desk", "off": ["web"] }, "content": [ … ] }
+{ "id": "see", "blocking": { "base": "web" }, "content": [ … ] }
+```
+
+- `base` 主畫面(換主畫面時原本的自動不在場,除非也寫在 `in`);一開始是 `player.stage.focus`
+- `front` 在前(`null` 取消);`in` 上場;`off` 不在場
+- `state` 演員起始狀態 `{演員: 動作或清單}`,只在寫的那裡做一次
+- 場景中途移動:在 `lines` 裡插一行 `{ "blocking": { … }, "at": 3000 }`(`at`/`with` 同其他行)
+
+載入時展開成 layout 步驟(`place` 帶 `hold`:學員接手操作時照舊),寫進場景第一個項目與進場動作,所以跳場景、拖進度、重播、試玩進場狀態一致。`layout` 只在乾淨舞台(`.fs-root`)生效。
+
 ## 調度(試做)
 
 目的:直式舞台放不下兩位演員並排,改成共用同一塊位置、輪流到前景(電影的「場面調度 / blocking」)。程式在 `blocking.ts`(純函式,有單元測試),舞台在 `stage.ts` 套用;試做腳本 `資料庫的 demo/blocking-demo.json`,可在 `/record?script=demo/blocking-demo.json&aspect=portrait` 播放。

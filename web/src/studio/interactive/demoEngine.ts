@@ -16,7 +16,10 @@ export type DemoAction = ScriptStep & { at?: number }
  * 點其他互動按鈕照常做它自己的事,但不影響音訊與旁白;進入互動時的提示圈也優先圈它。寫 `[]` 表示「這個場景沒有按鈕會觸發旁白」(只能靠播放鍵/下一段鍵);
  * interact: true 的場景沒寫 trigger 會警告,行為退回「任何互動按鈕都會讓旁白接著播」(相容舊課)。
  */
-export type DemoScene = { id: string; title?: string; from: string; to: string; interact?: boolean; initial?: DemoAction | DemoAction[]; trigger?: string | string[]; entry?: SceneEntry }
+export type DemoScene = {
+  /** 展開章節格式時填的分段名稱,不寫在腳本裡 */
+  mark?: string
+ id: string; title?: string; from: string; to: string; interact?: boolean; initial?: DemoAction | DemoAction[]; trigger?: string | string[]; entry?: SceneEntry }
 /**
  * 互動場景的進場啟動流程(entry,live/README.md「場景進場流程」):
  * flow = 進場時依序套用的動作(語彙同 initial,另有舞台層的 `show`、`focus`),寫絕對狀態;每次進場都重跑(同 initial 路徑)。
@@ -26,7 +29,7 @@ export type SceneEntry = { flow?: DemoAction | DemoAction[]; target: string | st
 /** 解析後的進場目標;legacy = 由舊腳本的 trigger 自動遷移來的(找不到時仍退回共用 TARGETS,行為同舊版) */
 export type PlanEntry = { target: string[]; legacy: boolean }
 /** 展開後的場景:時間軸上的起訖(相對示範開頭的毫秒)與起始動作 */
-export type PlanScene = { id: string; title?: string; from: number; to: number; interact: boolean; initial: ScriptStep[]; /** 腳本有寫 initial(含 `[]`);沒寫為 false */ declared: boolean; /** 觸發互動的按鈕選擇器;沒寫為 undefined(任何互動按鈕都算),`[]` = 沒有按鈕會觸發 */ trigger?: string[]; /** 進場目標;沒寫 entry 的舊場景由 trigger 遷移(legacy),trigger 也沒有則 undefined */ entry?: PlanEntry }
+export type PlanScene = { id: string; title?: string; /** 章節格式:這一場開始一個章節就是章節名稱,否則空字串 */ mark?: string; from: number; to: number; interact: boolean; initial: ScriptStep[]; /** 腳本有寫 initial(含 `[]`);沒寫為 false */ declared: boolean; /** 觸發互動的按鈕選擇器;沒寫為 undefined(任何互動按鈕都算),`[]` = 沒有按鈕會觸發 */ trigger?: string[]; /** 進場目標;沒寫 entry 的舊場景由 trigger 遷移(legacy),trigger 也沒有則 undefined */ entry?: PlanEntry }
 export type DemoItem = {
   /** 固定的代號(學員看到哪裡靠它記) */
   id: string
@@ -42,6 +45,12 @@ export type DemoItem = {
   reset?: boolean
   /** 這一項念的一句(字幕;voice.json 有同一句就有聲音) */
   say?: string
+  /** false:這一句旁白只有字幕,不配音 */
+  voice?: boolean
+  /** 由台詞 lines 降下來的:額外要配音的句子(voice:true)與開始時間 */
+  spoken?: { text: string; at: number; who?: string }[]
+  /** 明寫不配音的角色台詞 */
+  muted?: string[]
   /** 這一項至少多長(毫秒);旁白更長就等旁白念完 */
   ms?: number
   /** 觸發的動作;at 是這一項開始後的毫秒(不寫就是一開始) */
@@ -52,7 +61,7 @@ export type DemoItem = {
   try?: GuideTask
 }
 
-const FIELDS = ['id', 'segment', 'section', 'cue', 'watch', 'reset', 'say', 'ms', 'do', 'panel', 'mark', 'try']
+const FIELDS = ['id', 'segment', 'section', 'cue', 'watch', 'reset', 'say', 'voice', 'spoken', 'muted', 'ms', 'do', 'panel', 'mark', 'try']
 const isMs = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const isText = (v: unknown): boolean => typeof v === 'string' && !!v.trim()
 
@@ -129,7 +138,7 @@ export function checkDemo(demo: unknown, where: string): DemoItem[] {
   return demo as DemoItem[]
 }
 
-const SCENE_FIELDS = ['id', 'title', 'from', 'to', 'interact', 'initial', 'trigger', 'entry']
+const SCENE_FIELDS = ['id', 'title', 'from', 'to', 'interact', 'initial', 'trigger', 'entry', 'mark']
 
 const asList = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
 
@@ -234,6 +243,7 @@ export function planScenes(plan: DemoPlan, scenes: readonly DemoScene[]): PlanSc
       return {
         id: sc.id,
         ...(sc.title !== undefined ? { title: sc.title } : {}),
+        ...(sc.mark !== undefined ? { mark: sc.mark } : {}),
         from: plan.starts[at(sc.from)],
         to: plan.starts[to] + plan.lengths[to],
         interact: sc.interact === true,
@@ -277,9 +287,12 @@ export function sceneScreen(plan: DemoPlan, ms: number, settle = false): { key: 
   }
 }
 
-/** 播放條的章節:有場景以場景(有 title 的)為準,沒有場景退回 segment;at 是示範開頭加上起點(毫秒) */
+/** 播放條的章節:章節格式用章節名稱(mark);否則有場景以場景(有 title 的)為準,沒有場景退回 segment;at 是示範開頭加上起點(毫秒) */
 export function chaptersOfPlan(plan: DemoPlan, at: number): { at: number; label: string }[] {
-  if (plan.scenes?.length) return plan.scenes.flatMap((sc) => (sc.title ? [{ at: at + sc.from, label: sc.title }] : []))
+  if (plan.scenes?.length) return plan.scenes.flatMap((sc) => {
+    const label = sc.mark ?? sc.title
+    return label ? [{ at: at + sc.from, label }] : []
+  })
   return plan.items.flatMap((item, i) => (item.segment ? [{ at: at + plan.starts[i], label: item.segment }] : []))
 }
 
@@ -339,19 +352,27 @@ export type PlanLine = { k: number; text: string; at: number; ms: number }
 export function planLines(item: DemoItem, speech?: DemoSpeech, sayMs: (line: string) => number = () => 0): PlanLine[] {
   if (!speech) return []
   // 旁白長度:有語音用語音,沒有就退回字幕時間(和 planDemo 的 sayMs 一致),不然 free=0、台詞會壓在字幕上
-  const narr = item.say ? (speech.ms(item.say) ?? sayMs(item.say)) : undefined
+  const narr = item.say ? ((item.voice === false ? undefined : speech.ms(item.say)) ?? sayMs(item.say)) : undefined
   let free = narr != null ? NARRATION_DELAY + narr + LINE_GAP : 0
   const out: PlanLine[] = []
   actionsOf(item).forEach((a, k) => {
     const { say, on } = a.step as { say?: unknown; on?: unknown }
     const who = typeof on === 'string' ? on : speech.focus
-    if (typeof say !== 'string' || !who || !speech.speakers[who]) return
+    if (typeof say !== 'string' || !who || !speech.speakers[who] || item.muted?.includes(say)) return
     const ms = speech.ms(say)
     if (ms == null) return
     const at = Math.max(a.at + LINE_DELAY, free)
     out.push({ k, text: say, at, ms })
     free = at + ms + LINE_GAP
   })
+  // voice:true 的台詞(不是 voice.speakers 本來就配的)
+  for (const l of item.spoken ?? []) {
+    const ms = speech.ms(l.text)
+    if (ms == null || out.some((x) => x.text === l.text)) continue
+    const at = Math.max(l.at + LINE_DELAY, free)
+    out.push({ k: -1, text: l.text, at, ms })
+    free = at + ms + LINE_GAP
+  }
   return out
 }
 

@@ -11,6 +11,18 @@ import { GLOW_MS, touchedKeys } from './mcpActivity'
 
 const EMPTY_TIMELINE: TimelineData = { blocks: [], narrations: [], chapters: [], scenes: [], cast: [] }
 
+// 時間軸縮放程度記在瀏覽器,重新整理後沿用
+const ZOOM_KEY = 'editor:pxPerSec'
+const clampZoom = (v: number): number => Math.min(400, Math.max(1, v))
+function savedZoom(): number {
+  try {
+    const v = Number(localStorage.getItem(ZOOM_KEY))
+    return v > 0 ? clampZoom(v) : 60
+  } catch {
+    return 60
+  }
+}
+
 const INITIAL: EditorState = {
   conn: 'connecting',
   docId: '',
@@ -29,7 +41,7 @@ const INITIAL: EditorState = {
   timeline: EMPTY_TIMELINE,
   selection: { step: null, actor: null },
   aspect: 'landscape',
-  pxPerSec: 60,
+  pxPerSec: savedZoom(),
   canUndo: false,
   canRedo: false,
   mutedActors: [],
@@ -49,12 +61,23 @@ const INITIAL: EditorState = {
 type Listener = () => void
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
+type UndoEntry = { before: StageScript; after: StageScript }
+/** 比內容,不管欄位順序 */
+function sameScript(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  const keys = Object.keys(x).filter((k) => x[k] !== undefined)
+  return keys.length === Object.keys(y).filter((k) => y[k] !== undefined).length && keys.every((k) => sameScript(x[k], y[k]))
+}
+
 export class EditorStore {
   private state: EditorState = INITIAL
   private listeners = new Set<Listener>()
   private player: PlayerHandle | null = null
-  private undoStack: StageScript[] = []
-  private redoStack: StageScript[] = []
+  private undoStack: UndoEntry[] = []
+  private redoStack: UndoEntry[] = []
   /** 本機編輯送出中的數量,與最後一次完成的時間(用來判斷收到的新版本是不是自己造成的) */
   private localPending = 0
   private localDoneAt = 0
@@ -301,16 +324,16 @@ export class EditorStore {
 
   /** 依步驟內容把舊索引對應到新腳本(取內容相同且離舊索引最近的);找不到內容就沿用索引,越界回 null */
   private remapStep(prev: StageScript | null, script: StageScript, idx: number): number | null {
-    const old = prev?.steps[idx]
+    const old = prev?.steps?.[idx]
     if (old !== undefined) {
       const key = JSON.stringify(old)
       let best = -1
-      script.steps.forEach((st, i) => {
+      script.steps?.forEach((st, i) => {
         if (JSON.stringify(st) === key && (best < 0 || Math.abs(i - idx) < Math.abs(best - idx))) best = i
       })
       if (best >= 0) return best
     }
-    return idx < script.steps.length ? idx : null
+    return idx < (script.steps?.length ?? 0) ? idx : null
   }
 
   /** 重設成初始狀態(離開再進編輯器時用);保留訂閱者與播放器綁定 */
@@ -395,10 +418,18 @@ export class EditorStore {
 
   // ----- 選取 -----
   select(sel: Partial<Selection>): void {
-    this.set({ selection: { ...this.state.selection, ...sel } })
+    // 選步驟或演員時順手放掉場景選取
+    const drop = !('scene' in sel) && (sel.step != null || sel.actor != null) ? { scene: null } : {}
+    this.set({ selection: { ...this.state.selection, ...drop, ...sel } })
   }
   setPxPerSec(v: number): void {
-    this.set({ pxPerSec: Math.min(400, Math.max(1, v)) })
+    const pxPerSec = clampZoom(v)
+    this.set({ pxPerSec })
+    try {
+      localStorage.setItem(ZOOM_KEY, String(pxPerSec))
+    } catch {
+      /* 存不了就只在這次有效 */
+    }
   }
   toggleMuted(actor: string): void {
     const cur = this.state.mutedActors
@@ -429,6 +460,11 @@ export class EditorStore {
     this.localPending++
     try {
       mutator(draft)
+      // 沒有實際改動(例如拖曳後放回原位):不送出、不記復原點、不清掉重做
+      if (sameScript(base, draft)) {
+        this.set({ saveError: null })
+        return true
+      }
       await commitScript(draft)
     } catch (e) {
       this.set({ saveError: e instanceof Error ? e.message : String(e) })
@@ -440,7 +476,7 @@ export class EditorStore {
     // PUT 期間若已收到後端推來的版本,就以那個為準;否則先用自己送出的當下一筆的基底
     this.latest = this.recvSeq === seq ? draft : null
     if (opts.record !== false) {
-      this.undoStack.push(base)
+      this.undoStack.push({ before: base, after: draft })
       if (this.undoStack.length > 100) this.undoStack.shift()
       this.redoStack = []
     }
@@ -448,27 +484,34 @@ export class EditorStore {
     return true
   }
   undo(): Promise<void> {
-    return this.enqueue(async () => {
-      const prev = this.undoStack.pop()
-      const cur = this.latest ?? this.state.script
-      if (!prev || !cur) return
-      if (await this.runEdit((d) => Object.assign(d, prev, { steps: prev.steps, cast: prev.cast }), { record: false })) this.redoStack.push(cur)
-      else this.undoStack.push(prev)
-      this.set({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0 })
-    })
+    return this.enqueue(() => this.restore(this.undoStack, this.redoStack, 'after', 'before'))
   }
   redo(): Promise<void> {
-    return this.enqueue(async () => {
-      const next = this.redoStack.pop()
-      const cur = this.latest ?? this.state.script
-      if (!next || !cur) return
-      if (await this.runEdit((d) => Object.assign(d, next, { steps: next.steps, cast: next.cast }), { record: false })) this.undoStack.push(cur)
-      else this.redoStack.push(next)
-      this.set({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0 })
-    })
+    return this.enqueue(() => this.restore(this.redoStack, this.undoStack, 'before', 'after'))
+  }
+  /** 整份換回紀錄裡的版本。目前腳本必須還是那次編輯留下的樣子:被 AI/MCP 或別處改過就不蓋回去,清掉紀錄。 */
+  private async restore(from: UndoEntry[], to: UndoEntry[], expect: 'before' | 'after', target: 'before' | 'after'): Promise<void> {
+    const entry = from.pop()
+    const cur = this.latest ?? this.state.script
+    if (!entry || !cur) return
+    if (!sameScript(cur, entry[expect])) {
+      this.undoStack = []
+      this.redoStack = []
+      this.set({ canUndo: false, canRedo: false, saveError: '腳本在別處被改過(例如 AI 或 MCP),為了不蓋掉那些修改,復原紀錄已清除' })
+      return
+    }
+    const ok = await this.runEdit((d) => {
+      for (const k of Object.keys(d)) delete (d as unknown as Record<string, unknown>)[k]
+      Object.assign(d, clone(entry[target]))
+    }, { record: false })
+    ;(ok ? to : from).push(entry)
+    this.set({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0 })
   }
   insertStep(index: number, step: Step): Promise<boolean> {
-    return this.edit((d) => void d.steps.splice(Math.min(Math.max(index, 0), d.steps.length), 0, step as never))
+    return this.edit((d) => {
+      if (!d.steps) throw new Error('章節格式的腳本不能插入步驟,請新增場景')
+      d.steps.splice(Math.min(Math.max(index, 0), d.steps.length), 0, step as never)
+    })
   }
   replaceStep(index: number, step: Step): Promise<boolean> {
     return this.edit((d) => {

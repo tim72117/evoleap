@@ -27,6 +27,8 @@ export type MapLesson = {
   key?: string
   /** 第一次開放的時間(RFC3339);只有已開放、且有紀錄的課才有 */
   openedAt?: string
+  /** 這一課有專頁(腳本寫了 page):卡片封面連到專頁 */
+  page?: boolean
 }
 export type MapUnit = {
   id: string

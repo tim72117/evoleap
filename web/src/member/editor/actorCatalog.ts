@@ -85,7 +85,7 @@ export function defaultProps(_def: AnyActor | null): Record<string, unknown> {
 
 /** 範例步驟:先找腳本裡同種動作的步驟(去掉旁白/章節),找不到就 { kind: {} } */
 export function sampleStep(kind: string, script?: StageScriptLike | null, actor?: string): Step {
-  const found = script?.steps.find((s) => {
+  const found = script?.steps?.find((s) => {
     const st = s as Step
     if (!(kind in st)) return false
     const on = st.on

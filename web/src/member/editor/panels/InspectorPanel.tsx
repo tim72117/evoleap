@@ -4,6 +4,7 @@ import type { Step } from '../contract'
 import { editorStore, useEditor } from '../editorStore'
 import { stepKindOf } from '../stepLabel'
 import { PoseForm } from './PoseForm'
+import { SceneEditor } from './SceneEditor'
 import s from './panels.module.css'
 
 const COMMON = ['narration', 'chapter', 'ms', 'pause', 'on']
@@ -192,10 +193,10 @@ function ScriptSettings() {
 export function InspectorPanel() {
   const sel = useEditor((x) => x.selection)
   const script = useEditor((x) => x.script)
-  const step = sel.step != null ? (script?.steps[sel.step] as unknown as Step | undefined) : undefined
+  const step = sel.step != null ? (script?.steps?.[sel.step] as unknown as Step | undefined) : undefined
   return (
     <div className={s.root}>
-      {step && sel.step != null ? <StepEditor index={sel.step} step={step} /> : sel.actor ? <ActorEditor id={sel.actor} /> : <ScriptSettings />}
+      {sel.scene ? <SceneEditor key={sel.scene} sceneId={sel.scene} /> : step && sel.step != null ? <StepEditor index={sel.step} step={step} /> : sel.actor ? <ActorEditor id={sel.actor} /> : <ScriptSettings />}
     </div>
   )
 }

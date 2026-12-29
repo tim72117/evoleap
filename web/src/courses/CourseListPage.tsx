@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useCourseList, type CourseListItem } from '../content/courseList'
 import { useCourseMapStates, type CourseArtKind } from '../content/courseMap'
-import { lessonLink } from './overviewModel'
+import { coverLink } from './overviewModel'
 import { COURSE_LIST, TOPIC_PATHS, useTopicListed } from '../content/topics'
 import { contentKey } from '../content/cacheEpoch'
 import { langQuery } from '../i18n/current'
@@ -83,7 +83,7 @@ function useLessonCards(courses: CourseListItem[]): { cards: Card[]; loading: bo
     const lessons = units.flatMap((u) => u.lessons.map((l) => ({ l, u }))).filter(({ l }) => l.status === 'open' || (admin && (l.status === 'draft' || l.status === 'planned')))
     for (const { l, u } of lessons) {
       // 規劃中的課(只有管理員列得到)沒有單課頁,連到課程頁
-      const to = lessonLink(course.id, l) ?? (course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`)
+      const to = coverLink(course.id, l) ?? (course.overview === false && course.topicPath ? course.topicPath : `/courses/${course.id}`)
       cards.push({
         key: `${course.id}/${l.id}`,
         seed: `${course.id}/${l.id}`,

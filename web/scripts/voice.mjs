@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url'
 import { Mp3Encoder } from '@breezystack/lamejs'
 import { addLevels } from './lib/levels.mjs'
 import { isManifest, normalizeRel, openSource, sourceArgs } from './lib/liveScripts.mjs'
-import { demoSpeakerLines, isHandEdited, narrationLines, reusableClip } from './lib/narrationLines.mjs'
+import { demoSpeakerLines, isHandEdited, narrationLines, reusableClip, stepsOf } from './lib/narrationLines.mjs'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // 影片開頭的老師介紹(共用的招呼語),和網頁端 src/live/teacher.ts 讀同一份
@@ -346,7 +346,7 @@ async function build(rel, audio) {
   const speakers = script.voice?.speakers || {}
   const castIds = Object.keys(script.cast || {})
   const narrationTexts = new Set(texts)
-  for (const [i, s] of (script.steps || []).entries()) {
+  for (const [i, s] of stepsOf(script).entries()) {
     if (typeof s.say !== 'string' || !Object.keys(speakers).length) continue
     // 沒寫 on 又有好幾位演員時猜不出是誰說的:要求寫 on,不默默略過
     if (!s.on && castIds.length > 1) die(`${rel} 第 ${i + 1} 步:有角色配音(voice.speakers)時,say 要寫 on 指定是誰說的`)

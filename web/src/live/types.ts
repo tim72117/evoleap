@@ -102,6 +102,20 @@ export type SafeAreaSpec = {
 }
 
 /** 舞台腳本(JSON) */
+export interface LessonPage {
+  title: string
+  intro: string
+  /** 下載按鈕下方的說明 */
+  note?: string
+  /** 是否開討論區 */
+  discussion?: boolean
+  stages?: { v: string; title: string; text: string; changes?: string[]; prompts?: string[]; promptNote?: string; trial?: string }[]
+  /** 還在製作中的版本名稱 */
+  upcoming?: string[]
+  /** 更多影片;沒有 url 顯示「即將推出」 */
+  videos?: { title: string; url?: string }[]
+}
+
 export interface StageScript {
   title: string
   lesson?: string
@@ -112,9 +126,11 @@ export interface StageScript {
   camera?: 'auto'
   /** 成品下載(選填):單課頁右上角放一顆下載連結;url 只收 https */
   download?: { label: string; url: string }
+  /** 課程專頁(選填):有寫才有 /courses/<課>/<單課>/project(courses/lessonPage/) */
+  page?: LessonPage
   /** 課前封面(選填):學員進入單課、按下播放前看到的畫面,按下才開始播;已有進度(續播)時不蓋。沒寫就完全不變。見 cover.ts */
   cover?: { art: string; label?: string; title?: string; subtitle?: string; play?: string }
-  /** 調度:幾位演員共用一塊位置時的前後景輪替(見 blocking.ts) */
+  /** 調度:幾位演員共用一塊位置時的前後景輪替(見 blocking.ts)。章節格式「場景」上的 blocking(走位:誰上場/主畫面/在前/不在場)是另一回事,見 studio/interactive/sceneLines.mjs */
   blocking?: BlockingSpecJson | { landscape?: BlockingSpecJson; portrait?: BlockingSpecJson }
   cast: Record<string, CastEntry>
   steps: ScriptStep[]

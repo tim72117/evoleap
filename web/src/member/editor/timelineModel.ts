@@ -34,7 +34,8 @@ export function deriveTimeline(script: StageScript, stage: Stage, expansion?: De
     for (const { cp, at } of ranges) {
       for (const sc of cp.plan.scenes ?? []) {
         scenes.push({ checkpoint: cp.id, step: cp.step + 1, id: sc.id, title: sc.title, start: at + sc.from, end: at + sc.to, interact: sc.interact || undefined, top: expansion.topScenes.has(sc.id) || undefined })
-        if (sc.title) chapters.push({ at: at + sc.from, label: sc.title })
+        const label = sc.mark ?? sc.title
+        if (label) chapters.push({ at: at + sc.from, label })
       }
     }
     scenes.sort((a, b) => a.start - b.start)
@@ -56,6 +57,7 @@ export function deriveTimeline(script: StageScript, stage: Stage, expansion?: De
       return { ...b, index: orig ?? -1, id: orig !== undefined && orig >= 0 ? `${orig}:${b.kind}` : `d${b.start}:${b.kind}:${b.actor ?? ''}`, label }
     })
   }
+  if (expansion?.chapters) outBlocks = outBlocks.map((b) => (b.index < 0 ? b : { ...b, index: -1, id: `d${b.start}:${b.kind}:${b.actor ?? ''}` }))
   return {
     blocks: outBlocks,
     narrations: stage.narrations.map((n) => ({ start: n.at, text: n.text })),

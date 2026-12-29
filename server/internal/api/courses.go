@@ -41,6 +41,10 @@ func (s *Server) handleCourseMap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.Localize(pack)
+	if err := s.cfg.Store.MarkLessonPages(r.Context(), &m, admin); err != nil {
+		internalError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, m)
 }
 

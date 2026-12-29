@@ -105,7 +105,7 @@ func TestMCPProtocol(t *testing.T) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
 	if strings.Join(names, ",") != "get_live_script,set_live_script,add_live_step,update_live_step,remove_live_step,set_live_asset,remove_live_asset,get_live_project,set_live_project,list_live_projects,create_live_project,open_live_project,rename_live_project,delete_live_project,screenshot_live,get_live_timeline,seek_live,play_live,pause_live,select_live_step,open_style_picker,get_style_choice,move_live_step,duplicate_live_step,set_live_step_ms,"+
-		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,remove_live_scene,list_actors,wait_live_report,get_live_cast,get_live_ask,get_live_demo,set_live_cast,set_live_ask,set_live_demo,move_live_scene,load_draft_script,save_draft_script,"+
+		"list_live_scenes,get_live_scene,set_live_scene,add_live_scene,remove_live_scene,list_actors,wait_live_report,get_live_cast,get_live_ask,get_live_demo,set_live_cast,set_live_ask,set_live_demo,move_live_scene,add_live_chapter,set_live_chapter,move_live_chapter,remove_live_chapter,load_draft_script,save_draft_script,"+
 		"git_status,git_log,create_file,edit_file,delete_file,git_add,git_unstage,git_restore,git_commit,gitignore_add,gitignore_remove,git_branch,git_switch,git_merge,reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)

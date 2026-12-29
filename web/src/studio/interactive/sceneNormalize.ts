@@ -5,6 +5,8 @@
 // 執行端一律讀「互動點底下的 scenes」,所以載入時先把頂層場景分配回包住 from 的那個步驟。
 // 限制:一個場景的 from、to 必須在同一個步驟的 demo 裡。
 
+import { applyBlocking, blockLayout, blockScene, finishLines, lowerItem, newLowered, openingCast } from './sceneLines.mjs'
+
 type Obj = Record<string, unknown>
 
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -16,6 +18,7 @@ const str = (x: unknown): string => (typeof x === 'string' ? x : '')
  * 不改動輸入。
  */
 export function normalizeScenes(script: unknown): unknown {
+  if (isObj(script) && 'chapters' in script) return expandChapters(script)
   if (!isObj(script) || !('scenes' in script)) return script
   const list = script.scenes
   if (!Array.isArray(list)) throw new Error('頂層 scenes 必須是陣列')
@@ -68,5 +71,73 @@ export function normalizeScenes(script: unknown): unknown {
     ;((newSteps[fi] as Obj).scenes as unknown[]).push(x)
   }
   out.steps = newSteps
+  return out
+}
+
+/**
+ * 章節格式(chapters[] → scenes[] → content[],檔案裡沒有 steps、demo)展開成內部結構:一個有 demo 與 scenes 的步驟。
+ * 對應 Go 端 server/internal/scriptscene/chapters.go,行為與錯誤訊息要一致。不改動輸入。
+ */
+export function expandChapters(script: Obj): Obj {
+  const chapters = script.chapters
+  if (!Array.isArray(chapters) || !chapters.length) throw new Error('chapters 必須是非空陣列')
+  for (const k of ['steps', 'scenes']) if (k in script) throw new Error(`章節格式(chapters)不能同時寫頂層 ${k}`)
+  const demo: Obj[] = []
+  const scenes: Obj[] = []
+  const sceneIds = new Set<string>()
+  const itemIds = new Set<string>()
+  const lined = newLowered(script.speakers, script)
+  let opening: Obj | undefined
+  chapters.forEach((ch: unknown, ci) => {
+    if (!isObj(ch)) throw new Error(`第 ${ci + 1} 章必須是物件`)
+    const chId = str(ch.id)
+    if (!chId) throw new Error(`第 ${ci + 1} 章缺 id`)
+    if (!Array.isArray(ch.scenes) || !ch.scenes.length) throw new Error(`章節「${chId}」要有 scenes(非空陣列)`)
+    for (const [si, sc] of (ch.scenes as unknown[]).entries()) {
+      if (!isObj(sc)) throw new Error(`章節「${chId}」的場景必須是物件`)
+      const id = str(sc.id)
+      if (!id) throw new Error(`章節「${chId}」有場景缺 id`)
+      if (sceneIds.has(id)) throw new Error(`場景 id「${id}」重複`)
+      sceneIds.add(id)
+      const content = sc.content
+      if (!Array.isArray(content) || !content.length) throw new Error(`場景「${id}」要有 content(非空陣列)`)
+      const { content: _, blocking, ...rest } = sc
+      const stateActs = blocking === undefined ? [] : applyBlocking(lined.block, blocking, lined.cast, `場景「${id}」`)
+      const start = lined.block.declared ? blockLayout(lined.block) : null
+      let head: Obj | undefined
+      if (start && !demo.length) opening = openingCast(lined.block, lined.cast)
+      content.forEach((it: unknown, i) => {
+        if (!isObj(it)) throw new Error(`場景「${id}」的 content 第 ${i + 1} 項必須是物件`)
+        const iid = str(it.id)
+        if (!iid) throw new Error(`場景「${id}」的 content 第 ${i + 1} 項缺 id`)
+        if (itemIds.has(iid)) throw new Error(`content 項目 id「${iid}」重複`)
+        itemIds.add(iid)
+        const item = lowerItem(it, id, lined)
+        if (i === 0 && start) demo.push((head = { ...item }))
+        else demo.push(item)
+      })
+      // mark:播放條與時間軸的分段點,只有每章第一場有(章節名稱),其他場景空字串
+      const scene: Obj = { ...rest, mark: si === 0 ? str(ch.title) || chId : '', from: str((content[0] as Obj).id), to: str((content[content.length - 1] as Obj).id) }
+      if (start) blockScene(scene, head!, start, stateActs)
+      scenes.push(scene)
+    }
+  })
+  const player = script.player
+  if (player !== undefined && !isObj(player)) throw new Error('player 必須是物件')
+  const { title, ...playback } = (player ?? {}) as Obj
+  const step: Obj = {
+    checkpoint: title ?? str(script.title),
+    id: 'lesson',
+    live: true,
+    options: [{ label: '完成了', steps: [] }],
+    ...playback,
+    demo,
+    scenes,
+  }
+  const out: Obj = {}
+  for (const [k, v] of Object.entries(script)) if (k !== 'chapters' && k !== 'player') out[k] = v
+  out.steps = [step]
+  if (opening) out.cast = opening
+  finishLines(out, scenes, lined)
   return out
 }

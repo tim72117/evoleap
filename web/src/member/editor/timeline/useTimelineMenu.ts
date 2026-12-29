@@ -1,6 +1,7 @@
 // 右鍵/插入選單的狀態與選單項目。
 import { useCallback, useEffect, useState, type MouseEvent as RMouseEvent } from 'react'
 import type { TimelineBlock } from '../contract'
+import { addChapter, addScene, chaptersOf } from '../chaptersModel'
 import { editorStore } from '../editorStore'
 import { insertIndexAt } from '../timelineOps'
 import type { MenuItem, MenuState } from './constants'
@@ -55,7 +56,17 @@ export function useTimelineMenu() {
   /** 舞台自己的動作:在播放頭位置的步驟邊界插入 */
   const insertItems = (): MenuItem[] => {
     const st = editorStore.get()
-    const idx = insertIndexAt(st.timeline.blocks, st.script?.steps.length ?? 0, st.time)
+    const chapters = chaptersOf(st.script)
+    // 章節格式沒有步驟:插入的是場景與章節
+    if (chapters) {
+      const at = st.timeline.scenes.filter((x) => x.start <= st.time).at(-1)?.id
+      const chapter = chapters.find((c) => c.scenes.some((x) => x.id === at)) ?? chapters.at(-1)
+      return [
+        ...(chapter ? [{ label: `在章節「${chapter.title || chapter.id}」最後新增場景`, onClick: () => void editorStore.edit((d) => void addScene(d, chapter.id)) }] : []),
+        { label: '新增章節(接在這一章後面)', onClick: () => void editorStore.edit((d) => void addChapter(d, chapter?.id)) },
+      ]
+    }
+    const idx = insertIndexAt(st.timeline.blocks, st.script?.steps?.length ?? 0, st.time)
     return [
       { label: `在播放頭位置插入(第 ${idx + 1} 步前)`, disabled: true },
       { label: '等待 1 秒 { wait }', onClick: () => void editorStore.insertStep(idx, { wait: 1000 }) },

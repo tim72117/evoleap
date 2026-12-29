@@ -18,6 +18,7 @@ var checkedWriteTools = map[string]bool{
 	"move_live_step": true, "duplicate_live_step": true, "set_live_step_ms": true,
 	"set_live_scene": true, "add_live_scene": true, "remove_live_scene": true,
 	"set_live_cast": true, "set_live_ask": true, "set_live_demo": true, "move_live_scene": true,
+	"add_live_chapter": true, "set_live_chapter": true, "remove_live_chapter": true, "move_live_chapter": true,
 }
 
 // skipClient 讓這個管道送出的寫入請求都帶 skip_check=true。
@@ -197,7 +198,7 @@ func partTools() []Tool {
 		},
 		{
 			Name:        "set_live_demo",
-			Description: "只改一個 demo 項目。三種用法:(1) id + set:合併 say/ms/segment/do 等欄位進該項目(do 是整個取代,值 null 刪欄位,不能改 id);(2) insert_after 或 insert_before(錨點項目 id)+ item(完整新項目,id 要全腳本不重複):在錨點旁新增,插在某場景範圍中間會自然變成那個場景的一部分;(3) id + remove:true:刪項目——若它是某場景的 from/to 邊界就拒絕並說明,加 fix_scenes:true 會把那些場景的邊界移到鄰近項目(場景只剩這一項則仍拒絕);步驟的 demo 不能被刪空。do 陣列的局部補丁(在指定位置新增單一動作)這版沒做:先 get_live_demo 取 do 再整個送回。回傳 {version, check, changed:{…}}。範例:{\"id\":\"d3\",\"set\":{\"say\":\"新旁白\",\"ms\":3000}};新增 {\"insert_after\":\"d2\",\"item\":{\"id\":\"d2b\",\"say\":\"…\",\"ms\":2000,\"do\":[]}};刪除 {\"id\":\"d2b\",\"remove\":true,\"fix_scenes\":true}。",
+			Description: "章節格式的項目內容寫 lines[](依時間順序,每行 {who,text} 一句話或 {who,do} 一個動作,或走位行 {blocking:{base,front,in,off,state}}(場景中途移動;場景開頭的走位寫在場景的 blocking 欄位);屬性 via/voice/to/at/with/re,預設在頂層 speakers.<who>;via=send 會產生試玩按鈕),改台詞用 set:{lines:[…]} 整組取代。只改一個 demo 項目。三種用法:(1) id + set:合併 say/ms/segment/do 等欄位進該項目(do 是整個取代,值 null 刪欄位,不能改 id);(2) insert_after 或 insert_before(錨點項目 id)+ item(完整新項目,id 要全腳本不重複):在錨點旁新增,插在某場景範圍中間會自然變成那個場景的一部分;(3) id + remove:true:刪項目——若它是某場景的 from/to 邊界就拒絕並說明,加 fix_scenes:true 會把那些場景的邊界移到鄰近項目(場景只剩這一項則仍拒絕);步驟的 demo 不能被刪空。do 陣列的局部補丁(在指定位置新增單一動作)這版沒做:先 get_live_demo 取 do 再整個送回。回傳 {version, check, changed:{…}}。範例:{\"id\":\"d3\",\"set\":{\"say\":\"新旁白\",\"ms\":3000}};新增 {\"insert_after\":\"d2\",\"item\":{\"id\":\"d2b\",\"say\":\"…\",\"ms\":2000,\"do\":[]}};刪除 {\"id\":\"d2b\",\"remove\":true,\"fix_scenes\":true}。",
 			InputSchema: obj(map[string]any{
 				"id":            str("要改或刪的項目 id"),
 				"set":           object("合併進項目的欄位(do 整個取代,null 刪欄位)"),
@@ -221,12 +222,13 @@ func partTools() []Tool {
 		},
 		{
 			Name:        "move_live_scene",
-			Description: "重排場景:把場景連同它範圍內的 demo 項目整塊搬到新位置(after = 接在某場景後面、before = 放在某場景前面、index = 場景順序的第幾個位置(從 0 算起,以 list_live_scenes 的順序、不含自己)三選一)。場景定義的順序在同一個清單內也跟著調。拒絕的情況(訊息會說明):場景範圍與別的場景範圍重疊、目標位置落在別的場景範圍中間、搬走後原步驟 demo 變空、舊格式場景(storage=step)要搬去別的步驟。頂層場景可跨步驟搬。回傳 {version, check, scene, changed:{moved_demo, from_step, to_step, order_before, order_after}}。範例:{\"scene\":\"v030\",\"before\":\"v010\"}、{\"scene\":\"v030\",\"index\":0}。",
+			Description: "重排場景:把場景連同它範圍內的 demo 項目整塊搬到新位置(after = 接在某場景後面、before = 放在某場景前面、index = 場景順序的第幾個位置(從 0 算起,以 list_live_scenes 的順序、不含自己)三選一)。場景定義的順序在同一個清單內也跟著調。拒絕的情況(訊息會說明):場景範圍與別的場景範圍重疊、目標位置落在別的場景範圍中間、搬走後原步驟 demo 變空、舊格式場景(storage=step)要搬去別的步驟。頂層場景可跨步驟搬。回傳 {version, check, scene, changed:{moved_demo, from_step, to_step, order_before, order_after}}。範例:{\"scene\":\"v030\",\"before\":\"v010\"}、{\"scene\":\"v030\",\"index\":0}。章節格式的腳本:場景連同內容搬到目標場景所在的章節;chapter = 搬進指定章節(單獨寫 = 放章末,搭配 after/before/index 時以該章內為準);原章節搬空會一併移除。回傳 {version, check, chapters, changed}。",
 			InputSchema: obj(map[string]any{
-				"scene":  str("要搬的場景 id"),
-				"after":  str("接在這個場景後面"),
-				"before": str("放在這個場景前面"),
-				"index":  map[string]any{"type": "integer", "minimum": 0, "description": "場景順序的第幾個位置(從 0 算起)"},
+				"scene":   str("要搬的場景 id"),
+				"after":   str("接在這個場景後面"),
+				"before":  str("放在這個場景前面"),
+				"index":   map[string]any{"type": "integer", "minimum": 0, "description": "場景順序的第幾個位置(從 0 算起)"},
+				"chapter": str("章節格式:搬進這個章節(id)"),
 			}, "scene"),
 			Run: func(c Client, args map[string]any) (string, error) {
 				sc, _ := args["scene"].(string)
@@ -234,7 +236,7 @@ func partTools() []Tool {
 					return "", fmt.Errorf("要寫 scene(場景 id),例:{\"scene\":\"v030\",\"before\":\"v010\"}")
 				}
 				body := map[string]any{}
-				_ = pick("move_live_scene", args, body, "after", "before")
+				_ = pick("move_live_scene", args, body, "after", "before", "chapter")
 				if v, ok := args["index"]; ok {
 					n, err := intArg(map[string]any{"index": v}, "index")
 					if err != nil {

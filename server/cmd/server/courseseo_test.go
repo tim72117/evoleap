@@ -554,3 +554,17 @@ func TestTopicPageSkipsFailedCourse(t *testing.T) {
 		t.Errorf("有略過的課應縮短快取: %v", fresh.at)
 	}
 }
+
+// 課程專頁沒有自己的 HTML:回單課頁(canonical 指向單課);單課不存在就 404。
+func TestLessonProjectPageShell(t *testing.T) {
+	dist := courseDist()
+	h := newStaticHandlerWithCourses(dist, openAccess, newCourseSEO(dist, fixtureLoader(t)))
+	lesson := get(h, http.MethodGet, "/courses/software/intro", nil)
+	page := get(h, http.MethodGet, "/courses/software/intro/project", nil)
+	if page.Code != http.StatusOK || page.Body.String() != lesson.Body.String() {
+		t.Fatalf("project: %d %s", page.Code, page.Body)
+	}
+	if rec := get(h, http.MethodGet, "/courses/software/nope/project", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown lesson: %d", rec.Code)
+	}
+}

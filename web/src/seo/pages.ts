@@ -152,14 +152,6 @@ const TOPICS_PAGE: PageMeta = {
   description: HOME_INTRO.description,
 }
 
-// 剪片軟體實戰首頁(projects/VideoEditorPage.tsx):站內還沒有入口;公開頁一律收錄(pages.test.ts)
-const VIDEO_EDITOR_PAGE: PageMeta = {
-  path: '/projects/video-editor',
-  title: documentTitle('剪片軟體實戰'),
-  description: '一版一版做出能讓 AI 幫忙剪片的軟體：各階段畫面、課程入口與成品下載。',
-  sitemapPriority: 0.3,
-}
-
 export const PAGES: PageMeta[] = [
   HOME,
   TOPICS_PAGE,
@@ -170,7 +162,6 @@ export const PAGES: PageMeta[] = [
   ...MCP_PAGES,
   ...MEMBER_PAGES,
   ADMIN_PAGE,
-  VIDEO_EDITOR_PAGE,
 ]
 
 /** 找不到頁面(server 以 404 狀態回應 dist/404.html) */

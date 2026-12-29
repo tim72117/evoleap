@@ -274,6 +274,8 @@ type MapLesson struct {
 	Key string `json:"key,omitempty"`
 	// OpenedAt 是第一次開放的時間(RFC3339);只有已開放(open)的課、而且有紀錄時才有
 	OpenedAt string `json:"openedAt,omitempty"`
+	// Page:這一課有專頁(腳本寫了 page),卡片封面連到專頁;由 MarkLessonPages 標
+	Page bool `json:"page,omitempty"`
 }
 
 // CourseMapOf 回傳一門課的課程地圖;課程不存在時回 ErrCourseNotFound。

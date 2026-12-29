@@ -24,6 +24,12 @@ export function lessonLink(courseSlug: string, l: Pick<MapLesson, 'id' | 'status
   return l.script && (l.status === 'open' || l.status === 'draft') ? lessonUrl(courseSlug, l.id) : null
 }
 
+/** 卡片、封面的連結:有專頁的課連到專頁(影片從專頁進);「開始學習」這類按鈕仍用 lessonLink 直接進課 */
+export function coverLink(courseSlug: string, l: Pick<MapLesson, 'id' | 'status' | 'script' | 'page'>): string | null {
+  const to = lessonLink(courseSlug, l)
+  return to && l.page ? `${to}/project` : to
+}
+
 export type OverviewGroup = {
   /** 單元 id(整門課規劃中的項目列表是 'planned') */
   id: string
@@ -68,7 +74,7 @@ export function rowLink(course: Pick<Course, 'slug' | 'planned' | 'staged'>, gro
     // 這一列就是那個單元(隱藏或重排後列的順序和章節清單不一定對得上)
     return course.planned.includes(l.id) ? plannedChapterPath(course as Course, { slug: plannedSlug(l.id) }) : null
   }
-  const to = lessonLink(course.slug, l)
+  const to = coverLink(course.slug, l)
   // 草稿:進去預覽草稿版本的腳本(?draft=1,只有管理員有效;沒有草稿的腳本照已發布版本)
   if (to) return l.status === 'draft' ? `${to}?draft=1` : to
   return course.staged && l.status === 'planned' ? lessonUrl(course.slug, l.id) : null

@@ -19,6 +19,9 @@ func refName(ref, from string) string {
 // 頂層 scenes 欄位不保留。沒有頂層 scenes 就原樣回傳(不拷貝)。同一場景 id 在頂層與步驟重複、
 // from/to 找不到或不在同一個步驟、被 from/to 指到的 demo 項目 id 跨步驟重複,都回錯誤(沒被場景指到的重複 id 放行)。
 func Normalize(script map[string]any) (map[string]any, error) {
+	if HasChapters(script) {
+		return Expand(script)
+	}
 	top, has := script["scenes"]
 	if !has {
 		return script, nil

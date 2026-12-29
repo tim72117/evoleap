@@ -2,6 +2,33 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.112.0] - 2026-12-29
+
+**實戰課的課程專頁、章節格式的課程腳本,以及影片編輯器(製片介面)。** `/projects/video-editor` 實戰頁改為單課的課程專頁(舊網址 302 轉址);討論區的 board 由固定的 `video-editor` 改為課的固定 key,舊留言不會帶過去。沒有新增資料表。部署前,正式站讀不懂章節格式的腳本:要先部署再發布這種格式的課。
+
+### 新增
+
+- 課程專頁 `/courses/<課>/<單課>/project`(腳本寫 `page` 才有):影片、成品下載、版本歷程、討論區;`GET /api/lesson-page`,卡片封面連到專頁。
+- 課程腳本的章節格式:`chapters → scenes → content`,場景裡直接寫台詞 `lines` 與 `speakers`;場景走位 `blocking`;播放條與時間軸以章節分段。
+- 章節操作 API 與 MCP 工具(`add_live_chapter`、`set_live_chapter`、`remove_live_chapter`、`move_live_chapter`)、腳本檢查規則 `lesson-page`。
+- 影片編輯器:章節清單(拖曳排序、跨章節搬移)、場景與台詞編輯、走位表單、時間軸縮放記在瀏覽器。
+- 通用場景 `scenes[]`、草稿單場景 API、局部讀寫 MCP 與寫入時檢查、編輯器字幕開關與場景插入動畫。
+- 研發基地路徑改為 `/base`、討論區、會員區「我的影片」、MCP 製作中呼吸燈、ai-agent 1.1 的剪片示意頁。
+
+### 修正
+
+- 編輯器復原不再覆蓋 AI、MCP 或別處後來做的修改。
+- 章節格式腳本的時間軸插入、點選場景;換場景時欄位內容不再串場;「長度 ms」打錯不再刪掉原值。
+- 編輯器預覽套用版面與走位;課程專頁影片框內不再出現「課程專頁」按鈕。
+
+### 移除
+
+- `web/src/projects/`(獨立的剪片實戰頁與其 SEO 頁面設定)、動手練習頁 `studio/practice`。
+
+### 已知問題
+
+- `internal/scriptcheck` 的 `TestSceneStructure` 失敗(demo id 重複沒有報出),本版之前就存在。
+
 ## [0.111.0] - 2026-12-27
 
 **新增 make-course/1 的三個示意頁、專屬封面與網頁內小演出機制（evo.miniShow／evo.mark）。** 沒有移除或改名的公開符號，沒有資料庫變更；browser 演員的 script.js 只是多收一個 `evo` 參數，舊素材不受影響。

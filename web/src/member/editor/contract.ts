@@ -64,6 +64,8 @@ export interface TimelineData {
 export interface Selection {
   /** 選中的腳本步驟(script.steps 索引) */
   step: number | null
+  /** 章節格式腳本裡選中的場景 id */
+  scene?: string | null
   /** 選中的演員(圖層) */
   actor: string | null
 }

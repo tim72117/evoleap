@@ -115,7 +115,7 @@ func runScriptCheck(w io.Writer, sources []checkSource, opts scriptcheck.Options
 		if err == nil {
 			var top map[string]json.RawMessage
 			switch jerr := json.Unmarshal(data, &top); {
-			case jerr != nil && src.quiet, jerr == nil && src.quiet && top["steps"] == nil:
+			case jerr != nil && src.quiet, jerr == nil && src.quiet && top["steps"] == nil && top["chapters"] == nil:
 				r.Skipped = "不是腳本(沒有 steps)"
 			case jerr != nil:
 				err = fmt.Errorf("不是 JSON 物件:%v", jerr)

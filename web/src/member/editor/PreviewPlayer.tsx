@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { mountShell, type Shell } from '../../live/shell'
 import '../../live/shell.css'
 import { stageSize } from '../../live/place'
-import { createStage, type Stage } from '../../live/stage'
+import { createStage, type Stage, type StageScript } from '../../live/stage'
+import { flatVars, usesFlatStage, watchSafeArea } from '../../live/flatStage'
 import type { LiveControl } from './contract'
 import { editorStore, useEditor } from './editorStore'
 import { captionAt } from './captionAt'
@@ -63,14 +64,27 @@ export function PreviewPlayer() {
   const muted = useEditor((s) => s.mutedActors)
   const loadError = useEditor((s) => s.loaded?.error)
   const script = useEditor((s) => s.script)
+  // 乾淨舞台的腳本要和播放器一樣掛 .fs-root / .fs-safe,不然 layout.place(含場景走位)整個不生效
+  const flat = usesFlatStage(script as StageScript | null)
+  const safeArea = flat ? (script as StageScript).safeArea : undefined
+  const safeVars = JSON.stringify(flatVars(safeArea))
 
-  // ----- 舞台 + 外殼(方向改變時重建)-----
+  // ----- 舞台 + 外殼(方向或舞台種類改變時重建)-----
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
     const stageEl = document.createElement('div')
     const stage: Stage = createStage(stageEl, { aspect })
-    const shell: Shell = mountShell(box, { stage: stageEl, title: '即時腳本', aspect, globalKeys: false })
+    const shell: Shell = mountShell(box, { stage: stageEl, title: '即時腳本', aspect, globalKeys: false, flat })
+    let stopWatch = (): void => {}
+    const safe = flat ? box.querySelector<HTMLElement>('.vp-stage') : null
+    if (safe) {
+      box.classList.add('fs-root')
+      for (const [k, v] of Object.entries(JSON.parse(safeVars) as Record<string, string>)) box.style.setProperty(k, v)
+      safe.classList.add('fs-safe')
+      safe.dataset.fsSafe = ''
+      stopWatch = watchSafeArea(box, safe, () => stage.renderAt(shell.time))
+    }
     shell.setRate(rateRef.current)
     let disposed = false
     let raf = 0
@@ -192,9 +206,14 @@ export function PreviewPlayer() {
       editorStore.handlers.control = undefined
       shell.destroy()
       stage.destroy()
+      stopWatch()
       box.replaceChildren()
+      box.classList.remove('fs-root')
+      box.removeAttribute('style')
+      delete box.dataset.fsNarrow
+      for (const k of ['fsRail', 'fsRailAnim', 'fsInset', 'fsLayoutAnim', 'fsStage']) delete box.dataset[k]
     }
-  }, [aspect])
+  }, [aspect, flat, safeVars])
 
   useEffect(() => {
     editorStore.getPlayer()?.shell.setRate(rate)

@@ -7,6 +7,8 @@ import { useScriptError } from '../scriptError'
 import { stepKindOf } from '../stepLabel'
 import { useMcpGlow } from '../mcpActivity'
 import s from './panels.module.css'
+import { ChapterList } from './ChapterList'
+import { chaptersOf } from '../chaptersModel'
 
 export function ScriptPanel() {
   const script = useEditor((x) => x.script)
@@ -24,6 +26,7 @@ export function ScriptPanel() {
   return (
     <div className={s.root}>
       {loaded?.error && <ScriptErrorCard error={loaded.error} script={script} variant="full" />}
+      {chaptersOf(script) ? <ChapterList /> : (<>
       <div className={s.h}>步驟({steps.length})</div>
       <div className={s.list}>
         {steps.map((st, i) => {
@@ -38,6 +41,7 @@ export function ScriptPanel() {
         })}
         {steps.length === 0 && <div className={s.muted} style={{ padding: 8 }}>沒有步驟</div>}
       </div>
+      </>)}
     </div>
   )
 }

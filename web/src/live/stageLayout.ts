@@ -184,8 +184,8 @@ export function layoutAt(events: readonly LayoutEvent[], ms: number): LayoutStat
 export const MAX_Z = 50
 export type PlaceLen = number | string
 /** initial:內部欄位,互動點 stage.place(初始排版)產生的,腳本不用寫(介面檢查會擋);互動模式(effectivePlace)回到它 */
-export type Placement = { slot?: SlotName; x?: PlaceLen; y?: PlaceLen; w?: PlaceLen; h?: PlaceLen; z?: number; show?: boolean; initial?: Placement }
-const PLACE_KEYS = ['slot', 'x', 'y', 'w', 'h', 'z', 'show']
+export type Placement = { slot?: SlotName; x?: PlaceLen; y?: PlaceLen; w?: PlaceLen; h?: PlaceLen; z?: number; show?: boolean; /** 學員接手操作(data-static)時照舊,不回預設;場景走位展開出來的排位帶這個 */ hold?: boolean; initial?: Placement }
+const PLACE_KEYS = ['slot', 'x', 'y', 'w', 'h', 'z', 'show', 'hold']
 const GEOMETRY = ['slot', 'x', 'y', 'w', 'h'] as const
 /** 排位對象:「演員代號」(演員本身的容器,舞台直接排位)或「演員代號:層」(演員內部標了 data-layer 的一層) */
 const PLACE_REF = /^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)?$/
@@ -215,6 +215,9 @@ export function checkPlace(v: unknown): Record<string, Placement | null> {
       } else if (k === 'z') {
         if (typeof x !== 'number' || !Number.isInteger(x) || Math.abs(x) > MAX_Z) throw new Error(`layout.place.${ref}.z 要寫 -${MAX_Z} 到 ${MAX_Z} 的整數`)
         p.z = x
+      } else if (k === 'hold') {
+        if (typeof x !== 'boolean') throw new Error(`layout.place.${ref}.hold 要寫 true 或 false`)
+        p.hold = x
       } else if (k === 'show') {
         if (typeof x !== 'boolean') throw new Error(`layout.place.${ref}.show 要寫 true 或 false`)
         p.show = x
@@ -315,7 +318,8 @@ export function effectivePlace(place: LayoutState['place'], learnerTools: Record
   const bases = Object.fromEntries(Object.entries(place).filter(([, p]) => p.slot === 'base'))
   const initial = Object.fromEntries(Object.entries(place).flatMap(([ref, p]) => (p.initial ? [[ref, p.initial]] : [])))
   // 已經是主畫面的工具不能被學員先前開的面板蓋掉(它只有一個)
-  const out = { ...bases, ...initial, ...docked }
+  const held = Object.fromEntries(Object.entries(place).filter(([, p]) => p.hold))
+  const out = { ...bases, ...held, ...initial, ...docked }
   for (const [id, p] of Object.entries(learner)) if (!(out[id]?.slot === 'base' && out[id].show === true)) out[id] = p
   return out
 }

@@ -27,6 +27,8 @@ import { LessonGate } from './LessonGate'
 import { PlannedChapterPage } from './PlannedPages'
 import { LessonRoute } from './LessonRoute'
 
+const LessonProjectPage = lazyPage(() => import('./lessonPage/LessonProjectPage').then((m) => m.LessonProjectPage))
+
 // 上課頁(播放器、舞台引擎與演員)用到才下載,不放進課程總覽、課程地圖就要下載的主程式
 const InteractiveLessonPage = lazyPage(() => import('./InteractiveLessonPage').then((m) => m.InteractiveLessonPage))
 
@@ -176,6 +178,8 @@ function DbTopicPage() {
 }
 
 export const dbCourseRoutes: { path: string; element: JSX.Element }[] = [
+  // 課程專頁(腳本有 page 欄位的課);固定網址的課也走這一條
+  { path: '/courses/:course/:lesson/project', element: <LessonProjectPage /> },
   { path: '/topics/:topic', element: <DbTopicPage /> },
   { path: '/courses/:course', element: <DbCoursePage /> },
   { path: '/courses/:course/:lesson', element: <DbCoursePage lesson /> },

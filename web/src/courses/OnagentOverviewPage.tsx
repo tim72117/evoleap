@@ -18,7 +18,7 @@ import { LockIcon } from "../site/LockIcon";
 import { safeDecodeURIComponent } from "../site/safeDecode";
 import { SiteLayout } from "../site/SiteLayout";
 import { CLOCK, Icon, LessonListStatus, PLAY } from "./LessonGroup";
-import { lessonLink, overviewGroups, startLesson } from "./overviewModel";
+import { coverLink, lessonLink, overviewGroups, startLesson } from "./overviewModel";
 import styles from "./OnagentOverview.module.css";
 
 // 合作課程 evoleap × onagent 的總覽頁(只有 /courses/onagent 用;其他課是 CourseOverviewPage)。
@@ -273,7 +273,7 @@ export function OnagentOverviewPage({ course }: { course: Course }) {
                 </h3>
                 <ol className={styles.path}>
                   {g.lessons.map((l) => (
-                    <LessonStep key={l.id} lesson={l} to={lessonLink(course.slug, l)} guest={guest} />
+                    <LessonStep key={l.id} lesson={l} to={coverLink(course.slug, l)} guest={guest} />
                   ))}
                 </ol>
               </div>
