@@ -27,7 +27,10 @@ test('改臨時腳本,頁面即時收到新版本並回報載入結果', async (
   await expect.poll(async () => ((await (await request.get('/api/live-script')).json()) as { report: { version: number } | null }).report?.version).toBe(version)
 
   // 寫錯的一步:頁面顯示錯誤並回報,舞台留在上一個能演的版本
-  const bad = await request.post('/api/live-script/steps', { data: { step: { show: 'boss' } } })
+  // 寫入時的腳本檢查會擋下它;要測頁面端的回報得用 skip_check 硬寫
+  const rejected = await request.post('/api/live-script/steps', { data: { step: { show: 'boss' } } })
+  expect(rejected.status()).toBe(400)
+  const bad = await request.post('/api/live-script/steps?skip_check=true', { data: { step: { show: 'boss' } } })
   const badVersion = ((await bad.json()) as { version: number }).version
   await expect(page.getByRole('alert')).toContainText('演員表裡沒有「boss」')
   await expect

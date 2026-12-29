@@ -52,16 +52,24 @@ func TestSceneStructure(t *testing.T) {
 			}
 		})
 	}
-	// demo id 重複:整體問題,路徑指 scenes
-	dup := []byte(`{"steps":[{"demo":[{"id":"a"}]},{"demo":[{"id":"a"}]}],"scenes":[{"id":"s","from":"a","to":"a"}]}`)
-	var n int
-	for _, is := range run(t, dup, Options{}) {
-		if is.Rule == "scene-structure" && is.Path == "scenes" && strings.Contains(is.Message, "重複") {
-			n++
+	// demo id 跨步驟重複:只有被場景 from/to 指到才算錯,指到那個場景;沒被指到的放行
+	for name, c := range map[string]struct {
+		scene string
+		want  int
+	}{
+		"指到重複 id": {`{"id":"s","from":"a","to":"a"}`, 1},
+		"沒指到":     {`{"id":"s","from":"b","to":"b"}`, 0},
+	} {
+		dup := []byte(`{"steps":[{"demo":[{"id":"a"},{"id":"b"}]},{"demo":[{"id":"a"}]}],"scenes":[` + c.scene + `]}`)
+		n := 0
+		for _, is := range run(t, dup, Options{}) {
+			if is.Rule == "scene-structure" && is.Path == "scenes[0:s]" && strings.Contains(is.Message, "重複") {
+				n++
+			}
 		}
-	}
-	if n != 1 {
-		t.Errorf("demo id 重複應報 1 筆 scene-structure,拿到 %d", n)
+		if n != c.want {
+			t.Errorf("%s:應報 %d 筆 scene-structure,拿到 %d", name, c.want, n)
+		}
 	}
 }
 
