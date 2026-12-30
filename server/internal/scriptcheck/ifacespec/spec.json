@@ -17,6 +17,7 @@
   "chat",
   "claude-desktop",
   "claude-mobile",
+  "craft-wreath",
   "desk",
   "device",
   "devtools",
@@ -773,6 +774,257 @@
     "dash"
    ],
    "targetsOpen": false
+  },
+  "craft-wreath": {
+   "actor": "craft-wreath",
+   "status": "experimental",
+   "props": {
+    "step": "experimental",
+    "ring": "experimental",
+    "leaf": "experimental",
+    "leafColor": "experimental",
+    "leafColor2": "experimental",
+    "ready": "experimental"
+   },
+   "propsOpen": false,
+   "stepFields": [],
+   "kinds": {
+    "go": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "boom": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "peek": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "cut": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "ring": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "form": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "leaf": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "veins": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "pinch": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "finger": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "soften": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "remake": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "tint": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "paint": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "pick": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "put": {
+     "status": "experimental",
+     "fields": [
+      "spot",
+      "byHand"
+     ]
+    },
+    "hold": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "carry": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "turn": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "front": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "remove": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "clear": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "arrange": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "glue": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "unglue": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "brush": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "cord": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "tug": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "hang": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "place": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "lights": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "list": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "look": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "undo": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    },
+    "redo": {
+     "status": "experimental",
+     "fields": [
+      "byHand"
+     ]
+    }
+   },
+   "targets": [
+    "window",
+    "board",
+    "tools",
+    "panel",
+    "tabs",
+    "clay",
+    "wreath",
+    "boom",
+    "undo",
+    "redo",
+    "soften",
+    "remake",
+    "front",
+    "remove",
+    "clear",
+    "brush",
+    "tug",
+    "hang",
+    "lights",
+    "list",
+    "home"
+   ],
+   "targetsOpen": true
   },
   "device": {
    "actor": "device",

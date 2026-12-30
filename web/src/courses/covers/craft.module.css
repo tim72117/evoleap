@@ -1,0 +1,71 @@
+/* 封面 craft「聖誕花圈手作課」專屬樣式(整門課與兩堂單課共用),改這裡不會影響其他封面 */
+.cover {
+  --ink: #1f3b2e;
+  --ink-soft: #55655a;
+  --pine: #2f6b4f;
+  --berry: #b5302b;
+  --paper: #efe7d5;
+
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.body {
+  position: absolute;
+  inset: 0 auto 0 5cqw;
+  width: 38cqw;
+  padding-top: 5cqw; /* 避開清單頁疊在左上角的狀態標籤 */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.kicker {
+  margin: 0 0 1.8cqw;
+  color: var(--berry);
+  font-size: 3.2cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.title {
+  margin: 0;
+  font-size: 7.8cqw;
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+}
+
+.title span {
+  display: block;
+  white-space: nowrap;
+}
+
+.sub {
+  margin: 2.2cqw 0 0;
+  padding-top: 2.2cqw;
+  border-top: 0.35cqw solid rgb(47 107 79 / 28%);
+  color: var(--ink-soft);
+  font-size: 3.1cqw;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}

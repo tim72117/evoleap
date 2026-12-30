@@ -66,10 +66,16 @@ const NEWS = {
   ...DEFAULTS,
   style: '台灣華語，科技新聞播報：語氣沉穩專業、清楚俐落，像財經科技頻道的主播；節奏明快但不趕、句子之間停頓短，數字與專有名詞咬字特別清楚，重點詞稍微加重，句尾收得乾脆，不過度熱情也不拖長',
 }
-const PROFILES = { default: DEFAULTS, kids: KIDS, showcase: SHOWCASE, news: NEWS }
+// 大學姊姊版:對兒童面對面說話,溫和有耐心;搭配 README「旁白設定表」的文字代號 T1。試聽用 --profile campus
+const CAMPUS = {
+  ...DEFAULTS,
+  voice: 'Leda',
+  style: '台灣華語，大學女生，溫和有耐心，對兒童說話；用說話的節奏，不是唸稿，句首自然帶出「你」的距離感，句尾偶爾輕輕上揚，像在邀請學生一起想；講到風險和案例時放慢、稍微停一下讓學生消化，講到重點時語氣肯定而平穩；不像新聞主播播報，也不像廣告或 podcast；咬字清楚，語速適中偏慢',
+}
+const PROFILES = { default: DEFAULTS, kids: KIDS, showcase: SHOWCASE, news: NEWS, campus: CAMPUS }
 const isKidsPath = (rel) => rel.split(path.sep).join('/').startsWith('kids/')
 /**
- * 腳本用哪一組設定:腳本的 voice.profile(default、kids、showcase、news)優先,沒寫時 kids/ 底下用兒童版、其他用預設;
+ * 腳本用哪一組設定:腳本的 voice.profile(default、kids、showcase、news、campus)優先,沒寫時 kids/ 底下用兒童版、其他用預設;
  * 腳本 voice 欄位的其他鍵(voice、style、model)再覆寫
  */
 function configOf(rel, script) {

@@ -107,7 +107,7 @@ func TestMCPProtocol(t *testing.T) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
 	// 延遲載入:還沒呼叫入口之前只列入口工具(+ git 工具)
-	if strings.Join(names, ",") != "live_list_projects,live_create_project,live_rename_project,live_delete_project,live_list_actors,live_load_draft_script,"+
+	if strings.Join(names, ",") != "live_list_projects,live_create_project,live_rename_project,live_delete_project,live_list_actors,live_load_draft_script,docs,doc_save,"+
 		"git_status,git_log,git_create_file,git_edit_file,git_delete_file,git_add,git_unstage,git_restore,git_commit,git_ignore_add,git_ignore_remove,git_branch,git_switch,git_merge,git_reset_playground,"+
 		"browser_console,browser_elements,browser_network,browser_eval,browser_styles,browser_fix,browser_reload" {
 		t.Errorf("tools: %v", names)

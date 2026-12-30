@@ -39,7 +39,7 @@ export function VoiceSamplesPage() {
           <pre><code>npm run voice -- --sample "一句旁白" --voices Charon,Kore,Orus --profile news</code></pre>
           <p className={ui['kv-lead']}>
             語氣設定檔 <code>--profile</code>：<code>default</code>（教學，預設 Sulafat）、<code>kids</code>（兒童，活潑）、<code>showcase</code>（行銷展示，預設 Zephyr）、
-            <code>news</code>（科技新聞播報，沉穩俐落）。可試聽的聲音如 Charon、Kore、Orus、Sadaltager、Schedar、Zephyr、Aoede、Puck、Sulafat。
+            <code>news</code>（科技新聞播報，沉穩俐落）、<code>campus</code>（大學姊姊，溫和有耐心，預設 Leda）。可試聽的聲音如 Charon、Kore、Orus、Sadaltager、Schedar、Zephyr、Aoede、Puck、Sulafat。
           </p>
           <p className={ui['kv-lead']}><strong>2. 在腳本指定語氣與聲音</strong>（腳本頂層，存在資料庫）：</p>
           <pre><code>{'"voice": { "profile": "news", "voice": "Charon" }'}</code></pre>

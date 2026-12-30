@@ -1343,7 +1343,7 @@
 /* 互動時字幕疊在展示區下半部(階段進度列上方),不另外留一條空白;程式與聊天區墊高,最新的一行不被蓋住 */
 .phoneBare.staticOn :global(.vp.vp-float .vp-caption) { bottom: 176px !important; }
 /* Git 練習、環境分頁(env-tabs):框貼在底部,字幕放在框和播放條之間,不蓋到框 */
-.phoneBare.staticOn:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-env-tabs, .A-ai-assistant))) :global(.vp.vp-float .vp-caption) { bottom: 12px !important; }
+.phoneBare.staticOn:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-env-tabs, .A-ai-assistant, .A-craft-wreath))) :global(.vp.vp-float .vp-caption) { bottom: 12px !important; }
 /* git 練習:顯示區填滿到字幕上方,只留一點字幕的空間 */
 .phoneBare.staticOn:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-env-tabs, .A-ai-assistant))) .staticLayer { padding-bottom: 0; }
 /* AI 對話框(膠囊與選單)要在最上層:靜態舞台疊在播放器控制列、進度條之上,膠囊壓到進度條的部分也由膠囊接觸控(舞台層本身不接觸控,只有演員上的東西接) */
@@ -1625,6 +1625,8 @@ button.barIcon { padding: 0; border: 0; background: transparent; cursor: pointer
   border-radius: 999px;
   box-shadow: 0 2px 10px rgb(0 0 0 / 14%);
 }
+/* 標題只給螢幕閱讀器(hideTitle)又沒有「略過」時,提示條沒有東西可看:不畫空的膠囊,也不擋點擊 */
+.flatLayer .staticHint:not(:has(> :not(.srOnly))) { padding: 0; background: none; box-shadow: none; pointer-events: none; }
 /* 分頁、浮動 AI 這類整塊當網頁的演員:不畫外層的圓角卡片與陰影(和影片舞台上看到的一樣) */
 .flatLayer .staticHost:has(:global(:is(.A-fc2-git.is-play, .A-devtools.is-play, .A-env-tabs, .A-ai-assistant))) {
   box-shadow: none;

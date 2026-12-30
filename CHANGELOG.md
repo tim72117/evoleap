@@ -2,6 +2,39 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)；版號採語意化版本（0.x 階段：不相容變更升 minor）。
 
+## [0.114.0] - 2026-12-30
+
+**舞台佈景(場景組)、課程編制文件、聖誕花圈 3D 演員,以及會員空間改版與學習計畫。** 沒有移除或改名的公開 API 與 MCP 工具。新增資料表 `course_docs`、`scenery_sets`、`scenery_set_versions`,伺服器啟動時自動建立並寫入內建四組場景組,不用手動步驟。部署後 MCP 用戶端要重新載入工具清單。
+
+### 新增
+
+- 課程封面:「校園創業實驗室」「我的第一本 AI 故事書」「天氣偵探社」(對應課程目前只建在開發機)。
+- 舞台佈景:腳本頂層 `scenery` 把舞台底色換成佈景(分層、景物、飄移與搖擺),沒寫的課畫面不變;步驟、`demo`、場景可中途換景或換色調(交叉淡化,`mid` 換頁時直接換),章節格式寫在場景的 `scenery`。
+- 場景組存資料庫,版本只增不改,腳本以 `id@版本` 引用;內建四組(含波波公園、餐桌)。會員可建私人組(有配額,每分鐘最多寫入 30 次),官方組只有管理員能建。端點 `/api/scenery-sets`、`/api/live-script/scenery`、`/api/admin/scenery-export`、`/api/admin/scenery-import`。
+- MCP 工具 `live_get_scenery`、`live_set_scenery`、`scenery_list`、`scenery_get`、`scenery_create`、`scenery_update`、`scenery_archive`、`scenery_set_visibility`(管理員)、`scenery_preview`;CLI `evoleap scenery get`;腳本檢查規則 `scenery-valid`。
+- 影片編輯器:佈景面板、官方/我的場景組挑選、時間軸佈景列、升級版本。
+- `bobo` 演員 `backdrop: false`:公園、餐桌改用舞台佈景當背景。
+- 課程編制文件(管理員):`/api/admin/docs`,MCP 工具 `docs`、`doc_save`(局部編輯、版本防衝突)。
+- 新演員 `craft-wreath`(實驗):聖誕花圈 3D 手作台;旁白語音設定檔 `campus`。
+- 聖誕花圈手作課的課程封面(`craft`、`craft/1.1`、`craft/1.2`)。
+- 會員空間「學習計畫」(`/member/planner`):月曆加一週時間表排每週學習時段。目前只存在瀏覽器(每位會員一份),不跨裝置。
+- 2D 動畫引擎與視差模組(`web/src/anim/`、`web/src/parallax/`),canvas MCP 的 `anim_*` 工具。
+
+### 變更
+
+- 會員空間改版:全寬、拿掉頭像,改成一行問候、純文字分頁列與無框卡片。
+- 發布課程腳本時檢查場景組引用:只能引用存在的官方場景組,私人組或寫錯的引用會擋下。
+- 備份(`backup export`、`server/backup/gcs.mjs`)、`db pull`、`catalog init` 帶全部場景組與版本,**包含會員私人組**(bucket 不可公開)。
+- 本機 `db pull` 前要先用這版重啟本機後端(舊版沒有場景組匯入端點,會中止)。
+
+### 安全
+
+- 佈景的 svg 改為解析後白名單檢查,擋掉用實體、CSS 跳脫、`image-set` 繞過外部資源限制的寫法。
+
+### 已知限制
+
+- 遠端 MCP(`/mcp`)的 `docs`、`doc_save` 會回 404(行程內呼叫沒有註冊 `/api/admin/docs`),目前只能用 stdio 版 `evoleap mcp`。
+
 ## [0.113.1] - 2026-12-29
 
 0.113.0 的部署被測試擋下(e2e 與 Go 測試失敗),沒有上線;這版是同樣的功能加上測試修正,**請用 0.113.1 部署**,不相容變更見 0.113.0。

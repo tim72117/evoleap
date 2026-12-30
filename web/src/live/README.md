@@ -261,6 +261,7 @@ export default defineActor({
 | `meet-call` | speaker、roster、claude（有狀態；Google Meet 通話視窗：參與者畫面、說話者高亮、參與者面板；props：title、time、url、me、people、lang；claude 為 idle／hear／think） | window、參與者 |
 | `skill-agent` | load、task、think、read、done、reset、run（有狀態；AI 怎麼用技能文件：吉祥物與繞轉的技能文件） | window、ai、bubble、doc:代號 |
 | `air-fryer-3d` | （無腳本動作；氣炸鍋 3D 互動展示，學員自由操作，props：model） | window |
+| `craft-wreath` | 聖誕花圈手作 3D 工作台，學員自由拉形狀、貼葉片與裝飾、上膠組裝；props 與動作見 `actors/craft-wreath/INTERFACE.md` | window |
 | `object-3d` | pose（有狀態；透明背景的 3D 物件，疊在 svg 等演員上；three.js 內建低多邊形形狀 cube／sphere／cone／cylinder／torus／gem 或選用 .glb；props：shape、color、flat、spin、model、fov；動作 pose 補間 rotate、shift、scale、color、camera{az,el,dist}、ease；畫面只由姿態與影片時間決定；不吃點擊；規格見 `actors/object-3d/INTERFACE.md`） | window |
 | `arch-map` | appear、fade、put、light、block、unblock、send（有狀態；架構圖：節點、連線、封包與擋牆） | window、node:id、link:from>to、packet |
 | `elephant-trunk` | （無腳本動作；大象鼻子肌肉模擬，學員自由操作） | window |
@@ -810,9 +811,30 @@ packs/<name>/
 
 ### 旁白語音
 
+#### 旁白設定表
+
+每一列都是完整設定。寫法的說明與範例見 omixor DOC-43。
+
+**文字**(寫旁白時的規則)
+
+| 代號 | 名稱 | 語言 | 對象 | 詞彙程度 | 語氣 | 寫作規則 |
+|---|---|---|---|---|---|---|
+| T0 | 面對面對「你」說話(共通) | 台灣華語 | 學生(不限年齡) | 未指定 | 老師面對面講給學生聽 | ①直接對「你」說話,不用「學員」「使用者」 ②加入反問與學生可能的想法 ③不用新聞稿用語,轉述保留出處但用說的 ④長句拆短,一句一個重點 ⑤數字講成口語,技術名詞維持原樣 ⑥加過場與指引,對應畫面 ⑦互動邀請用請求語氣 ⑧風險與案例後收住,給反應時間;總結用「好,我們來複習一下」起頭 ⑨只改說法,事實不變 |
+| T1 | 兒童・國中詞彙 | 台灣華語 | 兒童 | 國中 | 溫和有耐心 | ①直接對「你」說話,不用「學員」「使用者」 ②加入反問與學生可能的想法 ③不用新聞稿用語,轉述保留出處但用說的 ④長句拆短,一句一個重點 ⑤數字講成口語,技術名詞維持原樣 ⑥加過場與指引,對應畫面 ⑦互動邀請用請求語氣 ⑧風險與案例後收住,給反應時間;總結用「好,我們來複習一下」起頭 ⑨只改說法,事實不變 |
+
+**語音**(`voice.profile`,設定在 `web/scripts/voice.mjs`)
+
+| 代號 | profile | 模型 | 聲音 | 完整口吻字串 |
+|---|---|---|---|---|
+| V1 | default | gemini-3.8-flash-tts | Sulafat | 台灣華語，語氣溫暖親切、咬字清楚，像老師在旁邊帶著學員一步一步操作，語速適中 |
+| V2 | kids | gemini-3.8-flash-tts | Sulafat | 台灣華語，對 9 歲的小朋友說話：活潑、有精神，帶著好奇和驚喜，像親切的大哥哥大姊姊陪著一起玩；句子短、咬字清楚，語速比平常稍快但不趕，說到「哇」「看看」這種驚喜的地方語氣上揚 |
+| V3 | showcase | gemini-3.8-flash-tts | Zephyr | 台灣華語，行銷展示影片的旁白：明亮、有自信、有活力，像在介紹一個讓人期待的新東西；咬字清楚、節奏明快緊湊，語速比一般說話快、句子之間停頓短，但不急促，重點詞稍微加重，句尾帶著笑意、讓人想試試看 |
+| V4 | news | gemini-3.8-flash-tts | Sulafat | 台灣華語，科技新聞播報：語氣沉穩專業、清楚俐落，像財經科技頻道的主播；節奏明快但不趕、句子之間停頓短，數字與專有名詞咬字特別清楚，重點詞稍微加重，句尾收得乾脆，不過度熱情也不拖長 |
+| V5 | campus | gemini-3.8-flash-tts | Leda | 台灣華語，大學女生，溫和有耐心，對兒童說話；用說話的節奏，不是唸稿，句首自然帶出「你」的距離感，句尾偶爾輕輕上揚，像在邀請學生一起想；講到風險和案例時放慢、稍微停一下讓學生消化，講到重點時語氣肯定而平穩；不像新聞主播播報，也不像廣告或 podcast；咬字清楚，語速適中偏慢 |
+
 - 角色自己的聲音:腳本頂層 `"voice": { "speakers": { "<演員代號>": { "voice": "Puck", "style": "…" } } }`,`npm run voice` 會把那位演員的 `say` 台詞用這組聲音另外錄進同一份 `.voice.json`(key 是台詞文字,所以台詞不能和任何旁白同文字)。台詞有兩個來源:① 頂層步驟的 `say`(沒寫 `on` 且 cast 有多位演員時報錯);② 互動點 `demo[].do` 裡的動作 `{ "on": "<演員>", "say": "…", "at": 毫秒 }`(`on` 沒寫就是 `stage.focus` 的演員,和 `do` 的其他動作一致;互動點又沒有 `stage.focus` 時報錯)。畫面上有對話泡泡,所以不另出字幕。**共存規則**:台詞算旁白的邊界,聲音不重疊。頂層步驟:台詞在該步開始後 300ms 播,這一步至少延長到念得完,同一步不能同時寫 `say` 與 `narration`。demo 項目:項目自己的 `say`(旁白)照常從項目開頭念,不暫停;台詞預設在動作的 `at` 之後 300ms,但旁白有語音時排在旁白念完之後(多句台詞也依序排、互不重疊),項目長度延長到台詞念完(`planLines`,`studio/interactive/demoEngine.ts`);要台詞和泡泡同步,就把 `at` 寫在旁白念完之後。台詞沒有音檔(沒錄、或沒有 speakers)時只當一般動作,不延長、不卡住。錄影工具(`flattenDemos`)把台詞的動作挪到排好的時間,所以錄出來的泡泡與聲音同步。**錄影音軌**:`record:live` 的音軌取自舞台的 `stage.narrations`(旁白與台詞同一份時間表,台詞音檔和旁白共用 `.voice.json` 的 clips),依各句開始時間混進 mp4,不另算時間;排程與檢查在 `scripts/lib/recordAudio.mjs`(`planAudio`、`findOverlaps`、`missingSpeakerClips`,測試 `recordAudio.test.mjs`)。腳本有 `voice.speakers` 但 `.voice.json` 缺任何台詞的音檔時,錄影直接報錯中止(先 `npm run voice`);音軌有重疊會警告;沒有 `speakers` 的腳本行為不變。`--whole`:旁白照舊整段錄,角色台詞各自單獨錄(不進整段、不影響旁白的雜湊與已錄好的音檔,和 `voice.solo` 一樣);`--batch` 逐句送出所以支援角色台詞,但不能和 `--whole` 一起用(會報錯)。`check-script-interface.mjs` 檢查 speakers 的演員在 cast、demo 台詞有說話的人、台詞不和旁白同文字。用在 `資料庫的 book/bobo-bath.json`。
 
-- **產生**：`npm run voice -- l0/0.0-tools.json`（在 `web/` 執行，`--all` 全部、`--max-sec 20` 只產生開頭、`--limit 10` 只產生前 10 段、`--sample "一句" --voices A,B` 試聽、`--profile kids|news|showcase` 用該語氣試聽；腳本寫 `"voice": { "profile": … }` 套用，kids/ 底下預設兒童版；`--whole` 整段一次錄再切句，腳本 `voice.solo` 列出的句子各自單獨錄）。每段 `narration` 送 Gemini TTS（`gemini-3.8-flash-tts`，聲音 Sulafat），轉成 48 kbps MP3 上傳到 GCS `gs://shuttle-voice/<腳本資料夾>/<雜湊>.mp3`（公開讀取、永久快取）。金鑰放 `web/.env.local` 的 `GEMINI_API_KEY`，只在本機用。
+- **產生**：`npm run voice -- l0/0.0-tools.json`（在 `web/` 執行，`--all` 全部、`--max-sec 20` 只產生開頭、`--limit 10` 只產生前 10 段、`--sample "一句" --voices A,B` 試聽、`--profile kids|news|showcase|campus` 用該語氣試聽；腳本寫 `"voice": { "profile": … }` 套用，kids/ 底下預設兒童版；`--whole` 整段一次錄再切句，腳本 `voice.solo` 列出的句子各自單獨錄）。每段 `narration` 送 Gemini TTS（`gemini-3.8-flash-tts`，聲音 Sulafat），轉成 48 kbps MP3 上傳到 GCS `gs://shuttle-voice/<腳本資料夾>/<雜湊>.mp3`（公開讀取、永久快取）。金鑰放 `web/.env.local` 的 `GEMINI_API_KEY`，只在本機用。
 - **批次模式**（一次補齊整門課，不急著聽）：`npm run voice -- --batch web/1.1.json web/1.2.json`（或 `--all --batch`）把缺的旁白整包送 Gemini Batch API（約一半價格，24 小時內完成，通常快很多），送出的批次記在 `web/recordings/voice-batch.json`（不進版控）；之後跑 `npm run voice -- --collect` 查狀態，完成就下載、轉 MP3、上傳並寫進各腳本的 `.voice.json`，和一般模式產生的一樣。同一個音檔（例如共用的老師招呼語）只送一次；一次只能有一批在跑；加 `--dry-run` 只列出要送的段落與第一筆請求，不呼叫 API。批次只支援 generateContent，請求的寫法和一般模式（Interactions API）不同，第一次正式送出時要確認回來的聲音和語氣一樣。
 - **清單**：腳本旁的 `<名稱>.voice.json`（存在資料庫，和腳本一起）記錄「旁白文字 → { file, ms }」與模型、聲音、語氣。雜湊由模型、聲音、語氣、文字決定；旁白改了一個字就對不到舊音檔，那段會退回只有字幕，直到重新產生。GCS 上的舊檔不自動刪除（正式站部署前仍可能用到）。
 - **播放**：課程頁讀腳本與清單；舞台用語音實際長度排時間（`load(script, { voice })`），`narrations` 給出每段開始時間；外殼的 `clips` 依時間軸播放對應音檔（兩個 `<audio>` 輪流，先載入下一段；按播放的當下取得播放權限）。音檔可先抓成 Blob 放在記憶體（往後 3 段，其餘釋放；抓不到就直接用網址；GCS bucket 設好 CORS 後以 `VITE_VOICE_BLOB=1` 開啟，預設關閉），播放中以音檔的 `currentTime` 為主時鐘（`narration.clock()`，不讓時間軸倒退）：音檔卡住時時間軸與字幕一起停，不再做偏差校正的強制 seek；旁白之間的空檔仍由外殼累加。字幕在語音長度內依字數分配。讀不到清單時只顯示字幕。

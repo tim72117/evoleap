@@ -173,13 +173,13 @@ function ScriptSettings() {
       </label>
       <label className={s.field}>語音設定檔(voice.profile)
         <select className={s.select} value={script.voice?.profile ?? ''} onChange={(e) => void editorStore.edit((d) => {
-          const p = e.target.value as 'default' | 'kids' | 'showcase' | 'news' | ''
+          const p = e.target.value as 'default' | 'kids' | 'showcase' | 'news' | 'campus' | ''
           const v = { ...(d.voice ?? {}) }
           if (p) v.profile = p; else delete v.profile
           if (Object.keys(v).length) d.voice = v; else delete d.voice
         })}>
           <option value="">(預設)</option>
-          {['default', 'kids', 'showcase', 'news'].map((p) => <option key={p} value={p}>{p}</option>)}
+          {['default', 'kids', 'showcase', 'news', 'campus'].map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </label>
       <BaseScenery />

@@ -1,0 +1,151 @@
+/* 封面 story-studio「我的第一本 AI 故事書」專屬樣式,改這裡不會影響其他封面 */
+.cover {
+  --ss-ink: #4a2a1c;
+  --ss-ink-soft: #7a4a33;
+  --ss-accent: #e8552b;
+  --ss-gold: #ffc247;
+  --ss-fox: #f28a30;
+  --ss-page: #fffaf0;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(60% 80% at 78% 40%, #fff3c9, transparent 70%),
+    linear-gradient(135deg, #ffe0b8 0%, #ffd0a0 55%, #ffb98f 100%);
+  color: var(--ss-ink);
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+/* 紙張顆粒質感 */
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.35;
+  background-image: radial-gradient(rgb(120 70 30 / 18%) 0.6px, transparent 0.7px);
+  background-size: 4px 4px;
+  pointer-events: none;
+}
+
+.scene {
+  position: absolute;
+  top: 3%;
+  right: 1.5cqw;
+  width: 54cqw;
+  height: auto;
+}
+
+.body {
+  position: absolute;
+  top: 13cqw; /* 避開清單頁疊在左上角的狀態標籤(約 6.5cqw 高) */
+  left: 5cqw;
+  width: 44cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5cqw;
+}
+
+.kicker {
+  margin: 0;
+  padding: 0.5cqw 2cqw;
+  border-radius: 99px;
+  background: var(--ss-accent);
+  color: #fff;
+  font-size: 2.6cqw;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.title {
+  margin: 0;
+  font-size: 7.4cqw;
+  font-weight: 900;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0.3cqw 0 rgb(255 255 255 / 55%);
+}
+
+.sub {
+  margin: 0;
+  color: var(--ss-ink-soft);
+  font-size: 2.9cqw;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tags {
+  display: flex;
+  gap: 1.3cqw;
+  margin: 0.6cqw 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags li {
+  padding: 0.6cqw 1.8cqw;
+  border: 0.25cqw solid var(--ss-ink);
+  border-radius: 1cqw;
+  background: rgb(255 250 240 / 75%);
+  color: var(--ss-ink);
+  font-size: 2.6cqw;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ===== 插圖 ===== */
+.glow { fill: #fff6d6; opacity: 0.85; }
+.cloud { fill: #fff; opacity: 0.92; }
+.cloud2 { opacity: 0.8; }
+.star { fill: var(--ss-gold); stroke: #e59a1c; stroke-width: 0.4; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+
+.bubble { fill: #fff; stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.dot { fill: var(--ss-accent); }
+
+.tail { fill: var(--ss-fox); stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.tailTip { fill: #fff; }
+.foxBody { fill: var(--ss-fox); stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.foxBelly { fill: #ffe9cc; }
+.foxHead { fill: var(--ss-fox); stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.foxEar { fill: #7a3a1c; }
+.foxCheek { fill: #fff3e0; }
+.eye { fill: var(--ss-ink); }
+.nose { fill: var(--ss-ink); }
+.fox { transform-box: fill-box; transform-origin: 50% 100%; }
+
+.shadow { fill: rgb(120 60 20 / 22%); }
+.cover3 { fill: #c8452a; stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.pageL, .pageR { fill: var(--ss-page); stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.pageR { fill: #fff5e0; }
+.fold { stroke: #d9b98a; stroke-width: 0.8; fill: none; }
+.line { fill: none; stroke: #d9b98a; stroke-width: 0.9; stroke-linecap: round; }
+.pic { fill: #bfe6f5; stroke: var(--ss-ink); stroke-width: 0.6; }
+.hill { fill: #7ec27a; }
+.sun { fill: var(--ss-gold); }
+
+.pBody { fill: var(--ss-gold); stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.pBand { fill: #c0c8d4; stroke: var(--ss-ink); stroke-width: 0.6; }
+.pWood { fill: #f6d9b0; stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.pLead { fill: var(--ss-ink); }
+.pEraser { fill: #f27a8f; stroke: var(--ss-ink); stroke-width: 0.9; stroke-linejoin: round; }
+.trail { fill: none; stroke: var(--ss-accent); stroke-width: 1; stroke-linecap: round; stroke-dasharray: 1.5 2.4; }
+
+/* ===== 輕微動畫(尊重減少動態設定) ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .fox { animation: ss-bob 4s ease-in-out infinite; }
+  .pencil { animation: ss-wiggle 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 20% 90%; }
+  .star { animation: ss-twinkle 3s ease-in-out infinite; }
+  .s2 { animation-delay: -1s; }
+  .s3 { animation-delay: -2s; }
+  .cloud { animation: ss-drift 9s ease-in-out infinite alternate; }
+  .cloud2 { animation-duration: 12s; }
+}
+
+@keyframes ss-bob { 50% { transform: translateY(-1.2px); } }
+@keyframes ss-wiggle { 50% { transform: rotate(-4deg); } }
+@keyframes ss-twinkle { 50% { transform: scale(0.75); opacity: 0.7; } }
+@keyframes ss-drift { to { transform: translateX(3px); } }
