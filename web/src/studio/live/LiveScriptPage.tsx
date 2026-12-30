@@ -152,7 +152,7 @@ export function LiveScriptPage() {
       try {
         await document.fonts.ready
         setLiveSites(s.assets)
-        const duration = await stage.load(normalizeScenes(s.script) as typeof s.script)
+        const duration = await stage.load(normalizeScenes(s.script) as typeof s.script, { strictScenery: true })
         if (disposed) return
         vp.update({ title: s.script.title || '即時腳本', duration, renderAt: (ms) => stage.renderAt(ms), chapters: stage.chapters, stops: stage.stops })
         vp.seek(resumeAt(prev, duration))
@@ -168,7 +168,7 @@ export function LiveScriptPage() {
         if (lastGood && !disposed) {
           try {
             setLiveSites(lastGood.assets)
-            const duration = await stage.load(normalizeScenes(lastGood.script) as typeof lastGood.script)
+            const duration = await stage.load(normalizeScenes(lastGood.script) as typeof lastGood.script, { strictScenery: true })
             vp.update({ duration, chapters: stage.chapters, stops: stage.stops })
             vp.seek(resumeAt(prev, duration))
             stage.renderAt(vp.time)

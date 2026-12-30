@@ -164,7 +164,9 @@
   ],
   "layout": [],
   "spotlight": [],
-  "scenery": []
+  "scenery": [
+   "mid"
+  ]
  },
  "stagePresence": [
   "show",

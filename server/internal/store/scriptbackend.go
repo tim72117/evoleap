@@ -234,6 +234,12 @@ func nbSetOwner(tx *gorm.DB, scriptID, course, lesson, mainPath string) error {
 // ---- 版本與軌 ----
 
 func nbNewVersion(tx *gorm.DB, scriptID, content, status, by string, base *string, at time.Time) (scriptVersionRow, error) {
+	// 發布閘(scenerygate.go)
+	if status == VersionPublished {
+		if err := checkPublishedScenery(tx, content); err != nil {
+			return scriptVersionRow{}, err
+		}
+	}
 	var maxN int
 	if err := tx.Model(&scriptVersionRow{}).Where("script_id = ?", scriptID).Select("COALESCE(MAX(number), 0)").Scan(&maxN).Error; err != nil {
 		return scriptVersionRow{}, err
@@ -625,6 +631,9 @@ func (nb scriptBackend) putMain(tx *gorm.DB, f fileRow, main string) (string, er
 func (nb scriptBackend) promoteDraft(tx *gorm.DB, sc scriptRow, f fileRow, main string) error {
 	var dv scriptVersionRow
 	if err := tx.First(&dv, "id = ?", *sc.DraftVersionID).Error; err != nil {
+		return err
+	}
+	if err := checkPublishedScenery(tx, f.Content); err != nil {
 		return err
 	}
 	if err := tx.Model(&scriptVersionRow{}).Where("id = ?", dv.ID).Updates(map[string]any{

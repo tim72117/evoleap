@@ -7,6 +7,9 @@
 // props:
 //   scene     一開始在哪裡:park(預設)、home、bath、bed
 //   clothes   一開始穿什麼:overall(黃色吊帶褲,預設)、pajamas(睡衣)
+//   backdrop  false = 公園不畫自己的天空、太陽、雲、山丘、草地、蘋果樹,露出舞台佈景(腳本的 scenery,配場景組 bobo-park);
+//             餐桌(home)同樣不畫牆、窗、地板(配場景組 bobo-home),只留椅子、餐桌、食物與小熊,鬆餅多了熱氣;
+//             花、水坑、沙坑、餐桌、小熊跟著佈景色調(黃昏、夜晚)染色,泡泡不染;浴室、臥室不受影響。預設 true
 //
 // 動作(操作式;對不上狀態時載入就報錯):
 //   { "go": "park" | "home" | "bath" | "bed" }   翻到下一頁:畫面淡出再淡入,小熊出現在那個場景
@@ -31,7 +34,7 @@ import { makeKindIn } from '../../art/actorKit'
 import { attr } from '../../art/dom'
 import {
   BODY_MUD, FUR, FUR_WET, OVERALL, PAJAMAS, SAND, VIEW,
-  bathFrontSvg, bathSvg, bearSvg, bedFrontSvg, bedSvg, faceSvg, homeFrontSvg, homeSvg, parkSvg,
+  bathFrontSvg, bathSvg, bearSvg, bedFrontSvg, bedSvg, faceSvg, homeFrontSvg, homeSvg, parkSvg, STEAM_X, steamSvg,
   type Face,
 } from './art'
 import './actor.css'
@@ -68,6 +71,7 @@ export type BoboStep = CommonStepFields & {
 export interface BoboProps {
   scene?: Scene
   clothes?: 'overall' | 'pajamas'
+  backdrop?: boolean
 }
 export type Target = 'window' | 'bear' | 'face' | 'mouth' | 'bubble' | 'puddle' | 'sandbox' | 'table' | 'tub' | 'sink' | 'mirror' | 'basket' | 'bed'
 
@@ -133,6 +137,7 @@ export function initState(props: BoboProps): BoboState {
   if (!SCENES.includes(scene)) throw new Error(`bobo 的 scene 只能是 ${SCENES.join('、')}`)
   const clothes = props.clothes ?? 'overall'
   if (clothes !== 'overall' && clothes !== 'pajamas') throw new Error('bobo 的 clothes 只能是 overall 或 pajamas')
+  if (props.backdrop !== undefined && typeof props.backdrop !== 'boolean') throw new Error('bobo 的 backdrop 只能是 true 或 false')
   return {
     scene, spot: DEFAULT_SPOT[scene], dirt: 0, sand: 0, crumbs: false, teeth: 0, brushed: [], ate: false,
     clothes, laundry: false, inBed: false, sheetSand: false, wet: false, foam: false, fluffy: false, mood: 'calm', temp: {},
@@ -719,22 +724,30 @@ const actor = defineActor<Kind, BoboStep, BoboProps, BoboState, Target>({
     return naturalDuration(kind, step)
   },
 
-  mount(root) {
+  mount(root, props) {
+    // 公園、餐桌露出舞台佈景
+    const open = props.backdrop === false
     const id = `bb${++seq}`
     root.classList.add('A-bobo')
+    // 佈景色調:只有露出佈景時才有這層濾鏡,預設的 DOM 不變
+    const tintDefs = open
+      ? `<filter id="${id}-tint" filterUnits="userSpaceOnUse" x="-600" y="-900" width="3120" height="2900" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"/></filter>`
+      : ''
     root.innerHTML =
       `<svg class="bb-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">` +
-      `<defs><clipPath id="${id}-mclip"><rect x="1230" y="228" width="180" height="264" rx="22"/></clipPath></defs>` +
-      `<g class="bb-sc" data-sc="park">${parkSvg(id)}</g>` +
-      `<g class="bb-sc" data-sc="home">${homeSvg(id)}</g>` +
+      `<defs><clipPath id="${id}-mclip"><rect x="1230" y="228" width="180" height="264" rx="22"/></clipPath>${tintDefs}</defs>` +
+      (open ? `<g class="bb-tint">` : '') +
+      `<g class="bb-sc" data-sc="park">${parkSvg(id, !open)}</g>` +
+      `<g class="bb-sc" data-sc="home">${homeSvg(id, !open)}</g>` +
       `<g class="bb-sc" data-sc="bath">${bathSvg()}<g clip-path="url(#${id}-mclip)"><use class="bb-reflect" href="#${id}-bear" transform="translate(1320 640) scale(-0.62 0.62)"/></g></g>` +
       `<g class="bb-sc" data-sc="bed">${bedSvg(id)}</g>` +
       `<g class="bb-pose"><g id="${id}-bear" class="bb-bear">${bearSvg()}</g></g>` +
-      `<g class="bb-fg" data-sc="home">${homeFrontSvg()}</g>` +
+      `<g class="bb-fg" data-sc="home">${homeFrontSvg()}${open ? steamSvg() : ''}</g>` +
       `<g class="bb-fg" data-sc="bath">${bathFrontSvg()}</g>` +
       `<g class="bb-fg" data-sc="bed"><g class="bb-blanket-front">${bedFrontSvg()}</g></g>` +
       `<g class="bb-fly"><g transform="scale(.7)"><path d="M-60 -60 L60 -60 L54 30 L-54 30 Z" fill="#f2b84b"/><path d="M-40 -60 L-60 -100 M40 -60 L60 -100" stroke="#f2b84b" stroke-width="16" stroke-linecap="round"/></g></g>` +
       `<g class="bb-fx"></g>` +
+      (open ? `</g>` : '') +
       `<rect class="bb-fade" x="-1000" y="-1000" width="4000" height="4000" fill="#fff8ec" opacity="0"/>` +
       `</svg>` +
       `<div class="bb-bubble" hidden><span class="bb-text"></span></div>` +
@@ -764,6 +777,8 @@ const actor = defineActor<Kind, BoboStep, BoboProps, BoboState, Target>({
     const bubble = q<HTMLElement>('.bb-bubble')
     const text = q<HTMLElement>('.bb-text')
     const proxy = q<HTMLElement>('.bb-proxy')
+    const tintG = root.querySelector<SVGGElement>('.bb-tint')
+    const tintMatrix = root.querySelector('feColorMatrix')
     const foamBody = q<SVGGElement>('.bb-foam-body')
     const foamHead = q<SVGGElement>('.bb-foam-head')
     const towel = q<SVGGElement>('.bb-towel')
@@ -806,7 +821,17 @@ const actor = defineActor<Kind, BoboStep, BoboProps, BoboState, Target>({
         // 直式只看中間那一條
         const W = root.clientWidth || 1920
         const H = root.clientHeight || 1080
-        const vb = W >= H ? VIEW.landscape : VIEW.portrait
+        const through = open && (L.scene === 'park' || L.scene === 'home')
+        const bg = through ? 'transparent' : ''
+        if (root.style.background !== bg) root.style.background = bg
+        if (tintG && tintMatrix) {
+          const t = through ? frame.tint : null
+          if (t) {
+            attr(tintMatrix, 'values', `${t[0]} 0 0 0 0 0 ${t[1]} 0 0 0 0 0 ${t[2]} 0 0 0 0 0 1 0`)
+            attr(tintG, 'filter', `url(#${id}-tint)`)
+          } else if (tintG.hasAttribute('filter')) tintG.removeAttribute('filter')
+        }
+        const vb = W >= H ? VIEW.landscape : through && L.scene === 'park' ? VIEW.portraitOpen : VIEW.portrait
         attr(svg, 'viewBox', vb.join(' '))
         const k = Math.max(W / vb[2], H / vb[3])
         const ox = (W - vb[2] * k) / 2 - vb[0] * k
@@ -894,6 +919,13 @@ const actor = defineActor<Kind, BoboStep, BoboProps, BoboState, Target>({
         } else attr(fly, 'display', 'none')
 
         kit.setIf(fx, 'html', L.fx)
+
+        // 熱氣:慢慢往上飄、淡出;鬆餅吃完就沒了
+        root.querySelectorAll<SVGPathElement>('.bb-steam path').forEach((p, i) => {
+          const q = (ms / 3600 + i / STEAM_X.length) % 1
+          attr(p, 'transform', `translate(${(STEAM_X[i] + 6 * Math.sin(ms / 900 + i * 2)).toFixed(1)} ${(686 - q * 46).toFixed(1)}) scale(${(0.7 + 0.4 * q).toFixed(3)})`)
+          attr(p, 'opacity', (0.75 * Math.sin(Math.PI * q) * L.food).toFixed(3))
+        })
 
         // 說話泡泡(HTML,跟著頭)
         if (L.bubble && L.fade < 0.5) {

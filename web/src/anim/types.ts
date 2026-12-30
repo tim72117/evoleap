@@ -100,7 +100,10 @@ export interface CameraKey {
   ease?: Ease
 }
 /** 立在地上的景物;svg 以底部中心為原點,大小照深度 0 畫 */
+/** 畫面方向;圖層、景物寫了就只在那個方向畫(直式另外擺位置用) */
+export type Aspect = 'landscape' | 'portrait'
 export interface Prop {
+  aspect?: Aspect
   id: string
   /** 循環:每隔這個寬度重複一個(無限) */
   repeat?: number
@@ -110,6 +113,11 @@ export interface Prop {
 }
 /** 背景層;svg 照鏡頭在原位時看到的樣子畫,span 是圖涵蓋的 x 範圍 */
 export interface Layer {
+  aspect?: Aspect
+  /** 只在這些色調畫(例如窗外的太陽只在黃昏、檯燈的光只在晚上);沒寫 = 都畫 */
+  moods?: string[]
+  /** 以 (x, y) 為支點左右擺(鐘擺);angle 度、period 毫秒 */
+  sway?: { x: number; y: number; angle: number; period: number }
   id: string
   /** 循環:圖寬這麼多,左右無限接續(圖的兩端要接得起來) */
   repeat?: number

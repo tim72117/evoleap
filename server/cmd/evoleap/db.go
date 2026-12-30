@@ -49,6 +49,17 @@ func cmdDBPull(c *client, args []string) {
 		fatal("%s 沒有回傳課程,不換本機的資料庫", c.api)
 	}
 	drafts := fetchDrafts(c)
+	// 場景組先寫(只增不改):腳本的發布閘要看得到它引用的版本
+	sceneryVersions := 0
+	eachSceneryPage(c, func(sets []store.ScenerySetExport) {
+		// 第一批之前讓本機後端先備份(場景組比課程資料先寫)
+		path := "/api/admin/local-import/scenery"
+		if sceneryVersions == 0 {
+			path += "?backup=1"
+		}
+		postScenery(dest, path, sets)
+		sceneryVersions += len(sets)
+	})
 
 	body, err := json.Marshal(struct {
 		store.Catalog
@@ -74,6 +85,7 @@ func cmdDBPull(c *client, args []string) {
 	out["ownedFiles"] = owned
 	out["unownedFiles"] = len(res.Files) - owned
 	out["drafts"] = len(drafts)
+	out["sceneryVersions"] = sceneryVersions
 	warnImport(out)
 	printJSON(out)
 }

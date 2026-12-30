@@ -94,6 +94,9 @@ func (s *Server) handleScriptCheck(w http.ResponseWriter, r *http.Request, _ sto
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
+	if s.cfg.Store != nil {
+		opts.Sets = s.cfg.Store.SceneryResolver(r.Context(), s.sceneryViewer(r))
+	}
 	issues, err := scriptcheck.Run(data, opts)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_script", err.Error())

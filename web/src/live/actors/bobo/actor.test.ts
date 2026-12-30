@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { homeSvg, parkSvg } from './art'
 import actor, { apply, initState, lookOf, naturalDuration, KINDS, type BoboState, type BoboStep, type Kind } from './actor'
 
 const s0 = initState({})
@@ -73,5 +74,24 @@ describe('bobo 畫面是時間的純函式', () => {
   it('每個動作都有長度', () => {
     for (const k of KINDS) expect(naturalDuration(k, { play: 'puddle', wash: 'water', brush: 'top', say: '嗨' })).toBeGreaterThan(0)
     expect(actor.kinds).toEqual(KINDS)
+  })
+})
+
+describe('bobo 的 backdrop', () => {
+  it('不畫背景時只留花、水坑、沙坑(天空、樹由佈景畫)', () => {
+    const open = parkSvg('t', false)
+    expect(open).toContain('bb-puddle')
+    expect(open).toContain('bb-sandbox')
+    expect(open).not.toContain('bb-sun')
+    expect(open).not.toContain('#7fbf63')
+    expect(parkSvg('t')).toContain('#7fbf63')
+  })
+  it('餐桌不畫背景時只留椅背', () => {
+    expect(homeSvg('t', false)).not.toContain('#f7e5c9')
+    expect(homeSvg('t', false)).toContain('#b7784a')
+    expect(homeSvg('t')).toContain('#b7784a')
+  })
+  it('只能是 true 或 false', () => {
+    expect(() => initState({ backdrop: 'no' as unknown as boolean })).toThrow('backdrop')
   })
 })

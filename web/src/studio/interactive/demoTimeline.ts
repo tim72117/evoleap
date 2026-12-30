@@ -129,6 +129,8 @@ export function flattenDemos(script: StageScript, demos: { id: string; demo?: De
       if (!actions.length || actions[0].at > 0) pieces.push({ wait: actions[0]?.at ?? length, ms: actions[0]?.at ?? length, pause: 0 })
       actions.forEach((a, k) => {
         const step = { ...a.step } as Record<string, unknown>
+        // mid 只在主時間軸有效(即時播放的示範不理它):錄影也拿掉,兩邊一致
+        if ('scenery' in step) delete step.mid
         if (!('on' in step) && owner && kinds.some((kind) => kind in step)) step.on = owner
         const end = actions[k + 1]?.at ?? length
         // 換景的 ms 是淡化長度,展開後步驟長度是到下一個動作:淡化長度另外帶(fadeMs)

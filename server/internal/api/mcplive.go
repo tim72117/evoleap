@@ -31,9 +31,9 @@ func (s *Server) liveToolsAllowed(user store.User) bool {
 	return s.cfg.LiveTools
 }
 
-// liveToolAdminOnly:讀寫站內腳本草稿的工具(整站課程內容)只有管理員能用;其餘即時腳本工具所有登入會員都能用(只碰自己的專案庫)。
+// liveToolAdminOnly:讀寫站內腳本草稿的工具(整站課程內容)與設定場景組能見度只有管理員能用;其餘即時腳本工具所有登入會員都能用(只碰自己的專案庫)。
 func liveToolAdminOnly(name string) bool {
-	return name == "live_load_draft_script" || name == "live_save_draft_script"
+	return name == "live_load_draft_script" || name == "live_save_draft_script" || name == "scenery_set_visibility"
 }
 
 // liveToolUsable 回報這位使用者能不能用這個即時腳本工具。

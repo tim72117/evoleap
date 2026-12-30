@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/tim72117/evoleap/internal/auth"
+	"github.com/tim72117/evoleap/internal/scriptcheck"
 	"github.com/tim72117/evoleap/internal/store"
 )
 
@@ -69,7 +70,9 @@ type Server struct {
 	memberOpen *rateLimiter
 	// discussion 是討論區發文限流(一律限,不看 AuthRateLimit)
 	discussion, discussionDay *rateLimiter
-	prune                     guestPruner
+	// sceneryWrite 是場景組寫入限流(一律限,按使用者)
+	sceneryWrite *rateLimiter
+	prune        guestPruner
 	// live 是管理員的即時腳本(livescript.go),記憶體為工作副本、專案存進資料庫(livepersist.go)
 	live *liveScripts
 	// git 是 Git 練習場(gitsandbox.go),只放記憶體
@@ -99,13 +102,16 @@ func csrfKeyFor(secret string) []byte {
 var newServerHook func(*Server)
 
 func New(cfg Config) *Server {
-	s := &Server{cfg: cfg, discussion: newRateLimiter(discussionPostLimit, time.Minute), discussionDay: newRateLimiter(discussionDayLimit, 24*time.Hour), live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
+	s := &Server{cfg: cfg, discussion: newRateLimiter(discussionPostLimit, time.Minute), discussionDay: newRateLimiter(discussionDayLimit, 24*time.Hour), sceneryWrite: newRateLimiter(sceneryWriteLimit, time.Minute), live: newLiveScripts(), git: newGitSandboxes(), mcpClients: newMCPClients(),
 		oauthRegisterIP: newRateLimiter(oauthRegisterLimit, time.Minute), oauthTokenIP: newRateLimiter(oauthTokenLimit, time.Minute),
 		oauthConsentIP: newRateLimiter(oauthConsentLimit, time.Minute), mcpIP: newRateLimiter(mcpIPLimit, time.Minute),
 		mcpUser: newRateLimiter(mcpUserLimit, time.Minute), csrfKey: csrfKeyFor(cfg.CSRFSecret)}
 	if cfg.Store != nil {
 		s.live.persist = cfg.Store // 即時腳本的專案存進資料庫(見 livepersist.go)
-		s.live.startSweeper()      // 閒置的使用者專案庫從記憶體釋放(見 livepersist.go)
+		s.live.sets = func(userID string) scriptcheck.SetResolver {
+			return cfg.Store.SceneryResolver(context.Background(), userID)
+		}
+		s.live.startSweeper() // 閒置的使用者專案庫從記憶體釋放(見 livepersist.go)
 	}
 	if newServerHook != nil {
 		newServerHook(s)
@@ -223,6 +229,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/catalog-export", s.requireAdmin(s.handleCatalogExport))
 	mux.HandleFunc("POST /api/admin/init", s.requireAdmin(s.handleInit))
 	mux.HandleFunc("GET /api/admin/script-export", s.requireAdmin(s.handleScriptExport))
+	mux.HandleFunc("GET /api/admin/scenery-export", s.requireAdmin(s.handleSceneryExport))
+	mux.HandleFunc("POST /api/admin/scenery-import", s.requireAdmin(s.handleSceneryImport))
 	mux.HandleFunc("GET /api/admin/schema-check", s.requireAdmin(s.handleSchemaCheck))
 	mux.HandleFunc("GET /api/admin/i18n", s.requireAdmin(s.handleAdminI18nList))
 	mux.HandleFunc("GET /api/admin/i18n/item", s.requireAdmin(s.handleAdminI18nGet))
@@ -259,6 +267,7 @@ func (s *Server) Routes() http.Handler {
 	if s.cfg.LocalImport != nil && s.cfg.Store != nil {
 		mux.HandleFunc("GET /api/admin/local-import", localOnlyRequest(s.requireAdmin(s.handleLocalImportInfo)))
 		mux.HandleFunc("POST /api/admin/local-import", localOnlyRequest(s.requireAdmin(s.handleLocalImport)))
+		mux.HandleFunc("POST /api/admin/local-import/scenery", localOnlyRequest(s.requireAdmin(s.handleLocalSceneryImport)))
 	}
 	return mux
 }
@@ -307,6 +316,8 @@ func writeErrorWith(w http.ResponseWriter, status int, code, message string, ext
 // registerLiveToolRoutes 註冊即時腳本編輯器的操作端點(MCP 工具打的那些)。
 // 一般路由與後端遠端 MCP 的行程內呼叫(mcplive.go)共用這一份,頁面專用的(events、report、截圖回傳)不在這裡。
 func (s *Server) registerLiveToolRoutes(mux *http.ServeMux) {
+	// 場景組(scenerysets.go):放這裡,遠端 MCP 的行程內呼叫之後也打得到
+	s.registerScenerySetRoutes(mux)
 	mux.HandleFunc("GET /api/live-script", s.requireLiveUser(s.handleLiveGet))
 	mux.HandleFunc("PUT /api/live-script", s.requireLiveUser(s.handleLivePut))
 	mux.HandleFunc("POST /api/live-script/steps", s.requireLiveUser(s.handleLiveStepAdd))

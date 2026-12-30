@@ -137,7 +137,7 @@ func TestRegistryAndSelect(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if got := names(Options{Tags: []string{"structure"}}); got != "cast-ref-exists,cast-shape,cover-valid,field-types,lesson-page,scene-id-unique,scene-range-exists,scene-structure,scenery-valid,step-id-unique,steps-is-array,yield-unclosed,yield-unopened" {
+	if got := names(Options{Tags: []string{"structure"}}); got != "cast-ref-exists,cast-shape,cover-valid,field-types,lesson-page,scene-id-unique,scene-range-exists,scene-structure,scenery-set-unverified,scenery-valid,step-id-unique,steps-is-array,yield-unclosed,yield-unopened" {
 		t.Fatalf("tags 篩選:%s", got)
 	}
 	if got := names(Options{SkipTags: []string{"structure", "narration", "interface"}}); got != allInteractive {

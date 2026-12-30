@@ -86,6 +86,8 @@ export interface LiveCaptureReq {
   at?: number
   /** 截哪裡:stage = 整個舞台(含 HTML 演員)、svg = 只截 svg 演員(預設,不需要瀏覽器渲染 foreignObject);actor:<代號> = 只截那位演員 */
   scope?: string
+  /** scope = scenery:畫這組場景組的對照圖(MCP 的 scenery_preview),at 是動畫時間 */
+  scenery?: { ref: string; moods?: string[]; aspects?: ('landscape' | 'portrait')[] }
 }
 
 export interface LoadedInfo {

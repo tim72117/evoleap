@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/tim72117/evoleap/internal/store"
 )
 
 // backupFile 是 backup export 寫進 index.json 的一筆:一個腳本檔的來源目錄、路徑、所屬課與內容的雜湊。
@@ -60,6 +62,20 @@ func cmdBackupExport(c *client, args []string) {
 	var catalog json.RawMessage
 	mustDo(c.do("GET", "/api/admin/catalog-export", nil, &catalog))
 	mustDo(os.WriteFile(filepath.Join(*out, "catalog.json"), catalog, 0o644))
+	// 場景組(全部版本,含會員私人組)寫成 scenery.json
+	scenery := []store.ScenerySetExport{}
+	hasScenery := eachSceneryPage(c, func(sets []store.ScenerySetExport) {
+		for _, x := range sets {
+			x.Mine = false
+			scenery = append(scenery, x)
+		}
+	})
+	// 舊版伺服器沒有端點時不寫檔:不能用空清單蓋掉之前的備份
+	if hasScenery {
+		sceneryJSON, err := json.Marshal(map[string]any{"sets": scenery})
+		mustDo(err)
+		mustDo(os.WriteFile(filepath.Join(*out, "scenery.json"), sceneryJSON, 0o600))
+	}
 	// index.json 用 printJSON 同樣的格式(縮排 2 格、不跳脫 HTML)寫檔
 	f, err := os.Create(filepath.Join(*out, "index.json"))
 	mustDo(err)
@@ -72,5 +88,5 @@ func cmdBackupExport(c *client, args []string) {
 	for _, b := range index {
 		total += b.Bytes
 	}
-	printJSON(map[string]any{"out": *out, "files": len(index), "bytes": total})
+	printJSON(map[string]any{"out": *out, "files": len(index), "bytes": total, "sceneryVersions": len(scenery)})
 }

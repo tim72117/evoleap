@@ -83,6 +83,10 @@ func Connect(dsn string) (*Store, error) {
 	if err := backfillLessonURLs(db); err != nil {
 		return nil, fmt.Errorf("lesson url history: %w", err)
 	}
+	// 內建場景組寫進資料庫(只補缺,內容變了加新版本,見 scenerysets.go)
+	if err := seedScenerySets(db); err != nil {
+		return nil, fmt.Errorf("seed scenery sets: %w", err)
+	}
 	// 主題內容的一次性轉換(可重複執行);放在連線時,新版伺服器上線就讀得到,不用等同步工作
 	err = db.Transaction(func(tx *gorm.DB) error {
 		n, err := structureTopics(tx, nil)

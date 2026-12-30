@@ -25,6 +25,7 @@ func models() []any {
 		&i18nSourceRow{}, &i18nTranslationRow{}, &i18nHistoryRow{}, &i18nLanguageRow{}, &studioBlobRow{},
 		&liveProjectRow{}, &liveProjectAssetRow{}, &liveUserStateRow{},
 		&discussionRow{}, &courseDocRow{},
+		&scenerySetRow{}, &scenerySetVersionRow{},
 	}
 }
 

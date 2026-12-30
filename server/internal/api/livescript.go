@@ -10,12 +10,14 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/tim72117/evoleap/internal/scriptcheck"
 	"github.com/tim72117/evoleap/internal/scriptscene"
 	"github.com/tim72117/evoleap/internal/store"
 )
@@ -302,6 +304,8 @@ type liveScripts struct {
 	users map[string]*liveUser
 	// persist 是資料庫(nil 就只放記憶體);pend 是還沒寫回的改動(pendMu 保護)、flushMu 讓寫回一次只跑一個(見 livepersist.go)
 	persist liveStore
+	// sets 給寫入前的腳本檢查查場景組(用這位使用者看得到的);nil = 沒有資料庫,只認得內建
+	sets    func(userID string) scriptcheck.SetResolver
 	pendMu  sync.Mutex
 	pend    livePending
 	flushMu sync.Mutex
@@ -469,7 +473,11 @@ func (l *liveScripts) doUpdate(userID, pid string, check, skip, native bool, cha
 		if skip {
 			rep = &liveCheck{Errors: []checkIssue{}, Warnings: []checkIssue{}, Skipped: true, Note: checkSkippedNote}
 		} else {
-			rep = evalCheck(d.script, next)
+			var sets scriptcheck.SetResolver
+			if l.sets != nil {
+				sets = l.sets(userID)
+			}
+			rep = evalCheck(d.script, next, sets)
 			if len(rep.Errors) > 0 {
 				return liveSnapshot{}, checkError(rep)
 			}
@@ -546,6 +554,33 @@ type liveCaptureReq struct {
 	At *float64 `json:"at,omitempty"`
 	// Scope 是截圖範圍:省略或 "svg" 只截 svg 演員、"stage" 整個舞台、"actor:<代號>" 只截那位演員(後端只透傳)
 	Scope string `json:"scope,omitempty"`
+	// Scenery 是 scope = "scenery" 時要畫的場景組(MCP 的 scenery_preview);At 這時是動畫時間
+	Scenery *liveSceneryPreview `json:"scenery,omitempty"`
+}
+
+// liveSceneryPreview 是場景組預覽要畫什麼。
+type liveSceneryPreview struct {
+	Ref     string   `json:"ref"`
+	Moods   []string `json:"moods,omitempty"`
+	Aspects []string `json:"aspects,omitempty"`
+}
+
+func (p liveSceneryPreview) check() error {
+	if !scenerySetRef.MatchString(p.Ref) {
+		return badLive("scenery.ref 要寫 id@版本")
+	}
+	if len(p.Moods) > 6 {
+		return badLive("moods 最多 6 個")
+	}
+	for _, m := range p.Moods {
+		if len(m) == 0 || len(m) > 32 {
+			return badLive("moods 要是色調名稱")
+		}
+	}
+	if len(p.Aspects) > 2 || slices.ContainsFunc(p.Aspects, func(a string) bool { return a != "landscape" && a != "portrait" }) {
+		return badLive("aspects 只能是 landscape、portrait")
+	}
+	return nil
 }
 
 // liveScope 是截圖範圍的白名單格式。
@@ -651,6 +686,8 @@ type liveCaptureResult struct {
 	Height   int     `json:"height,omitempty"`
 	At       float64 `json:"at"`
 	Duration float64 `json:"duration"`
+	// Info 是場景組預覽附的文字資料(圖層、景物與深度)
+	Info json.RawMessage `json:"info,omitempty"`
 }
 
 const liveCaptureMaxBytes = 6 << 20
@@ -661,6 +698,10 @@ var liveCaptureTimeout = 20 * time.Second
 // capture 請頁面截一張圖並等結果;頁面沒有連著(沒有訂閱)時呼叫端已經先擋掉了。
 // 佇列滿了回 503、頁面回報截不到 502、等不到 504。
 func (l *liveScripts) capture(userID, pid string, at *float64, scope string) (liveCaptureResult, error) {
+	return l.captureWith(userID, pid, liveCaptureReq{At: at, Scope: scope})
+}
+
+func (l *liveScripts) captureWith(userID, pid string, req liveCaptureReq) (liveCaptureResult, error) {
 	id := newLiveID()
 	ch := make(chan liveCaptureResult, 1)
 	unlock := l.lockUser(userID)
@@ -674,7 +715,8 @@ func (l *liveScripts) capture(userID, pid string, at *float64, scope string) (li
 	}
 	d.captures[id] = ch
 	snap := d.snapshot(false)
-	snap.Capture = &liveCaptureReq{ID: id, At: at, Scope: scope}
+	req.ID = id
+	snap.Capture = &req
 	err = d.pushEvent(snap)
 	unlock()
 	defer func() {
@@ -1192,8 +1234,9 @@ func (s *Server) handleLiveCapture(w http.ResponseWriter, r *http.Request, user 
 		return
 	}
 	var body struct {
-		At    *float64 `json:"at"`
-		Scope string   `json:"scope"`
+		At      *float64            `json:"at"`
+		Scope   string              `json:"scope"`
+		Scenery *liveSceneryPreview `json:"scenery"`
 	}
 	if err := readLiveBody(w, r, &body); err != nil {
 		writeLive(w, liveSnapshot{}, err)
@@ -1203,7 +1246,16 @@ func (s *Server) handleLiveCapture(w http.ResponseWriter, r *http.Request, user 
 		writeLive(w, liveSnapshot{}, badLive("scope 只能是 svg、stage 或 actor:<代號>(代號為英數、底線、連字號,最長 40 字)"))
 		return
 	}
-	res, err := s.live.capture(user.ID, pid, body.At, strings.TrimSpace(body.Scope))
+	req := liveCaptureReq{At: body.At, Scope: strings.TrimSpace(body.Scope)}
+	if body.Scenery != nil {
+		if err := body.Scenery.check(); err != nil {
+			writeLive(w, liveSnapshot{}, err)
+			return
+		}
+		// 舊版頁面不認得這個 scope,會回「截不到」而不是截錯畫面
+		req.Scope, req.Scenery = "scenery", body.Scenery
+	}
+	res, err := s.live.captureWith(user.ID, pid, req)
 	if err != nil {
 		writeLive(w, liveSnapshot{}, err)
 		return

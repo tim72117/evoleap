@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { findScene, sceneAsks, type ChapterScene, type ContentItem, type SceneAsk } from '../chaptersModel'
 import { editorStore, useEditor } from '../editorStore'
+import { SceneScenery } from '../scenery/SceneryPanel'
 import { BlockingForm, type Blocking } from './BlockingForm'
 import { LineList } from './LineList'
 import s from './panels.module.css'
@@ -83,6 +84,7 @@ export function SceneEditor({ sceneId }: { sceneId: string }) {
       <label className={s.field}>
         <span><input type="checkbox" checked={scene.interact === true} onChange={(e) => editScene((sc) => set(sc, 'interact', e.target.checked || undefined))} /> 可互動(觀眾能在這裡自己試)</span>
       </label>
+      <SceneScenery key={sceneId} sceneId={sceneId} />
       <div className={s.h}>走位(只寫變更,沿用前一場景)</div>
       <BlockingForm actors={Object.keys(script?.cast ?? {})} value={scene.blocking as Blocking | undefined} onChange={(v) => editScene((sc) => set(sc, 'blocking', v))} />
       <Json label="起始狀態 blocking.state" rows={2} value={(scene.blocking as Blocking | undefined)?.state} onSave={(v) => editScene((sc) => {

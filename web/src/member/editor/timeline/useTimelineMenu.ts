@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type MouseEvent as RMouseEvent } from
 import type { TimelineBlock } from '../contract'
 import { addChapter, addScene, chaptersOf } from '../chaptersModel'
 import { editorStore } from '../editorStore'
+import { insertSceneryStep } from '../scenery/SceneryPanel'
 import { insertIndexAt } from '../timelineOps'
 import type { MenuItem, MenuState } from './constants'
 
@@ -69,6 +70,7 @@ export function useTimelineMenu() {
     const idx = insertIndexAt(st.timeline.blocks, st.script?.steps?.length ?? 0, st.time)
     return [
       { label: `在播放頭位置插入(第 ${idx + 1} 步前)`, disabled: true },
+      { label: '換景 { scenery }', onClick: () => void insertSceneryStep(idx) },
       { label: '等待 1 秒 { wait }', onClick: () => void editorStore.insertStep(idx, { wait: 1000 }) },
       {
         label: '章節卡 { card }…',

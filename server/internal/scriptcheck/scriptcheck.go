@@ -43,6 +43,9 @@ type Script struct {
 	SceneErr error
 
 	memo map[string][]Issue // 共用走訪的結果(規則代號 → 問題),見 rule_interface.go 的 analyze
+
+	sets    SetResolver          // 查場景組內容;nil = 查不到(離線)
+	setMemo map[string]setLookup // 見 sceneryset.go 的 sceneSet
 }
 
 // Parse 解析腳本 JSON(頂層必須是物件)。
@@ -106,10 +109,11 @@ func Rules() []Rule {
 
 // Options 是這次要跑哪些規則。全部不給 = 跑全部規則。
 type Options struct {
-	Tags        []string // 只跑有這些標籤之一的規則
-	SkipTags    []string // 排除有這些標籤之一的規則
-	RuleIDs     []string // 只跑這些規則
-	MinSeverity Severity // 回報門檻:warn(預設,全部)或 error(只回報 error)
+	Tags        []string    // 只跑有這些標籤之一的規則
+	SkipTags    []string    // 排除有這些標籤之一的規則
+	RuleIDs     []string    // 只跑這些規則
+	MinSeverity Severity    // 回報門檻:warn(預設,全部)或 error(只回報 error)
+	Sets        SetResolver // 查腳本引用的自訂場景組;nil = 只認得內建第 1 版,其他提醒「無法確認」
 }
 
 // Select 依選項挑出要跑的規則;標籤或規則代號不存在時回傳錯誤(避免打錯字卻以為全部通過)。
@@ -155,6 +159,7 @@ func Run(data []byte, o Options) ([]Issue, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.sets = o.Sets
 	rules, err := Select(o)
 	if err != nil {
 		return nil, err

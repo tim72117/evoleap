@@ -5,6 +5,8 @@ import type { StageScript } from '../../live/stage'
 import type { DocItem, DocRef, EditorState, ProjectFile, LiveCaptureReq, LiveControl, PlayerHandle, Selection, Step, TimelineData, UiState } from './contract'
 import { setLiveProject } from '../../live/liveScript'
 import { answerAuth, commitScript, createProject, deleteProject, listProjects, patchProject, renameProject, type AuthRequest, type ProjectList } from './liveDoc'
+import { scriptSceneryProblem } from './scenery/sceneryEdit'
+import { collectSetRefs, ensureSets } from '../../live/sceneryRegistry'
 import { defineSig, diffAll } from './changeLog'
 import { diffScenes, sceneKey } from './sceneDiff'
 import { diffCast } from './castDiff'
@@ -513,6 +515,12 @@ export class EditorStore {
         this.set({ saveError: null })
         return true
       }
+      // 搬移、刪除步驟也可能讓佈景載不起來(例如 mid 變成最後一步):原本好的不讓它寫壞
+      // 先把用到的場景組要回來;要不到時 base 和 draft 會是同一個問題,不擋其他編輯
+      const refs = collectSetRefs([base, draft])
+      if (refs.length) await ensureSets(refs).catch(() => undefined)
+      const problem = scriptSceneryProblem(draft)
+      if (problem && !scriptSceneryProblem(base)) throw new Error(`佈景:${problem}`)
       await commitScript(draft, this.state.docId)
     } catch (e) {
       this.set({ saveError: e instanceof Error ? e.message : String(e) })

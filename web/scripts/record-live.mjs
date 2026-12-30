@@ -200,6 +200,19 @@ try {
       await route.fulfill({ status: isManifest(rel) ? 200 : 404, contentType: 'application/json', body: 'null' })
     }
   })
+  // 佈景的場景組也跟著同一個來源(--api),不用 dev server 後端的資料庫
+  await page.context().route((u) => u.pathname.startsWith('/api/scenery-sets/'), async (route) => {
+    const ref = decodeURIComponent(new URL(route.request().url()).pathname.slice('/api/scenery-sets/'.length))
+    try {
+      const body = await source.scenerySet(ref)
+      if (body === null) await route.continue()
+      else await route.fulfill({ status: 200, contentType: 'application/json', body })
+    } catch (e) {
+      problems.push(e.message)
+      const missing = e.exitCode === 4
+      await route.fulfill({ status: missing ? 404 : 502, contentType: 'application/json', body: JSON.stringify({ error: missing ? 'scenery_set_not_found' : 'unavailable' }) })
+    }
+  })
   page.on('pageerror', (e) => problems.push(`頁面錯誤:${e.message}`))
   page.on('console', (m) => m.type() === 'error' && problems.push(`console:${m.text()}`))
   await page.goto(`${url}/record?script=${encodeURIComponent(script)}&record=1${ASPECT === 'portrait' ? '&aspect=portrait' : ''}`)

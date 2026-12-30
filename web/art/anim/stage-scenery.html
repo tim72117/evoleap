@@ -16,10 +16,14 @@
 <script type="module">
 // 要用 Vite dev server 開。參數:aspect=portrait、mode=flat、scenery=0、ms=停在某一刻(不自動播)
 import { createStage } from '/src/live/stage.ts'
+// 示範頁不接後端:場景組直接用 repo 裡的 JSON
+import { SETS } from '/src/anim/sets.ts'
+import { defineSets } from '/src/live/sceneryRegistry.ts'
 import { mountShell } from '/src/live/shell.ts'
 import { watchSafeArea } from '/src/live/flatStage.ts'
 import '/src/live/shell.css'
 import script from './stage-scenery.json'
+defineSets(SETS)
 const q = new URLSearchParams(location.search)
 const flat = q.get('mode') === 'flat'
 const aspect = !flat && q.get('aspect') === 'portrait' ? 'portrait' : 'landscape'

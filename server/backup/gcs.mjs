@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 腳本的 GCS 備份與還原(Mac、Linux、CI;不支援 Windows;說明見同目錄 README.md)。需要 gcloud 已登入。
 //   node server/backup/gcs.mjs export [--cli evoleap執行檔] [--api 網址] [--prefix _test/x/] [--manifest 檔]
-//     唯讀匯出資料庫的全部腳本檔(有歸屬放 lesson/,未歸屬放 unowned/)→ 只上傳內容有變的檔 → 更新對照表 gcs-manifest.json。
+//     唯讀匯出課程資訊、場景組(全部版本,含會員私人組;只有管理員匯得出)與資料庫的全部腳本檔(有歸屬放 lesson/,未歸屬放 unowned/)→ 只上傳內容有變的檔 → 更新對照表 gcs-manifest.json。
 //     沒給 --cli 時用 go run ./cmd/evoleap;要先 evoleap login。
 //   node server/backup/gcs.mjs restore [--out 目錄] [--manifest 檔] [--force]
 //     照對照表(含版本號)下載、核對 sha256,寫到 --out(預設 web/recordings/live-restore,不進版控)。
@@ -113,7 +113,11 @@ function exportScripts(work) {
   const tmp = path.join(work, 'manifest.json')
   const stamp = now.replace(/[-:]/g, '')
   // 清單記著同一次匯出的課程資訊,init 照它讀;manifest/latest 最後才換,中途失敗時舊的一組仍完整
-  fs.writeFileSync(tmp, json({ exportedAt: now, bucket: BUCKET, catalog: `catalog/${stamp}.json`, files }))
+  // 舊版伺服器沒有場景組匯出時不會有 scenery.json
+  const scenery = path.join(work, 'scenery.json')
+  const hasScenery = fs.existsSync(scenery)
+  fs.writeFileSync(tmp, json({ exportedAt: now, bucket: BUCKET, catalog: `catalog/${stamp}.json`, ...(hasScenery && { scenery: `scenery/${stamp}.json` }), files }))
+  if (hasScenery) for (const dst of [`scenery/${stamp}.json`, 'scenery/latest.json']) gcloud('cp', JSON_TYPE, scenery, `${BUCKET}/${opt.prefix}${dst}`)
   const catalog = path.join(work, 'catalog.json')
   for (const dst of [`catalog/${stamp}.json`, 'catalog/latest.json']) gcloud('cp', JSON_TYPE, catalog, `${BUCKET}/${opt.prefix}${dst}`)
   for (const dst of [`manifest/${stamp}.json`, 'manifest/latest.json']) gcloud('cp', JSON_TYPE, tmp, `${BUCKET}/${opt.prefix}${dst}`)
@@ -178,7 +182,9 @@ function initFromGcs(work) {
     return JSON.parse(fs.readFileSync(dst, 'utf8'))
   }
   const data = path.join(work, 'data')
-  const { files, catalog } = get('manifest/latest.json')
+  const { files, catalog, scenery } = get('manifest/latest.json')
+  // 舊備份沒有場景組
+  if (scenery) writeFile(path.join(data, 'scenery.json'), json(get(scenery)))
   // 舊的清單沒記 catalog,用 latest
   writeFile(path.join(data, 'catalog.json'), json(get(catalog ?? 'catalog/latest.json')))
   const bulk = path.join(work, 'bulk')

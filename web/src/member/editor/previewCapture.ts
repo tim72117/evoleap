@@ -34,6 +34,13 @@ export async function runCapture(
 ): Promise<void> {
   const total = ctx.duration()
   try {
+    // 場景組預覽:離屏畫,不碰舞台;at 是動畫時間
+    if (req.scenery) {
+      const { renderSceneryPreview } = await import('./sceneryPreview')
+      const at = req.at ?? 0
+      await deliverCapture(req.id, { ...(await renderSceneryPreview(req.scenery, at)), at, duration: total })
+      return
+    }
     const parsed = parseScope(req.scope)
     if ('error' in parsed) throw new Error(parsed.error)
     const scope = captureScopes[parsed.kind]

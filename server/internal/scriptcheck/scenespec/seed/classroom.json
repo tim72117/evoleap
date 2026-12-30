@@ -1,0 +1,96 @@
+{
+  "sky": "#f6e7c8",
+  "ground": "#c9a27a",
+  "layers": [
+    {
+      "id": "wall",
+      "depth": 19000,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<rect x=\"-800\" y=\"-200\" width=\"3520\" height=\"780\" fill=\"#f6e7c8\"/><rect x=\"-800\" y=\"470\" width=\"3520\" height=\"110\" fill=\"#d9b98c\"/><path d=\"M-800 470H2720\" stroke=\"#2b2b3a\" stroke-width=\"5\"/>"
+    },
+    {
+      "id": "decor",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"6\"><rect x=\"120\" y=\"130\" width=\"270\" height=\"250\" fill=\"#bfe3fb\"/><path d=\"M255 130V380M120 255H390\" fill=\"none\"/><rect x=\"106\" y=\"380\" width=\"298\" height=\"20\" fill=\"#c99a6b\"/></g><g stroke=\"#2b2b3a\" stroke-width=\"6\"><rect x=\"1530\" y=\"130\" width=\"270\" height=\"250\" fill=\"#bfe3fb\"/><path d=\"M1665 130V380M1530 255H1800\" fill=\"none\"/><rect x=\"1516\" y=\"380\" width=\"298\" height=\"20\" fill=\"#c99a6b\"/></g><g stroke=\"#2b2b3a\" stroke-width=\"6\"><rect x=\"620\" y=\"140\" width=\"640\" height=\"290\" fill=\"#8a5a3b\"/><rect x=\"640\" y=\"160\" width=\"600\" height=\"250\" fill=\"#2f6b55\"/></g><path d=\"M690 220h190M690 270h300M1010 340l50-70 50 70z\" stroke=\"#e8f4ec\" stroke-width=\"7\" fill=\"none\" stroke-linecap=\"round\"/><g stroke=\"#2b2b3a\" stroke-width=\"5\"><circle cx=\"1400\" cy=\"180\" r=\"52\" fill=\"#fff\"/><path d=\"M1400 180V146M1400 180H1424\" fill=\"none\"/></g><g stroke=\"#2b2b3a\" stroke-width=\"6\"><rect x=\"-260\" y=\"150\" width=\"240\" height=\"430\" fill=\"#b5763f\"/><circle cx=\"-50\" cy=\"370\" r=\"12\" fill=\"#f4c20d\"/></g>"
+    }
+  ],
+  "props": [
+    {
+      "id": "shelf",
+      "x": 1800,
+      "depth": 350,
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"5\"><rect x=\"-110\" y=\"-360\" width=\"220\" height=\"360\" fill=\"#a8784f\"/><rect x=\"-92\" y=\"-340\" width=\"184\" height=\"96\" fill=\"#7d5536\"/><rect x=\"-84\" y=\"-326\" width=\"28\" height=\"82\" fill=\"#457b9d\" stroke-width=\"3\"/><rect x=\"-50\" y=\"-319\" width=\"28\" height=\"75\" fill=\"#e9c46a\" stroke-width=\"3\"/><rect x=\"-16\" y=\"-312\" width=\"28\" height=\"68\" fill=\"#2a9d8f\" stroke-width=\"3\"/><rect x=\"18\" y=\"-323\" width=\"28\" height=\"79\" fill=\"#e76f51\" stroke-width=\"3\"/><rect x=\"52\" y=\"-316\" width=\"28\" height=\"72\" fill=\"#8d99ae\" stroke-width=\"3\"/><rect x=\"-92\" y=\"-225\" width=\"184\" height=\"96\" fill=\"#7d5536\"/><rect x=\"-84\" y=\"-211\" width=\"28\" height=\"82\" fill=\"#457b9d\" stroke-width=\"3\"/><rect x=\"-50\" y=\"-204\" width=\"28\" height=\"75\" fill=\"#e9c46a\" stroke-width=\"3\"/><rect x=\"-16\" y=\"-197\" width=\"28\" height=\"68\" fill=\"#2a9d8f\" stroke-width=\"3\"/><rect x=\"18\" y=\"-208\" width=\"28\" height=\"79\" fill=\"#e76f51\" stroke-width=\"3\"/><rect x=\"52\" y=\"-201\" width=\"28\" height=\"72\" fill=\"#8d99ae\" stroke-width=\"3\"/><rect x=\"-92\" y=\"-110\" width=\"184\" height=\"96\" fill=\"#7d5536\"/><rect x=\"-84\" y=\"-96\" width=\"28\" height=\"82\" fill=\"#457b9d\" stroke-width=\"3\"/><rect x=\"-50\" y=\"-89\" width=\"28\" height=\"75\" fill=\"#e9c46a\" stroke-width=\"3\"/><rect x=\"-16\" y=\"-82\" width=\"28\" height=\"68\" fill=\"#2a9d8f\" stroke-width=\"3\"/><rect x=\"18\" y=\"-93\" width=\"28\" height=\"79\" fill=\"#e76f51\" stroke-width=\"3\"/><rect x=\"52\" y=\"-86\" width=\"28\" height=\"72\" fill=\"#8d99ae\" stroke-width=\"3\"/></g>"
+    },
+    {
+      "id": "plant",
+      "x": 110,
+      "depth": 300,
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"5\"><path d=\"M0 -80 Q-90 -150 -70 -230 Q-10 -190 0 -80 Q10 -220 80 -250 Q100 -150 0 -80\" fill=\"#4f9153\"/><path d=\"M-50 -80 H50 L36 0 H-36 Z\" fill=\"#c96f4a\"/></g>"
+    },
+    {
+      "id": "desk_back",
+      "x": 560,
+      "depth": 450,
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"5\"><rect x=\"-140\" y=\"-170\" width=\"280\" height=\"30\" rx=\"8\" fill=\"#c99a6b\"/><rect x=\"-118\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"96\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"-60\" y=\"-192\" width=\"90\" height=\"22\" rx=\"4\" fill=\"#e76f51\"/></g>"
+    },
+    {
+      "id": "desk",
+      "x": 1400,
+      "depth": 200,
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"5\"><rect x=\"-140\" y=\"-170\" width=\"280\" height=\"30\" rx=\"8\" fill=\"#c99a6b\"/><rect x=\"-118\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"96\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"-60\" y=\"-192\" width=\"90\" height=\"22\" rx=\"4\" fill=\"#e76f51\"/></g>"
+    },
+    {
+      "id": "desk_front",
+      "x": 420,
+      "depth": -250,
+      "svg": "<g stroke=\"#2b2b3a\" stroke-width=\"5\"><rect x=\"-140\" y=\"-170\" width=\"280\" height=\"30\" rx=\"8\" fill=\"#c99a6b\"/><rect x=\"-118\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"96\" y=\"-140\" width=\"22\" height=\"140\" fill=\"#8a97a6\"/><rect x=\"-60\" y=\"-192\" width=\"90\" height=\"22\" rx=\"4\" fill=\"#e76f51\"/></g>"
+    }
+  ],
+  "anchors": {
+    "board": {
+      "x": 960,
+      "depth": 420
+    },
+    "door": {
+      "x": -200,
+      "depth": 420
+    },
+    "desk": {
+      "x": 1400,
+      "depth": 80
+    },
+    "shelf": {
+      "x": 1640,
+      "depth": 320
+    },
+    "window": {
+      "x": 260,
+      "depth": 420
+    },
+    "center": {
+      "x": 960,
+      "depth": 0
+    },
+    "offRight": {
+      "x": 2170,
+      "depth": 0
+    }
+  },
+  "walkable": {
+    "x": [
+      -300,
+      2220
+    ],
+    "depth": [
+      -100,
+      600
+    ]
+  }
+}

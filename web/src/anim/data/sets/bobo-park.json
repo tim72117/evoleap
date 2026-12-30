@@ -1,0 +1,197 @@
+{
+  "sky": "#8fd3f4",
+  "ground": "#9bcf6c",
+  "layers": [
+    {
+      "id": "glow",
+      "depth": 30000,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><linearGradient id=\"bobo-glow\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#ffffff\" stop-opacity=\".8\"/></linearGradient></defs><rect x=\"-800\" y=\"-900\" width=\"3520\" height=\"1500\" fill=\"url(#bobo-glow)\"/>"
+    },
+    {
+      "id": "sun",
+      "depth": 19500,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(620 120) scale(1)\"><circle r=\"96\" fill=\"#ffe79a\" opacity=\".55\"/><circle r=\"66\" fill=\"#ffd45e\"/></g>",
+      "aspect": "landscape"
+    },
+    {
+      "id": "sun_portrait",
+      "depth": 19500,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(1240 -430) scale(1.5)\"><circle r=\"96\" fill=\"#ffe79a\" opacity=\".55\"/><circle r=\"66\" fill=\"#ffd45e\"/></g>",
+      "aspect": "portrait"
+    },
+    {
+      "id": "hills",
+      "depth": 1500,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<ellipse cx=\"300\" cy=\"610\" rx=\"760\" ry=\"230\" fill=\"#b6df8c\"/><ellipse cx=\"1650\" cy=\"620\" rx=\"820\" ry=\"250\" fill=\"#a5d67c\"/>",
+      "aspect": "landscape"
+    },
+    {
+      "id": "hills_portrait",
+      "depth": 1500,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<ellipse cx=\"1420\" cy=\"600\" rx=\"520\" ry=\"400\" fill=\"#a5d67c\"/><ellipse cx=\"470\" cy=\"610\" rx=\"620\" ry=\"330\" fill=\"#b6df8c\"/>",
+      "aspect": "portrait"
+    }
+  ],
+  "props": [
+    {
+      "id": "apple_left",
+      "aspect": "landscape",
+      "x": -45,
+      "depth": 416,
+      "svg": "<g transform=\"scale(1.558)\"><rect x=\"-22\" y=\"-210\" width=\"44\" height=\"220\" rx=\"16\" fill=\"#9a6a45\"/><circle cx=\"0\" cy=\"-260\" r=\"120\" fill=\"#7fbf63\"/><circle cx=\"-90\" cy=\"-200\" r=\"80\" fill=\"#74b45a\"/><circle cx=\"92\" cy=\"-205\" r=\"84\" fill=\"#86c66a\"/><circle cx=\"-30\" cy=\"-330\" r=\"70\" fill=\"#8fce72\"/><circle cx=\"40\" cy=\"-300\" r=\"26\" fill=\"#ff8f7a\"/><circle cx=\"-60\" cy=\"-240\" r=\"20\" fill=\"#ff8f7a\"/></g>"
+    },
+    {
+      "id": "apple_right",
+      "aspect": "landscape",
+      "x": 2040,
+      "depth": 480,
+      "svg": "<g transform=\"scale(1.776)\"><rect x=\"-22\" y=\"-210\" width=\"44\" height=\"220\" rx=\"16\" fill=\"#9a6a45\"/><circle cx=\"0\" cy=\"-260\" r=\"120\" fill=\"#7fbf63\"/><circle cx=\"-90\" cy=\"-200\" r=\"80\" fill=\"#74b45a\"/><circle cx=\"92\" cy=\"-205\" r=\"84\" fill=\"#86c66a\"/><circle cx=\"-30\" cy=\"-330\" r=\"70\" fill=\"#8fce72\"/><circle cx=\"40\" cy=\"-300\" r=\"26\" fill=\"#ff8f7a\"/><circle cx=\"-60\" cy=\"-240\" r=\"20\" fill=\"#ff8f7a\"/></g>"
+    },
+    {
+      "id": "apple_small",
+      "aspect": "landscape",
+      "x": 1671,
+      "depth": 545,
+      "svg": "<g transform=\"scale(0.85)\"><rect x=\"-22\" y=\"-210\" width=\"44\" height=\"220\" rx=\"16\" fill=\"#9a6a45\"/><circle cx=\"0\" cy=\"-260\" r=\"120\" fill=\"#7fbf63\"/><circle cx=\"-90\" cy=\"-200\" r=\"80\" fill=\"#74b45a\"/><circle cx=\"92\" cy=\"-205\" r=\"84\" fill=\"#86c66a\"/><circle cx=\"-30\" cy=\"-330\" r=\"70\" fill=\"#8fce72\"/><circle cx=\"40\" cy=\"-300\" r=\"26\" fill=\"#ff8f7a\"/><circle cx=\"-60\" cy=\"-240\" r=\"20\" fill=\"#ff8f7a\"/></g>"
+    },
+    {
+      "id": "apple_left_portrait",
+      "aspect": "portrait",
+      "x": 349,
+      "depth": 300,
+      "svg": "<g transform=\"scale(2.08)\"><rect x=\"-22\" y=\"-210\" width=\"44\" height=\"220\" rx=\"16\" fill=\"#9a6a45\"/><circle cx=\"0\" cy=\"-260\" r=\"120\" fill=\"#7fbf63\"/><circle cx=\"-90\" cy=\"-200\" r=\"80\" fill=\"#74b45a\"/><circle cx=\"92\" cy=\"-205\" r=\"84\" fill=\"#86c66a\"/><circle cx=\"-30\" cy=\"-330\" r=\"70\" fill=\"#8fce72\"/><circle cx=\"40\" cy=\"-300\" r=\"26\" fill=\"#ff8f7a\"/><circle cx=\"-60\" cy=\"-240\" r=\"20\" fill=\"#ff8f7a\"/></g>"
+    },
+    {
+      "id": "apple_right_portrait",
+      "aspect": "portrait",
+      "x": 1598,
+      "depth": 330,
+      "svg": "<g transform=\"scale(1.862)\"><rect x=\"-22\" y=\"-210\" width=\"44\" height=\"220\" rx=\"16\" fill=\"#9a6a45\"/><circle cx=\"0\" cy=\"-260\" r=\"120\" fill=\"#7fbf63\"/><circle cx=\"-90\" cy=\"-200\" r=\"80\" fill=\"#74b45a\"/><circle cx=\"92\" cy=\"-205\" r=\"84\" fill=\"#86c66a\"/><circle cx=\"-30\" cy=\"-330\" r=\"70\" fill=\"#8fce72\"/><circle cx=\"40\" cy=\"-300\" r=\"26\" fill=\"#ff8f7a\"/><circle cx=\"-60\" cy=\"-240\" r=\"20\" fill=\"#ff8f7a\"/></g>"
+    },
+    {
+      "id": "grass_front",
+      "x": 0,
+      "depth": 0,
+      "svg": "<path d=\"M-800 160 C 200 90 1300 230 2720 140 L2720 700 L-800 700 Z\" fill=\"#8fc562\"/>"
+    }
+  ],
+  "objects": {
+    "cloud": {
+      "width": 220,
+      "svg": "<g fill=\"#ffffff\"><ellipse cx=\"0\" cy=\"0\" rx=\"90\" ry=\"38\"/><circle cx=\"-40\" cy=\"-22\" r=\"40\"/><circle cx=\"26\" cy=\"-34\" r=\"50\"/></g>",
+      "motion": [
+        {
+          "do": "drift",
+          "speed": [
+            10,
+            18
+          ]
+        }
+      ]
+    },
+    "leaf": {
+      "width": 100,
+      "svg": "<path d=\"M-36 0 C-20 -32 18 -30 38 0 C18 30 -20 32 -36 0 Z\" fill=\"#f08a2c\"/><path d=\"M-36 0 L30 0 M-10 0 L6 -13 M2 0 L18 12\" stroke=\"#b85c16\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M-36 0 L-50 7\" stroke=\"#8a5a3b\" stroke-width=\"5\" stroke-linecap=\"round\"/>",
+      "motion": [
+        {
+          "do": "fall",
+          "speed": 55,
+          "wobble": 45,
+          "spin": 22
+        }
+      ]
+    },
+    "leafGold": {
+      "width": 100,
+      "svg": "<path d=\"M-36 0 C-20 -32 18 -30 38 0 C18 30 -20 32 -36 0 Z\" fill=\"#f2bd2e\"/><path d=\"M-36 0 L30 0 M-10 0 L6 -13 M2 0 L18 12\" stroke=\"#bd8612\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M-36 0 L-50 7\" stroke=\"#8a5a3b\" stroke-width=\"5\" stroke-linecap=\"round\"/>",
+      "motion": [
+        {
+          "do": "fall",
+          "speed": 55,
+          "wobble": 45,
+          "spin": 22
+        }
+      ]
+    }
+  },
+  "scatter": [
+    {
+      "object": "cloud",
+      "count": 5,
+      "y": [
+        90,
+        290
+      ],
+      "depth": 8000,
+      "scale": [
+        0.8,
+        1.1
+      ],
+      "jitter": 0.3,
+      "seed": 11
+    },
+    {
+      "object": "cloud",
+      "count": 7,
+      "y": [
+        -620,
+        -130
+      ],
+      "depth": 8000,
+      "scale": [
+        1,
+        1.4
+      ],
+      "jitter": 0.5,
+      "seed": 23
+    }
+  ],
+  "anchors": {
+    "center": {
+      "x": 960,
+      "depth": 0
+    },
+    "tree": {
+      "x": 400,
+      "depth": 200
+    },
+    "offLeft": {
+      "x": -250,
+      "depth": 0
+    },
+    "offRight": {
+      "x": 2170,
+      "depth": 0
+    }
+  },
+  "walkable": {
+    "x": [
+      -300,
+      2220
+    ],
+    "depth": [
+      -100,
+      900
+    ]
+  }
+}

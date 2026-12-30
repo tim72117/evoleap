@@ -16,6 +16,9 @@ var sceneryCases = []struct {
 	ok   bool
 }{
 	{`{"set":"park"}`, true},
+	{`{"set":"park@1"}`, true},
+	{`{"set":"bobo-home@1","mood":"evening"}`, true},
+	{`{"set":"park@01"}`, false},
 	{`{"set":"classroom","mood":"night","fade":0,"blur":0}`, true},
 	{`{"set":"park","mood":null,"fade":null,"blur":20,"objects":null,"scatter":null}`, true},
 	{`{"objects":{"leaf":{"svg":"<circle r=\"4\"/>","motion":[{"do":"fall","speed":80}]}},"scatter":[{"object":"leaf","count":3,"y":[0,"ground"]}]}`, true},
@@ -99,6 +102,25 @@ func TestScenery(t *testing.T) {
 }
 
 // 同一批案例交給前端的 resolveScenery,錯誤訊息要一樣(順序不比)。沒有 web/、node,或 node 太舊(不能 import .ts)時略過。
+// 括號很多、函式名和括號間有空白:兩邊要同一個結果(badSVGValue 只往回看函式名)。
+func init() {
+	for _, v := range []struct {
+		value string
+		ok    bool
+	}{
+		{strings.Repeat("scale(1)", 300), false},
+		{strings.Repeat("scale (1) ", 256), true},
+		{"evil (1)", false},
+		{"(1)", false},
+	} {
+		spec, _ := json.Marshal(map[string]any{"objects": map[string]any{"a": map[string]any{"svg": `<rect transform="` + v.value + `"/>`}}, "scatter": []any{map[string]any{"object": "a", "count": 1}}})
+		sceneryCases = append(sceneryCases, struct {
+			spec string
+			ok   bool
+		}{string(spec), v.ok})
+	}
+}
+
 func TestSceneryMatchesFrontend(t *testing.T) {
 	script := "../../../web/scripts/scenery-errors.mjs"
 	if _, err := os.Stat(script); err != nil {
@@ -139,7 +161,7 @@ func TestSceneryMatchesFrontend(t *testing.T) {
 		if err := json.Unmarshal([]byte(c.spec), &v); err != nil {
 			t.Fatal(err)
 		}
-		if a, b := parts(strings.Join(sceneryErrors(v), ";")), parts(front[i]); !slices.Equal(a, b) {
+		if a, b := parts(strings.Join(sceneryErrors(v, (&Script{}).sceneSet), ";")), parts(front[i]); !slices.Equal(a, b) {
 			t.Errorf("%s\n  後端:%q\n  前端:%q", c.spec, a, b)
 		}
 	}
@@ -166,7 +188,15 @@ func TestSceneryStepRule(t *testing.T) {
 			t.Errorf("%s\n不該有問題:%v", ok, got)
 		}
 	}
+	if got := check(`{"scenery":{"set":"park"},"steps":[{"scenery":{"mood":"night"},"mid":true},{"wait":1}]}`); len(got) != 0 {
+		t.Errorf("mid 接著下一步不該有問題:%v", got)
+	}
 	for script, want := range map[string]string{
+		`{"scenery":{"set":"park"},"steps":[{"wait":1},{"scenery":{"mood":"night"},"mid":true}]}`:                                            "不能是最後一步",
+		`{"scenery":{"set":"park"},"steps":[{"scenery":{"mood":"night"},"mid":true},{"scenery":{"mood":"day"},"mid":true}]}`:                 "不能是最後一步",
+		`{"scenery":{"set":"park"},"steps":[{"scenery":{"mood":"night"},"mid":"yes"},{"wait":1}]}`:                                           "只能是 true 或 false",
+		`{"scenery":{"set":"park"},"steps":[{"checkpoint":"x","demo":[{"id":"a","do":[{"scenery":{"mood":"night"},"mid":true}]}]}]}`:         "只能寫在主時間軸",
+		`{"scenery":{"set":"park"},"steps":[{"checkpoint":"x","options":[{"steps":[{"scenery":{"mood":"night"},"mid":true},{"wait":1}]}]}]}`: "只能寫在主時間軸",
 		`{"steps":[{"scenery":{"mood":"night"}}]}`:                                                        "要寫 set",
 		`{"scenery":{"set":"park"},"steps":[{"scenery":false},{"scenery":{"mood":"night"}}]}`:             "要寫 set",
 		`{"scenery":{"set":"park"},"steps":[{"scenery":{"mood":"noon"}}]}`:                                "找不到色調「noon」",

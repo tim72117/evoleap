@@ -27,7 +27,7 @@ npm run anim -- art/anim/curves.json edit stiff key armNear.rot 400 -100 oversho
 MCP(`evoleap-canvas`):`anim_character`、`anim_guide`、`anim_check`、`anim_sheet`、`anim_frame`、`anim_preview`。
 
 檔案:`types`(資料格式)、`characters`(內建角色 dot)、`skeleton`(部件矩陣、IK)、`motion`(動作庫)、`render`(SVG、拼圖、預覽)、`check`(自動檢查)、`curves`(通道曲線、錯開、攝影表)、`curvegraph`(曲線圖)、`sheet`(角色設定圖)。
-遠近:`depth.ts`(深度投影、鏡頭)、`sets.ts`(場景組 park),示範 `web/art/anim/park.json`。
+遠近:`depth.ts`(深度投影、鏡頭)、`sets.ts`(場景組 park、classroom、bobo-park、bobo-home;圖層、景物的 `aspect` 只給舞台佈景分橫直式,這裡的渲染只畫橫式),示範 `web/art/anim/park.json`。
 
 佈景物件:`scenery.ts`(不依賴角色)。場景或場景組寫 `objects`(`svg` + `motion`:drift、sway、bob、fall)與 `scatter`(`count`/`every`、`x`、`y`、`depth`、`scale`、`jitter`、`seed`、`flip`),由 `(ms, seed)` 算出,可任意跳時間。沒寫 `y` 是地面物件(和角色依深度遮擋),寫了是空中物件。示範 `web/art/anim/scenery.json`,瀏覽器即時預覽 http://localhost:5190/art/anim/scenery.html 。
 

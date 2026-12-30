@@ -1,5 +1,6 @@
 // 佈景物件:給「長相 + 動法」與散佈規則,算出某一刻看得到的每一份。
 // 不依賴角色與場景(只用 parallax),同一組 (規則, 鏡頭, ms) 一定得到同一個結果:位置全由 seed 雜湊與時間算出,不逐格累積。
+import spec from '../../../server/internal/scriptcheck/scenespec/spec.json' with { type: 'json' }
 import { factor, layerMatrix, MIN_DEPTH, project, VIEW, visibleX, type Camera, type Matrix, type View } from '../parallax/parallax.ts'
 
 export type Range = number | [number, number]
@@ -60,8 +61,8 @@ export interface Placed {
 
 const DOMAIN: [number, number] = [-800, 2720]
 const WIDTH = 600
-export const MAX_COUNT = 200
-export const MIN_EVERY = 20
+export const MAX_COUNT: number = spec.maxCount
+export const MIN_EVERY: number = spec.minEvery
 const MAX_TOTAL = 600
 
 export const mergeScenery = (...list: (Scenery | undefined)[]): Required<Scenery> => ({
@@ -170,9 +171,9 @@ export function placeScenery(scenery: Scenery, cam: Camera, ms: number, ground =
   return out.sort((a, b) => b.depth - a.depth)
 }
 
-export const RULE_KEYS = ['object', 'count', 'every', 'x', 'y', 'depth', 'scale', 'jitter', 'seed', 'flip']
-export const OBJECT_KEYS = ['svg', 'width', 'motion']
-export const MOTION_KEYS: Record<string, string[]> = { drift: ['speed'], sway: ['angle', 'period'], bob: ['amp', 'period'], fall: ['speed', 'wobble', 'spin'] }
+export const RULE_KEYS: readonly string[] = spec.ruleKeys
+export const OBJECT_KEYS: readonly string[] = spec.objectKeys
+export const MOTION_KEYS: Record<string, string[]> = spec.motionKeys
 
 /** 寫錯的地方,一條一句;沒問題回空陣列 */
 export function sceneryErrors(scenery: Scenery): string[] {
@@ -181,7 +182,7 @@ export function sceneryErrors(scenery: Scenery): string[] {
   const range = (v: unknown): boolean => num(v) || (Array.isArray(v) && v.length === 2 && v.every(num) && v[0] <= v[1])
   const isObject = (v: unknown): v is object => !!v && typeof v === 'object' && !Array.isArray(v)
   const fallsIn = (o: SceneryObject | undefined): boolean => Array.isArray(o?.motion) && o.motion.some((m) => m?.do === 'fall')
-  const unknown = (where: string, given: object, allowed: string[]) => {
+  const unknown = (where: string, given: object, allowed: readonly string[]) => {
     for (const k of Object.keys(given)) if (!allowed.includes(k)) out.push(`${where}:不認得的參數「${k}」(有:${allowed.join('、')})`)
   }
   const objects = scenery.objects ?? {}

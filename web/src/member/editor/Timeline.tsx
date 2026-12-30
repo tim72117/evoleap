@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { TimelineBlock } from './contract'
 import { useEditor } from './editorStore'
 import { msToPx, narrationSegments, pickTickStep } from './timelineOps'
+import { SceneryTrack } from './scenery/SceneryTrack'
 import styles from './Timeline.module.css'
 import { useMcpGlow } from './mcpActivity'
 import { ActorRows, StageRow } from './timeline/ActorRows'
@@ -84,6 +85,7 @@ export function Timeline() {
           <Ruler pps={pps} contentW={contentW} ticks={ticks} onSeek={startSeek} />
           <ChapterTrack chapters={chapters} pps={pps} contentW={contentW} onLaneSeek={laneSeek} />
           <SceneTrack scenes={scenes} pps={pps} contentW={contentW} selStep={selection.step} pulse={scenePulse} onLaneSeek={laneSeek} />
+          <SceneryTrack total={total} pps={pps} contentW={contentW} onLaneSeek={laneSeek} />
           <NarrationTrack segs={segs} pps={pps} contentW={contentW} onLaneSeek={laneSeek} />
           <StageRow blocks={blocksOf.get(null) ?? []} contentW={contentW} ctx={ctx} onLaneSeek={laneSeek} onLaneMenu={laneMenu} />
           <ActorRows actorIds={actorIds} muted={muted} selActor={selection.actor} kindOf={kindOf} blocksOf={blocksOf} contentW={contentW} ctx={ctx} onLaneSeek={laneSeek} onLaneMenu={laneMenu} pulse={actorPulse} />

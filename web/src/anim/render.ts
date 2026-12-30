@@ -5,7 +5,7 @@ import { effectsSvg, sfxEvents } from './effects.ts'
 import { cameraAt, shakeAt, hazeOf, HORIZON, layerMat, project } from './depth.ts'
 import { setDef } from './expand.ts'
 import { mergeScenery, placeScenery, type Placed } from './scenery.ts'
-import { MOODS, SETS } from './sets.ts'
+import { forAspect, forMood, MOODS, SETS, swayOf } from './sets.ts'
 import { apply, mul, solveWorld } from './skeleton.ts'
 import { H, W, type Character, type Prop, type Scene, type SceneActor, type SetDef, type Vec } from './types.ts'
 
@@ -108,9 +108,9 @@ export function frameBackdrop(scene: Scene, ms: number, placed = sceneryOf(scene
     scene.background ??
     `<rect width="${W}" height="${H}" fill="${sky}"/>` +
       tinted(scene, [
-        ...(set?.layers ?? []).map((l) => {
+        ...forMood(forAspect(set?.layers, 'landscape'), scene.mood ?? 'day').map((l) => {
           const m = layerMat(cam, l.depth)
-          return { depth: l.depth, svg: `<g transform="${matrix(m)}" data-layer="${l.id}">${tiled(m, l.repeat, l.svg)}</g>` }
+          return { depth: l.depth, svg: `<g transform="${matrix(m)}${swayOf(l.sway, ms)}" data-layer="${l.id}">${tiled(m, l.repeat, l.svg)}</g>` }
         }),
         ...placed.behind,
       ].sort((a, b) => b.depth - a.depth).map((i) => i.svg).join('') +
@@ -130,7 +130,7 @@ export function frameBody(scene: Scene, ms: number): string {
   let out = frameBackdrop(scene, ms, placed) + (scene.background ? tinted(scene, placed.behind.map((p) => p.svg).join('')) : '')
   let world = ''
   const items: { depth: number; svg: () => string; air?: boolean; scenery?: boolean }[] = [
-    ...[...(set?.props ?? []), ...(scene.props ?? [])].map((p: Prop) => ({
+    ...[...forAspect(set?.props, 'landscape'), ...(scene.props ?? [])].map((p: Prop) => ({
       depth: p.depth,
       svg: () => {
         const m = mul(project(cam, p.depth), [1, 0, 0, 1, p.x, g])

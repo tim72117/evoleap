@@ -240,7 +240,7 @@ func (s *Server) writeDraftScene(w http.ResponseWriter, r *http.Request, user st
 	view["path"] = path
 	view["draft"] = draft
 	checkErrors := []scriptcheck.Issue{}
-	if issues, cerr := scriptcheck.Run(out, scriptcheck.Options{MinSeverity: scriptcheck.SeverityError}); cerr == nil {
+	if issues, cerr := scriptcheck.Run(out, scriptcheck.Options{MinSeverity: scriptcheck.SeverityError, Sets: s.cfg.Store.SceneryResolver(r.Context(), user.ID)}); cerr == nil {
 		for _, i := range issues {
 			if i.Severity == scriptcheck.SeverityError {
 				checkErrors = append(checkErrors, i)

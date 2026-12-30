@@ -1,0 +1,330 @@
+{
+  "sky": "#6d5ba6",
+  "ground": "none",
+  "layers": [
+    {
+      "id": "view_day_landscape",
+      "aspect": "landscape",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><linearGradient id=\"bobo-home-day-landscape\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#8fd3f4\"/><stop offset=\"1\" stop-color=\"#e7f7ef\"/></linearGradient></defs><rect x=\"500\" y=\"150\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-day-landscape)\"/><circle cx=\"713\" cy=\"228\" r=\"34\" fill=\"#ffd45e\" opacity=\"1\"/><path d=\"M500 450 L500 402 Q575 366 650 405 Q728 372 800 396 L800 450 Z\" fill=\"#9bcf6c\"/>",
+      "moods": [
+        "day"
+      ]
+    },
+    {
+      "id": "view_dusk_landscape",
+      "aspect": "landscape",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><linearGradient id=\"bobo-home-dusk-landscape\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#6d5ba6\"/><stop offset=\".55\" stop-color=\"#f08a6b\"/><stop offset=\"1\" stop-color=\"#ffc98a\"/></linearGradient></defs><rect x=\"500\" y=\"150\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-dusk-landscape)\"/><circle cx=\"706\" cy=\"390\" r=\"40\" fill=\"#ffe3a3\" opacity=\"1\"/><path d=\"M500 450 L500 402 Q575 366 650 405 Q728 372 800 396 L800 450 Z\" fill=\"#8a5a7a\"/>",
+      "moods": [
+        "dusk"
+      ]
+    },
+    {
+      "id": "view_evening_landscape",
+      "aspect": "landscape",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><linearGradient id=\"bobo-home-evening-landscape\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2f3770\"/><stop offset=\".6\" stop-color=\"#6d5ba6\"/><stop offset=\"1\" stop-color=\"#d98a86\"/></linearGradient></defs><rect x=\"500\" y=\"150\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-evening-landscape)\"/><circle cx=\"706\" cy=\"443\" r=\"40\" fill=\"#ffc98a\" opacity=\"1\"/><circle cx=\"569\" cy=\"213\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"740\" cy=\"228\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><path d=\"M500 450 L500 402 Q575 366 650 405 Q728 372 800 396 L800 450 Z\" fill=\"#3f3a66\"/>",
+      "moods": [
+        "evening"
+      ]
+    },
+    {
+      "id": "view_night_landscape",
+      "aspect": "landscape",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><linearGradient id=\"bobo-home-night-landscape\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1e2450\"/><stop offset=\"1\" stop-color=\"#47528a\"/></linearGradient></defs><rect x=\"500\" y=\"150\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-night-landscape)\"/><circle cx=\"713\" cy=\"224\" r=\"36\" fill=\"#fff1b8\" opacity=\"1\"/><circle cx=\"697\" cy=\"215\" r=\"32\" fill=\"#222a58\" opacity=\"1\"/><circle cx=\"558\" cy=\"208\" r=\"7\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"610\" cy=\"271\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"567\" cy=\"363\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"744\" cy=\"318\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"668\" cy=\"184\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"731\" cy=\"394\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><path d=\"M500 450 L500 402 Q575 366 650 405 Q728 372 800 396 L800 450 Z\" fill=\"#252b52\"/>",
+      "moods": [
+        "night"
+      ]
+    },
+    {
+      "id": "wall_landscape",
+      "aspect": "landscape",
+      "depth": 300,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<path d=\"M-800 -900 L2720 -900 L2720 880 L-800 880 Z M500 150 h300 v300 h-300 Z\" fill=\"#f7e5c9\" fill-rule=\"evenodd\"/><rect x=\"-800\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"0\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"600\" y=\"-900\" width=\"70\" height=\"1050\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"600\" y=\"450\" width=\"70\" height=\"150\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"800\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1000\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1800\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2000\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-800\" y=\"600\" width=\"3520\" height=\"280\" rx=\"0\" fill=\"#ecc99d\"/><rect x=\"-800\" y=\"596\" width=\"3520\" height=\"14\" rx=\"0\" fill=\"#dcb07c\"/>"
+    },
+    {
+      "id": "window_landscape",
+      "aspect": "landscape",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<rect x=\"492\" y=\"142\" width=\"316\" height=\"316\" rx=\"10\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"16\"/><path d=\"M650 150 L650 450 M500 300 L800 300\" stroke=\"#ffffff\" stroke-width=\"12\"/><rect x=\"470\" y=\"462\" width=\"360\" height=\"20\" rx=\"6\" fill=\"#e8d2b4\"/><rect x=\"416\" y=\"100\" width=\"468\" height=\"14\" rx=\"7\" fill=\"#c99a6a\"/><path d=\"M430 110 L504 110 Q496 285 456 336 Q476 390 470 494 L424 494 Z\" fill=\"#f6a8a0\"/><rect x=\"422\" y=\"330\" width=\"42\" height=\"16\" rx=\"7\" fill=\"#e07f78\"/><path d=\"M870 110 L796 110 Q804 285 844 336 Q824 390 830 494 L876 494 Z\" fill=\"#f6a8a0\"/><rect x=\"836\" y=\"330\" width=\"42\" height=\"16\" rx=\"7\" fill=\"#e07f78\"/>"
+    },
+    {
+      "id": "picture_landscape",
+      "aspect": "landscape",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(1290 250)\"><rect x=\"-80\" y=\"-70\" width=\"160\" height=\"140\" rx=\"8\" fill=\"#ffffff\" stroke=\"#c99a6a\" stroke-width=\"10\"/><path d=\"M-30 -20 L30 -20 L36 40 L-36 40 Z\" fill=\"#ffc94a\"/><rect x=\"-34\" y=\"-34\" width=\"68\" height=\"16\" rx=\"5\" fill=\"#d98b3a\"/></g>"
+    },
+    {
+      "id": "shelf_landscape",
+      "aspect": "landscape",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(200 400)\"><rect x=\"-130\" y=\"0\" width=\"260\" height=\"18\" rx=\"6\" fill=\"#c58a57\"/><rect x=\"-96\" y=\"-70\" width=\"50\" height=\"70\" rx=\"12\" fill=\"#9fd0c8\"/><rect x=\"-90\" y=\"-84\" width=\"38\" height=\"16\" rx=\"5\" fill=\"#d98b3a\"/><rect x=\"-24\" y=\"-52\" width=\"56\" height=\"52\" rx=\"8\" fill=\"#f6a8a0\"/><circle cx=\"4\" cy=\"-78\" r=\"30\" fill=\"#7fbf63\"/><circle cx=\"24\" cy=\"-66\" r=\"20\" fill=\"#8fce72\"/><rect x=\"54\" y=\"-42\" width=\"58\" height=\"42\" rx=\"10\" fill=\"#ffd45e\"/></g>"
+    },
+    {
+      "id": "clock_landscape",
+      "aspect": "landscape",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(1610 200)\"><path d=\"M-78 -64 L0 -120 L78 -64 Z\" fill=\"#a8703f\"/><rect x=\"-66\" y=\"-70\" width=\"132\" height=\"300\" rx=\"22\" fill=\"#b7784a\"/><circle cx=\"0\" cy=\"0\" r=\"54\" fill=\"#fffaf0\" stroke=\"#8a5a3b\" stroke-width=\"8\"/><circle cx=\"0\" cy=\"-40\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"20\" cy=\"-35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"35\" cy=\"-20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"40\" cy=\"-0\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"35\" cy=\"20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"20\" cy=\"35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"0\" cy=\"40\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"-20\" cy=\"35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-35\" cy=\"20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-40\" cy=\"0\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"-35\" cy=\"-20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-20\" cy=\"-35\" r=\"3\" fill=\"#8a5a3b\"/><path d=\"M0 0 L-24 12 M0 0 L0 -34\" stroke=\"#4a2e1f\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle r=\"7\" fill=\"#4a2e1f\"/><rect x=\"-44\" y=\"70\" width=\"88\" height=\"142\" rx=\"20\" fill=\"#f2dcbc\"/></g>"
+    },
+    {
+      "id": "pendulum_landscape",
+      "aspect": "landscape",
+      "depth": 240,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(1610 200)\"><path d=\"M0 62 L0 162\" stroke=\"#8a5a3b\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"0\" cy=\"172\" r=\"24\" fill=\"#ffc94a\" stroke=\"#d98b3a\" stroke-width=\"6\"/></g>",
+      "sway": {
+        "x": 1610,
+        "y": 262,
+        "angle": 13,
+        "period": 2400
+      }
+    },
+    {
+      "id": "floor_landscape",
+      "aspect": "landscape",
+      "depth": 0,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<rect x=\"-800\" y=\"880\" width=\"3520\" height=\"1100\" rx=\"0\" fill=\"#d9aa7a\"/><path d=\"M-800 900 L2720 900\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 960 L2720 960\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1020 L2720 1020\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1080 L2720 1080\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1140 L2720 1140\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1200 L2720 1200\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1260 L2720 1260\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1320 L2720 1320\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1380 L2720 1380\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1440 L2720 1440\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1500 L2720 1500\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1560 L2720 1560\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1620 L2720 1620\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1680 L2720 1680\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1740 L2720 1740\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1800 L2720 1800\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1860 L2720 1860\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1920 L2720 1920\" stroke=\"#c69466\" stroke-width=\"3\"/>"
+    },
+    {
+      "id": "glow_landscape",
+      "aspect": "landscape",
+      "depth": 200,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<defs><radialGradient id=\"bobo-home-glow-landscape\"><stop offset=\"0\" stop-color=\"#ffd98a\" stop-opacity=\".75\"/><stop offset=\"1\" stop-color=\"#ffd98a\" stop-opacity=\"0\"/></radialGradient></defs><ellipse cx=\"960\" cy=\"160\" rx=\"400\" ry=\"330\" fill=\"url(#bobo-home-glow-landscape)\"/>",
+      "moods": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "lamp_landscape",
+      "aspect": "landscape",
+      "depth": 190,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<path d=\"M960 -900 L960 40\" stroke=\"#8a5a3b\" stroke-width=\"8\"/><path d=\"M916 40 L1004 40 L1052 118 L868 118 Z\" fill=\"#ff9e8a\"/><rect x=\"864\" y=\"112\" width=\"192\" height=\"16\" rx=\"8\" fill=\"#e07f78\"/><ellipse cx=\"960\" cy=\"132\" rx=\"40\" ry=\"14\" fill=\"#fff1b8\"/>"
+    },
+    {
+      "id": "view_day_portrait",
+      "aspect": "portrait",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><defs><linearGradient id=\"bobo-home-day-portrait\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#8fd3f4\"/><stop offset=\"1\" stop-color=\"#e7f7ef\"/></linearGradient></defs><rect x=\"525\" y=\"-40\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-day-portrait)\"/><circle cx=\"738\" cy=\"38\" r=\"34\" fill=\"#ffd45e\" opacity=\"1\"/><path d=\"M525 260 L525 212 Q600 176 675 215 Q753 182 825 206 L825 260 Z\" fill=\"#9bcf6c\"/></g>",
+      "moods": [
+        "day"
+      ]
+    },
+    {
+      "id": "view_dusk_portrait",
+      "aspect": "portrait",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><defs><linearGradient id=\"bobo-home-dusk-portrait\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#6d5ba6\"/><stop offset=\".55\" stop-color=\"#f08a6b\"/><stop offset=\"1\" stop-color=\"#ffc98a\"/></linearGradient></defs><rect x=\"525\" y=\"-40\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-dusk-portrait)\"/><circle cx=\"731\" cy=\"200\" r=\"40\" fill=\"#ffe3a3\" opacity=\"1\"/><path d=\"M525 260 L525 212 Q600 176 675 215 Q753 182 825 206 L825 260 Z\" fill=\"#8a5a7a\"/></g>",
+      "moods": [
+        "dusk"
+      ]
+    },
+    {
+      "id": "view_evening_portrait",
+      "aspect": "portrait",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><defs><linearGradient id=\"bobo-home-evening-portrait\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2f3770\"/><stop offset=\".6\" stop-color=\"#6d5ba6\"/><stop offset=\"1\" stop-color=\"#d98a86\"/></linearGradient></defs><rect x=\"525\" y=\"-40\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-evening-portrait)\"/><circle cx=\"731\" cy=\"253\" r=\"40\" fill=\"#ffc98a\" opacity=\"1\"/><circle cx=\"594\" cy=\"23\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"765\" cy=\"38\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><path d=\"M525 260 L525 212 Q600 176 675 215 Q753 182 825 206 L825 260 Z\" fill=\"#3f3a66\"/></g>",
+      "moods": [
+        "evening"
+      ]
+    },
+    {
+      "id": "view_night_portrait",
+      "aspect": "portrait",
+      "depth": 900,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><defs><linearGradient id=\"bobo-home-night-portrait\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1e2450\"/><stop offset=\"1\" stop-color=\"#47528a\"/></linearGradient></defs><rect x=\"525\" y=\"-40\" width=\"300\" height=\"300\" rx=\"0\" fill=\"url(#bobo-home-night-portrait)\"/><circle cx=\"738\" cy=\"34\" r=\"36\" fill=\"#fff1b8\" opacity=\"1\"/><circle cx=\"722\" cy=\"25\" r=\"32\" fill=\"#222a58\" opacity=\"1\"/><circle cx=\"583\" cy=\"18\" r=\"7\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"635\" cy=\"81\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"592\" cy=\"173\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"769\" cy=\"128\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"693\" cy=\"-6\" r=\"4\" fill=\"#fff6c9\" opacity=\"1\"/><circle cx=\"756\" cy=\"204\" r=\"6\" fill=\"#fff6c9\" opacity=\"1\"/><path d=\"M525 260 L525 212 Q600 176 675 215 Q753 182 825 206 L825 260 Z\" fill=\"#252b52\"/></g>",
+      "moods": [
+        "night"
+      ]
+    },
+    {
+      "id": "wall_portrait",
+      "aspect": "portrait",
+      "depth": 300,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><path d=\"M-800 -900 L2720 -900 L2720 880 L-800 880 Z M525 -40 h300 v300 h-300 Z\" fill=\"#f7e5c9\" fill-rule=\"evenodd\"/><rect x=\"-800\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"0\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"600\" y=\"-900\" width=\"70\" height=\"860\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"600\" y=\"260\" width=\"70\" height=\"340\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"800\" y=\"-900\" width=\"70\" height=\"860\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"800\" y=\"260\" width=\"70\" height=\"340\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1000\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"1800\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2000\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2200\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2400\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"2600\" y=\"-900\" width=\"70\" height=\"1500\" rx=\"0\" fill=\"#f2dcbc\"/><rect x=\"-800\" y=\"600\" width=\"3520\" height=\"280\" rx=\"0\" fill=\"#ecc99d\"/><rect x=\"-800\" y=\"596\" width=\"3520\" height=\"14\" rx=\"0\" fill=\"#dcb07c\"/></g>"
+    },
+    {
+      "id": "window_portrait",
+      "aspect": "portrait",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><rect x=\"517\" y=\"-48\" width=\"316\" height=\"316\" rx=\"10\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"16\"/><path d=\"M675 -40 L675 260 M525 110 L825 110\" stroke=\"#ffffff\" stroke-width=\"12\"/><rect x=\"495\" y=\"272\" width=\"360\" height=\"20\" rx=\"6\" fill=\"#e8d2b4\"/><rect x=\"441\" y=\"-90\" width=\"468\" height=\"14\" rx=\"7\" fill=\"#c99a6a\"/><path d=\"M455 -80 L529 -80 Q521 95 481 146 Q501 200 495 304 L449 304 Z\" fill=\"#f6a8a0\"/><rect x=\"447\" y=\"140\" width=\"42\" height=\"16\" rx=\"7\" fill=\"#e07f78\"/><path d=\"M895 -80 L821 -80 Q829 95 869 146 Q849 200 855 304 L901 304 Z\" fill=\"#f6a8a0\"/><rect x=\"861\" y=\"140\" width=\"42\" height=\"16\" rx=\"7\" fill=\"#e07f78\"/></g>"
+    },
+    {
+      "id": "picture_portrait",
+      "aspect": "portrait",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><g transform=\"translate(1300 540)\"><rect x=\"-80\" y=\"-70\" width=\"160\" height=\"140\" rx=\"8\" fill=\"#ffffff\" stroke=\"#c99a6a\" stroke-width=\"10\"/><path d=\"M-30 -20 L30 -20 L36 40 L-36 40 Z\" fill=\"#ffc94a\"/><rect x=\"-34\" y=\"-34\" width=\"68\" height=\"16\" rx=\"5\" fill=\"#d98b3a\"/></g></g>"
+    },
+    {
+      "id": "clock_portrait",
+      "aspect": "portrait",
+      "depth": 250,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><g transform=\"translate(1270 90)\"><path d=\"M-78 -64 L0 -120 L78 -64 Z\" fill=\"#a8703f\"/><rect x=\"-66\" y=\"-70\" width=\"132\" height=\"300\" rx=\"22\" fill=\"#b7784a\"/><circle cx=\"0\" cy=\"0\" r=\"54\" fill=\"#fffaf0\" stroke=\"#8a5a3b\" stroke-width=\"8\"/><circle cx=\"0\" cy=\"-40\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"20\" cy=\"-35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"35\" cy=\"-20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"40\" cy=\"-0\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"35\" cy=\"20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"20\" cy=\"35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"0\" cy=\"40\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"-20\" cy=\"35\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-35\" cy=\"20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-40\" cy=\"0\" r=\"5\" fill=\"#8a5a3b\"/><circle cx=\"-35\" cy=\"-20\" r=\"3\" fill=\"#8a5a3b\"/><circle cx=\"-20\" cy=\"-35\" r=\"3\" fill=\"#8a5a3b\"/><path d=\"M0 0 L-24 12 M0 0 L0 -34\" stroke=\"#4a2e1f\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle r=\"7\" fill=\"#4a2e1f\"/><rect x=\"-44\" y=\"70\" width=\"88\" height=\"142\" rx=\"20\" fill=\"#f2dcbc\"/></g></g>"
+    },
+    {
+      "id": "pendulum_portrait",
+      "aspect": "portrait",
+      "depth": 240,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><g transform=\"translate(1270 90)\"><path d=\"M0 62 L0 162\" stroke=\"#8a5a3b\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"0\" cy=\"172\" r=\"24\" fill=\"#ffc94a\" stroke=\"#d98b3a\" stroke-width=\"6\"/></g></g>",
+      "sway": {
+        "x": 1308.75,
+        "y": -376.5,
+        "angle": 13,
+        "period": 2400
+      }
+    },
+    {
+      "id": "floor_portrait",
+      "aspect": "portrait",
+      "depth": 0,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><rect x=\"-800\" y=\"880\" width=\"3520\" height=\"1100\" rx=\"0\" fill=\"#d9aa7a\"/><path d=\"M-800 900 L2720 900\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 960 L2720 960\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1020 L2720 1020\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1080 L2720 1080\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1140 L2720 1140\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1200 L2720 1200\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1260 L2720 1260\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1320 L2720 1320\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1380 L2720 1380\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1440 L2720 1440\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1500 L2720 1500\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1560 L2720 1560\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1620 L2720 1620\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1680 L2720 1680\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1740 L2720 1740\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1800 L2720 1800\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1860 L2720 1860\" stroke=\"#c69466\" stroke-width=\"3\"/><path d=\"M-800 1920 L2720 1920\" stroke=\"#c69466\" stroke-width=\"3\"/></g>"
+    },
+    {
+      "id": "glow_portrait",
+      "aspect": "portrait",
+      "depth": 200,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><defs><radialGradient id=\"bobo-home-glow-portrait\"><stop offset=\"0\" stop-color=\"#ffd98a\" stop-opacity=\".75\"/><stop offset=\"1\" stop-color=\"#ffd98a\" stop-opacity=\"0\"/></radialGradient></defs><ellipse cx=\"990\" cy=\"-30\" rx=\"400\" ry=\"330\" fill=\"url(#bobo-home-glow-portrait)\"/></g>",
+      "moods": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "lamp_portrait",
+      "aspect": "portrait",
+      "depth": 190,
+      "span": [
+        -800,
+        2720
+      ],
+      "svg": "<g transform=\"translate(-120 -547.5) scale(1.125)\"><path d=\"M990 -900 L990 -150\" stroke=\"#8a5a3b\" stroke-width=\"8\"/><path d=\"M946 -150 L1034 -150 L1082 -72 L898 -72 Z\" fill=\"#ff9e8a\"/><rect x=\"894\" y=\"-78\" width=\"192\" height=\"16\" rx=\"8\" fill=\"#e07f78\"/><ellipse cx=\"990\" cy=\"-58\" rx=\"40\" ry=\"14\" fill=\"#fff1b8\"/></g>"
+    }
+  ],
+  "props": [],
+  "moods": {
+    "dusk": {
+      "tint": [
+        1,
+        0.95,
+        0.9
+      ]
+    },
+    "evening": {
+      "tint": [
+        0.94,
+        0.88,
+        0.9
+      ]
+    },
+    "night": {
+      "tint": [
+        0.85,
+        0.8,
+        0.86
+      ]
+    }
+  },
+  "anchors": {
+    "center": {
+      "x": 960,
+      "depth": 0
+    }
+  }
+}

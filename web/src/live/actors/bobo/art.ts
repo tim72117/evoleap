@@ -14,6 +14,8 @@ export const SAND = '#e6c47c'
 export const VIEW = {
   landscape: [0, 0, 1920, 1080] as const,
   portrait: [480, -260, 960, 1707] as const,
+  /** 直式露出舞台佈景時:小熊往下站,腳踩在佈景的地平線下方 */
+  portraitOpen: [480, -483, 960, 1707] as const,
 }
 
 // ---------- 場景 ----------
@@ -31,8 +33,9 @@ const flower = (x: number, y: number, c: string) =>
 const cloud = (cls: string, k: number) =>
   `<g class="${cls}"><g transform="scale(${k})"><ellipse cx="0" cy="0" rx="90" ry="38" fill="#fff"/><circle cx="-40" cy="-22" r="40" fill="#fff"/><circle cx="26" cy="-34" r="50" fill="#fff"/></g></g>`
 
-export function parkSvg(id: string): string {
-  return (
+/** backdrop = false 不畫天空、太陽、雲、山丘、草地、蘋果樹(由舞台佈景 bobo-park 畫),只留花、水坑、沙坑 */
+export function parkSvg(id: string, backdrop = true): string {
+  const back =
     `<defs><linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f4"/><stop offset="1" stop-color="#e7f7ef"/></linearGradient></defs>` +
     `<rect x="-600" y="-900" width="3120" height="1700" fill="url(#${id}-sky)"/>` +
     `<g class="bb-sun" transform="translate(620 120)"><circle r="96" fill="#ffe79a" opacity=".55"/><circle r="66" fill="#ffd45e"/></g>` +
@@ -40,7 +43,9 @@ export function parkSvg(id: string): string {
     `<ellipse cx="300" cy="820" rx="760" ry="230" fill="#b6df8c"/><ellipse cx="1650" cy="830" rx="820" ry="250" fill="#a5d67c"/>` +
     `<rect x="-600" y="770" width="3120" height="1200" fill="#9bcf6c"/>` +
     `<path d="M-600 1060 C 400 990 1500 1130 2520 1040 L2520 1980 L-600 1980 Z" fill="#8fc562"/>` +
-    tree(250, 800, 1.1) + tree(1690, 790, 1.2) + tree(1420, 780, 0.55) +
+    tree(250, 800, 1.1) + tree(1690, 790, 1.2) + tree(1420, 780, 0.55)
+  return (
+    (backdrop ? back : '') +
     flower(560, 1010, '#ff9ab3') + flower(620, 1040, '#ffffff') + flower(1340, 1020, '#b49cff') + flower(1390, 1050, '#ff9ab3') + flower(520, 880, '#ffffff') +
     // 水坑
     `<g class="bb-puddle"><ellipse cx="800" cy="948" rx="170" ry="36" fill="${MUD}"/><ellipse cx="800" cy="944" rx="150" ry="28" fill="#8e6a48"/>` +
@@ -52,7 +57,10 @@ export function parkSvg(id: string): string {
   )
 }
 
-export function homeSvg(id: string): string {
+/** backdrop = false 只留椅背(牆、窗、畫、地板由舞台佈景 bobo-home 畫) */
+export function homeSvg(id: string, backdrop = true): string {
+  const chair = `<rect x="860" y="530" width="200" height="250" rx="40" fill="#b7784a"/><rect x="884" y="556" width="152" height="200" rx="30" fill="#c98d5c"/>`
+  if (!backdrop) return chair
   const planks = [0, 1, 2, 3, 4, 5].map((i) => `<path d="M-600 ${900 + i * 60} L2520 ${900 + i * 60}" stroke="#c69466" stroke-width="3"/>`).join('')
   return (
     `<defs><linearGradient id="${id}-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d5ba6"/><stop offset=".55" stop-color="#f08a6b"/><stop offset="1" stop-color="#ffc98a"/></linearGradient></defs>` +
@@ -68,9 +76,16 @@ export function homeSvg(id: string): string {
     `<path d="M-30 -20 L30 -20 L36 40 L-36 40 Z" fill="#ffc94a"/><rect x="-34" y="-34" width="68" height="16" rx="5" fill="#d98b3a"/></g>` +
     `<rect x="-600" y="880" width="3120" height="1100" fill="#d9aa7a"/>` + planks +
     // 椅背(在小熊後面)
-    `<rect x="860" y="530" width="200" height="250" rx="40" fill="#b7784a"/><rect x="884" y="556" width="152" height="200" rx="30" fill="#c98d5c"/>`
+    chair
   )
 }
+
+/** 鬆餅上的熱氣(只在露出舞台佈景時畫):三縷,由演員依時間飄 */
+export const STEAM_X = [1016, 1042, 1066]
+export const steamSvg = (): string =>
+  `<g class="bb-steam" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round">` +
+  STEAM_X.map(() => `<path d="M0 0 C-14 -16 14 -30 0 -46 C-12 -60 10 -72 2 -86"/>`).join('') +
+  `</g>`
 
 /** 餐桌與食物(在小熊前面) */
 export function homeFrontSvg(): string {

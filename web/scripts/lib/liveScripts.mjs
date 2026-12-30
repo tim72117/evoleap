@@ -158,6 +158,11 @@ export function openSource({ api, dir, draft: useDraft } = {}) {
     }
   }
 
+  /** 一版場景組(GET /api/scenery-sets/{id@版本} 的回應原文),和腳本同一台伺服器;找不到時丟錯(exitCode 4)。dir 模式沒給 --api 回 null */
+  async function scenerySet(ref) {
+    return root && !api ? null : cli(server, ['scenery', 'get', '-ref', ref])
+  }
+
   /** 所有腳本檔的路徑(含清單檔、這次寫出的與還沒上傳的暫存清單)。API 模式只有管理員拿得到,沒登入會報錯 */
   async function paths() {
     const list = (dir) =>
@@ -272,5 +277,5 @@ export function openSource({ api, dir, draft: useDraft } = {}) {
     console.log(`  已上傳 ${rel} → ${server}`)
   }
 
-  return { server, root, label, outDir, outPath, readDraft, sources, get, json, paths, pending, pendingNote, write, publish }
+  return { server, root, label, outDir, outPath, readDraft, sources, get, scenerySet, json, paths, pending, pendingNote, write, publish }
 }

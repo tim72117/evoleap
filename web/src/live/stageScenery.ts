@@ -2,6 +2,7 @@
 // 畫面只由 (鏡頭, ms, 換景進度) 決定。圖層與景物的 DOM 只建一次,之後每格只改有變的 transform / opacity;飄落等散佈物件沿用同一個節點。
 import { hazeOf, layerMat, project, type Camera } from '../anim/depth.ts'
 import { placeScenery, type Placed } from '../anim/scenery.ts'
+import { forAspect, forMood, swayOf } from '../anim/setHelpers.ts'
 import { HORIZON, repeatOffsets, type Matrix, type View } from '../parallax/parallax.ts'
 import type { CameraPose } from './kit'
 import { resolveScenery, type SceneryFrame, type StageScenery } from './sceneryModel.ts'
@@ -20,6 +21,23 @@ export interface SceneryPane {
 }
 
 export { checkSceneryChange, resolveScenery, sceneryFrame } from './sceneryModel.ts'
+export { collectSetRefs, ensureSets } from './sceneryRegistry.ts'
+
+const tints = new WeakMap<StageScenery, readonly number[]>()
+const tintOfSpec = (spec: StageScenery | null): readonly number[] => {
+  if (!spec) return [1, 1, 1]
+  let t = tints.get(spec)
+  if (!t) tints.set(spec, (t = resolveScenery(spec).mood.tint ?? [1, 1, 1]))
+  return t
+}
+
+/** 這一刻佈景色調的各色版倍率(換景中是兩景之間),給前景的演員跟著染色;沒有色調回 null */
+export function tintOf({ from, to, p }: SceneryFrame): [number, number, number] | null {
+  const a = tintOfSpec(from)
+  const b = tintOfSpec(to)
+  const mixed = [0, 1, 2].map((i) => Math.round((a[i]! + (b[i]! - a[i]!) * p) * 1000) / 1000) as [number, number, number]
+  return mixed.every((v) => v === 1) ? null : mixed
+}
 
 /** 地面線(和 anim 場景組一致) */
 const GROUND = 900
@@ -27,7 +45,7 @@ const NS = 'http://www.w3.org/2000/svg'
 
 /** svg 字串裡的 #rgb / #rrggbb 換色(url(#id) 不動) */
 function recolor(svg: string, fn: (v: number, channel: number) => number): string {
-  return svg.replace(/(?<!url\(\s*["']?)#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (_, hex: string) => {
+  return svg.replace(/(?<!url\(\s*["']?)#([0-9a-f]{6}|[0-9a-f]{3})\b/gi, (_, hex: string) => {
     const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex
     return `#${[0, 1, 2].map((i) => Math.round(Math.min(255, fn(parseInt(full.slice(i * 2, i * 2 + 2), 16), i))).toString(16).padStart(2, '0')).join('')}`
   })
@@ -68,8 +86,8 @@ function arrange(parent: Element, nodes: Element[]): void {
 
 let paneSeq = 0
 /** 淡化中同時有兩張 svg:各自的 id 加上前綴,url(#…) 才不會指到另一景的漸層 */
-const scoped = (markup: string, prefix: string): string =>
-  markup.replace(/(\bid\s*=\s*["']?|url\(\s*["']?#)/g, (m) => m + prefix)
+export const scoped = (markup: string, prefix: string): string =>
+  markup.replace(/(\bid\s*=\s*["']?|url\(\s*["']?#)/gi, (m) => m + prefix)
 
 export function prepareScenery(spec: StageScenery): (box: HTMLElement) => SceneryPane {
   const { set, mood, merged, fade, blur } = resolveScenery(spec)
@@ -109,8 +127,10 @@ export function prepareScenery(spec: StageScenery): (box: HTMLElement) => Scener
       g.innerHTML = scoped(markup, prefix)
       return g
     }
-    const layers = (set?.layers ?? []).map((l) => ({ ...l, body: tinted(l.svg), node: el('g'), tiles: '' }))
-    const props = (set?.props ?? []).map((p) => ({ ...p, body: hazed(p.svg, p.depth), node: el('g'), tiles: '' }))
+    /** 預覽(member/editor/sceneryPreview.ts)靠 data-id 標名字 */
+    const tag = (node: SVGGElement, id: string): SVGGElement => (node.setAttribute('data-id', id), node)
+    const layers = forMood(set?.layers ?? [], spec.mood ?? 'day').map((l) => ({ ...l, body: tinted(l.svg), node: tag(el('g'), l.id), tiles: '' }))
+    const props = (set?.props ?? []).map((p) => ({ ...p, body: hazed(p.svg, p.depth), node: tag(el('g'), p.id), tiles: '' }))
     const nearest = Math.min(...layers.map((l) => l.depth))
     let scattered = new Map<string, SVGGElement>()
     /** 有 repeat 的圖鋪滿看得到的範圍;要鋪的格子有變才重建 */
@@ -145,6 +165,7 @@ export function prepareScenery(spec: StageScenery): (box: HTMLElement) => Scener
           attr(skyRect, 'width', String(fx(frame.w)))
           attr(skyRect, 'height', String(fx(frame.h)))
         }
+        const aspect = view.h > view.w ? 'portrait' : 'landscape'
         const placed = placeScenery(merged, cam, ms, GROUND, screen)
         const next = new Map<string, SVGGElement>()
         const nodeOf = (p: Placed): { depth: number; node: SVGGElement } => {
@@ -158,16 +179,16 @@ export function prepareScenery(spec: StageScenery): (box: HTMLElement) => Scener
         const behind = (p: Placed): boolean => p.air && p.depth > nearest
         const order = (list: { depth: number; node: SVGGElement }[]): SVGGElement[] => list.sort((a, b) => b.depth - a.depth).map((i) => i.node)
         arrange(back, order([
-          ...layers.map((l) => {
+          ...forAspect(layers, aspect).map((l) => {
             const m = layerMat(cam, l.depth, screen)
             fill(l, m, screen)
-            attr(l.node, 'transform', matrix(m))
+            attr(l.node, 'transform', matrix(m) + swayOf(l.sway, ms))
             return l
           }),
           ...placed.filter(behind).map(nodeOf),
         ]))
         arrange(world, order([
-          ...props.map((p) => {
+          ...forAspect(props, aspect).map((p) => {
             const m = project(cam, p.depth, screen)
             const at: Matrix = [m[0], 0, 0, m[3], m[0] * p.x + m[4], m[3] * GROUND + m[5]]
             fill(p, at, screen)

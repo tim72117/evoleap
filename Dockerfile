@@ -20,6 +20,8 @@ WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# 佈景的白名單與上限,前端和後端讀同一份
+COPY server/internal/scriptcheck/scenespec/spec.json /repo/server/internal/scriptcheck/scenespec/spec.json
 # tsc -b 型別檢查讀測試用的固定資料(含範例腳本 storetest/fixture/live)
 COPY server/internal/store/storetest/fixture/ /repo/server/internal/store/storetest/fixture/
 # GA4 評估 ID(Vite 於 build 時內嵌):docker build --build-arg VITE_GA_MEASUREMENT_ID=G-XXXX。

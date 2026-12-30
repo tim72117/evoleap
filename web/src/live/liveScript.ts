@@ -7,7 +7,7 @@ export type LiveSnapshot = {
   version: number
   script: StageScript
   /** MCP 要頁面截一張圖(不是腳本內容,不改版本、不重新載入):at 是影片時間(毫秒),沒有就是目前位置;scope 見 member/editor/contract.ts(沒有就是 svg) */
-  capture?: { id: string; at?: number; scope?: string }
+  capture?: { id: string; at?: number; scope?: string; scenery?: { ref: string; moods?: string[]; aspects?: ('landscape' | 'portrait')[] } }
   /** MCP 要頁面操控播放(seek、play、pause、select):不改版本、不重新載入 */
   control?: { id: string; op: 'seek' | 'play' | 'pause' | 'select' | 'styles'; at?: number; step?: number; ids?: string[] }
   /** AI 新增的網頁素材(名稱 → 內容),載入腳本前註冊成 browser 演員的網頁版本 */

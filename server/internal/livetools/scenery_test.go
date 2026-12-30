@@ -7,13 +7,16 @@ import (
 
 func TestSceneryTools(t *testing.T) {
 	set := findTool(t, "live_set_scenery")
-	for _, want := range []string{"park、classroom", "scriptcheck"} {
+	for _, want := range []string{"scenery_list", "scriptcheck"} {
 		if !strings.Contains(set.Description, want) {
 			t.Errorf("說明缺 %q", want)
 		}
 	}
-	if !strings.Contains(findTool(t, "live_set_script").Description, "scenery") || !strings.Contains(Instructions, "park、classroom") {
+	if !strings.Contains(findTool(t, "live_set_script").Description, "scenery") || !strings.Contains(Instructions, "scenery_list") {
 		t.Error("腳本格式說明要提到 scenery 與場景組")
+	}
+	if !strings.Contains(Instructions, `"mid": true`) {
+		t.Error("腳本格式說明要提到換景的 mid")
 	}
 	if IsEntry("live_set_scenery") || IsEntry("live_get_scenery") {
 		t.Error("佈景工具屬於展開組")

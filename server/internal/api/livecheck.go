@@ -40,12 +40,12 @@ func skipCheckQuery(r *http.Request) bool {
 	return b
 }
 
-func runScriptCheck(script map[string]any) []scriptcheck.Issue {
+func runScriptCheck(script map[string]any, sets scriptcheck.SetResolver) []scriptcheck.Issue {
 	data, err := json.Marshal(script)
 	if err != nil {
 		return nil
 	}
-	issues, err := scriptcheck.Run(data, scriptcheck.Options{})
+	issues, err := scriptcheck.Run(data, scriptcheck.Options{Sets: sets})
 	if err != nil {
 		return nil
 	}
@@ -55,9 +55,9 @@ func runScriptCheck(script map[string]any) []scriptcheck.Issue {
 func issueKey(i scriptcheck.Issue) string { return i.Rule + "|" + i.Message }
 
 // evalCheck 比對寫入前後:回傳報告(新增的 error 在 Errors,其餘在 Warnings)。
-func evalCheck(before, after map[string]any) *liveCheck {
+func evalCheck(before, after map[string]any, sets scriptcheck.SetResolver) *liveCheck {
 	rep := &liveCheck{Errors: []checkIssue{}, Warnings: []checkIssue{}}
-	issues := runScriptCheck(after)
+	issues := runScriptCheck(after, sets)
 	var beforeCount map[string]int
 	for _, is := range issues {
 		if is.Severity != scriptcheck.SeverityError {
@@ -66,7 +66,7 @@ func evalCheck(before, after map[string]any) *liveCheck {
 		}
 		if beforeCount == nil {
 			beforeCount = map[string]int{}
-			for _, b := range runScriptCheck(before) {
+			for _, b := range runScriptCheck(before, sets) {
 				if b.Severity == scriptcheck.SeverityError {
 					beforeCount[issueKey(b)]++
 				}

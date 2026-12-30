@@ -62,7 +62,7 @@ import { castActorNames, ensureActors } from './actors/lazy'
 import { movesOf, placeOf, stageSize } from './place'
 import { checkLayout, checkSpotlight, DEFAULT_LAYOUT, effectivePlace, INSET_SIDES, layoutAt, mergeLayout, mergeSpec, resolvePlacement, spotlightAt, stackFloats, type LayoutEvent, type LayoutSpec, type LayoutState, type SpotlightEvent } from './stageLayout'
 import type { SceneryLayer } from './stageScenery'
-import type { SceneryChange, SceneryCue, SceneryFrame } from './sceneryModel'
+import type { SceneryChange, SceneryCue, SceneryFrame, StageScenery } from './sceneryModel'
 import { isAiActor } from './aiActors'
 import { duetGroups, duetLayout, fitBase, fitPanel, holdSlide, mapInto, onBase, onRight, slideDx, type DuetActor, type SlideHold } from './duet'
 import { FADE_MS, fadesAt, type LayoutChange } from './fade'
@@ -103,13 +103,18 @@ export type { StageCaption, StageChapter, StageNarration, StageScript, StageStop
 /** 舞台對外的介面 */
 export interface Stage {
   /** 載入腳本與演員,回傳總長度(毫秒);腳本有錯會丟出含「第幾步」的錯誤。opts.voice:{ 旁白文字: 語音長度(毫秒) },有語音時用實際長度排時間;opts.aspect 指定舞台方向(沒給就沿用 createStage 的) */
-  load(script: StageScript, opts?: { voice?: Record<string, number>; /** 旁白文字 → 每 50ms 的音量(.voice.json 的 levels),演員的 frame.voiceLevel 用 */ levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean }): Promise<number>
+  load(script: StageScript, opts?: { voice?: Record<string, number>; /** 旁白文字 → 每 50ms 的音量(.voice.json 的 levels),演員的 frame.voiceLevel 用 */ levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean; /** 場景組要不到就丟錯(錄影、寫腳本);沒給就不畫佈景照演 */ strictScenery?: boolean }): Promise<number>
   /** 舞台目前的方向 */
   readonly aspect: Aspect
   /** 銷毀舞台:取消未完成的載入、拆掉轉發與觀察、通知每位演員清計時器;之後不要再用這個舞台 */
   destroy(): void
   /** 畫出 ms 時的畫面(同一個時間點一定畫出同一個畫面) */
   renderAt(ms: number): void
+  /**
+   * 暫時用指定的佈景畫(影片編輯器拖滑桿用,不改腳本也不重新載入);null = 暫時不畫佈景,undefined = 取消。
+   * 只有載入的腳本本來就用到佈景時有效;下一次 load 自動取消。佈景要先通過 resolveScenery。
+   */
+  previewScenery(spec: StageScenery | null | undefined): void
   /** 換掉演員登場時的區塊設定(演員展示頁用),下一次 renderAt 生效 */
   setParts(id: string, parts: Record<string, boolean>): void
   /** 「演員代號:目標」目前對應的元素(畫面上疊加互動控制項時用);找不到回傳 null */
@@ -221,6 +226,8 @@ interface PlannedStep {
 type StepRef = { kind: string; s: Step; actor: string | null }
 /** 時間表上的一步 */
 interface TimelineEvent {
+  /** scenery 寫了 mid:實際換景的時間(下一步的中點) */
+  cutAt?: number
   kind: string
   s: Step
   actor: string | null
@@ -298,6 +305,8 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
   let sceneryBase: StageScript['scenery'] | null = null
   /** renderAt 算好的這一刻佈景,renderCamera 畫 */
   let sceneryNow: SceneryFrame = { from: null, to: null, p: 1 }
+  /** previewScenery 給的暫時佈景;undefined = 沒在預覽 */
+  let sceneryPreview: StageScenery | null | undefined
   let slotXform: Record<string, { tx: number; ty: number; s: number }> = {} // 調度:代號 → 外框目前的位移(px)與縮放,量位置時換算
   // 觸發式回應(react):依觸發順序記下每個動作,各段回應有自己的時鐘;load 時清空
   let reactLog: ReactEvent[] = []
@@ -638,7 +647,11 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     parts: (s, actor) => void checkParts(actor as string, (s as StageStepOf<'parts'>).set),
     spotlight: (s) => void checkSpotlight((s as StageStepOf<'spotlight'>).spotlight),
     layout: (s) => void checkPlaceRefs(checkLayout((s as StageStepOf<'layout'>).layout)),
-    scenery: (s) => void sceneryMod!.checkSceneryChange((s as StageStepOf<'scenery'>).scenery),
+    scenery: (s) => {
+      const step = s as StageStepOf<'scenery'>
+      sceneryMod!.checkSceneryChange(step.scenery)
+      if (step.mid !== undefined && typeof step.mid !== 'boolean') throw new Error('scenery 的 mid 只能是 true 或 false')
+    },
   }
   function checkStageStep(kind: StageKind, s: Step, actor: string | null, at: string): void {
     try {
@@ -673,7 +686,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     })
     return back
   }
-  async function load(script: StageScript, opts: { voice?: Record<string, number>; levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean } = {}): Promise<number> {
+  /** 場景組要不到時頂替佈景模組:換景步驟照排時間,只是什麼都不畫 */
+  const NO_SCENERY = {
+    checkSceneryChange: () => {},
+    resolveScenery: () => undefined,
+    sceneryFrame: (): SceneryFrame => ({ from: null, to: null, p: 1 }),
+    tintOf: () => null,
+    mountScenery: () => null,
+  } as unknown as typeof import('./stageScenery')
+
+  async function load(script: StageScript, opts: { voice?: Record<string, number>; levels?: Record<string, string>; aspect?: Aspect; cursor?: boolean; strictScenery?: boolean } = {}): Promise<number> {
     // 腳本用到的演員都是用到時才下載(actors/lazy.ts),先載好再排時間。
     // 等下載的時候可能又有新的 load(換腳本、改答案):只有最後一次 load 會繼續,舊的直接回傳,不蓋掉新的
     const gen = ++loadGen
@@ -683,10 +705,21 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     if (script.scenery !== undefined || script.usesScenery || JSON.stringify(script).includes('"scenery"')) {
       sceneryMod = await import('./stageScenery')
       if (gen !== loadGen) return total
+      // 場景組向後端要:載好才往下,之後解析、演出、錄影都是同步的。
+      // 要不到:錄影與寫腳本的地方(strictScenery)丟錯;其他照演,只是不畫佈景,整課不能因此載不出來
+      try {
+        await sceneryMod.ensureSets(sceneryMod.collectSetRefs(script))
+      } catch (e) {
+        if (opts.strictScenery) throw e
+        console.warn(`佈景載不到,這次不畫佈景:${e instanceof Error ? e.message : e}`)
+        sceneryMod = NO_SCENERY
+      }
+      if (gen !== loadGen) return total
       if (script.scenery !== undefined) sceneryMod.resolveScenery(script.scenery) // 寫錯在這裡丟錯
     } else sceneryMod = null
     sceneryBase = script.scenery ?? null
     sceneryNow = { from: sceneryBase, to: sceneryBase, p: 1 }
+    sceneryPreview = undefined
     scenery?.remove()
     scenery = sceneryMod?.mountScenery(root) ?? null
     const voice = opts.voice || {}
@@ -819,7 +852,16 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     for (const x of steps) {
       x.dur = x.s.ms ?? stageDuration(x)
       x.pause = x.s.pause ?? stageVerb(x.kind)?.pause ?? 250
+      // mid:換景時間跟著下一步走,自己不佔時間
+      if (x.kind === 'scenery' && (x.s as StageStepOf<'scenery'>).mid) {
+        x.dur = 1
+        x.pause = x.s.pause ?? 0
+      }
     }
+    const isMid = (x: { kind: string; s: unknown }): boolean => x.kind === 'scenery' && (x.s as StageStepOf<'scenery'>).mid === true
+    steps.forEach((x, i) => {
+      if (isMid(x) && !steps.slice(i + 1).some((y) => !isMid(y))) throw new Error(`${where(x.n, x.s)}:scenery 的 mid 要接著下一步,不能是最後一步`)
+    })
     // 角色的台詞(演員的 say)有自己的配音時(.voice.json 裡有這句,由 voice.mjs 依腳本的 voice.speakers 產生):
     // 台詞從這一步開始後 LINE_DELAY 毫秒念,這一步至少要念得完;它也算一段旁白的邊界,旁白和台詞不會疊在一起
     // 只有腳本 voice.speakers 列出的演員的台詞才算(和旁白同一句話時,不會把旁白的音檔當成台詞再播一次)
@@ -894,6 +936,12 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
       const start = t + (preroll.get(i) ?? 0)
       timeline.push({ kind: x.kind, s: x.s, actor: x.actor, start, dur: x.dur, prev: x.prev, state: x.state })
       t = start + x.dur + x.pause
+    })
+    timeline.forEach((x, i) => {
+      if (!isMid(x)) return
+      // 下一步的中點(接連幾個 mid 都算到同一步);翻頁的演員(bobo 的 go)照步驟長度等比例演,換頁正好在中點
+      const next = timeline.slice(i + 1).find((y) => !isMid(y))!
+      x.cutAt = next.start + next.dur / 2
     })
     total = t + 600
 
@@ -1203,7 +1251,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
         spotEvents.push({ start: ev.start, target: (ev.s as StageStepOf<'spotlight'>).spotlight })
       } else if (ev.kind === 'scenery') {
         // fadeMs:錄影展開(flattenDemos)把步驟長度改成到下一個動作,淡化長度另外帶
-        sceneryCues.push({ value: (ev.s as StageStepOf<'scenery'>).scenery, age: local, dur: (ev.s as { fadeMs?: number }).fadeMs ?? ev.dur })
+        // mid:到下一步的中點才直接換
+        if (ev.cutAt === undefined) sceneryCues.push({ value: (ev.s as StageStepOf<'scenery'>).scenery, age: local, dur: (ev.s as { fadeMs?: number }).fadeMs ?? ev.dur })
+        else if (ms >= ev.cutAt) sceneryCues.push({ value: (ev.s as StageStepOf<'scenery'>).scenery, age: ms - ev.cutAt, dur: 1 })
       } else if (ev.kind === 'parts') {
         const id = ev.actor as string
         partsNow[id] = { ...partsNow[id], ...(ev.s as StageStepOf<'parts'>).set }
@@ -1383,7 +1433,9 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const duetBefore = duetIds
     applyDuet(drawn, duetBefore)
     const voiceLevel = voiceFn ? voiceFn() : voiceLevelAt(voiceLines, voiceDur, voiceLevels, ms)
-    const draw = (id: string): void => cast[id].inst.render({ events: byActor[id], view: views[id] ?? null, voiceLevel }, ms)
+    if (sceneryMod) sceneryNow = sceneryMod.sceneryFrame(sceneryBase ?? null, sceneryCues)
+    const tint = sceneryMod?.tintOf(sceneryNow) ?? null
+    const draw = (id: string): void => cast[id].inst.render({ events: byActor[id], view: views[id] ?? null, voiceLevel, tint }, ms)
     for (const id of drawn) draw(id)
     // 演員之間的訊息:演員都畫完了,問來源演員現在的訊號,有變就轉給聽的演員(下一格的 render 才畫到)
     forward()
@@ -1406,7 +1458,6 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     applyYield(drawn)
 
     applyParts(partsNow)
-    if (sceneryMod) sceneryNow = sceneryMod.sceneryFrame(sceneryBase ?? null, sceneryCues)
 
     // 2. 鏡頭(要在演員排版完成後才能量位置)
     renderCamera(ms)
@@ -1702,7 +1753,7 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     const view = { w: cam.clientWidth, h: cam.clientHeight }
     const pose = cameraPoseAt(camKeys, ms, view, measure)
     kit.css(cam, kit.cameraStyle(pose))
-    scenery?.draw(pose, view, ms, sceneryNow)
+    scenery?.draw(pose, view, ms, sceneryPreview === undefined ? sceneryNow : { from: sceneryPreview, to: sceneryPreview, p: 1 })
   }
 
   function renderCard(e: ActorEvent | null): void {
@@ -1948,6 +1999,10 @@ export function createStage(root: HTMLElement, opts: { aspect?: Aspect } = {}): 
     load,
     destroy,
     renderAt,
+    previewScenery(spec) {
+      sceneryPreview = spec
+      if (scenery) renderCamera(lastMs)
+    },
     react,
     peek(id) {
       peeked = id && tabIds.includes(id) ? id : null

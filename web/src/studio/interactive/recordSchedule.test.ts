@@ -38,3 +38,13 @@ describe('錄影時間軸與播放排程一致', () => {
     expect(order).toEqual(['台詞甲', '台詞乙', 'x'])
   })
 })
+
+describe('示範裡的換景寫了 mid', () => {
+  it('錄影展開時拿掉:和即時播放一樣照一般換景淡化', () => {
+    const its = [{ id: 'a', do: [{ scenery: { mood: 'night' }, mid: true, at: 0 }] }] as unknown as DemoItem[]
+    const flat = flattenDemos(raw, [{ id: 'fix', demo: its, stage: { focus: 'man' } }], dur).steps as unknown as Record<string, unknown>[]
+    const change = flat.find((s) => 'scenery' in s)!
+    expect(change).not.toHaveProperty('mid')
+    expect(change.fadeMs).toBe(800)
+  })
+})

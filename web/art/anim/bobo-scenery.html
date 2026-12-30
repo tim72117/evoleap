@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波波 × 舞台佈景（試做）</title>
+<style>
+  body { margin: 0; background: #e9e5dc; font: 14px system-ui, sans-serif; }
+  nav { position: fixed; z-index: 100; left: 8px; top: 8px; display: flex; gap: 8px; }
+  nav a { background: #fff; color: #222; padding: 4px 10px; border-radius: 999px; text-decoration: none; }
+  nav a[aria-current] { background: #222; color: #fff; }
+  #host { position: fixed; inset: 40px 0 0; }
+  /* 直式:外框要是 9:16,播放器才不會只顯示上面一截 */
+  #host.portrait { left: 50%; right: auto; transform: translateX(-50%); width: min(100vw, (100vh - 40px) * 9 / 16); }
+</style>
+<nav></nav>
+<div id="host"></div>
+<script type="module">
+// 要用 Vite dev server 開。參數:v=original(原版)、aspect=portrait、ms=停在某一刻(不自動播)
+import { createStage } from '/src/live/stage.ts'
+// 示範頁不接後端:場景組直接用 repo 裡的 JSON
+import { SETS } from '/src/anim/sets.ts'
+import { defineSets } from '/src/live/sceneryRegistry.ts'
+import { mountShell } from '/src/live/shell.ts'
+import { narrationClips } from '/src/live/mixPlan.ts'
+import '/src/live/shell.css'
+import variant from './bobo-scenery.json'
+import original from './bobo-original.json'
+import manifest from './bobo-voice.json'
+defineSets(SETS)
+const q = new URLSearchParams(location.search)
+const isOriginal = q.get('v') === 'original'
+const aspect = q.get('aspect') === 'portrait' ? 'portrait' : 'landscape'
+const data = isOriginal ? original : variant
+document.getElementById('host').classList.toggle('portrait', aspect === 'portrait')
+const voice = { durations: {}, urls: {}, files: {}, levels: {} }
+for (const [text, clip] of Object.entries(manifest.clips)) {
+  voice.durations[text] = clip.ms
+  voice.files[text] = clip.file
+  voice.urls[text] = 'https://storage.googleapis.com/shuttle-voice/' + clip.file
+  if (clip.levels) voice.levels[text] = clip.levels
+}
+const el = document.createElement('div')
+const stage = createStage(el, { aspect })
+await stage.load(data, { voice: voice.durations, levels: voice.levels, aspect })
+const caps = stage.captions
+const shell = mountShell(document.getElementById('host'), {
+  stage: el, title: data.title, aspect, autoLandscape: false, duration: stage.duration,
+  renderAt: (ms) => stage.renderAt(ms), chapters: stage.chapters,
+  captions: (ms) => caps.find((c) => ms >= c.from && ms < c.to)?.text ?? '',
+})
+shell.update({ clips: narrationClips(stage.narrations, voice, null) })
+window.__demo = { stage, shell, total: stage.duration }
+if (q.has('ms')) shell.seek(Number(q.get('ms')))
+// 切換版本/方向時停在同一個章節位置
+const nav = document.querySelector('nav')
+for (const [label, key, value] of [['佈景版', 'v', null], ['原版', 'v', 'original'], ['橫式', 'aspect', null], ['直式', 'aspect', 'portrait']]) {
+  const a = document.createElement('a')
+  a.textContent = label
+  a.href = '?'
+  if (q.get(key) === value) a.setAttribute('aria-current', 'true')
+  a.onclick = () => {
+    const next = new URLSearchParams(location.search)
+    value ? next.set(key, value) : next.delete(key)
+    shell.time > 0 ? next.set('ms', Math.round(shell.time)) : next.delete('ms')
+    a.href = '?' + next
+  }
+  nav.append(a)
+}
+</script>

@@ -50,7 +50,7 @@ const scriptFormatBase = `腳本格式(JSON,和 web/src/live/ 的即時教學畫
 寫入前會用腳本檢查器(scriptcheck)擋下這次新增的 error(靜態可檢查的:演員不認得、動作寫錯等,錯誤訊息逐條列出);靜態檢查看不到的(狀態對不上、site 素材是否存在)要等頁面載入才知道:改完用 live_wait_report 看結果,錯了照訊息修。`
 
 const EditorFlow = `使用流程:
-延遲載入:工具清單一開始只有入口工具。先 live_list_projects(或 live_create_project / live_load_draft_script);編輯工具(腳本、步驟、場景、章節、局部讀寫、素材、截圖、播放控制、風格選擇等)會在那之後才出現在工具清單。
+延遲載入:工具清單一開始只有入口工具。先 live_list_projects(或 live_create_project / live_load_draft_script);編輯工具(腳本、步驟、場景、章節、局部讀寫、素材、截圖、播放控制、風格選擇、場景組 scenery_* 等)會在那之後才出現在工具清單。
 0. 沒有「目前專案」:所有作用在專案內容的工具都要帶 project(專案 id)。先 live_list_projects 取得 id(或 live_create_project / live_load_draft_script 建立新專案,會回新 id,不會切換編輯器畫面)。改的專案若不是使用者在編輯器畫面上顯示的那個,編輯器會跳出授權提示請使用者按「允許」(只有寫入需要,讀取不用;允許後在那個頁面期間有效):工具會等使用者回答,最多約 60 秒;被拒絕或逾時回 not_authorized,請使用者同意後再重試。要頁面回報或操作畫面的(live_wait_report、live_get_timeline、live_screenshot、seek/play/live_pause、live_select_step、live_open_style_picker)必須是編輯器正在顯示的專案,否則回 project_not_displayed,請使用者在編輯器打開該專案。
 1. 改腳本(live_set_script、add/update/remove/move/live_duplicate_step、live_set_step_ms、set/live_remove_asset)→ 用 live_wait_report 確認頁面有演出來,錯了照訊息修。
 2. 要看畫面:live_screenshot(scope 省略 = 只截 svg 演員;stage = 整個舞台;actor:<代號> = 單一演員,後兩者需要新版影片編輯器頁面)。要看某一刻先 live_seek;live_play、live_pause 控制播放。
@@ -59,7 +59,8 @@ const EditorFlow = `使用流程:
 步驟編號一律從 1 算起。`
 
 func Tools() []Tool {
-	return append(withLazyNotice(withProject(withSkipCheck(append(append(append(append(baseTools(), sceneryTools()...), partTools()...), chapterTools()...), draftTools()...)))), docTools()...)
+	live := withLazyNotice(withProject(withSkipCheck(append(append(append(append(append(baseTools(), sceneryTools()...), sceneryPreviewTool()), partTools()...), chapterTools()...), draftTools()...))))
+	return append(append(live, scenerySetTools()...), docTools()...)
 }
 
 func baseTools() []Tool {

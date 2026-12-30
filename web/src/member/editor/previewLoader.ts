@@ -59,7 +59,7 @@ export function createPreviewLoader(stage: Stage, shell: Shell, initialTime: num
       // 有 demo 的互動點:在副本上展開成主時間軸(原腳本不改);預覽沒有語音資料,長度依字數
       expansion = expandDemos(s.script, undefined)
       const play = expansion?.script ?? s.script
-      const duration = await stage.load(play)
+      const duration = await stage.load(play, { strictScenery: true })
       if (isDisposed()) return
       show(duration, s.script.title || '即時腳本', prev)
       lastGood = { snap: s, expansion }
@@ -77,7 +77,7 @@ export function createPreviewLoader(stage: Stage, shell: Shell, initialTime: num
           const good = lastGood
           setLiveSites(good.snap.assets)
           const play = good.expansion?.script ?? good.snap.script
-          const duration = await stage.load(play)
+          const duration = await stage.load(play, { strictScenery: true })
           show(duration, good.snap.script.title || '即時腳本', prev)
           editorStore.set({ duration, timeline: deriveTimeline(play, stage, good.expansion), time: shell.time })
         } catch {

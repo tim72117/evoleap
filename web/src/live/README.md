@@ -1124,7 +1124,7 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 
 | 欄位 | 說明 |
 | --- | --- |
-| `set` | 場景組:`park`、`classroom`(`anim/data/sets/`;資料跟著佈景模組,用到才下載) |
+| `set` | 場景組:`park`、`classroom`、`bobo-home`(同一本繪本的餐桌:窗外隨色調 `day`/`dusk`/`evening`/`night` 換、掛鐘鐘擺、晚上亮燈;直式另外擺位置)、`bobo-park`(繪本《波波今天不想洗澡》的公園;另有直式的擺法,附 `leaf`、`leafGold` 落葉物件,要自己寫 `scatter`)(內容在後端資料庫,見下面「場景組的來源」;引用可寫 `"park"` 或 `"park@1"`) |
 | `mood` | `day`(預設)、`dusk`、`night`,或場景組自訂的 |
 | `objects`、`scatter` | 自帶的散佈物件,格式同 [anim](../anim/README.md) 的佈景物件;可指到場景組的物件。沒寫 `set` 時一定要有 `scatter`(底色維持原本的) |
 | `fade` | 調淡 0–1,預設 0.4 |
@@ -1144,6 +1144,10 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 ```
 
 - 值是**部分覆寫**:深度合併到目前的佈景(陣列整個取代、`null` 刪鍵回到預設)。整支腳本沒寫頂層 `scenery` 時,第一次換景從空白疊起,要寫得完整(例如 `{ "set": "park" }`)。
+- 場景組的圖層、景物可寫 `aspect: "portrait" | "landscape"`,只在那個方向畫(直式另外擺位置)。`anim/` 的渲染只畫橫式的。
+- 佈景色調(dusk、night)的倍率會放在演員拿到的 `frame.tint`(換景中是兩景之間),前景要跟著染色的演員自己套;目前只有 bobo 的 `backdrop: false`。
+- 場景組的圖層可寫 `moods: ["night"]`(只在那些色調畫)、`sway: { x, y, angle, period }`(繞支點左右擺,例如鐘擺)。
+- 換景步驟寫 `"mid": true`:自己不佔時間,等到**下一步的中點**直接換(不淡化)。用在換頁:`{ "scenery": {…}, "mid": true }` 接 `{ "go": "home" }`,白幕最濃時換掉,看不到舊景。只在主時間軸有效,不能是最後一步。
 - `false` = 關掉佈景;之後的換景從空白疊起,不沿用關掉前的內容。`null`、字串不行。
 - `ms` 是交叉淡化長度(預設 800;1 以下直接換),任何欄位改了都淡化(新舊兩景相加混合,中間不透出底色)。畫面只由時間軸決定,跳轉、倒退、錄影一致。
 - 換景後的每個結果都要是合法的佈景,載入時(回應則是演出前)檢查。
@@ -1151,11 +1155,24 @@ AI 助手的流程(浮動按鈕、對話面板、建議提問、送出、回覆�
 - 大段重設(reset)會沿用目前的佈景;靜態舞台顯示當下那一景,靜止不淡化。影片主時間軸看不到示範(`demo`)裡的換景(和 `layout` 一樣)。
 - 後端檢查:`scriptcheck` 的 `scenery-valid`(`server/internal/scriptcheck/rule_scenery.go`)和前端同一套規則與訊息,改一邊另一邊要跟著改(`rule_scenery_test.go` 會拿同一批案例比對)。
 - 即時腳本(MCP):`live_get_scenery` 只讀佈景(沒寫回 `null`);`live_set_scenery` 三選一:`set`(深度合併,`null` 刪鍵)、`definition`(整個取代)、`remove: true`。REST 是 `GET`/`PUT /api/live-script/scenery`。
-- 改了場景組、色調、欄位或 svg 規則後重跑 `node web/scripts/gen-scenery-spec.mjs`(`--check` 只比對、`--stdout` 印出),把 `server/internal/scriptcheck/scenespec/spec.json` 一起提交。
+- 改了內建場景組後重跑 `node web/scripts/gen-scenery-spec.mjs`(`--check` 只比對),把 `server/internal/scriptcheck/scenespec/seed/` 一起提交;白名單與上限直接改 `spec.json`。
+- **場景組的來源**:存在資料庫(`scenery_sets`、`scenery_set_versions`,版本只增不改),舞台經 `GET /api/scenery-sets/{id@版本}` 取得(`sceneryRegistry.ts`;`stage.load()` 會先 `await` 載好,之後解析是同步的)。要不到時(每次最久等 8 秒,連不上、逾時、5xx、429 再試一次):內建第 1 版改用打包在前端的那一份;其他情況播放頁照演、只是不畫佈景(console 警告),錄影、編輯器預覽、研發基地即時腳本(`load` 傳 `strictScenery: true`)則丟錯。`anim/data/sets/*.json` 是內建四組的種子(後端啟動時寫入第 1 版;內容改了加新版本,裸名仍指第 1 版),也給離線工具、示範頁、測試用(`defineSets`)。自訂場景組一定要寫 `id@版本`。
+- **寫入**(`server/internal/store/scenerywrite.go`):`POST /api/scenery-sets`(`{title, description?, visibility?, content}`)、`POST /api/scenery-sets/{id}/versions`(`{baseVersion, content}` 整份,或 `{baseVersion, patch}`:`layers`/`props` 依 id 合併、`{id, remove:true}` 刪,其他欄位深度合併、`null` 刪鍵)、`PATCH /api/scenery-sets/{id}`(`{title?, description?, visibility?, archived?}`)。會員可建 private(有配額),official 只有管理員能建與改版,official 不能改回 private;內建四組只由種子改。寫入每人每分鐘 30 次;svg 一個屬性值最多 256 個左括號。
+- **驗證**只在寫入時做一次(`scriptcheck.CheckSetDef`),白名單與上限在 `server/internal/scriptcheck/scenespec/spec.json`(手寫,前後端讀同一份);舞台只再跑一次 svg 白名單。會員的私人組另有儲存總量上限(`bytesPerMember` 20 MB,含舊版本與封存的;官方組與管理員不限)。
+- **MCP 工具**(`server/internal/livetools/scenerysets.go`,展開組):`scenery_list`、`scenery_get`、`scenery_create`、`scenery_update`、`scenery_archive`、`scenery_set_visibility`(管理員)不需要 project;`scenery_preview` 要編輯器開著該專案,由頁面離屏畫出色調 × 橫直式對照圖(`member/editor/sceneryPreview.ts`),不動腳本。
+- **帶著走**:`backup export`、`db pull` 經 `GET /api/admin/scenery-export`(只給管理員)帶走**全部**場景組與所有版本,含會員私人組;匯入時場景組先寫(`/api/admin/scenery-import`、本機的 `/api/admin/local-import/scenery`),版本只增不改,同一版內容不同就中止(`store/sceneryexport.go`)。`record-live.mjs --api` 的場景組也向同一台伺服器要(`evoleap scenery get`)。
+- **編輯器挑選**(`member/editor/scenery/SetPicker.tsx`):分「官方」「我的」,自己建的可改名、封存,管理員可設為官方;腳本寫舊版本時顯示「有新版」,按了才升級。不能畫圖層(用 MCP)。
+- **本機建的場景組怎麼上正式機**:匯出匯入只有「正式機 → 本機」(`db pull`)和「備份 → 空資料庫」(`catalog init`)兩個方向,**不會把本機建的組送上正式機**。建議一開始就在正式機建(`evoleap mcp` 預設連正式機,或遠端 `/mcp`),`scenery_set_visibility` 設為 official,草稿引用它,需要在本機看時 `evoleap db pull`(會帶下全部場景組,id 不變)。已經在本機建好的:
+  1. 先把含這些功能的版本部署到正式機。
+  2. 對本機 `scenery_get {"ref":"<id>@<版本>","part":"full"}` 取出 `definition`。
+  3. 對正式機 `scenery_create {"title":…,"definition":…}`(得到新的 id),再 `scenery_set_visibility {"id":…,"visibility":"official"}`。
+  4. 把腳本裡的舊引用換成新的 `id@版本`,再推草稿、發布;引用沒換的話發布閘會擋下。
+  - 注意:本機 dev server(5190)把草稿轉到正式機,但 `/api/scenery-sets` 仍問本機後端,正式機才有的自訂組要先 `db pull` 本機才畫得出來。
+- **發布的課程腳本只能引用 official**(`store/scenerygate.go`);草稿與自己的影片專案可以用 private。
 - 本機示範:http://localhost:5190/art/anim/stage-scenery.html (`?aspect=portrait`、`?mode=flat`、`?scenery=0`、`?ms=7800`;換景在 8 秒後:`?ms=10500` 淡化中)。
 
-- 用途:不開瀏覽器,算某一刻的退避/淡化/位移/不透明度;用 rolldown 即時打包真正的 `planDemo`、`sceneScreen`、`workShare`、`yieldProgress`(約 0.1 秒)。
 ## 時間軸探針(`web/scripts/probe-script.mjs`)
+- 用途:不開瀏覽器,算某一刻的退避/淡化/位移/不透明度;用 rolldown 即時打包真正的 `planDemo`、`sceneScreen`、`workShare`、`yieldProgress`(約 0.1 秒)。
 - 單點:`npm run probe -- 腳本.json --ms k6+3500 --width 390`(`--ms` 可寫全域毫秒或 `項目id+local`)。
 - 事件表:`npm run probe -- 腳本.json --table --from k5+16000 --to k5+29000`(`--item k5` 限定一項),列出 ms、演員、動作、面板/基底、主動/被動。
 - 限制:旁白長度用字數估(沒有語音檔)、面板動作長度用 `step.ms` 或 300、位移的面板左緣/寬度為估值;不跑 DOM,只看 demo 步驟(不含影片時間軸本身)。

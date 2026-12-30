@@ -2,6 +2,7 @@
 // 種類以舞台排好的結果為準(時間軸區塊的 kind,舞台依演員定義的 kinds 判斷);腳本裡的欄位順序不可靠
 // (後端把腳本存成 map,輸出按字母排序),所以不能拿「第一個欄位」當種類。
 import type { Step, TimelineBlock } from './contract'
+import { changeName } from './scenery/sceneryNames'
 
 /** 步驟裡不是動作內容的共通欄位 */
 export const COMMON_FIELDS = new Set(['narration', 'chapter', 'ms', 'pause', 'on', 'focus', 'lessonStep', 'selectable', 'foreground', 'shot', 'transition'])
@@ -32,6 +33,7 @@ const cut = (v: string, n: number): string => (v.length > n ? v.slice(0, n) + '�
 /** 區塊與清單上的短標籤:動作種類 + 這一步改了什麼 */
 export function stepSummary(kind: string, step: Step): string {
   const v = step[kind]
+  if (kind === 'scenery') return `換景${(step as { mid?: unknown }).mid === true ? '(翻頁時)' : ''}:${changeName(v)}`
   if (typeof v === 'string') return `${kind}:${cut(v, 14)}`
   if (typeof v === 'number') return `${kind} ${v}`
   // 動作本身是布林或物件(例如 pose: true):列出這一步動了哪些欄位,修飾欄位排後面

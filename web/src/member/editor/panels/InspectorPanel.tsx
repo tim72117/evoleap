@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Step } from '../contract'
 import { editorStore, useEditor } from '../editorStore'
+import { BaseScenery, StepScenery } from '../scenery/SceneryPanel'
 import { stepKindOf } from '../stepLabel'
 import { PoseForm } from './PoseForm'
 import { SceneEditor } from './SceneEditor'
@@ -76,6 +77,7 @@ function StepEditor({ index, step }: { index: number; step: Step }) {
         <button className={s.btn} onClick={() => void editorStore.duplicateStep(index)}>複製</button>
         <button className={s.btnDanger} onClick={() => { void editorStore.removeStep(index).then((ok) => ok && editorStore.select({ step: null })) }}>刪除</button>
       </div>
+      <StepScenery key={index} index={index} step={step} />
       <label className={s.field}>旁白
         <textarea className={s.textarea} value={narration} onChange={(e) => setNarration(e.target.value)} onBlur={() => void apply()} />
       </label>
@@ -180,6 +182,7 @@ function ScriptSettings() {
           {['default', 'kids', 'showcase', 'news'].map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </label>
+      <BaseScenery />
       <div className={s.h}>演員表</div>
       <div className={s.list}>
         {Object.entries(script.cast ?? {}).map(([id, c]) => (

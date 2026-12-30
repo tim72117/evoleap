@@ -45,6 +45,7 @@
 //	script scene list|get|set|add (-path 草稿路徑 | -id 腳本ID) [-scene 場景id] [-file JSON檔|stdin]
 //	                                草稿的單一場景讀寫(scriptdraftscene.go):多個代理各寫不同場景不互相覆蓋;get 含 hash,set 帶 hash 防衝突(409)
 //	script drafts|draft-push|draft-get|draft-drop|publish(草稿與發布,見 scriptdrafts.go)
+//	scenery get -ref id@版本        印出一版場景組
 //	db pull [-to 本機後端]        本機以正式機為準:唯讀讀出 -api 的課程資訊、腳本與草稿,送給本機後端(預設 http://localhost:8190)備份後寫入
 //	backup export -out 目錄         唯讀匯出全部腳本檔的內容到本機目錄(給 GCS 備份用,見 server/backup/README.md)
 //	change list [-n 20]             最近的修改紀錄(誰、什麼時候、改了什麼)
@@ -143,6 +144,9 @@ var resources = []resource{
 		{verb: "draft-drop", usage: "evoleap script draft-drop -id 腳本ID(或 -path 路徑)", run: cmdScriptDraftDrop},
 		{verb: "scene", usage: "evoleap script scene list|get|set|add (-path 草稿路徑 | -id 腳本ID) [-scene 場景id] [-checkpoint 互動點] [-file JSON檔,沒給讀 stdin](草稿的單一場景讀寫:get 輸出含 hash,set 的 JSON 是 {\"scene\":{…},\"demo\":[…],\"hash\":\"…\"},add 的 JSON 是 {\"id\":…,\"from\":…,\"to\":…}或帶 demo;只動草稿,不存在回 404;並行安全,同場景舊 hash 回 409)", run: cmdScriptScene},
 		{verb: "publish", usage: "evoleap script publish [-force] -id 腳本ID[,腳本ID…](或 路徑…;連同旁白、音軌清單的草稿一起發布)", run: cmdScriptPublish},
+	}},
+	{name: "scenery", commands: []command{
+		{verb: "get", usage: "evoleap scenery get -ref id@版本(印出一版場景組)", run: cmdSceneryGet},
 	}},
 	{name: "db", commands: []command{
 		{verb: "pull", usage: "evoleap db pull [-to http://localhost:8190](正式機唯讀,經本機後端寫進本機資料庫)", run: cmdDBPull},

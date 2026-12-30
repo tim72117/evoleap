@@ -8,6 +8,7 @@ import { usesFlatStage } from '../../live/flatStage'
 import { checkPlace, type Placement } from '../../live/stageLayout'
 import type { ScriptStep, StageScript } from '../../live/types'
 import { checkDemo, checkScenes, doneSteps, type DemoItem, type DemoPlan, type DemoScene } from './demoEngine'
+import { collectSetRefs } from '../../live/sceneryRegistry'
 
 /** 「互動」標籤的圖示(游標點擊):課程清單用 */
 export const INTERACTIVE_ICON = 'M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z'
@@ -279,7 +280,7 @@ export function staticScript(script: StageScript, answers: Answers, momentId: st
   const extras = Object.fromEntries(withActors.map((w) => [w.id, { ...script.cast[w.id], place: 'full' as const }]))
   const initial = place && { layout: { place: Object.fromEntries(Object.entries(place).map(([ref, p]) => [ref, { ...p, initial: p }])) } }
   const usesScenery = JSON.stringify(script).includes('"scenery"')
-  return { ...script, ...(usesScenery && { usesScenery }), camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: (initial ? [initial, ...steps] : steps) as unknown as ScriptStep[] }
+  return { ...script, ...(usesScenery && { usesScenery, sceneryRefs: collectSetRefs(script) }), camera: undefined, blocking: undefined, cast: { ...extras, [actor]: { ...script.cast[actor], place: 'full', hidden: false } }, steps: (initial ? [initial, ...steps] : steps) as unknown as ScriptStep[] }
 }
 
 /** 靜態舞台依寬度要關掉哪些區塊:演員宣告可以收合、舞台比門檻窄、又不在互動區的 */

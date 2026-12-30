@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import demo from '../../art/anim/stage-scenery.json'
 import { checkSceneryChange, mergeSceneryPatch, resolveScenery, sceneryFrame, type StageScenery } from './sceneryModel'
-import { frameOf, prepareScenery } from './stageScenery'
+import { frameOf, prepareScenery, tintOf } from './stageScenery'
+import { SETS } from '../anim/sets'
+import { defineSets } from './sceneryRegistry'
+
+defineSets(SETS)
 
 const bad = (spec: unknown): (() => unknown) => () => resolveScenery(spec as StageScenery)
 const leaf = (svg: string) => ({ objects: { leaf: { svg } }, scatter: [{ object: 'leaf', count: 1 }] })
@@ -11,8 +15,16 @@ describe('舞台佈景', () => {
     expect(resolveScenery({ set: 'park' })).toMatchObject({ fade: 0.4, blur: 2 })
     expect(() => prepareScenery(demo.scenery as unknown as StageScenery)).not.toThrow()
   })
+  it('前景色調:白天沒有,黃昏有,換景中取中間值', () => {
+    const day: StageScenery = { set: 'bobo-park' }
+    const dusk: StageScenery = { set: 'bobo-park', mood: 'dusk' }
+    expect(tintOf({ from: null, to: null, p: 1 })).toBeNull()
+    expect(tintOf({ from: day, to: day, p: 1 })).toBeNull()
+    expect(tintOf({ from: day, to: dusk, p: 1 })).toEqual([1, 0.84, 0.72])
+    expect(tintOf({ from: day, to: dusk, p: 0.5 })).toEqual([1, 0.92, 0.86])
+  })
   it('寫錯有清楚的訊息', () => {
-    expect(bad({ set: 'prak' })).toThrow('找不到場景組「prak」(有:park、classroom)')
+    expect(bad({ set: 'prak' })).toThrow('找不到場景組「prak」(有:park、classroom、bobo-park、bobo-home)')
     expect(bad({ set: 'park', mood: 'noon' })).toThrow('找不到色調「noon」(有:day、dusk、night')
     expect(bad({ set: 'park', opacity: 1 })).toThrow('不認得的欄位「opacity」')
     expect(bad({ set: 'park', fade: 2, blur: -1 })).toThrow('fade 要在 0–1;blur 要在 0–20')

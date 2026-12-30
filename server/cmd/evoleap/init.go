@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/tim72117/evoleap/internal/store"
 )
 
 // pickBackupFiles 同一個路徑在 index.json 有不只一筆時(舊格式備份的 lesson/ 與 studio/ 各一筆)只留一筆:
@@ -64,6 +66,25 @@ func cmdInit(c *client, args []string) {
 		files = append(files, map[string]string{"path": f.Path, "courseId": f.CourseID, "lessonId": f.LessonID, "scriptId": f.ScriptID, "content": string(b)})
 	}
 	body["files"] = files
+	// 場景組先寫(腳本的發布閘要看得到);舊備份沒有 scenery.json
+	if b, err := os.ReadFile(filepath.Join(*dir, "scenery.json")); err == nil {
+		var sc struct {
+			Sets []store.ScenerySetExport `json:"sets"`
+		}
+		mustDo(json.Unmarshal(b, &sc))
+		// 分批送,一批約 4 MB
+		for start := 0; start < len(sc.Sets); {
+			end, size := start, 0
+			for end < len(sc.Sets) && (end == start || size+len(sc.Sets[end].Content) <= 4<<20) {
+				size += len(sc.Sets[end].Content)
+				end++
+			}
+			postScenery(c, "/api/admin/scenery-import", sc.Sets[start:end])
+			start = end
+		}
+	} else if !os.IsNotExist(err) {
+		mustDo(err)
+	}
 	var res map[string]any
 	mustDo(c.do("POST", "/api/admin/init", body, &res))
 	warnImport(res)

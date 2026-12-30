@@ -83,7 +83,7 @@ export type StageStep = CommonStepFields &
     | { layout: LayoutSpec }
     | { spotlight: string | null }
     /** 換佈景:部分覆寫(深度合併到目前的佈景)或 false 關掉;ms 是交叉淡化長度 */
-    | { scenery: SceneryChange }
+    | { scenery: SceneryChange; /** 不佔時間,到下一步的中點直接換(翻頁時用) */ mid?: boolean }
   )
 export type { StageKind }
 export type StageStepOf<K extends StageKind> = Extract<StageStep, Record<K, unknown>>
@@ -135,6 +135,8 @@ export interface StageScript {
   scenery?: StageScenery
   /** staticScript 設:原腳本有步驟換景(可能在示範裡、這份腳本看不到),載入時要先下載佈景模組 */
   usesScenery?: boolean
+  /** 靜態舞台:原腳本其他地方(這份沒帶到的回應)還會用到的場景組,載入時一起要 */
+  sceneryRefs?: string[]
   /** 成品下載(選填):單課頁右上角放一顆下載連結;url 只收 https */
   download?: { label: string; url: string }
   /** 課程專頁(選填):有寫才有 /courses/<課>/<單課>/project(courses/lessonPage/) */
@@ -179,6 +181,8 @@ export interface ActorFrame<St = undefined> {
   view: ActorView<St> | null
   /** 這一刻正在念的「角色台詞」(腳本裡角色自己的聲音)的音量 0..1(已平滑);旁白不算;沒有台詞在念、或那段沒有音量資料時是 null。由時間軸時間算出,不依賴 <audio>,錄影也一樣 */
   voiceLevel?: number | null
+  /** 這一刻佈景色調的各色版倍率(dusk、night 等;換景中是兩景之間),沒有是 null。畫面是「露在佈景上的前景」的演員可以跟著染色;不理它就維持原色 */
+  tint?: [number, number, number] | null
 }
 
 /**

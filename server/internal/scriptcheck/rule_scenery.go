@@ -23,10 +23,10 @@ func init() {
 		Tags:     []string{"structure"},
 		Severity: SeverityError,
 		Check: func(s *Script) []Issue {
-			c := &sceneryCheck{seen: map[string]bool{}}
+			c := &sceneryCheck{script: s, seen: map[string]bool{}}
 			raw, has := s.Raw["scenery"]
 			if has {
-				c.report("scenery", "", sceneryErrors(raw))
+				c.report("scenery", "", sceneryErrors(raw, c.script.sceneSet))
 			}
 			base, _ := raw.(map[string]any)
 			steps := s.Steps
@@ -36,6 +36,7 @@ func init() {
 					steps, _ = flat["steps"].([]any)
 				}
 			}
+			c.midSteps(steps)
 			c.steps(base, steps, "steps")
 			return c.out
 		},
@@ -44,8 +45,9 @@ func init() {
 
 // sceneryCheck 照順序把換景步驟疊到佈景上,每個結果都要合法;同一句訊息只報一次。
 type sceneryCheck struct {
-	out  []Issue
-	seen map[string]bool
+	script *Script
+	out    []Issue
+	seen   map[string]bool
 }
 
 func (c *sceneryCheck) report(path, where string, msgs []string) {
@@ -55,6 +57,33 @@ func (c *sceneryCheck) report(path, where string, msgs []string) {
 		}
 		c.seen[msg] = true
 		c.out = append(c.out, Issue{Path: path, Message: "腳本的 scenery" + where + ":" + msg, Fix: `最短寫法 {"set": "park"};場景組:` + strings.Join(scenespec.SetNames(), "、")})
+	}
+}
+
+func (c *sceneryCheck) midIssue(path, msg string) {
+	c.out = append(c.out, Issue{Path: path, Message: "腳本的 scenery(" + path + "):" + msg, Fix: "mid 寫 true,只放在主時間軸、後面要接一步(例如 {\"go\": …});或拿掉 mid"})
+}
+
+func isMid(v any) bool {
+	st, _ := v.(map[string]any)
+	_, has := st["scenery"]
+	return has && st["mid"] == true
+}
+
+// midSteps:主時間軸的 mid 要是布林,true 時後面要有不是 mid 的步驟(同前端 stage.ts 的載入檢查)。
+func (c *sceneryCheck) midSteps(list []any) {
+	for i, x := range list {
+		st, _ := x.(map[string]any)
+		v, has := st["mid"]
+		if _, scenery := st["scenery"]; !scenery || !has {
+			continue
+		}
+		path := fmt.Sprintf("steps[%d]", i)
+		if _, ok := v.(bool); !ok {
+			c.midIssue(path, "scenery 的 mid 只能是 true 或 false")
+		} else if v == true && !slices.ContainsFunc(list[i+1:], func(y any) bool { return !isMid(y) }) {
+			c.midIssue(path, "scenery 的 mid 要接著下一步,不能是最後一步")
+		}
 	}
 }
 
@@ -73,20 +102,33 @@ func (c *sceneryCheck) step(state map[string]any, v any, path, where string) map
 		return state // 型別錯由 field-types 報
 	}
 	next := mergeScenery(state, patch)
-	c.report(path+"/scenery", where, sceneryErrors(next))
+	c.report(path+"/scenery", where, sceneryErrors(next, c.script.sceneSet))
 	return next
 }
 
 // list 依序走一串步驟(單一物件也算一步)。
 func (c *sceneryCheck) list(state map[string]any, v any, path, where string) map[string]any {
 	if one, ok := v.(map[string]any); ok {
+		c.noMid(one, path)
 		return c.step(state, one, path, where)
 	}
 	items, _ := v.([]any)
 	for i, x := range items {
-		state = c.step(state, x, fmt.Sprintf("%s[%d]", path, i), where)
+		p := fmt.Sprintf("%s[%d]", path, i)
+		c.noMid(x, p)
+		state = c.step(state, x, p, where)
 	}
 	return state
+}
+
+// noMid:回應裡的步驟(示範、選項、場景)沒有「下一步的中點」可言,不能寫 mid。
+func (c *sceneryCheck) noMid(v any, path string) {
+	st, _ := v.(map[string]any)
+	if _, has := st["mid"]; has {
+		if _, scenery := st["scenery"]; scenery {
+			c.midIssue(path, "scenery 的 mid 只能寫在主時間軸")
+		}
+	}
 }
 
 // steps 走主時間軸;互動點裡的選項步驟、示範與場景從互動點當下的佈景疊起。
@@ -99,7 +141,11 @@ func (c *sceneryCheck) steps(state map[string]any, list []any, path string) {
 		for j, o := range options {
 			op, _ := o.(map[string]any)
 			sub, _ := op["steps"].([]any)
-			c.steps(state, sub, fmt.Sprintf("%s/options[%d].steps", p, j))
+			optionPath := fmt.Sprintf("%s/options[%d].steps", p, j)
+			for k, y := range sub {
+				c.noMid(y, fmt.Sprintf("%s[%d]", optionPath, k))
+			}
+			c.steps(state, sub, optionPath)
 		}
 		// before[項目 id]:那一項開始前的佈景(場景的進場動作從這裡疊起)
 		before := map[string]map[string]any{}
@@ -211,7 +257,6 @@ var (
 	sceneryEndRe   = regexp.MustCompile(`^` + svgSpace + `*/?>`)
 	// 屬性值裡不准的東西:控制字元、HTML 實體、CSS 跳脫與註解(瀏覽器解碼後會變成別的字)
 	sceneryBadRe   = regexp.MustCompile(`[\x00-\x08\x0b\x0e-\x1f&\\@]|/\*`)
-	sceneryFuncRe  = regexp.MustCompile(`([A-Za-z-]+)` + svgSpace + `*$`)
 	sceneryLocalRe = regexp.MustCompile(`^` + svgSpace + `*(?:#[A-Za-z0-9_.:-]+|'#[A-Za-z0-9_.:-]+'|"#[A-Za-z0-9_.:-]+")` + svgSpace + `*\)`)
 	sceneryPropRe  = regexp.MustCompile(`^` + svgSpace + `*([A-Za-z-]+)` + svgSpace + `*:`)
 	sceneryIDRe    = regexp.MustCompile(`^[A-Za-z0-9_.:-]*$`)
@@ -222,19 +267,53 @@ const (
 	svgMalformed = "svg 寫法不完整(屬性之間要空格、引號要成對;文字裡的 < 請寫 &lt;)"
 )
 
+// funcBefore 回傳 value[:at] 結尾的函式名(小寫;名字和括號之間可以有空白)。只往回看名字本身:
+// 用「以結尾對齊」的正規式會每次從頭掃,括號很多時是平方時間。
+func funcBefore(value string, at int) string {
+	end := at
+	for end > 0 && strings.IndexByte("\t\n\f\r ", value[end-1]) >= 0 {
+		end--
+	}
+	start := end
+	for start > 0 {
+		if c := value[start-1]; c == '-' || (c|0x20 >= 'a' && c|0x20 <= 'z') {
+			start--
+			continue
+		}
+		break
+	}
+	// 再長就不可能在白名單裡,不用整段轉小寫
+	if end-start > 32 {
+		return ""
+	}
+	return strings.ToLower(value[start:end])
+}
+
+// shorten 把引用進錯誤訊息的內容截短。
+func shorten(s string, max int) string {
+	n := 0
+	for i := range s {
+		if n == max {
+			return s[:i] + "…"
+		}
+		n++
+	}
+	return s
+}
+
 func badSVGValue(name, value string) string {
 	why := func(m string) string { return "屬性「" + name + "」" + m + "(" + svgExternal + ")" }
 	if sceneryBadRe.MatchString(value) {
 		return why("的值不能用 &、反斜線、@、註解或控制字元")
 	}
+	if strings.Count(value, "(") > scenespec.Data.SVGMaxParens {
+		return why("的括號太多")
+	}
 	for at := range len(value) {
 		if value[at] != '(' {
 			continue
 		}
-		fn := ""
-		if m := sceneryFuncRe.FindStringSubmatch(value[:at]); m != nil {
-			fn = strings.ToLower(m[1])
-		}
+		fn := funcBefore(value, at)
 		if !slices.Contains(scenespec.Data.SVGFuncs, fn) {
 			return why("用了不支援的函式")
 		}
@@ -260,7 +339,10 @@ func badSVGValue(name, value string) string {
 }
 
 // unsafeSVG 回傳一段 svg 不能用的原因;沒問題回空字串。
-func unsafeSVG(svg string) string {
+func unsafeSVG(svg string) string { return scanSVG(svg, nil, nil) }
+
+// scanSVG 做同一套白名單檢查,順便把每個開始標籤與屬性(名稱轉小寫)交給呼叫端(場景組的額外檢查)。
+func scanSVG(svg string, onTag func(), onAttr func(name, value string)) string {
 	at := 0
 	for {
 		next := strings.IndexByte(svg[at:], '<')
@@ -277,11 +359,14 @@ func unsafeSVG(svg string) string {
 			return svgMalformed
 		}
 		if !slices.Contains(scenespec.Data.SVGTags, strings.ToLower(tag[1])) {
-			return "不能用 <" + tag[1] + ">(只能用畫圖的元素)"
+			return "不能用 <" + shorten(tag[1], 40) + ">(只能用畫圖的元素)"
 		}
 		at += len(tag[0])
 		if closing {
 			continue
+		}
+		if onTag != nil {
+			onTag()
 		}
 		for {
 			m := sceneryAttrRe.FindStringSubmatch(svg[at:])
@@ -291,9 +376,12 @@ func unsafeSVG(svg string) string {
 			at += len(m[0])
 			name := strings.ToLower(m[1])
 			if !slices.Contains(scenespec.Data.SVGAttrs, name) {
-				return "不能用屬性「" + m[1] + "」(" + svgExternal + ")"
+				return "不能用屬性「" + shorten(m[1], 40) + "」(" + svgExternal + ")"
 			}
 			// 三種引號寫法只會有一個有值
+			if onAttr != nil {
+				onAttr(name, m[2]+m[3]+m[4])
+			}
 			if bad := badSVGValue(name, m[2]+m[3]+m[4]); bad != "" {
 				return bad
 			}
@@ -306,7 +394,7 @@ func unsafeSVG(svg string) string {
 	}
 }
 
-func sceneryErrors(raw any) []string {
+func sceneryErrors(raw any, lookup func(ref string) (*scenespec.Set, setStatus)) []string {
 	d := scenespec.Data
 	spec, ok := raw.(map[string]any)
 	if !ok {
@@ -321,13 +409,15 @@ func sceneryErrors(raw any) []string {
 	}
 	var set *scenespec.Set
 	setRaw, hasSet := spec["set"]
+	// 查不到內容(離線檢查自訂場景組):跳過需要場景組內容的檢查,由 scenery-set-unverified 提醒
+	unverified := false
 	if hasSet {
 		name, _ := setRaw.(string)
-		if i := slices.IndexFunc(d.Sets, func(s scenespec.Set) bool { return s.Name == name }); i >= 0 {
-			set = &d.Sets[i]
-		} else {
+		var status setStatus
+		if set, status = lookup(name); status == setMissing {
 			add("找不到場景組「%s」(有:%s)", jsText(setRaw, true), strings.Join(scenespec.SetNames(), "、"))
 		}
+		unverified = status == setUnverified
 	}
 	moods := slices.Clone(d.Moods)
 	if set != nil {
@@ -341,7 +431,7 @@ func sceneryErrors(raw any) []string {
 	if v := spec["mood"]; v != nil {
 		mood = v
 	}
-	if name, _ := mood.(string); !slices.Contains(moods, name) {
+	if name, _ := mood.(string); !unverified && !slices.Contains(moods, name) {
 		add("找不到色調「%s」(有:%s)", jsText(mood, true), strings.Join(moods, "、"))
 	}
 	within := func(key string, fallback, top float64) bool {
@@ -376,7 +466,7 @@ func sceneryErrors(raw any) []string {
 		add("objects 要是物件")
 	}
 
-	if len(errs) == 0 {
+	if len(errs) == 0 && !unverified {
 		objects := map[string]any{}
 		var order []string
 		var scatter []any

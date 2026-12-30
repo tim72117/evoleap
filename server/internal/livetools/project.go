@@ -21,6 +21,8 @@ var noProjectTools = map[string]bool{
 	"live_save_draft_script": true,
 	// 課程編制文件,和即時腳本專案無關
 	"docs": true, "doc_save": true,
+	// 場景組存在資料庫,不屬於專案(scenery_preview 要編輯器頁面畫,所以仍要 project)
+	"scenery_list": true, "scenery_get": true, "scenery_create": true, "scenery_update": true, "scenery_archive": true, "scenery_set_visibility": true,
 }
 
 const projectDesc = "專案 id(必填;先用 live_list_projects 取得,或用 live_create_project / live_load_draft_script 建立後回傳的 id)"

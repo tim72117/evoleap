@@ -43,8 +43,8 @@ export const STAGE_VERBS = {
   parts: { fields: ['set'], ms: 1, pause: 0, actor: 'skip', keepInStatic: true },
   layout: { fields: [], ms: 1, pause: 0, keepInStatic: true, carry: true, inResponse: true },
   spotlight: { fields: [], ms: 1, pause: 0, keepInStatic: true, carry: true, inResponse: true },
-  // 換佈景;ms 是交叉淡化的長度
-  scenery: { fields: [], ms: 800, pause: 250, keepInStatic: true, carry: true, inResponse: true },
+  // 換佈景;ms 是交叉淡化的長度。mid: true = 不佔時間,等到下一步的中點直接換(翻頁白幕最濃時)
+  scenery: { fields: ['mid'], ms: 800, pause: 250, keepInStatic: true, carry: true, inResponse: true },
 } as const satisfies Record<string, StageVerb>
 
 export type StageKind = keyof typeof STAGE_VERBS
