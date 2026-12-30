@@ -1,72 +1,66 @@
-/* 會員空間。沿用 SiteLayout 的 --site-* tokens,按鈕與輸入框和登入頁同款。 */
+/* 會員空間。沿用 SiteLayout 的 --site-* tokens。
+   風格:不畫框線與分隔線,用留白、背景色階(頁面底 → 卡片 → 填色)、圓角與字級分出層次。 */
+
+/* 各分頁共用的色階:半透明,放在頁面底或卡片上、亮色或暗色都成立 */
+.wrap,
+.panel {
+  --fill: color-mix(in srgb, var(--site-text) 6%, transparent);
+  --fill-hover: color-mix(in srgb, var(--site-text) 11%, transparent);
+  --card-hover: color-mix(in srgb, var(--site-text) 4%, var(--site-surface));
+  --accent-soft: color-mix(in srgb, var(--site-accent) 16%, transparent);
+  --danger: #be123c;
+  --card-radius: 24px;
+  --card-pad: clamp(20px, 2.4vw, 36px);
+}
+
+:global([data-site-theme='dark']) .wrap,
+:global([data-site-theme='dark']) .panel {
+  --danger: #fda4af;
+}
 
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 8px 0 32px;
+  gap: clamp(28px, 3vw, 40px);
+  padding: clamp(8px, 2vw, 28px) 0 64px;
 }
 
-/* ---------- 會員卡 ---------- */
-.hero {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 4px 4px 8px;
-}
-
-.avatar {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--site-accent-solid), var(--site-accent-strong));
-  color: var(--site-accent-contrast);
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.heroText {
-  min-width: 0;
-}
-
-.heroTitle {
+/* ---------- 頁首:一行大標題問候 ---------- */
+.greeting {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--site-muted);
-}
-
-.heroName {
-  margin: 2px 0 0;
-  font-size: 26px;
+  font-size: clamp(28px, 3.2vw, 40px);
   font-weight: 700;
   line-height: 1.3;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 
-/* ---------- 分頁列(分頁超過一個才顯示) ---------- */
+/* ---------- 分頁列(分頁超過一個才顯示):純文字,目前分頁加重字色與底部短色條 ---------- */
 .tabs {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: clamp(24px, 2.4vw, 36px);
+  /* 留一點內距,橫向捲動時焦點框才不會被裁掉 */
+  margin: -12px -6px 0;
+  padding: 6px;
   overflow-x: auto;
-  background: var(--site-surface-2);
-  border-radius: 999px;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tabs a.tab {
+  position: relative;
   flex: none;
-  padding: 7px 16px;
-  border-radius: 999px;
+  padding: 8px 0 12px;
+  border-radius: 6px;
   color: var(--site-muted);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 500;
   text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+  transition: color 0.15s;
 }
 
 .tabs a.tab:hover {
@@ -74,105 +68,137 @@
 }
 
 .tabs a.tabActive {
-  background: var(--site-surface);
-  color: var(--site-accent-strong);
-  box-shadow: 0 1px 3px rgb(30 30 20 / 12%);
+  color: var(--site-text);
+  font-weight: 700;
+}
+
+.tabs a.tabActive::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--site-accent);
 }
 
 /* ---------- 區塊 ---------- */
+/* 直接鋪在頁面上,沒有底色與外框 */
 .panel {
-  padding: 24px;
+  min-width: 0;
+}
+
+/* 需要成塊的內容(帳號的各區、每個孩子):加上卡片底色 */
+.sheet {
+  padding: var(--card-pad);
+  border-radius: var(--card-radius);
   background: var(--site-surface);
-  border: 1px solid var(--site-border);
-  border-radius: calc(var(--site-radius) + 4px);
-  box-shadow: var(--site-shadow);
+}
+
+/* 設定列:左邊標題與說明,右邊內容 */
+.split {
+  display: grid;
+  grid-template-columns: minmax(200px, 320px) minmax(0, 640px);
+  gap: 24px clamp(32px, 5vw, 96px);
+}
+
+.splitBody {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
+}
+
+/* 登入狀態不明、尚未開放、載入中等整頁訊息 */
+.message {
+  padding: clamp(24px, 6vw, 72px) 0;
 }
 
 .panelTitle {
-  margin: 0 0 14px;
-  font-size: 18px;
+  margin: 0 0 12px;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 1.4;
 }
 
 .muted {
-  margin: 0 0 16px;
+  max-width: 46em;
+  margin: 0 0 28px;
   color: var(--site-muted);
-  font-size: 14.5px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.split .muted {
+  margin: 0;
 }
 
 .facts {
-  display: flex;
-  flex-direction: column;
-  margin: 20px 0 0;
-  border-top: 1px solid var(--site-border);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 24px;
+  margin: 0;
 }
 
 .fact {
-  display: grid;
-  grid-template-columns: 7em 1fr;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--site-border);
-  font-size: 15px;
-}
-
-.fact:first-child {
-  border-top: 0;
-}
-
-.fact:last-child {
-  padding-bottom: 0;
+  min-width: 0;
 }
 
 .fact dt {
   color: var(--site-muted);
+  font-size: 14px;
 }
 
 .fact dd {
-  margin: 0;
-  min-width: 0;
+  margin: 2px 0 0;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 
 /* ---------- 課程分頁 ---------- */
 .empty {
-  padding: 20px;
-  margin-bottom: 14px;
-  border: 1px dashed var(--site-border);
-  border-radius: var(--site-radius);
+  margin-bottom: 20px;
+  padding: clamp(32px, 4vw, 56px) 24px;
+  border-radius: var(--card-radius);
+  background: var(--site-surface);
   text-align: center;
 }
 
 .emptyTitle {
-  margin: 0 0 4px;
+  margin: 0 0 8px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .empty .muted {
-  margin: 0;
+  margin: 0 auto;
+}
+
+.empty .secondary {
+  margin-top: 24px;
 }
 
 /* 整列可點的卡片 */
 .panel a.rowCard {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--site-border);
-  border-radius: var(--site-radius);
+  gap: 16px;
+  padding: 24px 28px;
+  border-radius: var(--card-radius);
   background: var(--site-surface);
   color: var(--site-text);
   text-decoration: none;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s;
 }
 
-.panel a.rowCard:hover {
-  background: var(--site-surface-2);
-  border-color: var(--site-accent);
+.panel a.rowCard:hover,
+.panel a.courseCard:hover {
+  background: var(--card-hover);
 }
 
-.rowCard:focus-visible {
+.panel a.rowCard:focus-visible,
+.panel a.courseCard:focus-visible {
   outline: 2px solid var(--site-accent);
   outline-offset: 2px;
 }
@@ -181,13 +207,13 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
 .rowCardText span {
   color: var(--site-muted);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .rowCardArrow {
@@ -195,75 +221,68 @@
   color: var(--site-muted);
 }
 
-/* 上過的課程:一門課一張整列可點的卡片 */
+/* 上過的課程:一門課一張整張可點的卡片,依寬度排成多欄 */
 .courseList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
+.courseList > li {
+  display: grid;
+  min-width: 0;
+}
+
 .panel a.courseCard {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border: 1px solid var(--site-border);
-  border-radius: var(--site-radius);
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: 28px;
+  border-radius: var(--card-radius);
   background: var(--site-surface);
   color: var(--site-text);
   text-decoration: none;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.panel a.courseCard:hover {
-  background: var(--site-surface-2);
-  border-color: var(--site-accent);
-}
-
-.panel a.courseCard:focus-visible {
-  outline: 2px solid var(--site-accent);
-  outline-offset: 2px;
+  transition: background 0.15s;
 }
 
 .courseBody {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
 }
 
 .courseName {
   color: var(--site-muted);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .courseLesson {
-  font-size: 16.5px;
-  line-height: 1.45;
+  font-size: 19px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .progressRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 14px;
+  margin-top: 12px;
 }
 
 .progressBar {
   position: relative;
   flex: 1;
-  max-width: 260px;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--site-surface-2);
+  background: var(--fill);
 }
 
 .progressBar > span {
@@ -276,22 +295,21 @@
 .progressText {
   flex: none;
   color: var(--site-accent-strong);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .courseMeta {
   color: var(--site-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .courseAction {
   display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   color: var(--site-accent-strong);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -299,162 +317,148 @@
   color: inherit;
 }
 
-.empty .secondary {
-  margin-top: 12px;
-}
-
-@media (max-width: 600px) {
-  .panel a.courseCard {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .courseAction {
-    justify-content: flex-end;
-  }
-}
-
 /* ---------- 表單 ---------- */
 .form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 24px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .field label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
+/* 輸入框用填色,不畫框;透明框線保留給高對比模式與錯誤狀態 */
 .field input,
 .field select {
   width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--site-border);
-  border-radius: 10px;
-  background: var(--site-surface);
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--fill);
   color: var(--site-text);
   font: inherit;
   font-size: 16px; /* 16px 避免 iOS 聚焦時自動放大 */
   line-height: 1.5;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: background 0.15s;
 }
 
 .field select {
   width: auto;
   min-width: 12em;
+  max-width: 100%;
+  align-self: flex-start;
   cursor: pointer;
 }
 
-.language {
-  margin-top: 18px;
+.field select option {
+  background: var(--site-surface);
+}
+
+.field input:hover,
+.field select:hover {
+  background: var(--fill-hover);
 }
 
 .field input:focus,
 .field select:focus {
-  outline: none;
-  border-color: var(--site-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--site-accent) 20%, transparent);
+  outline: 2px solid var(--site-accent);
+  outline-offset: 0;
 }
 
 .field input[aria-invalid='true'] {
-  border-color: #e11d48;
+  border-color: var(--danger);
 }
 
 .hint,
 .hintError {
   margin: 0;
-  font-size: 13px;
   color: var(--site-muted);
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .hintError {
-  color: #be123c;
+  color: var(--danger);
 }
 
 .error {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  color: #be123c;
-  font-size: 14px;
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 15px;
   line-height: 1.6;
+}
+
+.form .error {
+  margin: 0;
 }
 
 .formActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
 }
 
 .saved {
   color: var(--site-accent-strong);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 /* ---------- 按鈕 ---------- */
-.primary {
+.primary,
+.secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 24px;
+  padding: 11px 24px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--site-accent-solid), var(--site-accent-strong));
-  color: var(--site-accent-contrast);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--site-accent) 30%, transparent);
-  transition: filter 0.15s, transform 0.15s, opacity 0.15s;
-}
-
-.primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.primary:disabled {
-  opacity: 0.5;
-  cursor: default;
-  box-shadow: none;
-}
-
-.secondary {
-  appearance: none;
-  padding: 9px 22px;
-  border: 1px solid var(--site-border);
-  border-radius: 999px;
-  background: var(--site-surface);
-  color: var(--site-text);
   font: inherit;
   font-size: 15px;
   font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, filter 0.15s, opacity 0.15s;
+}
+
+.primary {
+  background: var(--site-accent-solid);
+  color: var(--site-accent-contrast);
+}
+
+.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.secondary {
+  background: var(--fill);
+  color: var(--site-text);
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--site-surface-2);
+  background: var(--fill-hover);
 }
 
 .secondary:disabled {
-  opacity: 0.65;
+  opacity: 0.6;
   cursor: progress;
 }
 
@@ -465,35 +469,29 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 600px) {
-  .panel {
-    padding: 20px 18px;
-  }
-
-  .fact {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-}
-
-:global([data-site-theme='dark']) .error {
-  background: #2a0d14;
-  border-color: #5c1a2a;
-  color: #fda4af;
-}
-
-:global([data-site-theme='dark']) .hintError {
-  color: #fda4af;
-}
-
 /* 連結做成的按鈕:蓋過 SiteLayout 的 .site a 連結色 */
 .panel a.primary {
   color: var(--site-accent-contrast);
 }
 
 .panel a.secondary {
-  display: inline-flex;
-  align-items: center;
   color: var(--site-text);
-  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .wrap,
+  .panel {
+    --card-radius: 20px;
+  }
+
+  .panel a.rowCard,
+  .panel a.courseCard {
+    padding: 22px 20px;
+  }
 }

@@ -1,0 +1,469 @@
+/* 學習計畫:月曆 + 一週時間表。沿用 SiteLayout 的 --site-* tokens,色階變數(--fill 等)來自 member.module.css。 */
+
+.layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* 月曆與時間表各一張卡片,只用底色區分 */
+.calendar,
+.weekArea {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--card-radius);
+  background: var(--site-surface);
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- 月曆 ---------- */
+.calendar {
+  gap: 20px;
+  padding: 24px;
+}
+
+.monthBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.monthTitle {
+  font-size: 18px;
+}
+
+.navBtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--site-text);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.navBtn:hover {
+  background: var(--fill);
+}
+
+.navBtn:focus-visible,
+.cell:focus-visible,
+.block:focus-visible {
+  outline: 2px solid var(--site-accent-strong);
+  outline-offset: -2px;
+}
+
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px 0;
+}
+
+.weekHead {
+  padding: 4px 0;
+  color: var(--site-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--site-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cell:hover {
+  background: var(--fill);
+}
+
+.outside {
+  color: var(--site-muted);
+  opacity: 0.55;
+}
+
+/* 目前這一週:整列連成一條淡色帶(每列 7 格,頭尾圓角) */
+.inWeek {
+  border-radius: 0;
+  background: var(--accent-soft);
+}
+
+.inWeek:nth-child(7n + 1) {
+  border-radius: 12px 0 0 12px;
+}
+
+.inWeek:nth-child(7n) {
+  border-radius: 0 12px 12px 0;
+}
+
+.inWeek:hover {
+  background: color-mix(in srgb, var(--site-accent) 28%, transparent);
+}
+
+.cellNum {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 14.5px;
+}
+
+.isToday .cellNum {
+  background: var(--site-accent-solid);
+  color: var(--site-accent-contrast);
+  font-weight: 700;
+}
+
+.dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+
+.dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--site-accent-strong);
+}
+
+/* ---------- 週時間表 ---------- */
+.weekArea {
+  gap: 12px;
+  padding: 24px clamp(16px, 2vw, 28px);
+}
+
+.weekBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.weekBar strong {
+  font-size: 18px;
+}
+
+.weekSum {
+  flex: 1;
+  color: var(--site-muted);
+  font-size: 15px;
+}
+
+.gridScroll {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(88px, 1fr));
+  min-width: 680px;
+}
+
+.dayHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.dayHead small {
+  color: var(--site-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dayHeadToday,
+.dayHeadToday small {
+  color: var(--site-accent-strong);
+}
+
+.hourCol {
+  position: relative;
+}
+
+.hourLabel {
+  position: absolute;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--site-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hourLabel:first-child {
+  transform: none;
+}
+
+/* 只留淡淡的小時線;線畫在內距以內,每天之間自然斷開,不用直線分隔(內距仍可點、可拖曳) */
+.dayCol {
+  position: relative;
+  padding: 0 4px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--hour-px) - 1px),
+    color-mix(in srgb, var(--site-text) 9%, transparent) calc(var(--hour-px) - 1px),
+    color-mix(in srgb, var(--site-text) 9%, transparent) var(--hour-px)
+  );
+  background-origin: content-box;
+  background-clip: content-box;
+  background-repeat: no-repeat;
+  cursor: cell;
+  user-select: none;
+}
+
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+}
+
+.block {
+  position: absolute;
+  right: 4px;
+  left: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--site-accent) 26%, var(--site-surface));
+  color: var(--site-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.3; /* 一小時的時段(44px)剛好放得下兩行 */
+  text-align: left;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+  user-select: none;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.block strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.block:hover,
+.blockActive {
+  background: color-mix(in srgb, var(--site-accent) 40%, var(--site-surface));
+}
+
+.nowLine {
+  position: absolute;
+  right: 4px;
+  left: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: #e5484d;
+  pointer-events: none;
+}
+
+/* ---------- 拖曳中與調整長度 ---------- */
+.hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 15px;
+}
+
+/* 拖曳中的時段浮起來,是操作回饋 */
+.blockDrag {
+  z-index: 3;
+  box-shadow: 0 6px 18px rgb(30 30 20 / 22%);
+}
+
+.ghost {
+  z-index: 2;
+  background: color-mix(in srgb, var(--site-accent) 22%, transparent);
+  pointer-events: none;
+}
+
+.bad,
+.bad:hover {
+  background: color-mix(in srgb, #e5484d 28%, var(--site-surface));
+}
+
+.handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  right: 50%;
+  bottom: 2px;
+  width: 22px;
+  height: 3px;
+  margin-right: -11px;
+  border-radius: 2px;
+  background: currentcolor;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.block:hover .handle::after,
+.block:focus-visible .handle::after,
+.blockDrag .handle::after {
+  opacity: 0.45;
+}
+
+/* 觸控裝置沒有滑過狀態:把手一直看得到 */
+@media (hover: none) {
+  .handle::after {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- 浮出小卡(高度要在 PlannerSection.tsx 的 POP_H 以內) ---------- */
+.pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--site-surface);
+  box-shadow: 0 12px 40px rgb(30 30 20 / 20%);
+  max-width: calc(100vw - 16px);
+}
+
+/* 暗色看不出陰影,改用亮一階的底色浮起來 */
+:global([data-site-theme='dark']) .pop {
+  background: #20231e;
+}
+
+.pop input,
+.pop select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--site-text);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.pop input:focus,
+.pop select:focus {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 0;
+}
+
+.pop .popTitle {
+  font-weight: 700;
+}
+
+.popDay,
+.popTimes label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--site-muted);
+  font-size: 13px;
+}
+
+.popTimes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.popTimes label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--site-muted);
+  font-size: 13px;
+}
+
+.formActions {
+  display: flex;
+  gap: 8px;
+}
+
+.danger {
+  margin-left: auto;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.danger:hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.danger:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.6;
+}

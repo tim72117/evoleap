@@ -368,3 +368,9 @@
   max-width: none;
   padding-inline: clamp(16px, 2.5vw, 48px);
 }
+
+/* narrow 搭配 wide(會員空間):內容也鋪滿,左右留白和頁首頁尾一致 */
+.wide .narrow {
+  max-width: none;
+  padding-inline: clamp(16px, 2.5vw, 48px);
+}

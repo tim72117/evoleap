@@ -62,11 +62,13 @@ export function VideosSection() {
   return (
     <div className={styles.panel}>
       <h2 className={styles.panelTitle}>{m.title}</h2>
-      <form className={own.bar} onSubmit={create}>
-        <input className={own.input} value={newName} maxLength={NAME_MAX} placeholder={m.newPlaceholder} aria-label={m.newPlaceholder} onChange={(e) => setNewName(e.target.value)} />
-        <button type="submit" className={styles.primary} disabled={busy}>{m.create}</button>
-      </form>
-      <input className={own.input} type="search" value={query} placeholder={m.search} aria-label={m.search} onChange={(e) => setQuery(e.target.value)} />
+      <div className={own.tools}>
+        <form className={own.bar} onSubmit={create}>
+          <input className={own.input} value={newName} maxLength={NAME_MAX} placeholder={m.newPlaceholder} aria-label={m.newPlaceholder} onChange={(e) => setNewName(e.target.value)} />
+          <button type="submit" className={styles.primary} disabled={busy}>{m.create}</button>
+        </form>
+        <input className={own.input} type="search" value={query} placeholder={m.search} aria-label={m.search} onChange={(e) => setQuery(e.target.value)} />
+      </div>
       {error ? <p className={own.error} role="alert">{error}</p> : null}
       {!list ? (
         error ? <button type="button" className={styles.secondary} onClick={() => void run(listProjects)}>{m.retry}</button> : <p className={styles.muted}>{m.loading}</p>

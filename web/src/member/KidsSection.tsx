@@ -145,7 +145,7 @@ function ChildCard({ child, avatars, onChange, onDelete }: { child: Child; avata
   }
 
   return (
-    <section className={styles.panel} aria-label={k.scheduleOf(child.name)}>
+    <section className={`${styles.panel} ${styles.sheet}`} aria-label={k.scheduleOf(child.name)}>
       <div className={kids.head}>
         <h3 className={`${styles.panelTitle} ${kids.title}`}>
           <span className={kids.avatar} aria-hidden="true">

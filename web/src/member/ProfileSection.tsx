@@ -109,89 +109,93 @@ export function ProfileSection() {
 
   return (
     <>
-      <section className={styles.panel} aria-labelledby={`${ids}-account`}>
+      <section className={`${styles.panel} ${styles.sheet} ${styles.split}`} aria-labelledby={`${ids}-account`}>
         <h2 id={`${ids}-account`} className={styles.panelTitle}>
           {p.title}
         </h2>
-        <form className={styles.form} onSubmit={onSubmit} noValidate>
-          <div className={styles.field}>
-            <label htmlFor={`${ids}-name`}>{p.displayName}</label>
-            <input
-              id={`${ids}-name`}
-              type="text"
-              autoComplete="nickname"
-              value={name}
-              readOnly={saving}
-              aria-invalid={!!error || tooLong || undefined}
-              aria-describedby={`${ids}-name-hint`}
-              onChange={(e) => {
-                setName(e.target.value)
-                setSaved(false)
-                setError('')
-              }}
-            />
-            <p id={`${ids}-name-hint`} className={tooLong ? styles.hintError : styles.hint}>
-              {p.nameHint(NAME_MAX, length)}
-            </p>
-          </div>
-          {error ? (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className={styles.formActions}>
-            <button type="submit" className={styles.primary} disabled={saving || !changed}>
-              {saving ? p.saving : p.save}
-            </button>
-            {saved ? (
-              <span className={styles.saved} role="status">
-                {p.saved}
-              </span>
+        <div className={styles.splitBody}>
+          <form className={styles.form} onSubmit={onSubmit} noValidate>
+            <div className={styles.field}>
+              <label htmlFor={`${ids}-name`}>{p.displayName}</label>
+              <input
+                id={`${ids}-name`}
+                type="text"
+                autoComplete="nickname"
+                value={name}
+                readOnly={saving}
+                aria-invalid={!!error || tooLong || undefined}
+                aria-describedby={`${ids}-name-hint`}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setSaved(false)
+                  setError('')
+                }}
+              />
+              <p id={`${ids}-name-hint`} className={tooLong ? styles.hintError : styles.hint}>
+                {p.nameHint(NAME_MAX, length)}
+              </p>
+            </div>
+            {error ? (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
             ) : null}
+            <div className={styles.formActions}>
+              <button type="submit" className={styles.primary} disabled={saving || !changed}>
+                {saving ? p.saving : p.save}
+              </button>
+              {saved ? (
+                <span className={styles.saved} role="status">
+                  {p.saved}
+                </span>
+              ) : null}
+            </div>
+          </form>
+          <dl className={styles.facts}>
+            <div className={styles.fact}>
+              <dt>Email</dt>
+              <dd>{user.email}</dd>
+            </div>
+            <div className={styles.fact}>
+              <dt>{p.signInMethod}</dt>
+              <dd>{user.google ? p.google : p.emailPassword}</dd>
+            </div>
+            <div className={styles.fact}>
+              <dt>{p.joined}</dt>
+              <dd>{joinedText(user.createdAt, locale)}</dd>
+            </div>
+          </dl>
+          {/* 介面語言:選了馬上換,記在這個瀏覽器並存進帳號(I18nProvider 的 setLocale) */}
+          <div className={styles.field}>
+            <label htmlFor={`${ids}-locale`}>{p.language}</label>
+            <select
+              id={`${ids}-locale`}
+              value={locale}
+              aria-describedby={`${ids}-locale-hint`}
+              onChange={(e) => {
+                if (isLocale(e.target.value)) setLocale(e.target.value)
+              }}
+            >
+              {LOCALES.map((l) => (
+                <option key={l} value={l} lang={l}>
+                  {LOCALE_NAMES[l]}
+                </option>
+              ))}
+            </select>
+            <p id={`${ids}-locale-hint`} className={styles.hint}>
+              {p.languageHint}
+            </p>
           </div>
-        </form>
-        <dl className={styles.facts}>
-          <div className={styles.fact}>
-            <dt>Email</dt>
-            <dd>{user.email}</dd>
-          </div>
-          <div className={styles.fact}>
-            <dt>{p.signInMethod}</dt>
-            <dd>{user.google ? p.google : p.emailPassword}</dd>
-          </div>
-          <div className={styles.fact}>
-            <dt>{p.joined}</dt>
-            <dd>{joinedText(user.createdAt, locale)}</dd>
-          </div>
-        </dl>
-        {/* 介面語言:選了馬上換,記在這個瀏覽器並存進帳號(I18nProvider 的 setLocale) */}
-        <div className={`${styles.field} ${styles.language}`}>
-          <label htmlFor={`${ids}-locale`}>{p.language}</label>
-          <select
-            id={`${ids}-locale`}
-            value={locale}
-            aria-describedby={`${ids}-locale-hint`}
-            onChange={(e) => {
-              if (isLocale(e.target.value)) setLocale(e.target.value)
-            }}
-          >
-            {LOCALES.map((l) => (
-              <option key={l} value={l} lang={l}>
-                {LOCALE_NAMES[l]}
-              </option>
-            ))}
-          </select>
-          <p id={`${ids}-locale-hint`} className={styles.hint}>
-            {p.languageHint}
-          </p>
         </div>
       </section>
 
-      <section className={styles.panel} aria-labelledby={`${ids}-password`}>
-        <h2 id={`${ids}-password`} className={styles.panelTitle}>
-          {p.passwordTitle}
-        </h2>
-        <p className={styles.muted}>{hasPassword ? p.passwordTextSet : p.passwordTextNone}</p>
+      <section className={`${styles.panel} ${styles.sheet} ${styles.split}`} aria-labelledby={`${ids}-password`}>
+        <div>
+          <h2 id={`${ids}-password`} className={styles.panelTitle}>
+            {p.passwordTitle}
+          </h2>
+          <p className={styles.muted}>{hasPassword ? p.passwordTextSet : p.passwordTextNone}</p>
+        </div>
         <form className={styles.form} onSubmit={onPassword} noValidate>
           {hasPassword ? (
             <div className={styles.field}>
@@ -228,11 +232,13 @@ export function ProfileSection() {
         </form>
       </section>
 
-      <section className={styles.panel} aria-labelledby={`${ids}-session`}>
-        <h2 id={`${ids}-session`} className={styles.panelTitle}>
-          {p.signOutTitle}
-        </h2>
-        <p className={styles.muted}>{p.signOutText}</p>
+      <section className={`${styles.panel} ${styles.sheet} ${styles.split}`} aria-labelledby={`${ids}-session`}>
+        <div>
+          <h2 id={`${ids}-session`} className={styles.panelTitle}>
+            {p.signOutTitle}
+          </h2>
+          <p className={styles.muted}>{p.signOutText}</p>
+        </div>
         <div className={styles.formActions}>
           <button
             type="button"

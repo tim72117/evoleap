@@ -8,7 +8,7 @@ import { useT } from '../i18n/I18nProvider'
 import { MEMBER_SECTIONS, memberSectionLabel, memberSectionTitle, type MemberSection } from './sections'
 import styles from './member.module.css'
 
-// 會員空間的外框:沒登入導去登入頁(登入後回到這裡),在會員空間裡登出則回首頁;已登入顯示會員卡與分頁列,內容由各分頁提供。
+// 會員空間的外框:沒登入導去登入頁(登入後回到這裡),在會員空間裡登出則回首頁;已登入顯示一行問候與分頁列,內容由各分頁提供。
 
 export function MemberLayout({ section, children }: { section: MemberSection; children: ReactNode }) {
   // 會員空間一律看真實的登入狀態:管理員模擬訪客時,這裡仍要讓他看到自己的資料與切換身分的膠囊
@@ -31,9 +31,9 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
   if (status === 'guest' && !unsure) return <Navigate to={wasUser.current && !expired ? '/' : loginHref(here)} replace />
 
   return (
-    <SiteLayout title={memberSectionTitle(section, t)} narrow>
+    <SiteLayout title={memberSectionTitle(section, t)} narrow wide>
       {unsure ? (
-        <div className={styles.panel}>
+        <div className={`${styles.panel} ${styles.message}`}>
           <h1 className={styles.panelTitle}>{m.unsureTitle}</h1>
           <p className={styles.muted}>{m.unsureText}</p>
           <div className={styles.formActions}>
@@ -46,11 +46,11 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
           </div>
         </div>
       ) : status === 'loading' ? (
-        <div className={styles.panel} aria-busy="true">
+        <div className={`${styles.panel} ${styles.message}`} aria-busy="true">
           <p className={styles.muted}>{m.loading}</p>
         </div>
       ) : status === 'disabled' || !user ? (
-        <div className={styles.panel}>
+        <div className={`${styles.panel} ${styles.message}`}>
           <h1 className={styles.panelTitle}>{m.disabledTitle}</h1>
           <p className={styles.muted}>{m.disabledText}</p>
           <Link className={styles.primary} to={mapLink}>
@@ -59,15 +59,7 @@ export function MemberLayout({ section, children }: { section: MemberSection; ch
         </div>
       ) : (
         <div className={styles.wrap}>
-          <header className={styles.hero}>
-            <span className={styles.avatar} aria-hidden="true">
-              {(user.name || user.email).trim().charAt(0).toUpperCase()}
-            </span>
-            <div className={styles.heroText}>
-              <h1 className={styles.heroTitle}>{m.title}</h1>
-              <p className={styles.heroName}>{user.name || user.email.split('@')[0]}</p>
-            </div>
-          </header>
+          <h1 className={styles.greeting}>{m.greeting(user.name || user.email.split('@')[0])}</h1>
 
           {tabSections.length > 1 ? (
             <nav className={styles.tabs} aria-label={m.title}>

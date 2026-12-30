@@ -22,6 +22,7 @@ export const MEMBER_SECTIONS: MemberSection[] = [
   { id: 'courses', label: '課程', path: `${MEMBER_PATH}/courses`, description: '你在 evoleap.io 的課程（需要登入）。' },
   { id: 'videos', label: '我的影片', path: '/studio', description: '管理你的影片專案（需要登入）。', adminOnly: true },
   { id: 'editor', label: '影片編輯', path: `${MEMBER_PATH}/editor`, description: '用介面與 MCP 製作自己的影片腳本（需要登入）。', fullscreen: true },
+  { id: 'planner', label: '學習計畫', path: `${MEMBER_PATH}/planner`, description: '排每週固定的學習時間（需要登入）。' },
   { id: 'kids', label: '兒童', path: `${MEMBER_PATH}/kids`, description: '替孩子排上課時間、開啟兒童模式（需要登入）。' },
 ]
 
