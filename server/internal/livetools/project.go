@@ -19,6 +19,8 @@ var noProjectTools = map[string]bool{
 	"live_list_projects": true, "live_create_project": true, "live_load_draft_script": true,
 	"live_rename_project": true, "live_delete_project": true, "live_list_actors": true,
 	"live_save_draft_script": true,
+	// 課程編制文件,和即時腳本專案無關
+	"docs": true, "doc_save": true,
 }
 
 const projectDesc = "專案 id(必填;先用 live_list_projects 取得,或用 live_create_project / live_load_draft_script 建立後回傳的 id)"

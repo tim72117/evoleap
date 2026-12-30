@@ -59,7 +59,7 @@ const EditorFlow = `使用流程:
 步驟編號一律從 1 算起。`
 
 func Tools() []Tool {
-	return withLazyNotice(withProject(withSkipCheck(append(append(append(append(baseTools(), sceneryTools()...), partTools()...), chapterTools()...), draftTools()...))))
+	return append(withLazyNotice(withProject(withSkipCheck(append(append(append(append(baseTools(), sceneryTools()...), partTools()...), chapterTools()...), draftTools()...)))), docTools()...)
 }
 
 func baseTools() []Tool {

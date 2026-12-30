@@ -6,6 +6,7 @@ package livetools
 var entryTools = map[string]bool{
 	"live_list_projects": true, "live_create_project": true, "live_load_draft_script": true,
 	"live_rename_project": true, "live_delete_project": true, "live_list_actors": true,
+	"docs": true, "doc_save": true, // 課程編制文件,不屬於即時腳本專案,永遠列出
 }
 
 var expandTriggers = map[string]bool{

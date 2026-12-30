@@ -24,12 +24,12 @@ func TestMCPLazyLiveTools(t *testing.T) {
 		return len(e.rpc(access, "tools/list", `{}`).Body.Bytes())
 	}
 	before := e.toolNames(t, bossAccess)
-	for _, want := range []string{"practice_current_lesson", "live_list_projects", "live_create_project", "live_load_draft_script", "live_rename_project", "live_delete_project", "live_list_actors"} {
+	for _, want := range []string{"practice_current_lesson", "live_list_projects", "live_create_project", "live_load_draft_script", "live_rename_project", "live_delete_project", "live_list_actors", "docs", "doc_save"} {
 		if !slices.Contains(before, want) {
 			t.Errorf("入口工具缺 %s: %v", want, before)
 		}
 	}
-	if slices.Contains(before, "live_get_script") || len(before) != 7 {
+	if slices.Contains(before, "live_get_script") || len(before) != 9 {
 		t.Errorf("展開前只該有入口: %v", before)
 	}
 	smallSize := size(bossAccess)
@@ -99,7 +99,7 @@ func TestMCPLazyLiveTools(t *testing.T) {
 
 	// 使用者互不影響
 	quiet(carlStream, "carl 沒動")
-	if got := e.toolNames(t, carlAccess); len(got) != 7 {
+	if got := e.toolNames(t, carlAccess); len(got) != 9 {
 		t.Errorf("carl 不該被 boss 展開: %v", got)
 	}
 
@@ -121,7 +121,7 @@ func TestMCPLazyLiveTools(t *testing.T) {
 
 	// 新連線(initialize)從精簡清單開始
 	e.rpc(carlAccess, "initialize", `{"protocolVersion":"2025-06-18","clientInfo":{"name":"x"}}`)
-	if got := e.toolNames(t, carlAccess); len(got) != 7 {
+	if got := e.toolNames(t, carlAccess); len(got) != 9 {
 		t.Errorf("initialize 後要回到入口: %d", len(got))
 	}
 }
